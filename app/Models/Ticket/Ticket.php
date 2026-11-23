@@ -20,8 +20,10 @@ use Illuminate\Support\Str;
  * Uma pessoa tem no máximo um ingresso ativo (pendente dentro do prazo,
  * válido ou usado) por dia do evento: no evento sem dias, um no evento; no de
  * vários dias, uma diária por dia ou o passaporte. `code` é o que vai no QR e
- * o que a portaria digita; formato `ING-XXXXXXXX` para o Monitor de Acesso
- * reconhecer.
+ * o que a portaria digita. Desde 23/11/2026 o formato é `YY-NNNNN` (as
+ * iniciais do evento + 5 números, `newCode()`): o `ING-XXXXXXXX` misturava
+ * letras e números e os porteiros não conseguiam digitar. Os `ING-` já
+ * emitidos continuam valendo (QR, busca, portaria).
  *
  * `used` = já entrou ao menos uma vez; `checked_in_at` é a última entrada. As
  * entradas ficam em `checkins` (o passaporte tem uma por dia).
@@ -53,11 +55,15 @@ class Ticket extends Model
     public const CHECKIN_LARA = 'lara';
     public const CHECKIN_MONITOR = 'monitor';
 
+    /** Formato antigo (até 23/11/2026), ainda aceito na busca e na portaria. */
     public const CODE_PREFIX = 'ING-';
-    public const CODE_PATTERN = '/^ING-[A-Z2-9]{8}$/';
+    public const LEGACY_CODE_PATTERN = '/^ING-[A-Z2-9]{8}$/';
 
-    /** Sem 0/O, 1/I/L: o código também é digitado na portaria. */
-    private const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    /** Formato atual: iniciais do evento + 5 números (`CT-48291`). */
+    public const CODE_PATTERN = '/^[A-Z]{2}-[0-9]{5}$/';
+
+    /** Palavras que não viram inicial do código. */
+    private const CODE_STOPWORDS = ['A', 'O', 'AS', 'OS', 'E', 'DE', 'DA', 'DO', 'DAS', 'DOS', 'DI', 'DU', 'EM', 'NA', 'NO', 'NAS', 'NOS', 'COM', 'POR', 'PARA', 'PRA', 'AO', 'AOS', 'THE', 'OF', 'AND'];
 
     protected $fillable = [
         'ticket_order_id',
@@ -170,27 +176,67 @@ class Ticket extends Model
         return $query->whereNull('tickets.ticket_seat_id');
     }
 
-    public static function newCode(): string
+    /**
+     * As duas letras do código: as iniciais das duas primeiras palavras do
+     * nome do evento, sem conjunções e artigos (de, da, dos, e…) e sem
+     * números ("Clínica de Tênis 2026" → `CT`). Nome de uma palavra só: as
+     * duas primeiras letras dela ("Réveillon" → `RE`).
+     */
+    public static function codePrefix(?string $title): string
     {
+        $words = preg_split('/[^A-Z]+/', Str::upper(Str::ascii((string) $title)), -1, PREG_SPLIT_NO_EMPTY);
+        $words = array_values(array_filter($words, fn (string $w) => ! in_array($w, self::CODE_STOPWORDS, true)));
+
+        $prefix = match (true) {
+            count($words) >= 2 => $words[0][0] . $words[1][0],
+            count($words) === 1 => substr($words[0], 0, 2),
+            default => '',
+        };
+
+        return str_pad($prefix, 2, 'X');
+    }
+
+    /**
+     * Código novo `YY-NNNNN`. Os 5 números não repetem entre os ingressos dos
+     * eventos que ainda não acabaram: a portaria pode digitar só os números.
+     */
+    public static function newCode(TicketEvent|string|null $event = null): string
+    {
+        $prefix = self::codePrefix($event instanceof TicketEvent ? $event->title : $event);
+
         do {
-            $code = self::CODE_PREFIX;
-            for ($i = 0; $i < 8; $i++) {
-                $code .= self::CODE_ALPHABET[random_int(0, strlen(self::CODE_ALPHABET) - 1)];
-            }
-        } while (self::where('code', $code)->exists());
+            $number = (string) random_int(10000, 99999);
+            $code = "{$prefix}-{$number}";
+        } while (self::where('code', $code)
+            ->orWhere(fn (Builder $q) => $q->where('code', 'like', "%-{$number}")
+                ->whereHas('event', fn (Builder $e) => $e->where('ends_at', '>=', now()->subDay())))
+            ->exists());
 
         return $code;
     }
 
-    /** O que a portaria digitou, no formato gravado (`ing-ab12cd34` → `ING-AB12CD34`). */
+    /**
+     * O que a portaria digitou, no formato gravado: `ct 48291` / `CT48291` →
+     * `CT-48291`; `ing-ab12cd34` / `AB12CD34` → `ING-AB12CD34` (formato antigo).
+     */
     public static function normalizeCode(?string $typed): string
     {
         $clean = Str::upper(preg_replace('/[^A-Za-z0-9]/', '', (string) $typed));
+
+        if (preg_match('/^([A-Z]{2})([0-9]{5})$/', $clean, $m)) {
+            return "{$m[1]}-{$m[2]}";
+        }
 
         if (str_starts_with($clean, 'ING')) {
             $clean = substr($clean, 3);
         }
 
         return self::CODE_PREFIX . $clean;
+    }
+
+    /** Só os 5 números do código (`48291`), sem as letras? */
+    public static function isCodeNumber(?string $typed): bool
+    {
+        return (bool) preg_match('/^\s*[0-9]{5}\s*$/', (string) $typed);
     }
 }

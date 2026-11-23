@@ -27,7 +27,7 @@
 
         @include('partials.alerts')
 
-        <x-search-bar :filters="['status', 'vendedor']" placeholder="Nome, CPF, código ING- ou nº do pedido">
+        <x-search-bar :filters="['status', 'vendedor']" placeholder="Nome, CPF, código do ingresso ou nº do pedido">
             <x-slot:controls>
                 <label for="filtro-situacao" class="sr-only">Situação</label>
                 <select id="filtro-situacao" name="status" class="{{ $field }} w-full sm:w-56">

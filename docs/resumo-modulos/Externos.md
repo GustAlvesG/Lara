@@ -61,7 +61,7 @@ O `target` digitado decide o tipo (`registerAccess` / `validateTryToAccess`):
 | `target` | Tipo |
 |---|---|
 | CPF | terceirizado **e/ou** freelancer **e/ou** liberação pontual **e/ou** ingresso de evento (desde 27/10/2026) — as buscas somam linhas |
-| `ING-XXXXXXXX` | ingresso de evento pelo código (o QR) — módulo [Ingressos](Ingressos.md) |
+| `CT-48291` / `ct48291` / `48291` (e o antigo `ING-XXXXXXXX`) | ingresso de evento pelo código (o QR) — módulo [Ingressos](Ingressos.md); código que não acha grava `ticket_not_found` no histórico (23/11/2026) |
 | `PLACA.Nome.Obs` | motorista de aplicativo avulso (`app_drivers`, cadastrado na hora) |
 | placa de pedido de Uber | `validateUberAccess` (pedido `aguardando_acesso` e dentro de `expires_at`) |
 | texto | nome de empresa → todos os prestadores, um botão de registro por pessoa |

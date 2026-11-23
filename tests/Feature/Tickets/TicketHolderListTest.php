@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Tickets;
 
+use App\Models\Ticket\Ticket;
 use App\Models\User;
 use App\Services\Ticket\TicketBuyer;
 use App\Services\Ticket\TicketHolderList;
@@ -76,7 +77,7 @@ class TicketHolderListTest extends TestCase
         $this->assertSame('Diária', $saturday['label']);
         $this->assertSame(['Ana', 'Bruna'], $saturday['rows']->pluck('name')->all());
         $this->assertSame(Cpf::format(self::GUEST_CPFS[3]), $saturday['rows'][0]['cpf']);
-        $this->assertMatchesRegularExpression('/^ING-[A-Z2-9]{8}$/', $saturday['rows'][0]['ticket']);
+        $this->assertMatchesRegularExpression(Ticket::CODE_PATTERN, $saturday['rows'][0]['ticket']);
 
         $csv = $this->actingAs($this->staff)->get(route('tickets.holders.csv', $event))->assertOk()->streamedContent();
         $this->assertStringContainsString('Dia;"Tipo de ingresso";Nome;CPF;Ingresso', $csv);

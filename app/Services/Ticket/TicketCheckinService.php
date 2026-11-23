@@ -18,8 +18,10 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Check-in dos ingressos: na tela do Lara (`ingressos.checkin`) e no Monitor
- * de Acesso da portaria (CompanyService), pelo código `ING-…` (o QR) ou pelo
- * CPF do titular.
+ * de Acesso da portaria (CompanyService), pelo código (o QR, ou digitado:
+ * `CT-48291`, `ct48291`, só `48291`, ou o `ING-…` antigo) ou pelo CPF do
+ * titular. Só os 5 números procuram nos eventos com a entrada aberta (ou no
+ * evento escolhido na tela do Lara).
  *
  * Uma entrada por ingresso por dia: o ingresso do evento sem dias e a diária
  * entram uma vez; o passaporte, uma vez em cada dia do evento. Cada entrada é
@@ -41,6 +43,8 @@ class TicketCheckinService
     public const REASON_NOT_VALID = 'ticket_not_valid';
     public const REASON_OUTSIDE_WINDOW = 'ticket_outside_window';
     public const REASON_SEAT = 'ticket_seat_only';
+    /** Código digitado na portaria que não acha ingresso (gravado no histórico desde 23/11/2026). */
+    public const REASON_NOT_FOUND = 'ticket_not_found';
 
     /** O texto de cada motivo, para a portaria e o histórico. */
     public const REASON_LABELS = [
@@ -49,27 +53,46 @@ class TicketCheckinService
         self::REASON_NOT_VALID => 'Ingresso não está válido (pendente, cancelado ou expirado)',
         self::REASON_OUTSIDE_WINDOW => 'Ingresso fora do horário de entrada do evento',
         self::REASON_SEAT => 'Ingresso de mesa/lugar: não é entrada',
+        self::REASON_NOT_FOUND => 'Código de ingresso não encontrado',
     ];
 
     private const RELATIONS = ['event.days', 'type.day', 'lot', 'seat', 'checker', 'checkins'];
 
-    /** O texto digitado (ou lido do QR) é um código de ingresso? */
+    /**
+     * O texto digitado (ou lido do QR) é um código de ingresso? `CT-48291`
+     * (com ou sem hífen, minúsculas e espaço), só os 5 números (`48291`) ou o
+     * formato antigo `ING-XXXXXXXX`.
+     */
     public static function looksLikeCode(?string $target): bool
     {
-        return (bool) preg_match('/^\s*ING[\s-]?[A-Za-z2-9]{8}\s*$/i', (string) $target);
+        $target = (string) $target;
+
+        return (bool) preg_match('/^\s*ING[\s-]?[A-Za-z2-9]{8}\s*$/i', $target)
+            || (bool) preg_match('/^\s*[A-Za-z]{2}[\s-]?[0-9]{5}\s*$/', $target)
+            || Ticket::isCodeNumber($target);
     }
 
     /**
      * Os ingressos que respondem ao alvo: pelo código, o ingresso daquele
-     * código; pelo CPF, os pagos do titular em eventos com a entrada aberta
-     * agora (ou só no `$event` escolhido). Pelo CPF, o que pode entrar agora
-     * vem primeiro, e a diária de outro dia some quando há ingresso do dia.
+     * código; pelos 5 números, os ingressos com esses números nos eventos com
+     * a entrada aberta (ou no `$event`); pelo CPF, os pagos do titular em
+     * eventos com a entrada aberta agora (ou só no `$event` escolhido). Pelo
+     * CPF, o que pode entrar agora vem primeiro, e a diária de outro dia some
+     * quando há ingresso do dia.
      *
      * @return Collection<int, Ticket>
      */
     public function find(string $target, ?TicketEvent $event = null): Collection
     {
         $query = Ticket::with(self::RELATIONS)->whereIn('status', [...Ticket::SOLD, Ticket::STATUS_CANCELLED, Ticket::STATUS_PENDING, Ticket::STATUS_EXPIRED]);
+
+        if (Ticket::isCodeNumber($target)) {
+            return $query->where('code', 'like', '%-' . trim($target))
+                ->when($event, fn ($q) => $q->where('ticket_event_id', $event->id))
+                ->when(! $event, fn ($q) => $q->whereHas('event', fn ($e) => $e->checkinWindow()))
+                ->orderByDesc('id')
+                ->get();
+        }
 
         if (self::looksLikeCode($target)) {
             return $query->where('code', Ticket::normalizeCode($target))->get();

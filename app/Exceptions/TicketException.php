@@ -20,6 +20,9 @@ class TicketException extends RuntimeException
     /** Fora da janela de vendas do evento. */
     public const SALES_CLOSED = 'sales_closed';
 
+    /** A sessão (ou o dia) da diária já terminou: a diária não vende mais (23/11/2026). */
+    public const SESSION_CLOSED = 'session_closed';
+
     /** Tipo de ingresso inexistente, inativo ou de outro evento. */
     public const TYPE_NOT_FOUND = 'type_not_found';
 

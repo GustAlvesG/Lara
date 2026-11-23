@@ -14,6 +14,13 @@ use Illuminate\Support\Carbon;
  *
  * A entrada do dia abre `tickets.checkin_hours_before` antes do início e fecha
  * no fim dele.
+ *
+ * **Sessão** (23/11/2026): dois ou mais "dias" que começam na mesma data são
+ * sessões (horários) daquela data — a Clínica de Tênis teve quatro no sábado.
+ * O modelo é o mesmo (cada sessão tem as diárias, a lotação, o "um por CPF" e
+ * a entrada dela); o que muda é o rótulo, que passa a levar o horário
+ * (`label()`), e o agrupamento por data nas telas e no site (`dateKey()`).
+ * A diária vende até o fim da sessão dela (`TicketType::salesEndsAt()`).
  */
 class TicketEventDay extends Model
 {
@@ -42,15 +49,63 @@ class TicketEventDay extends Model
         return $this->hasMany(TicketType::class);
     }
 
-    /** "Sábado (13/02)" ou "Sáb 13/02". */
+    /**
+     * "Sábado (13/02)" ou "Sáb 13/02"; na sessão, com o horário:
+     * "Sáb 21/11 · 09:00–10:30" ou "Clínica manhã (21/11 · 09:00–10:30)".
+     */
     public function label(): string
     {
         $date = $this->starts_at->format('d/m');
 
+        if ($this->isSession()) {
+            $date .= ' · ' . $this->timeLabel();
+        }
+
         return filled($this->name)
             ? "{$this->name} ({$date})"
-            : self::WEEKDAYS[$this->starts_at->dayOfWeek] . " {$date}";
+            : $this->weekdayDate() . ($this->isSession() ? ' · ' . $this->timeLabel() : '');
     }
+
+    /** "Sáb 21/11": a data, para agrupar as sessões. */
+    public function weekdayDate(): string
+    {
+        return self::WEEKDAYS[$this->starts_at->dayOfWeek] . ' ' . $this->starts_at->format('d/m');
+    }
+
+    /** "09:00–10:30" (o fim leva a data se passar da meia-noite). */
+    public function timeLabel(): string
+    {
+        return $this->starts_at->format('H:i') . '–' . $this->ends_at->format($this->starts_at->isSameDay($this->ends_at) ? 'H:i' : 'd/m H:i');
+    }
+
+    /** A data do início (Y-m-d): as sessões da mesma data se agrupam por ela. */
+    public function dateKey(): string
+    {
+        return $this->starts_at->toDateString();
+    }
+
+    /**
+     * Há outro "dia" do evento começando na mesma data? Então este é uma
+     * sessão. Usa os dias já carregados no evento; senão, consulta uma vez.
+     */
+    public function isSession(): bool
+    {
+        if ($this->sessionFlag !== null) {
+            return $this->sessionFlag;
+        }
+
+        if ($this->relationLoaded('event') && $this->event?->relationLoaded('days')) {
+            $siblings = $this->event->days->filter(fn (self $d) => $d->starts_at->isSameDay($this->starts_at))->count();
+        } else {
+            $siblings = self::where('ticket_event_id', $this->ticket_event_id)
+                ->whereBetween('starts_at', [$this->starts_at->copy()->startOfDay(), $this->starts_at->copy()->endOfDay()])
+                ->count();
+        }
+
+        return $this->sessionFlag = $siblings > 1;
+    }
+
+    private ?bool $sessionFlag = null;
 
     /** "13/02 18:00 às 02:00". */
     public function hoursLabel(): string

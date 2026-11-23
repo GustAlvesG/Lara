@@ -255,7 +255,7 @@ class TicketMultiDayTest extends TestCase
         $this->actingAs($this->staff)->delete(route('tickets.days.destroy', [$event, $second]))->assertSessionHasNoErrors();
         $this->actingAs($this->staff)->get(route('tickets.show', $event))
             ->assertOk()
-            ->assertSee('Dias do evento')
-            ->assertSee('Passaporte (todos os dias)');
+            ->assertSee('Dias e sessões')
+            ->assertSee('Passaporte (todos os dias e sessões)');
     }
 }

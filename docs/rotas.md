@@ -261,6 +261,7 @@ Guia: [Ingressos](funcionalidades/ingressos.md). Tipo, lote e cupom presos ao ev
 |--------|-----|-------------------|------|-----------|
 | GET | `/ingressos` | Ticket\TicketEventController@index | tickets.index | `acessar-ingressos` (qualquer `ingressos.*`) |
 | GET | `/ingressos/{event}` | Ticket\TicketEventController@show | tickets.show | `acessar-ingressos` |
+| GET | `/ingressos/{event}/dashboard` | Ticket\TicketDashboardController@show | tickets.dashboard | ingressos.dashboard |
 | GET | `/ingressos/novo` | Ticket\TicketEventController@create | tickets.create | ingressos.gerenciar |
 | POST | `/ingressos` | Ticket\TicketEventController@store | tickets.store | ingressos.gerenciar |
 | GET | `/ingressos/{event}/editar` | Ticket\TicketEventController@edit | tickets.edit | ingressos.gerenciar |

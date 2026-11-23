@@ -54,6 +54,7 @@ class TicketPresenter
             'days' => $event->days->map(fn (TicketEventDay $day) => $this->day($day) + [
                 'capacity_left' => $capacityByDay[$day->id] ?? null,
             ])->values(),
+            'dates' => $this->dates($event),
             'types' => collect($this->inventory->summary($event))
                 ->filter(fn (array $row) => $row['type']->active)
                 ->map(fn (array $row) => [
@@ -68,6 +69,9 @@ class TicketPresenter
                     'seat_category' => $row['type']->seat_category,
                     'seats_free' => $row['seats_free'],
                     'available' => $row['lot'] !== null,
+                    // Diária: vende até o fim da sessão dela (`session_closed` = já terminou).
+                    'sales_ends_at' => $row['type']->salesEndsAt()?->toIso8601String() ?? $event->sales_ends_at->toIso8601String(),
+                    'session_closed' => $row['session_closed'],
                     'lot' => $row['lot'] ? $this->lot($row['lot']) + ['remaining' => $row['remaining']] : null,
                     'next_lot' => $row['next_lot'] ? $this->lot($row['next_lot']) : null,
                 ])->values(),
@@ -164,7 +168,26 @@ class TicketPresenter
             'label' => $day->label(),
             'starts_at' => $day->starts_at->toIso8601String(),
             'ends_at' => $day->ends_at->toIso8601String(),
+            // Sessões (23/11/2026): vários "dias" na mesma data são horários dela.
+            'date' => $day->dateKey(),
+            'date_label' => $day->weekdayDate(),
+            'time_label' => $day->timeLabel(),
+            'is_session' => $day->isSession(),
+            'closed' => now()->greaterThanOrEqualTo($day->ends_at),
         ];
+    }
+
+    /**
+     * Os dias agrupados por data: `[{date, label, days: [ids]}]`. Numa data
+     * com uma só entrada é um dia comum; com várias, são as sessões dela.
+     *
+     * @return list<array{date: string, label: string, days: list<int>}>
+     */
+    public function dates(TicketEvent $event): array
+    {
+        return $event->days->groupBy(fn (TicketEventDay $d) => $d->dateKey())
+            ->map(fn ($days, $date) => ['date' => $date, 'label' => $days->first()->weekdayDate(), 'days' => $days->pluck('id')->values()->all()])
+            ->values()->all();
     }
 
     public function lot(TicketLot $lot): array

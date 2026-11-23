@@ -9,7 +9,7 @@
 <x-app-layout :bootstrap-grid="false">
     <x-page>
         <x-page-title title="Check-in de ingressos">
-            Leia o QR do ingresso ou digite o código (ING-…) ou o CPF de quem vai entrar. Enter registra a entrada; cada ingresso entra uma vez (o passaporte, uma vez por dia).
+            Leia o QR do ingresso ou digite o código (CT-48291, ou só os 5 números) ou o CPF de quem vai entrar. Enter registra a entrada; cada ingresso entra uma vez (o passaporte, uma vez por dia).
         </x-page-title>
 
         @include('partials.alerts')
@@ -50,7 +50,7 @@
                 @csrf
                 <x-input-label for="target" value="Código do ingresso ou CPF" />
                 <div class="flex flex-wrap gap-2">
-                    <x-text-input id="target" name="target" class="flex-1 font-mono text-lg uppercase" autofocus autocomplete="off" required placeholder="ING-XXXXXXXX ou 000.000.000-00" />
+                    <x-text-input id="target" name="target" class="flex-1 font-mono text-lg uppercase" autofocus autocomplete="off" required placeholder="CT-48291, 48291 ou 000.000.000-00" />
                     <x-primary-button>Registrar entrada</x-primary-button>
                     <x-secondary-button type="submit" name="only_check" value="1">Só consultar</x-secondary-button>
                     <x-secondary-button type="button" id="scan-button" class="hidden"><x-icon name="eye" /> Ler QR</x-secondary-button>

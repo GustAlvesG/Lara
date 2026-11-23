@@ -159,6 +159,9 @@ final class Permissions
     // Listagem dos compradores (nome, CPF inteiro e ingresso), por dia e tipo
     // (20/11/2026): CPF sem máscara, por isso separada de `vendas`.
     public const INGRESSOS_LISTAGEM = 'ingressos.listagem';
+    // Dashboard do evento (23/11/2026): vendas pagas e cortesias separadas,
+    // entradas por sessão. Números, sem nome nem CPF.
+    public const INGRESSOS_DASHBOARD = 'ingressos.dashboard';
 
     // Replay (vídeos das quadras): formato, layouts de logomarca, câmeras e o
     // repositório dos clipes. Marketing e TI configuram; TI já alcança pelo
@@ -283,6 +286,7 @@ final class Permissions
         self::INGRESSOS_PAGAMENTOS_BAIXA_MANUAL => ['Ingressos', 'Baixa manual de pedido (pago fora da eRede)'],
         self::INGRESSOS_PAGAMENTOS_ESTORNAR => ['Ingressos', 'Estornar pagamento de ingresso'],
         self::INGRESSOS_LISTAGEM => ['Ingressos', 'Extrair listagem dos compradores (nome, CPF e ingresso, por tipo e dia)'],
+        self::INGRESSOS_DASHBOARD => ['Ingressos', 'Dashboard do evento (pagos, cortesias e entradas por sessão)'],
 
         // Financeiro (13/11/2026): as telas do módulo. Os nomes antigos
         // continuam (os setores já configurados não mudam); só o grupo e o
@@ -339,7 +343,7 @@ final class Permissions
         'acessar-ingressos' => [
             self::INGRESSOS_GERENCIAR, self::INGRESSOS_VENDAS, self::INGRESSOS_CHECKIN,
             self::INGRESSOS_FINANCEIRO, self::INGRESSOS_CAIXA_TODOS, self::INGRESSOS_CUPONS,
-            self::INGRESSOS_LISTAGEM,
+            self::INGRESSOS_LISTAGEM, self::INGRESSOS_DASHBOARD,
         ],
 
         // Financeiro › Caixa (desde 13/11/2026, antes só dos ingressos): quem

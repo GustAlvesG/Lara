@@ -183,4 +183,40 @@ class TicketCheckinTest extends TestCase
 
         $this->assertFalse($service->validateTryToAccess(['target' => 'ING-ZZZZZZZZ'])['found']);
     }
+
+    /** Código novo (23/11/2026): letras do evento + 5 números; a portaria digita como der. */
+    public function test_portaria_acha_o_codigo_digitado_de_varios_jeitos(): void
+    {
+        $ticket = $this->paidTicket();
+        $this->assertMatchesRegularExpression(Ticket::CODE_PATTERN, $ticket->code);
+        [$letters, $number] = explode('-', $ticket->code);
+        $service = app(CompanyService::class);
+
+        foreach ([$ticket->code, strtolower($letters) . $number, "{$letters} {$number}", $number] as $typed) {
+            $found = $service->validateTryToAccess(['target' => $typed]);
+            $this->assertTrue($found['found'], "não achou {$typed}");
+            $this->assertSame($ticket->id, $found['workers'][0]['id']);
+        }
+
+        // Na tela do Lara, só os números também acham (no evento escolhido).
+        $this->actingAs($this->staff)->post(route('tickets.checkin.store', $this->event), ['target' => $number])->assertSessionHas('checkin');
+        $this->assertSame(Ticket::STATUS_USED, $ticket->fresh()->status);
+    }
+
+    public function test_codigo_que_nao_acha_fica_no_historico(): void
+    {
+        $result = app(CompanyService::class)->validateTryToAccess(['target' => 'ZZ-00000']);
+
+        $this->assertFalse($result['found']);
+        $this->assertSame(TicketCheckinService::REASON_NOT_FOUND, $result['reason']);
+        $log = CompanyAccessLog::latest('id')->first();
+        $this->assertSame('ZZ-00000', $log->target);
+        $this->assertFalse($log->allowed);
+        $this->assertSame(TicketCheckinService::REASON_NOT_FOUND, $log->reason);
+
+        // Registrar grava uma linha só (o registerAccess já grava o "não encontrado").
+        $before = CompanyAccessLog::count();
+        app(CompanyService::class)->registerAccess(['target' => 'ZZ-11111']);
+        $this->assertSame($before + 1, CompanyAccessLog::count());
+    }
 }

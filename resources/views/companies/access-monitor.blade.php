@@ -75,7 +75,7 @@
                 E a <span class="font-semibold">liberação pontual</span> do dia: vale para uma única entrada, gasta ao registrar.
             </p>
             <p class="mt-1 text-[11px] text-ink-3">
-                E o <span class="font-semibold">ingresso de evento</span>: pelo CPF do titular ou pelo código <span class="font-mono">ING-…</span> (leitor de QR). Uma entrada por ingresso, de algumas horas antes do evento até o fim.
+                E o <span class="font-semibold">ingresso de evento</span>: pelo CPF do titular ou pelo código <span class="font-mono">CT-48291</span> (leitor de QR, ou digitado com ou sem as letras; o antigo <span class="font-mono">ING-…</span> também vale). Uma entrada por ingresso, de algumas horas antes do evento até o fim.
             </p>
         </div>
 

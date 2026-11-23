@@ -52,6 +52,10 @@ Evento ─┬─ Tipo de ingresso (Pista, Mesa, Infantil…)
 | 15 | **Mesa cativa** (28/10/2026): o lugar guardado para uma **matrícula**; só um sócio desse título compra; **liberada para a venda geral N dias antes** do evento (N **por evento**); vale para **todos os dias**; copiar o mapa **leva as cativas junto, com aviso**; dá para tirar a cativa pela tela. |
 | 16 | **Relatório de caixa** (28/10/2026): as vendas do balcão por dia, por pessoa e por forma de pagamento, para o fechamento do financeiro. **Só o relatório** (sem "fechar caixa"). Cada funcionário vê **o próprio**; o financeiro vê **o de todos**. |
 | 17 | **Cortesia sem CPF e em quantidade** (28/10/2026): a cortesia não precisa de CPF e sai em grande quantidade de uma vez ("Emitir 30 cortesias"); sem CPF, o PDF é baixado ou o ingresso vai para a térmica. |
+| 18 | **Sessões** (23/11/2026, depois da Clínica de Tênis de 20–21/11): evento com vários horários no mesmo dia. Cada horário é um "dia" (`TicketEventDay`) com a mesma data; o Lara agrupa por data e põe o horário no rótulo. A mesma pessoa **pode** comprar mais de uma sessão do mesmo dia. |
+| 19 | **A diária vende até o fim da sessão (do dia) dela** (23/11/2026): um ingresso da sessão de sexta 18h foi comprado pelo site no sábado 00h22. Site recusa `session_closed`; balcão avisa. Decidido **fim** (não início) da sessão. |
+| 20 | **Código `YY-NNNNN`** (23/11/2026): as iniciais do evento (sem de/da/dos/e… e sem números) + 5 números (`CT-48291`). O `ING-XXXXXXXX` misturava letras e números e os porteiros não digitavam (só 1 de 17 ingressos teve entrada registrada). O antigo continua valendo. |
+| 21 | **Dashboard do evento no Lara** (23/11/2026, Ingressos › evento › Dashboard): no modelo do dashboard de Ingressos do site, mas com **pagos e cortesias sempre separados**. |
 
 Decorrências fixadas na implementação:
 
@@ -78,7 +82,23 @@ cadastrados e o ingresso vale o evento. Para o evento de **vários dias**:
 
 - A equipe cadastra os **dias** (`TicketEventDay`): nome opcional ("Sábado"; vazio = "Sáb
   13/02"), início e fim — o dia pode passar da meia-noite. O dia fica dentro do período do
-  evento e não cruza com outro dia.
+  evento e não cruza com outro dia (fim de um = início do outro não cruza).
+- **Sessões** (desde 23/11/2026): dois ou mais "dias" que **começam na mesma data** são
+  sessões daquela data (`TicketEventDay::isSession()`). Nada muda no modelo — cada sessão tem
+  as diárias, a lotação, o "um por CPF" e a entrada dela —, só a apresentação: o rótulo leva o
+  horário (`label()` → "Sáb 21/11 · 09:00–10:30"; com nome, "Manhã (21/11 · 09:00–10:30)"),
+  o painel agrupa por data ("Dias e sessões", `optgroup` no "Vale para"), e a API manda
+  `date`, `date_label`, `time_label`, `is_session` e `closed` em cada dia, mais `dates`
+  (`[{date, label, days: [ids]}]`) no evento. `isSession()` consulta os outros dias uma vez
+  por instância (não use `chaperone()` na relação `days`: vira referência circular e estoura
+  a memória no `toArray`).
+- **Fim da venda da diária** (desde 23/11/2026): `TicketType::salesEndsAt()` = o fim do dia
+  ou sessão; `sessionOver()` = já passou. No `create`, site recusa `session_closed` (409,
+  `context.type_id`, `context.day_id`) e balcão avisa (`ConfirmationRequired`); no
+  pagamento tardio (fora do prazo), entra nos problemas do `lockPayable` (site:
+  `hold_expired`, o site estorna). O `TicketInventory::summary` devolve `session_closed` e
+  tira o lote à venda; o JSON do tipo leva `session_closed` e `sales_ends_at`. O passaporte e
+  o evento sem dias seguem o fim da venda do evento.
 - Cada **tipo** de ingresso tem **"Vale para"**: um dia (a **diária** daquele dia) ou nenhum
   (o **passaporte**, todos os dias). O passaporte só existe se a equipe criar um tipo sem dia:
   o evento pode ter só diárias. Cada diária e o passaporte têm os próprios lotes e preços
@@ -279,7 +299,7 @@ Botão **Imprimir (térmica)** no pedido pago (todos os válidos) e **Imprimir s
 ingresso. É um POST que abre numa aba nova a página de 80 mm
 (`tickets/print/thermal.blade.php`): preto no branco, 72 mm de largura útil, **um ingresso
 por página** (o driver corta no fim de cada página), com evento, data, tipo, lugar (mesa:
-"LUGAR — NÃO É ENTRADA"), nome, CPF (se houver), o QR e o código `ING-` (o mesmo do PDF: o
+"LUGAR — NÃO É ENTRADA"), nome, CPF (se houver), o QR e o código (`CT-48291`; o mesmo do PDF: o
 check-in não muda). A janela de impressão abre sozinha e a aba fecha depois.
 
 Cada impressão conta a via (`tickets.print_count`, `printed_at`): da segunda em diante sai
@@ -301,6 +321,7 @@ Como nos torneios, o balcão do Lara não recusa: avisa e pede **Confirmar mesmo
 |---|---|---|
 | Evento em rascunho/cancelado | `event_not_found` | aviso |
 | Fora da janela de vendas | `sales_closed` | aviso |
+| Diária de sessão (ou dia) que já terminou | `session_closed` | aviso |
 | Acima de `max_per_order` | `limit_per_order` | aviso |
 | Sem lote à venda | `sold_out` | aviso; entra no último lote ativo, além da quantidade |
 | Lotação | `capacity_full` | aviso |
@@ -351,7 +372,9 @@ passar para alguém de fora do título é aviso; CPF de sócio num pedido de nã
   no dia mais próximo); o monitor nega (`ticket_outside_window`).
 - Pelo **CPF**, quando a pessoa tem mais de um ingresso no evento (diárias), vem só o mais
   relevante: o que entra agora; senão o já usado; senão o fora da janela.
-- Busca pelo **código** `ING-…` (o QR; aceita minúsculas, espaço, sem hífen) ou pelo **CPF**
+- Busca pelo **código** (o QR; `CT-48291`, aceita minúsculas, espaço, sem hífen, **só os 5
+  números** — nos eventos com a entrada aberta, ou no evento escolhido na tela —, e o antigo
+  `ING-…`) ou pelo **CPF**
   do titular.
 - **Tela do Lara** (`/ingressos/checkin`, `ingressos.checkin`): escolhe o evento (os com a
   entrada aberta, mais os próximos); campo com foco para leitor de QR ou digitação; Enter
@@ -360,7 +383,9 @@ passar para alguém de fora do título é aviso; CPF de sócio num pedido de nã
   câmera onde o navegador tem `BarcodeDetector`. Código de outro evento: avisa e não registra.
 - **Monitor de Acesso** (`CompanyService`): o ingresso entra na busca por **CPF** como mais
   uma linha (`type: ticket`, etiqueta "Ingresso", só eventos com a entrada aberta); o
-  **código** `ING-…` também é alvo (`validate-access`, `register-access`); o botão usa
+  **código** (`CT-48291`, `ct48291`, `48291`, o antigo `ING-…`) também é alvo (`validate-access`,
+  `register-access`); código que não acha nada grava `ticket_not_found` no histórico (desde
+  23/11/2026); o botão usa
   `POST /api/company-access/register-ticket-access` (`ticket_id`). Registrar **faz o
   check-in**; a linha volta atualizada (negada se outro registro passou na frente). Tudo cai
   no histórico (`company_access_logs.ticket_id`, etiqueta "Ingresso").
@@ -371,7 +396,7 @@ passar para alguém de fora do título é aviso; CPF de sócio num pedido de nã
 | `ticket_already_used` | Ingresso já utilizado |
 | `ticket_not_valid` | Ingresso não está válido (pendente, cancelado ou expirado) |
 | `ticket_outside_window` | Ingresso fora do horário de entrada do evento |
-| `ticket_not_found` | Código de ingresso que não existe |
+| `ticket_not_found` | Código de ingresso que não existe (gravado no histórico desde 23/11/2026) |
 
 ### Situações
 
@@ -412,7 +437,7 @@ CPF nulo na cortesia), idempotentes, FKs com nome curto; models em `app/Models/T
 | `ticket_coupons` | Evento, `code` (único no evento), `description`, `kind` (`percent`/`fixed`), `value`, `audience` (`all`/`member`/`non_member`), `ticket_type_ids` (JSON; nulo = todos), `max_uses`, `starts_at`/`ends_at`, `active`, `created_by`. |
 | `ticket_orders` | Evento, `buyer_kind` (`member`/`guest`), `member_id`, cópia de CPF/nome/e-mail/telefone/matrícula de quem compra, `total`, `ticket_coupon_id`/`coupon_code`/`discount_total`, `status`, `hold_until`, `access_token` (cifrado, só não sócio), `origin` (`site`/`secretaria`), `courtesy`, `created_by`, carimbos de pago/expirado/desistência/cancelamento. |
 | `ticket_payments` | Um por pedido: eRede (tid em `payment_integration_id`) ou baixa manual (`is_manual`, `recorded_by`, `manual_notes`, fora do fillable), estorno. |
-| `tickets` | Pedido, evento, tipo, lote, `price_kind`, `list_price`, `discount_amount`, `amount`, `holder_name`, `holder_cpf` (só dígitos), `code` (único, `ING-XXXXXXXX`), `status`, check-in (`checked_in_at`, `checked_in_by`, `checkin_source`), `refunded_amount`, cancelamento. |
+| `tickets` | Pedido, evento, tipo, lote, `price_kind`, `list_price`, `discount_amount`, `amount`, `holder_name`, `holder_cpf` (só dígitos), `code` (único; `YY-NNNNN` desde 23/11/2026, antes `ING-XXXXXXXX`), `status`, check-in (`checked_in_at`, `checked_in_by`, `checkin_source`), `refunded_amount`, cancelamento. |
 | `ticket_checkins` | Cada entrada: ingresso, `ticket_event_day_id`, `day_key` (dia ou 0; único com o ingresso), `checked_in_at`, `checked_in_by`, `source`. |
 | `ticket_guest_access_codes` | Código de "meus ingressos" do não sócio: `cpf`, `email` (minúsculo), `code_hash` (HMAC), `attempts`, `expires_at`, `used_at`, `ip`. |
 | `ticket_maps` | Mapa de lugares do evento: `name`, `background` (`ImageSource`), `width`/`height` (unidades da área de desenho), `areas` (JSON: `label`, `shape` rect/ellipse, `x`, `y`, `w`, `h`, `color`), `sort_order`. |
@@ -445,6 +470,7 @@ deploy, dê aos setores pertinentes pela tela de Setores.
 | `ingressos.cupons` | Cupons de desconto do evento |
 | `ingressos.checkin` | Tela de check-in do Lara (o Monitor de Acesso não pede permissão) |
 | `ingressos.financeiro` | Relatório financeiro e CSV (tela Financeiro › Ingressos; grupo Financeiro no catálogo desde 13/11/2026) |
+| `ingressos.dashboard` | Dashboard do evento (pagos e cortesias separados, entradas, por sessão, por dia, por tipo e por forma; só números), desde 23/11/2026. |
 | `ingressos.listagem` | Listagem dos compradores do evento (nome, **CPF inteiro** e ingresso, por dia e tipo), em PDF e CSV (desde 20/11/2026). Separada de `vendas` porque o CPF sai sem máscara. |
 | `ingressos.caixa.todos` | Relatório de caixa de **todas** as pessoas, com o site (eRede) e o filtro por pessoa — o fechamento do financeiro. Sem ela, quem tem `vendas`, `pagamentos.baixa-manual` ou `cortesias` vê só o próprio caixa (Gate `ver-caixa-financeiro`, que desde 13/11/2026 inclui a baixa manual de Reservas e Torneios). Grupo Financeiro no catálogo. |
 
@@ -463,15 +489,15 @@ O relatório financeiro e o Caixa mudaram em 13/11/2026 para o módulo **Finance
 - **Novo/editar evento** (`/ingressos/novo`, `/ingressos/{id}/editar`): nome, local,
   descrição, regras, datas do evento e das vendas, lotação, ingressos por pedido, imagem.
 - **Tela do evento** (`/ingressos/{id}`): situação, vendas, lotação (por dia, no evento de
-  vários dias), pedidos pendentes; botões de Pedidos, Emitir, Cupons, Check-in, Listagem (PDF
-  e CSV), Financeiro e Editar conforme a permissão. **Dias do evento** (criar, editar, apagar; só `gerenciar`). Por
+  vários dias), pedidos pendentes; botões de Pedidos, Emitir, Dashboard, Cupons, Check-in, Listagem (PDF
+  e CSV), Financeiro e Editar conforme a permissão. **Dias e sessões** (criar, editar, apagar; agrupados por data; só `gerenciar`). Por
   tipo: a etiqueta da validade (diária do dia ou passaporte), "Vale para" no cadastro, botão
   **Virar lote agora** (só `gerenciar`), o
   lote à venda (restantes e os dois preços) ou o próximo a abrir; a tabela de lotes; editar e
   apagar lote e tipo, novo lote, novo tipo (só `gerenciar`).
 - **Cupons** (`/ingressos/{id}/cupons`): lista com desconto, público, tipos, prazo e usos;
   novo, editar (com ativo), apagar (só sem uso).
-- **Pedidos** (`/ingressos/{id}/pedidos`): busca por nome, CPF, código `ING-` ou número do
+- **Pedidos** (`/ingressos/{id}/pedidos`): busca por nome, CPF, código do ingresso (ou só os 5 números) ou número do
   pedido; filtro de situação.
 - **Pedido** (`/ingressos/pedidos/{id}`): quem comprou, valor, cupom, origem; ingressos com
   código, valor (de/por), situação e entrada; trocar titular; pagamento; baixa manual do
@@ -514,9 +540,32 @@ Botões **Listagem (PDF)** e **Listagem (CSV)** na tela do evento (`ingressos.li
 - **Agrupamento**: por dia e, dentro do dia, por tipo (ordem do cadastro), nomes em ordem
   alfabética. Evento de vários dias: um grupo por dia (as diárias, na ordem do calendário) e,
   por último, "Passaporte (todos os dias)". Evento sem dias: um grupo só, com a data do evento.
-- **Ingresso** = o código `ING-`; no lugar marcado, o código e o lugar (`ING-… · M12`).
+- **Ingresso** = o código (`CT-48291`); no lugar marcado, o código e o lugar (`CT-48291 · M12`).
 - PDF (A4, dompdf, `tickets/holders/pdf.blade.php`) com totais por dia e por tipo; CSV com
   `;` e BOM, colunas Dia; Tipo de ingresso; Nome; CPF; Ingresso.
+
+## Dashboard do evento (desde 23/11/2026; `TicketEventDashboard`)
+
+Botão **Dashboard** na tela do evento (`/ingressos/{id}/dashboard`, `tickets.dashboard`,
+permissão `ingressos.dashboard`). No modelo do dashboard de Ingressos do site
+([dashboards-site.md](dashboards-site.md)), na régua do financeiro, mas com **pagos e
+cortesias separados** em tudo — o "Ingressos vendidos" do site soma os dois.
+
+- **Pago** = válido ou usado de pedido sem `courtesy` (o lote grátis e o cupom de 100% do
+  site contam aqui, com valor zero). **Cortesia** = válido ou usado de pedido `courtesy`.
+- Blocos: **Ingressos pagos** (quantidade, líquido, recebido, ticket médio; sócio × não sócio;
+  site × secretaria; face − cupons), **Cortesias** (quantidade, valor de face = `list_price`
+  do lote em que entraram, % do total emitido, pedidos, sem CPF), **Entradas** (usados ÷
+  total, separado por pagos e cortesias; mesa fora), cancelados e estornado, ocupação (com
+  lotação), **Por dia e sessão** (pagos, cortesias, entradas por `ticket_checkins.day_key`,
+  líquido e vagas; passaporte conta em todos), **Ingressos por dia de venda** (colunas
+  empilhadas pagos + cortesias, pago pelo `paid_at`, cortesia pela emissão; tooltip e tabela),
+  **Por tipo e lote** (sócio, não sócio, cortesias, qtd. do lote, líquido) e **Recebido por
+  forma** (`TicketFinanceService::byMethod`).
+- Só números e nomes de tipo/lote: nada de nome ou CPF.
+- Gráfico sem CDN (barras em HTML). Cores das séries validadas para daltonismo e contraste
+  (claro `#b8325a`/`#a87300`, escuro `#d65a80`/`#c08a1f`), com legenda e tabela.
+- O dashboard do **site** não mudou (o `TicketDashboardService` continua igual).
 
 ## Relatório financeiro (`TicketFinanceService`)
 
@@ -600,7 +649,8 @@ diária) e `entries` (cada entrada, `day_id` e `checked_in_at`); desde 28/10/202
 (`entry`/`seat`) e `seat` (`id`, `label`, `category`, `places`, `map`). O ingresso sai com `code` e `qr_code` (SVG em data
 URI) **só quando pago**; o CPF do titular e de quem compra sai mascarado.
 
-Reasons: `event_not_found` (404), `sales_closed`, `type_not_found` (404), `sold_out` (409,
+Reasons: `event_not_found` (404), `sales_closed`, `session_closed` (409, `context.type_id`,
+`context.day_id`; desde 23/11/2026), `type_not_found` (404), `sold_out` (409,
 `context.type_id`), `capacity_full` (409, `context.left`, `context.day_id`), `members_only`,
 `limit_per_order` (`context.max`), `already_has_ticket` (409, `context.cpf`,
 `context.day_id`), `invalid_holder` (`context.index`,
@@ -704,6 +754,7 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 | F16 | Ingresso físico na térmica de 80 mm (vias, "2ª VIA"); cortesia sem CPF e em quantidade | feita (28/10/2026) |
 | F17 | Mesa cativa (matrícula, liberação N dias antes por evento, tela, cópia com aviso, `seat_captive`; prompt do site v8, nota no prompt da portaria) | feita (28/10/2026) |
 | F18 | Listagem dos compradores (nome, CPF e ingresso por dia e tipo; PDF e CSV; `ingressos.listagem`) | feita (20/11/2026) |
+| F19 | Correções do primeiro evento: sessões no mesmo dia, diária vende até o fim da sessão (`session_closed`), código `YY-NNNNN` (digitado com ou sem letras, só os números), `ticket_not_found` no histórico da portaria, dashboard do evento (`ingressos.dashboard`); prompt do site v9 e prompt da portaria | feita (23/11/2026) |
 
 ## Depois do deploy
 
@@ -711,14 +762,15 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 2. Tela de **Setores**: dar `ingressos.*` aos setores pertinentes (quem organiza eventos:
    `gerenciar`, `vendas`, `cupons`, `cortesias`; secretaria: `vendas`, `pagamentos.baixa-manual`;
    portaria/entrada: `checkin`; financeiro: `financeiro`, `pagamentos.estornar`,
-   `caixa.todos`).
+   `caixa.todos`; quem acompanha o evento: `dashboard`).
 3. `.env`: `TICKETS_SITE_URL` (e `TICKETS_HOLD_MINUTES`, `TICKETS_CHECKIN_HOURS_BEFORE`, se
    não forem os padrões); depois `php artisan config:cache`.
 4. Conferir que o scheduler roda (`ingressos:expirar-pedidos`).
 5. Entregar o [prompt do site](ingressos-site-prompt.md) ao agente do Next.js e o
-   [prompt da portaria](../ingressos-prompt-portaria.md) ao agente do app da guarita
+   prompt da portaria ([docs/prompts/LaraExternos/](../prompts/LaraExternos/)) ao agente do app da guarita
    (lugar marcado: a atualização v7 do site e a de 28/10/2026 da portaria; mesa cativa: a v8
-   do site e a nota "cortesia sem CPF" da portaria).
+   do site e a nota "cortesia sem CPF" da portaria; sessões, fim da venda e código novo: a v9
+   do site e [ingressos-codigo-portaria-prompt.md](../prompts/LaraExternos/ingressos-codigo-portaria-prompt.md)).
 6. Em homologação, `php artisan ingressos:dados-teste` para testar o site e a portaria.
 7. No computador da impressora térmica: driver, impressora padrão, papel 80 mm e, se quiser
    imprimir sem a janela, o atalho do Chrome com `--kiosk-printing` (ver *Ingresso físico*).

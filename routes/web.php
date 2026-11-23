@@ -25,6 +25,7 @@ use App\Http\Controllers\Ticket\TicketCouponController;
 use App\Http\Controllers\Ticket\TicketDayController;
 use App\Http\Controllers\Ticket\TicketEventController;
 use App\Http\Controllers\Ticket\TicketFinanceController;
+use App\Http\Controllers\Ticket\TicketDashboardController;
 use App\Http\Controllers\Ticket\TicketHolderListController;
 use App\Http\Controllers\Ticket\TicketLotController;
 use App\Http\Controllers\Ticket\TicketMapController;
@@ -1031,6 +1032,10 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
         // (/financeiro/ingressos e /financeiro/caixa, este de todas as origens).
 
         // Cupons de desconto do evento.
+        // Dashboard do evento: pagos e cortesias separados, entradas por sessão (23/11/2026).
+        Route::get('/{event}/dashboard', [TicketDashboardController::class, 'show'])
+            ->whereNumber('event')->middleware('can:' . P::INGRESSOS_DASHBOARD)->name('dashboard');
+
         // Listagem dos compradores (nome, CPF e ingresso, por dia e tipo): PDF e CSV.
         Route::middleware('can:' . P::INGRESSOS_LISTAGEM)->group(function () {
             Route::get('/{event}/listagem/pdf', [TicketHolderListController::class, 'pdf'])->whereNumber('event')->name('holders.pdf');

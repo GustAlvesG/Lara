@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -24,6 +25,11 @@ use Illuminate\Support\Collection;
  * lugar, não é entrada: fica fora do "um por CPF", da lotação e da portaria.
  * É sempre do evento sem dias ou diária (lugar por dia): não há passaporte de
  * lugar. O mapa e a categoria não mudam depois de vendido.
+ *
+ * A diária vende até o **fim da sessão (do dia) dela** (`salesEndsAt()`,
+ * desde 23/11/2026): na Clínica de Tênis um ingresso da sessão de sexta foi
+ * comprado no sábado. O passaporte e o evento sem dias vendem até o fim da
+ * venda do evento.
  */
 class TicketType extends Model
 {
@@ -109,6 +115,20 @@ class TicketType extends Model
         }
 
         return $this->event->hasDays() ? self::VALIDITY_PASSPORT : self::VALIDITY_EVENT;
+    }
+
+    /** Até quando a diária vende (o fim da sessão dela); null = sem limite próprio. */
+    public function salesEndsAt(): ?Carbon
+    {
+        return $this->ticket_event_day_id !== null ? $this->day?->ends_at : null;
+    }
+
+    /** A sessão (ou o dia) da diária já terminou? */
+    public function sessionOver(?Carbon $at = null): bool
+    {
+        $end = $this->salesEndsAt();
+
+        return $end !== null && ($at ?? now())->greaterThanOrEqualTo($end);
     }
 
     /** "Sáb 13/02", "Passaporte (todos os dias)" ou null (evento sem dias). */

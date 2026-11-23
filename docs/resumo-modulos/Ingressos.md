@@ -3,7 +3,7 @@
 Documentação completa: [ingressos.md](../funcionalidades/ingressos.md) (regras decididas,
 modelagem, API e fases). Guia: [guias/ingressos.md](../guias/ingressos.md).
 Prompts: site [ingressos-site-prompt.md](../funcionalidades/ingressos-site-prompt.md) e
-portaria [ingressos-prompt-portaria.md](../ingressos-prompt-portaria.md).
+portaria [docs/prompts/LaraExternos/](../prompts/LaraExternos/) (o último: [ingressos-codigo-portaria-prompt.md](../prompts/LaraExternos/ingressos-codigo-portaria-prompt.md)).
 
 ## Em uma frase
 
@@ -16,12 +16,13 @@ bistrô, camarote escolhidos num mapa, sem venda dupla; o ingresso do lugar não
 **mesa cativa** (guardada para uma matrícula até N dias antes); pagamento eRede; o Lara
 também emite pago por fora e cortesia (até sem CPF, em quantidade), imprime o ingresso
 físico na térmica de 80 mm, guarda o histórico de quem fez o quê, faz o relatório de caixa,
-o check-in (tela própria e Monitor de Acesso) e o financeiro. Ingresso nominal com código
-`ING-` e QR (a cortesia sem CPF entra só pelo código).
+o check-in (tela própria e Monitor de Acesso), o financeiro e o dashboard do evento. Ingresso
+nominal com código `YY-NNNNN` (iniciais do evento + 5 números; antes `ING-`) e QR (a cortesia
+sem CPF entra só pelo código). Evento com **sessões** (vários horários no mesmo dia).
 
 ## Onde está
 
-F1–F17 feitas em 27–28/10/2026, F18 (listagem dos compradores) em 20/11/2026 (ver a tabela de fases em `ingressos.md`). F13 = lugar marcado;
+F1–F17 feitas em 27–28/10/2026, F18 (listagem dos compradores) em 20/11/2026, F19 (correções do primeiro evento: sessões, fim da venda da diária, código `YY-NNNNN`, dashboard) em 23/11/2026 (ver a tabela de fases em `ingressos.md`). F13 = lugar marcado;
 F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cativa.
 
 ## Peças
@@ -51,6 +52,7 @@ F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cat
 | `app/Services/Ticket/TicketCheckinService.php` | Busca por código/CPF (`relevantFirst`), `evaluate`, `checkIn` (linha em `ticket_checkins`, única por ingresso e dia), janela por evento/dia (`windowLabel`), contagem por dia. Usado pelo Lara e pelo `CompanyService`. |
 | `app/Services/Ticket/TicketHolderList.php`, `app/Http/Controllers/Ticket/TicketHolderListController.php`, `resources/views/tickets/holders/pdf.blade.php` | Listagem dos compradores (20/11/2026, `ingressos.listagem`): nome, CPF inteiro e código dos pagos, por dia (diárias, depois passaporte) e tipo; PDF e CSV. |
 | `app/Services/Ticket/TicketFinanceService.php` | Totais, por lote, por forma, por cupom, linhas do CSV. |
+| `app/Services/Ticket/TicketEventDashboard.php`, `app/Http/Controllers/Ticket/TicketDashboardController.php`, `resources/views/tickets/dashboard.blade.php` | Dashboard do evento no Lara (23/11/2026, `ingressos.dashboard`): pagos e cortesias separados, entradas, por dia/sessão, por dia de venda (barras em HTML), por tipo e lote, por forma. |
 | `app/Services/Ticket/TicketPresenter.php` | JSON do site (evento, lote, cupom, pedido, ingresso com QR). |
 | `app/Services/Ticket/TicketPdf.php`, `resources/views/tickets/pdf.blade.php` | PDF dos ingressos pagos. |
 | `app/Services/Ticket/TicketNotifier.php`, `resources/views/emails/tickets/status.blade.php` | E-mails `tickets.*` (mapeados no `ContactMail`). |
@@ -62,7 +64,7 @@ F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cat
 | `config/tickets.php` | `hold_minutes`, `site_url`, `checkin_hours_before`. |
 | `app/View/Navigation.php` | Entrada **Ingressos** (área `reservas`, ícone `ticket`): Eventos e Check-in. Financeiro e Caixa ficam no módulo Financeiro desde 13/11/2026. |
 | `app/Providers/AppServiceProvider.php` | Gate `acessar-ingressos` (qualquer permissão do módulo abre lista e tela do evento) ; o Caixa usa `ver-caixa-financeiro` (Permissions::ANY_OF: baixa manual de qualquer origem, vendas, cortesias ou `ingressos.caixa.todos`). |
-| `app/Authorization/Permissions.php` | `INGRESSOS_*` (10 permissões, grupo Ingressos; `ingressos.caixa.todos` desde 28/10/2026; `ingressos.listagem` desde 20/11/2026). |
+| `app/Authorization/Permissions.php` | `INGRESSOS_*` (11 permissões, grupo Ingressos; `ingressos.caixa.todos` desde 28/10/2026; `ingressos.listagem` desde 20/11/2026; `ingressos.dashboard` desde 23/11/2026). |
 
 ## Regras que costumam pegar
 
@@ -87,6 +89,18 @@ F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cat
   `TicketType::daysOverlap()`; vale para o "um por CPF" (`assertNoActiveTicket` recebe
   `[cpf, dia]`), para CPF repetido no pedido (`normalizeHolders`) e para a lotação por dia. O
   dia do tipo não muda depois de vendido (`saveType`).
+- **Sessões** (23/11/2026): "dias" que começam na mesma data são sessões
+  (`TicketEventDay::isSession()`): só muda a apresentação (`label()` com horário, `weekdayDate()`,
+  `timeLabel()`, `dateKey()`; API `date`/`time_label`/`is_session`/`closed` e `dates` no evento).
+  Não ponha `chaperone()` na relação `days` (referência circular, estoura a memória).
+- **A diária vende até o fim da sessão dela** (`TicketType::salesEndsAt()`/`sessionOver()`):
+  site `session_closed`, balcão aviso, pagamento tardio entra no `lockPayable`; o `summary` traz
+  `session_closed`. Não confie só no `salesOpen()` do evento para a diária.
+- **Código** `YY-NNNNN` (`Ticket::newCode($event)`, `codePrefix()`): os 5 números não repetem
+  entre eventos que ainda não acabaram, porque a portaria pode digitar **só os números**
+  (`Ticket::isCodeNumber`, procura nos eventos com a entrada aberta). `normalizeCode` aceita
+  `ct 48291`, `CT48291` e o antigo `ING-`. `looksLikeCode` reconhece os três formatos. O
+  monitor grava `ticket_not_found` no histórico quando o código não acha nada.
 - **Sócio**: compra para as pessoas do título (`titleHolders` + `titleMembers`, por
   `byTitle(matrícula)`); cada item é um CPF do título (vazio = o comprador), e o nome sai do
   MultiClubes (o digitado é ignorado). No site a pessoa vem pela `ref` de `my-title`
@@ -119,6 +133,9 @@ F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cat
 - O `CompanyService` só procura ingresso se a tabela `tickets` existe (`ticketsAvailable`, por
   instância): os testes de Externos sobem um banco sem ela. Não troque por `static`.
 - Rotas de tipo, lote, cupom e mapa usam `scopeBindings()`: de outro evento dá 404.
+- **Dashboard do evento** separa pagos (pedido sem `courtesy`) e cortesias em tudo; o do site
+  (`TicketDashboardService`) continua somando as cortesias em "vendidos" — mudou a régua de um,
+  confira o outro.
 - **Lugar marcado**: tipo com `ticket_map_id` vende os lugares do mapa (só os da
   `seat_category`, se preenchida); dois tipos não vendem o mesmo lugar no mesmo dia (recusa no
   `saveType`); no evento com dias o tipo de lugar é diária. O ingresso do lugar (`ticket_seat_id`)
@@ -159,7 +176,7 @@ emissão e permissões), `TicketCheckinTest` (Lara e Monitor de Acesso), `Ticket
 Virar lote agora), `TicketGuestAccessTest` (meus ingressos do não sócio), `TicketFinanceTest`
 (relatório, CSV, dados de teste), `TicketHolderListTest` (listagem por dia e tipo, só pagos, permissão), `TicketSeatMapTest` (lugar marcado: venda dupla, índice único,
 lugar por dia, pendente vencido, pagamento tardio, desenho, cópia, API, telas, check-in),
-`TicketTraceCashCaptiveTest` (histórico, filtro por vendedor, caixa próprio × todos,
+`TicketSessionsTest` (sessões, fim da venda da diária, código `YY-NNNNN`, dashboard), `TicketTraceCashCaptiveTest` (histórico, filtro por vendedor, caixa próprio × todos,
 impressão e vias, cortesia sem CPF e em quantidade, mesa cativa, liberação, cópia) — sobre `Tests\Concerns\CreatesTicketSchema` e
 `Tests\Concerns\BuildsTickets` (MultiClubes e eRede em memória). Confira o isolamento SQLite
 antes de rodar.
@@ -167,13 +184,14 @@ antes de rodar.
 ## O que não pode ser esquecido
 
 - O módulo conversa com o **Next.js**: toda mudança na API atualiza
-  `ingressos-site-prompt.md` e gera um prompt para o agente do site.
+  `ingressos-site-prompt.md` e gera um prompt para o agente do site (última: v9, sessões,
+  `session_closed` e código novo; prompt em `docs/prompts/NextJS/ingressos-sessoes-codigo-prompt.md`).
 - Mapas e lugar marcado também estão na API do site (`/events/{id}/maps/{mapId}`, `seat_id` no
   pedido, `kind`/`seat` no ingresso): prompt v7 no mesmo arquivo. Mesa cativa (`captive`,
   `/maps/{mapId}/member`, `seat_captive`): prompt v8.
-- O check-in mexe no **Monitor de Acesso** (`CompanyService`, API sem token usada pelo app
-  Python da guarita): mudou a resposta, atualize `docs/ingressos-prompt-portaria.md` e gere o
-  prompt para o agente da guarita.
+- O check-in mexe no **Monitor de Acesso** (`CompanyService`, API usada pelo app Python da
+  guarita): mudou a resposta, gere o prompt para o agente da guarita em
+  `docs/prompts/LaraExternos/` (o `docs/ingressos-prompt-portaria.md` antigo não existe mais).
 - Permissões novas entram no catálogo sem setor.
 - Os **dashboards do site** (12/11/2026, `/api/dashboard/tickets/*`, só sócio administrador)
   leem os ingressos pelo `TicketDashboardService`, na régua do `TicketFinanceService`. Mudou o

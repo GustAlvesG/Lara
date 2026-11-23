@@ -58,7 +58,9 @@ class TicketOrderController extends Controller
                 $code = Ticket::normalizeCode($q);
                 $query->where(function ($w) use ($q, $digits, $code) {
                     $w->where('buyer_name', 'like', "%{$q}%")
-                        ->orWhereHas('tickets', fn ($t) => $t->where('holder_name', 'like', "%{$q}%")->orWhere('code', $code));
+                        ->orWhereHas('tickets', fn ($t) => $t->where('holder_name', 'like', "%{$q}%")->orWhere('code', $code)
+                            // Só os 5 números do código (`48291`).
+                            ->when(Ticket::isCodeNumber($q), fn ($c) => $c->orWhere('code', 'like', '%-' . $q)));
                     if (strlen($digits) >= 3) {
                         $w->orWhere('buyer_cpf', 'like', "%{$digits}%")
                             ->orWhereHas('tickets', fn ($t) => $t->where('holder_cpf', 'like', "%{$digits}%"));

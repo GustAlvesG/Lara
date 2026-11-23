@@ -319,7 +319,11 @@ Cupons do evento (`ingressos.cupons`): `index` (com usos), `store`, `update` (c�
 
 ## Ticket\TicketOrderController
 
-Pedidos (`ingressos.vendas`): `index` (busca por nome, CPF, código `ING-` ou número; filtro de situação), `show`, `pdf`, `resend`, `changeHolder`, `cancel` (marcados ou todos; `refund` pede `ingressos.pagamentos.estornar`), `manual` (baixa, `ingressos.pagamentos.baixa-manual`); emissão `create`/`store` (`external` pede baixa manual; `courtesy` pede `ingressos.cortesias`; sócio pelo CPF no MultiClubes, com matrícula se o CPF estiver em mais de um título, e um ingresso por pessoa do título). Recusas do serviço viram erro de formulário (`order`).
+Pedidos (`ingressos.vendas`): `index` (busca por nome, CPF, código do ingresso (`CT-48291`, só os 5 números, ou o antigo `ING-`) ou número; filtro de situação), `show`, `pdf`, `resend`, `changeHolder`, `cancel` (marcados ou todos; `refund` pede `ingressos.pagamentos.estornar`), `manual` (baixa, `ingressos.pagamentos.baixa-manual`); emissão `create`/`store` (`external` pede baixa manual; `courtesy` pede `ingressos.cortesias`; sócio pelo CPF no MultiClubes, com matrícula se o CPF estiver em mais de um título, e um ingresso por pessoa do título). Recusas do serviço viram erro de formulário (`order`).
+
+## Ticket\TicketDashboardController
+
+Dashboard do evento (`show`, `ingressos.dashboard`, desde 23/11/2026): `TicketEventDashboard::build` — pagos e cortesias separados, entradas, por dia/sessão, por dia de venda, por tipo e lote, por forma. Só números. Ver [ingressos.md](funcionalidades/ingressos.md#dashboard-do-evento-desde-23112026-ticketeventdashboard).
 
 ## Ticket\TicketCheckinController
 

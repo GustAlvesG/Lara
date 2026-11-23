@@ -206,17 +206,21 @@ class TicketInventory
      * `seats_free` são os lugares livres no dia (e `remaining` não passa
      * deles); sem lugar livre, o tipo fica sem lote à venda.
      *
-     * @return list<array{type: TicketType, lot: ?TicketLot, remaining: ?int, next_lot: ?TicketLot, occupied: int, quantity: ?int, seats_free: ?int}>
+     * Diária cuja sessão já terminou (`session_closed`): sem lote à venda.
+     *
+     * @return list<array{type: TicketType, lot: ?TicketLot, remaining: ?int, next_lot: ?TicketLot, occupied: int, quantity: ?int, seats_free: ?int, session_closed: bool}>
      */
     public function summary(TicketEvent $event, ?Carbon $at = null): array
     {
-        $event->loadMissing('types.lots', 'maps.seats');
+        $event->loadMissing('types.lots', 'types.day', 'maps.seats');
         $occupied = $this->occupiedByLot($event->types->flatMap->lots->pluck('id'));
         $seats = $event->maps->flatMap->seats;
         $occupants = $event->types->contains(fn (TicketType $t) => $t->isSeated()) ? $this->seatOccupants($event) : [];
 
         return $event->types->map(function (TicketType $type) use ($occupied, $at, $seats, $occupants) {
-            $lot = $type->active ? $this->currentLot($type, $occupied, $at) : null;
+            // Diária de sessão que já terminou: sem lote à venda e sem "próximo lote".
+            $closed = $type->sessionOver($at);
+            $lot = $type->active && ! $closed ? $this->currentLot($type, $occupied, $at) : null;
             $remaining = $lot ? $this->remaining($lot, $occupied) : null;
             $seatsFree = $type->isSeated() ? $this->seatsFree($type, $seats, $occupants) : null;
 
@@ -233,7 +237,8 @@ class TicketInventory
                 'lot' => $lot,
                 'remaining' => $remaining,
                 'seats_free' => $seatsFree,
-                'next_lot' => $type->active && ! $lot && $seatsFree !== 0 ? $this->nextLot($type, $occupied, $at) : null,
+                'session_closed' => $closed,
+                'next_lot' => $type->active && ! $closed && ! $lot && $seatsFree !== 0 ? $this->nextLot($type, $occupied, $at) : null,
                 'occupied' => (int) $type->lots->sum(fn (TicketLot $l) => $occupied[$l->id] ?? 0),
                 'quantity' => $type->lots->where('active', true)->contains(fn (TicketLot $l) => $l->quantity === null)
                     ? null

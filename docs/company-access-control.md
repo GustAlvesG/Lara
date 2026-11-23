@@ -355,8 +355,12 @@ sócio entra pela portaria com eles. Por isso o ingresso entra na mesma soma do 
 | O mesmo ingresso já usado | ✗ Negado — "Já entrou às HH:MM" |
 | Evento fora da janela | Não aparece na busca por CPF; pelo código, ✗ Negado — "fora do horário de entrada" |
 
-O campo também aceita o **código do ingresso** (`ING-XXXXXXXX`, o conteúdo do QR — leitor de
-QR na guarita funciona sem mudança). **Registrar usa o ingresso** (check-in, uma entrada só,
+O campo também aceita o **código do ingresso** (`CT-48291` desde 23/11/2026: as iniciais do
+evento + 5 números; o conteúdo do QR — leitor de QR na guarita funciona sem mudança). Digitado,
+vale com ou sem hífen, em minúsculas, com espaço, **ou só os 5 números** (procura nos eventos com
+a entrada aberta). O formato antigo `ING-XXXXXXXX` continua aceito. Código com cara de ingresso
+que não acha nada é **gravado no histórico** (negado, `ticket_not_found`) — também na consulta
+(`validate-access`), a única exceção ao "consultar não grava"; no `register-access` a linha é uma só. **Registrar usa o ingresso** (check-in, uma entrada só,
 atômico): se ele foi usado entre a consulta e o registro, a linha volta negada. O botão
 "Registrar" de uma linha usa `POST /api/company-access/register-ticket-access` com
 `ticket_id`. No histórico, `company_access_logs.ticket_id` e a tag `Ingresso`. Ver
@@ -430,7 +434,7 @@ Ao aplicar filtros, o botão `✕` aparece para limpar todos de uma vez.
 | `ticket_already_used` | Ingresso já utilizado |
 | `ticket_not_valid` | Ingresso não está válido (pendente, cancelado ou expirado) |
 | `ticket_outside_window` | Ingresso fora do horário de entrada do evento |
-| `ticket_not_found` | Código de ingresso que não existe |
+| `ticket_not_found` | Código de ingresso que não existe (gravado também na consulta desde 23/11/2026) |
 
 Acessos de **motorista de aplicativo** aparecem nesta mesma tabela: a coluna *Empresa* exibe a tag `Motorista de App`, a coluna *Funcionário* mostra o nome do motorista, e a *Obs* (quando informada) aparece abaixo do motivo.
 
@@ -447,7 +451,7 @@ Endpoint único usado por integrações (câmera/LPR, totem etc.) para registrar
 | Formato do `target` | Detecção | Tipo de registro |
 |---|---|---|
 | CPF (ex: `123.456.789-09`) | regex de CPF (11 dígitos) | **Terceirizado** — funcionário da empresa parceira — **e/ou Freelancer**, pelo contrato, **e/ou Liberação Pontual** do dia (o registro a gasta) **e/ou Ingresso** de evento com a entrada aberta (o registro faz o check-in) |
-| Código de ingresso (ex: `ING-7KQ2MZ9H`) | `ING` + 8 letras/números | **Ingresso** daquele código (o registro faz o check-in) |
+| Código de ingresso (ex: `CT-48291`, `ct48291`, `48291`; antigo `ING-7KQ2MZ9H`) | 2 letras + 5 números, só 5 números, ou `ING` + 8 letras/números | **Ingresso** daquele código (o registro faz o check-in); sem ingresso, grava `ticket_not_found` no histórico |
 | `PLACA.Nome.Obs` (ex: `ABC1D23.João Silva.Entrega`) | 1º segmento é placa válida (Mercosul `ABC1D23` ou antiga `ABC1234`) + há nome | **Motorista de aplicativo** |
 | Texto livre (ex: `Acme Serviços`) | qualquer outro caso | **Empresa** — todos os funcionários da empresa |
 

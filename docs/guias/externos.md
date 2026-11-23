@@ -113,12 +113,12 @@ Na aba Regras de Acesso da empresa, a regra individual aparece com a etiqueta **
 A tela **Externos › Monitor de Acesso** é onde se confere se alguém pode entrar e se registra a entrada. No campo "CPF do funcionário/freelancer, código do ingresso ou nome da empresa", digite:
 
 - um **CPF** (com ou sem pontos) — o Lara procura ao mesmo tempo entre terceirizados, freelancers, liberações pontuais de hoje e ingressos de evento;
-- o **código do ingresso** (começa com ING-; o leitor de QR digita sozinho);
+- o **código do ingresso** (duas letras e cinco números, como CT-48291; o leitor de QR digita sozinho). Digitando, pode ser sem o hífen, em minúsculas ou **só os 5 números**. Os ingressos antigos, que começam com ING-, continuam valendo;
 - ou parte do **nome da empresa** — aparecem todos os funcionários dela.
 
 Depois escolha:
 
-- **Consultar**: só mostra o resultado, **não grava** nada. A etiqueta "Apenas Consulta" aparece.
+- **Consultar**: só mostra o resultado, **não grava** a entrada. A etiqueta "Apenas Consulta" aparece. A única coisa que fica no Histórico numa consulta é o **código de ingresso não encontrado** ("Código de ingresso não encontrado"), para a organização saber quantas pessoas a portaria não conseguiu achar.
 - **Registrar Acesso** (ou Enter): valida e **grava a entrada** no Histórico, com o resultado (permitido ou negado). A etiqueta "Registrado" aparece.
 
 Cada pessoa encontrada aparece com **✓ Permitido** ou **✗ Negado** e o motivo. Na busca por empresa, a etiqueta é "Selecione o funcionário": clique em **Registrar** na linha de cada pessoa que está entrando (o registro é por pessoa). O botão vira "✓ Registrado" ou "✗ Registrado".

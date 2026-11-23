@@ -1,6 +1,6 @@
 ---
 modulo: Ingressos
-palavras: ingresso, ingressos, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, cupom, desconto, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
+palavras: ingresso, ingressos, dashboard, painel do evento, sessão, sessões, horário, código do ingresso, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, cupom, desconto, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
 ---
 
 # Ingressos — guia de uso
@@ -9,7 +9,7 @@ O módulo Ingressos vende entradas para os eventos do clube. A venda acontece no
 
 Cada evento tem **tipos de ingresso** (Pista, Mesa, Infantil…) e cada tipo tem **lotes** com preço de sócio e de não sócio. Mesas, bistrôs e camarotes podem ser vendidos com lugar marcado, num mapa desenhado no Lara. Há cupons de desconto, cortesias e mesas cativas para sócios.
 
-Cada ingresso tem um código (ING-XXXXXXXX) e um QR Code, e entra uma vez no evento — pelo check-in do Lara ou pela portaria do clube.
+Cada ingresso tem um código e um QR Code, e entra uma vez no evento — pelo check-in do Lara ou pela portaria do clube. O código são as **iniciais do evento e cinco números** (CT-48291 para a "Clínica de Tênis"), fácil de digitar na portaria; os ingressos antigos, que começam com ING-, continuam valendo.
 
 Quem usa: a organização dos eventos, a Secretaria (que vende e emite no balcão), quem faz a entrada e o Financeiro.
 
@@ -27,6 +27,7 @@ Cada parte pede uma permissão do grupo **Ingressos**. Quem libera é a TI ou a 
 | Criar e desativar cupons | Cupons de desconto (criar, editar, desativar) |
 | Fazer a entrada no evento | Check-in na entrada do evento |
 | Extrair a listagem dos compradores (nome, CPF e ingresso) | Extrair listagem dos compradores (nome, CPF e ingresso, por tipo e dia) |
+| Ver o dashboard do evento (pagos, cortesias e entradas) | Dashboard do evento (pagos, cortesias e entradas por sessão) |
 | Ver o relatório financeiro | Relatório financeiro dos ingressos |
 | Ver o caixa de todo mundo (fechamento) | Relatório de caixa de todos os vendedores (fechamento do financeiro) |
 
@@ -46,11 +47,15 @@ Na tela **Ingressos › Eventos**, clique em **Novo evento**.
 
 O evento nasce em **rascunho** e não aparece no site. Depois, na tela do evento, cadastre os tipos de ingresso e os lotes e, por fim, clique em **Publicar no site**.
 
-### Evento de vários dias (diária e passaporte)
+### Evento de vários dias ou com sessões (diária e passaporte)
 
-Para um evento que dura mais de um dia (um festival de sábado e domingo), cadastre os dias na tela do evento, em **Dias do evento › Novo dia**: **Nome (opcional)**, **Início** e **Fim**, e **Criar dia**. O dia pode passar da meia-noite, precisa estar dentro do período do evento e não pode cruzar com outro dia.
+Para um evento que dura mais de um dia (um festival de sábado e domingo), cadastre os dias na tela do evento, em **Dias e sessões › Novo dia ou sessão**: **Nome (opcional)**, **Início** e **Fim**, e **Criar dia ou sessão**. O dia pode passar da meia-noite, precisa estar dentro do período do evento e não pode cruzar com outro dia.
 
-Com dias cadastrados, cada tipo de ingresso tem o campo **Vale para**: a **diária** de um dia, ou **Passaporte (todos os dias)**, que entra uma vez por dia. A lotação passa a valer **por dia**. Evento de uma noite só, mesmo passando da meia-noite, **não** precisa de dias.
+**Sessões** (vários horários no mesmo dia, como uma clínica às 9h, às 10h30 e às 14h): cadastre cada horário do mesmo jeito, com a mesma data. Uma sessão pode começar na hora exata em que a anterior termina. O Lara reconhece as sessões sozinho: agrupa por data e mostra o horário no nome ("Sáb 21/11 · 09:00–10:30"), na tela, no site, no PDF e na listagem. Crie um tipo de ingresso para cada sessão, escolhendo a sessão em **Vale para**. A mesma pessoa pode comprar mais de uma sessão do mesmo dia.
+
+Com dias cadastrados, cada tipo de ingresso tem o campo **Vale para**: a **diária** de um dia, ou **Passaporte (todos os dias)**, que entra uma vez por dia. A lotação passa a valer **por dia** (ou por sessão). Evento de uma noite só, mesmo passando da meia-noite, **não** precisa de dias.
+
+**Até quando o site vende a diária:** até o **fim** do dia ou da sessão dela. Depois disso a diária some do site e, na tela do evento, aparece "Sessão encerrada". No balcão, emitir ingresso de uma sessão que já terminou pede confirmação ("a sessão já terminou") — quase sempre é engano na escolha da sessão. O passaporte vende até o fim das vendas do evento.
 
 ## Criar tipos de ingresso e lotes
 <!-- telas: tickets.index -->
@@ -228,7 +233,7 @@ Se o ingresso sair cortado ou com margens grandes, quase sempre é a configuraç
 Na tela **Ingressos › Check-in**:
 
 1. Escolha o **Evento**. Aparecem os que estão com a entrada aberta e, em "Próximos (entrada ainda fechada)", os que vêm a seguir.
-2. Com o cursor no campo **Código do ingresso ou CPF**, leia o QR com o leitor (ele digita o código e dá Enter) ou digite o código ING-… ou o CPF de quem está entrando. No celular, o botão **Ler QR** usa a câmera, quando o navegador permite.
+2. Com o cursor no campo **Código do ingresso ou CPF**, leia o QR com o leitor (ele digita o código e dá Enter) ou digite o código (CT-48291 — pode ser sem o hífen, em minúsculas ou **só os 5 números**) ou o CPF de quem está entrando. No celular, o botão **Ler QR** usa a câmera, quando o navegador permite.
 3. **Registrar entrada** (ou Enter) grava a entrada. **Só consultar** mostra a situação sem gravar.
 4. O quadro fica **verde** ("Entrada liberada") ou **vermelho** ("Não entra"), com o nome, o tipo e o motivo. **Confira o documento com foto**: o ingresso é pessoal.
 
@@ -241,7 +246,9 @@ Na tela **Ingressos › Check-in**:
 
 O contador no topo mostra quantos já entraram (no evento de vários dias, do dia aberto).
 
-**Na portaria do clube** (Externos › Monitor de Acesso), o porteiro digita o CPF como sempre: quem tem ingresso de evento com a entrada aberta aparece na linha **Ingresso**. Registrar ali também conta como a entrada no evento.
+**Na portaria do clube** (Externos › Monitor de Acesso), o porteiro digita o CPF como sempre, ou o código do ingresso (com ou sem as letras): quem tem ingresso de evento com a entrada aberta aparece na linha **Ingresso**. Registrar ali também conta como a entrada no evento.
+
+**Registre todas as entradas.** Ingresso que fica "Válido" depois do evento aparece no dashboard como "não entrou": não deixe ninguém passar sem registrar, mesmo com fila. Se o código não for encontrado, confira as letras e os números com a pessoa ou use o CPF; as tentativas sem sucesso ficam no Histórico da portaria ("Código de ingresso não encontrado").
 
 ## Extrair a listagem dos compradores
 <!-- telas: tickets.index -->
@@ -251,11 +258,25 @@ Para ter no papel (ou numa planilha) quem comprou ingresso para o evento — por
 1. Em **Ingressos › Eventos**, abra o evento.
 2. No topo, clique em **Listagem (PDF)** para baixar a lista pronta para imprimir, ou em **Listagem (CSV)** para abrir no Excel.
 
-A lista traz o **nome**, o **CPF** e o **ingresso** (o código ING-…; na mesa, bistrô ou camarote, também o lugar) de cada pessoa, **separada por dia** e, dentro do dia, **por tipo de ingresso**, com os nomes em ordem alfabética. No evento de vários dias, cada dia tem a sua lista e o passaporte vem por último; no evento de um dia só, é uma lista só.
+A lista traz o **nome**, o **CPF** e o **ingresso** (o código, como CT-48291; na mesa, bistrô ou camarote, também o lugar) de cada pessoa, **separada por dia** e, dentro do dia, **por tipo de ingresso**, com os nomes em ordem alfabética. No evento de vários dias, cada dia tem a sua lista e o passaporte vem por último; no evento de um dia só, é uma lista só.
 
 Entram só os ingressos **pagos** (cortesias também). Pedido aguardando pagamento, expirado ou ingresso cancelado não aparecem. O nome e o CPF são os de quem vai usar o ingresso, não os de quem pagou.
 
 A lista mostra o CPF completo: guarde o papel com cuidado e descarte depois do evento. Os botões só aparecem para quem tem a permissão "Extrair listagem dos compradores".
+
+## Ver o dashboard do evento
+<!-- telas: tickets.index -->
+
+Na tela do evento (**Ingressos › Eventos**, clique no evento), clique em **Dashboard**. Ele mostra, com **pagos e cortesias sempre separados**:
+
+- **Ingressos pagos**: quantos, valor líquido, recebido, ticket médio, e a divisão entre sócio e não sócio e entre site e secretaria;
+- **Cortesias**: quantas, quanto valeriam pelo preço do lote (o que deixou de ser cobrado), a parte delas no total emitido e quantas saíram sem CPF;
+- **Entradas (check-in)**: quantos pagos e quantas cortesias já entraram;
+- **Por dia e sessão**: pagos, cortesias, entradas, valor e vagas de cada dia ou sessão;
+- **Ingressos por dia de venda**: o gráfico com pagos e cortesias de cada dia (passe o mouse numa coluna para ver os números, ou abra **Ver em tabela**);
+- **Por tipo e lote** e **Recebido por forma**.
+
+O dashboard não mostra nome nem CPF. Quem vê é quem tem a permissão "Dashboard do evento".
 
 ## Ver o relatório financeiro dos ingressos
 <!-- telas: tickets.finance.index -->
@@ -276,7 +297,8 @@ O comprador usa o site do clube; O Lara recebe os pedidos e mostra tudo em **Ped
 - Os dois podem usar **cupom** no pagamento.
 - Cada **CPF** tem um ingresso por evento (no evento de vários dias, um por dia).
 - O pedido guarda o lugar por **10 minutos** para o pagamento; se não pagar, o lugar volta.
-- Cada ingresso tem código (ING-XXXXXXXX) e QR Code, no site, no e-mail e no PDF.
+- Cada ingresso tem código (iniciais do evento e 5 números, como CT-48291) e QR Code, no site, no e-mail e no PDF.
+- A diária (de um dia ou de uma sessão) é vendida até o fim dela; depois some do site.
 - **Não sócio que quer ver os ingressos de novo**: no site, em **Meus ingressos**, informa o CPF e o e-mail da compra e recebe um código de 6 dígitos no e-mail.
 
 ## Dúvidas comuns
@@ -298,7 +320,7 @@ Porque já existe ingresso ligado a ele ("O tipo … já tem ingresso: desative 
 ### O check-in deu "Ingresso não encontrado"
 <!-- telas: tickets.checkin.index -->
 
-Não há ingresso **pago** com aquele código ou CPF **neste evento**. Confira se o evento escolhido no topo é o certo, se o código foi lido inteiro e se o pedido foi pago (pedido pendente não entra). Cortesia sem CPF só é encontrada pelo código (QR), nunca pelo CPF.
+Não há ingresso **pago** com aquele código ou CPF **neste evento**. Confira se o evento escolhido no topo é o certo, se o código foi digitado inteiro (as duas letras e os cinco números, ou só os cinco números) e se o pedido foi pago (pedido pendente não entra). Cortesia sem CPF só é encontrada pelo código (QR), nunca pelo CPF.
 
 ### O check-in ficou vermelho. Por quê?
 <!-- telas: tickets.checkin.index -->
@@ -338,3 +360,8 @@ O código vai para o e-mail informado na compra. Abra o pedido em **Pedidos** e 
 <!-- telas: finance.cash.index -->
 
 Cada pessoa vê o próprio caixa. Ver o caixa de todos os vendedores, escolher a pessoa e ver o bloco Site (eRede) é da permissão do caixa de todas as pessoas (grupo Financeiro na tela Setores), normalmente do Financeiro.
+
+### A diária sumiu do site antes do evento acabar
+<!-- telas: tickets.index -->
+
+A diária de um dia ou de uma sessão é vendida só até o **fim** daquele dia ou sessão. Na tela do evento ela aparece como "Sessão encerrada". As outras sessões e o passaporte continuam à venda até o fim das vendas do evento.

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  * impressão conta a via do ingresso (`print_count`): da segunda em diante sai
  * "2ª via", e toda impressão vai para o histórico do pedido.
  *
- * Só ingresso válido de pedido pago. O QR leva o mesmo código `ING-` do PDF:
+ * Só ingresso válido de pedido pago. O QR leva o mesmo código (`CT-48291`) do PDF:
  * o check-in não muda.
  */
 class TicketPrintService

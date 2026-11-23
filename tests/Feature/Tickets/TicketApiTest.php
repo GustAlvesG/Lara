@@ -3,6 +3,7 @@
 namespace Tests\Feature\Tickets;
 
 use App\Exceptions\TicketException;
+use App\Models\Ticket\Ticket;
 use App\Models\Ticket\TicketEvent;
 use App\Models\Ticket\TicketOrder;
 use App\Models\Ticket\TicketType;
@@ -122,7 +123,7 @@ class TicketApiTest extends TestCase
 
         $shown = $this->withHeaders($auth)->getJson("/api/tickets/guest-orders/{$id}")->assertOk()
             ->assertJsonMissingPath('access_token');
-        $this->assertMatchesRegularExpression('/^ING-/', $shown->json('tickets.0.code'));
+        $this->assertMatchesRegularExpression(Ticket::CODE_PATTERN, $shown->json('tickets.0.code'));
         $this->assertStringStartsWith('data:image/svg+xml;base64,', $shown->json('tickets.0.qr_code'));
         // O CPF do titular sai mascarado.
         $this->assertNotSame(self::GUEST_CPFS[0], $shown->json('tickets.0.holder_cpf'));

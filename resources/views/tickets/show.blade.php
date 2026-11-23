@@ -32,6 +32,9 @@
                         <x-secondary-button-a href="{{ route('tickets.issue.create', $event) }}"><x-icon name="plus" /> Emitir</x-secondary-button-a>
                     @endif
                 @endcan
+                @can(P::INGRESSOS_DASHBOARD)
+                    <x-secondary-button-a href="{{ route('tickets.dashboard', $event) }}" title="Pagos, cortesias e entradas por sessão"><x-icon name="grid" /> Dashboard</x-secondary-button-a>
+                @endcan
                 @can(P::INGRESSOS_CUPONS)
                     <x-secondary-button-a href="{{ route('tickets.coupons.index', $event) }}"><x-icon name="tag" /> Cupons</x-secondary-button-a>
                 @endcan
@@ -153,7 +156,9 @@
                                 </p>
                             @endif
                             <p class="mt-1 text-xs text-ink-3">
-                                @if ($row && $row['lot'])
+                                @if ($row && $row['session_closed'])
+                                    Sessão encerrada ({{ $type->day->hoursLabel() }}): o site não vende mais esta diária.
+                                @elseif ($row && $row['lot'])
                                     À venda agora: <strong>{{ $row['lot']->name }}</strong> · {{ $row['remaining'] === null ? 'sem limite' : $row['remaining'] . ' restante(s)' }} · sócio {{ $money($row['lot']->price_member) }} · não sócio {{ $row['lot']->price_non_member === null ? 'não vendido' : $money($row['lot']->price_non_member) }}
                                 @elseif ($row && $row['next_lot'])
                                     Nenhum lote à venda agora; o {{ $row['next_lot']->name }} abre em {{ $row['next_lot']->starts_at->format('d/m/Y H:i') }}.

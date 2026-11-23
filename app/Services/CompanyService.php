@@ -220,7 +220,13 @@ class CompanyService
         return $rule;
     }
 
-    public function validateTryToAccess($data)
+    /**
+     * `$logTicketMiss`: código de ingresso que não acha nada vai para o
+     * histórico também na consulta (23/11/2026) — era aí que a portaria
+     * desistia sem deixar rastro. O `registerAccess` passa false: ele já grava
+     * o "não encontrado" do jeito dele (sem duplicar a linha).
+     */
+    public function validateTryToAccess($data, bool $logTicketMiss = true)
     {
         $target = $data['target'];
 
@@ -228,15 +234,28 @@ class CompanyService
             return $this->validateUberAccess($target);
         }
 
-        // Código de ingresso (o QR do ingresso, ou digitado): o ingresso daquele código.
+        // Código de ingresso (o QR do ingresso, ou digitado: `CT-48291`,
+        // `ct48291`, só `48291` ou o `ING-…` antigo): o ingresso daquele código.
         if (TicketCheckinService::looksLikeCode($target)) {
             $entries = $this->ticketsAvailable()
                 ? app(TicketCheckinService::class)->find($target)->map(fn (Ticket $t) => $this->ticketAccessEntry($t))->values()->all()
                 : [];
 
-            return $entries === []
-                ? ['found' => false, 'reason' => 'ticket_not_found', 'workers' => []]
-                : ['found' => true, 'type' => 'ticket', 'company_id' => null, 'company' => self::TICKET_LABEL, 'workers' => $entries];
+            if ($entries === []) {
+                // O código digitado que não acha nada fica no histórico: no
+                // primeiro evento não havia como contar as tentativas perdidas.
+                if ($logTicketMiss && $this->ticketsAvailable()) {
+                    CompanyAccessLog::create([
+                        'target'  => mb_substr(trim($target), 0, 40),
+                        'allowed' => false,
+                        'reason'  => TicketCheckinService::REASON_NOT_FOUND,
+                    ]);
+                }
+
+                return ['found' => false, 'reason' => TicketCheckinService::REASON_NOT_FOUND, 'workers' => []];
+            }
+
+            return ['found' => true, 'type' => 'ticket', 'company_id' => null, 'company' => self::TICKET_LABEL, 'workers' => $entries];
         }
 
         $allWorkers = false;
@@ -340,7 +359,7 @@ class CompanyService
             return $this->registerUberAccess($target);
         }
 
-        $result = $this->validateTryToAccess($data);
+        $result = $this->validateTryToAccess($data, logTicketMiss: false);
 
         if (!$result['found']) {
             CompanyAccessLog::create([

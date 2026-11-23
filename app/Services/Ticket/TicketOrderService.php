@@ -233,6 +233,15 @@ class TicketOrderService
                     throw new TicketException(TicketException::TYPE_NOT_FOUND, 'Tipo de ingresso não encontrado neste evento.', 404, ['index' => $index]);
                 }
 
+                // A diária vende até o fim da sessão dela: depois disso o site
+                // recusa e o balcão avisa (a cortesia atrasada costuma ser engano).
+                if ($type->sessionOver()) {
+                    if ($site) {
+                        throw new TicketException(TicketException::SESSION_CLOSED, "A sessão {$type->day->label()} já terminou: os ingressos {$type->name} não são mais vendidos.", 409, ['type_id' => $type->id, 'day_id' => $type->ticket_event_day_id]);
+                    }
+                    $warnings[] = "{$type->fullName()}: a sessão já terminou ({$type->day->hoursLabel()}).";
+                }
+
                 $seat = $type->isSeated()
                     ? $this->pickSeat($event, $buyer, $type, $item, $index, $seats, $occupants, $chosen, $taken, $site, $warnings)
                     : null;
@@ -332,7 +341,7 @@ class TicketOrderService
                     'amount' => $allocation['amount'],
                     'holder_name' => $allocation['item']['holder_name'],
                     'holder_cpf' => $allocation['item']['holder_cpf'],
-                    'code' => Ticket::newCode(),
+                    'code' => Ticket::newCode($event),
                     'status' => $free ? Ticket::STATUS_VALID : Ticket::STATUS_PENDING,
                 ]);
 
@@ -1075,6 +1084,10 @@ class TicketOrderService
             if ($lot->quantity !== null && ($occupied[$lot->id] ?? 0) + $lotTickets->count() > $lot->quantity) {
                 $problems[] = "O {$lot->name} esgotou depois que o prazo do pedido venceu.";
             }
+        }
+
+        foreach ($tickets->map->type->unique('id')->filter(fn (TicketType $type) => $type->loadMissing('day')->sessionOver()) as $type) {
+            $problems[] = "A sessão de {$type->fullName()} terminou depois que o prazo do pedido venceu.";
         }
 
         $people = $tickets->reject(fn (Ticket $t) => $t->isSeat());

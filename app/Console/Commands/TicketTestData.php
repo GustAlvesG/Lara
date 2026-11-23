@@ -411,7 +411,7 @@ class TicketTestData extends Command
                 'amount' => $line['amount'],
                 'holder_name' => $holders[$i],
                 'holder_cpf' => $line['cpf'],
-                'code' => Ticket::newCode(),
+                'code' => Ticket::newCode($event),
                 'status' => match ($status) {
                     TicketOrder::STATUS_PAID => Ticket::STATUS_VALID,
                     TicketOrder::STATUS_EXPIRED => Ticket::STATUS_EXPIRED,

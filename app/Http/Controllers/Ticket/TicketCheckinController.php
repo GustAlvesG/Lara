@@ -46,7 +46,10 @@ class TicketCheckinController extends Controller
         $onlyCheck = $request->boolean('only_check');
         $back = redirect()->route('tickets.checkin.index', ['event' => $event->id]);
 
-        $tickets = $this->checkin->find($data['target'], TicketCheckinService::looksLikeCode($data['target']) ? null : $event);
+        // O código inteiro acha o ingresso de qualquer evento (para avisar "é de
+        // outro evento"); só os 5 números e o CPF procuram no evento escolhido.
+        $wholeCode = TicketCheckinService::looksLikeCode($data['target']) && ! Ticket::isCodeNumber($data['target']);
+        $tickets = $this->checkin->find($data['target'], $wholeCode ? null : $event);
 
         if ($tickets->isEmpty()) {
             return $back->with('checkin', ['allowed' => false, 'title' => 'Ingresso não encontrado', 'message' => 'Nenhum ingresso pago com este código ou CPF neste evento.', 'target' => $data['target']]);
