@@ -36,8 +36,11 @@ No grupo social, o formulário esconde horário, janela de vendas, duração e l
 seguem gravados com o dia inteiro) e lê a antecedência como "entre hoje + mínima e hoje +
 máxima; máxima 0 = sem limite".
 
-**Telas:** aba **Reservas › Locais e Grupos** (permissão `reservas.configurar`; o botão
-Configurações da agenda leva ao mesmo lugar) — `GET /place-group` (lista), `…/create`, `…/{id}/edit`. O serviço
+**Telas:** desde 26/11/2026, uma lista por módulo, cada uma só com a sua categoria: **Quadras › Locais e Grupos**
+(`GET /place-group`, `PlaceGroup::sport()`; o botão Configurações da agenda leva até ela) e **Espaços Sociais › Locais e
+Grupos** (`GET /social-bookings/grupos`, rota `social-booking.groups`, `PlaceGroup::social()`), as duas com a permissão
+`reservas.configurar`. Criar, editar e o detalhe são os mesmos para as duas (`…/create?category=social` já traz o tipo
+Social; salvar volta para a lista da categoria, por `PlaceGroupController::listRoute()`). O serviço
 `PlaceGroupService` salva o grupo e sincroniza os dias da semana (relação N:N com `Weekday`).
 
 ## 2. Espaços (Place)

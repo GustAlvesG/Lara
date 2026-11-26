@@ -97,6 +97,92 @@ class SocialBookingApiController extends Controller
         ]);
     }
 
+    /**
+     * Caminho "Calendário › Local" do site (26/11/2026), passo 1: quantos
+     * espaços estão livres em cada dia do mês, somando os espaços sociais
+     * ativos (ou só os de um grupo, com `place_group_id`). O site pinta o
+     * calendário com isso e só deixa escolher dia com `available > 0`.
+     */
+    public function calendar(Request $request): JsonResponse
+    {
+        $data = Validator::make($request->query(), [
+            'month' => 'required|date_format:Y-m',
+            'place_group_id' => 'nullable|integer',
+        ])->validate();
+
+        [$places, $error] = $this->activeSocialPlaces($data['place_group_id'] ?? null);
+        if ($error) {
+            return $error;
+        }
+
+        return response()->json([
+            'month' => $data['month'],
+            'place_group_id' => isset($data['place_group_id']) ? (int) $data['place_group_id'] : null,
+            'days' => $this->availability->monthSummary($places, $data['month']),
+        ]);
+    }
+
+    /**
+     * Passo 2: o dia escolhido, com todos os espaços sociais ativos e a
+     * situação de cada um na data (mesmos valores do `/availability`). O
+     * espaço vem no formato do `/groups/{group}/places`, com o grupo junto.
+     * Livres primeiro; dentro disso, por grupo e nome.
+     */
+    public function day(Request $request): JsonResponse
+    {
+        $data = Validator::make($request->query(), [
+            'date' => 'required|date_format:Y-m-d',
+            'place_group_id' => 'nullable|integer',
+        ])->validate();
+
+        [$places, $error] = $this->activeSocialPlaces($data['place_group_id'] ?? null, withPhotos: true);
+        if ($error) {
+            return $error;
+        }
+
+        $date = $data['date'];
+        $rows = $places->map(function (Place $place) use ($date) {
+            return array_merge($this->presentPlace($place), [
+                'group' => ['id' => $place->group->id, 'name' => $place->group->name],
+                'status' => $this->availability->dayStatus($place, $date),
+            ]);
+        })->sortBy(fn (array $row) => [$row['status'] === SocialAvailabilityService::AVAILABLE ? 0 : 1, $row['group']['name'], $row['name']])->values();
+
+        return response()->json([
+            'date' => $date,
+            'place_group_id' => isset($data['place_group_id']) ? (int) $data['place_group_id'] : null,
+            'places' => $rows,
+        ]);
+    }
+
+    /**
+     * Espaços sociais ativos, de todos os grupos ou de um.
+     *
+     * @return array{0: \Illuminate\Support\Collection<int, Place>, 1: ?JsonResponse}
+     */
+    private function activeSocialPlaces($groupId, bool $withPhotos = false): array
+    {
+        if ($groupId !== null && ! PlaceGroup::social()->whereKey((int) $groupId)->exists()) {
+            return [collect(), response()->json(['message' => 'Grupo não encontrado.', 'reason' => SocialBookingException::PLACE_NOT_SOCIAL], 404)];
+        }
+
+        $places = Place::with(array_filter([
+            'group.weekdays',
+            $withPhotos ? 'photos' : null,
+        ]))
+            ->where('status_id', 1)
+            ->whereHas('group', fn ($q) => $q->social())
+            ->when($groupId !== null, fn ($q) => $q->where('place_group_id', (int) $groupId))
+            ->get();
+
+        if ($withPhotos) {
+            // Só as fotos visíveis, como no /groups/{group}/places.
+            $places->each(fn (Place $p) => $p->setRelation('photos', $p->photos->where('active', true)->values()));
+        }
+
+        return [$places, null];
+    }
+
     /** Bebidas ativas (só a categoria bebida, como antes do mobiliário). */
     public function beverages(): JsonResponse
     {

@@ -1,10 +1,20 @@
-{{-- Modalidades (grupos de espaços) em cartões. A lista vem inteira: a busca filtra na página. --}}
+{{-- Grupos de espaços em cartões, de uma categoria só: Quadras › Locais e
+     Grupos (esportivos) ou Espaços Sociais › Locais e Grupos (sociais), desde
+     26/11/2026. A lista vem inteira: a busca filtra na página. --}}
+@php
+    $social = ($category ?? null) === \App\Models\PlaceGroup::CATEGORY_SOCIAL;
+    $createUrl = route('place-group.create', ['category' => $category ?? \App\Models\PlaceGroup::CATEGORY_SPORT]);
+@endphp
 <x-app-layout :bootstrap-grid="false">
     <x-page>
         <x-page-title title="Locais e grupos">
-            Grupos de espaços reserváveis — modalidades esportivas e espaços sociais — com seus locais, regras e preços.
+            @if ($social)
+                Grupos de espaços sociais (churrasqueiras, salões) com seus espaços, regras e preços.
+            @else
+                Modalidades esportivas (grupos de quadras) com seus locais, regras e preços. Os espaços sociais ficam em Espaços Sociais › Locais e Grupos.
+            @endif
             <x-slot:actions>
-                <x-primary-button-a href="{{ route('place-group.create') }}"><x-icon name="plus" /> Novo grupo</x-primary-button-a>
+                <x-primary-button-a href="{{ $createUrl }}"><x-icon name="plus" /> Novo grupo</x-primary-button-a>
             </x-slot:actions>
         </x-page-title>
 
@@ -12,8 +22,8 @@
 
         @if ($groups->isEmpty())
             <x-empty-state icon="calendar">
-                Nenhuma modalidade cadastrada.
-                <a href="{{ route('place-group.create') }}" class="font-bold text-grena-ink hover:underline">Cadastrar a primeira</a>.
+                {{ $social ? 'Nenhum grupo de espaços sociais cadastrado.' : 'Nenhuma modalidade cadastrada.' }}
+                <a href="{{ $createUrl }}" class="font-bold text-grena-ink hover:underline">Cadastrar o primeiro</a>.
             </x-empty-state>
         @else
             <x-search-bar mode="client" target="#modalidades" placeholder="Buscar modalidade ou categoria" />

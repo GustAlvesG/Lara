@@ -39,7 +39,7 @@ começou; reserva buscada por sobreposição.
 Outra porta de escrita (desde 05/11/2026): a faixa **Luz da quadra** da agenda de Reservas
 (`/schedule`, `ScheduleLightingController`, permissão `reservas.luz`) grava o mesmo comando manual
 com prazo em minutos, `origin` = "Agenda de reservas". Acender de novo renova o prazo (o comando
-substitui o anterior). Detalhes em [Reservas](Reservas.md).
+substitui o anterior). Detalhes em [Quadras](Quadras.md).
 
 O manual devolve o estado **recalculado** (um "liga" pode perder para agendamento maior).
 `created_by` é nulo vindo da API; a procedência fica em `origin`.

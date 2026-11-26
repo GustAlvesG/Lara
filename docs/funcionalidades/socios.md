@@ -54,7 +54,7 @@ pelo middleware `login_token`. Veja [Autenticação e Permissões](../04-autenti
 ## Contas do site (equipe do clube)
 
 Senha esquecida, login que não entra, e-mail errado e cadastro manual são resolvidos pela
-equipe em **Reservas › Contas do site** ([contas-do-site.md](contas-do-site.md)). Duas
+equipe em **Quadras › Contas do site** ([contas-do-site.md](contas-do-site.md)). Duas
 coisas que valem para todo o login:
 
 - o site manda a senha **já em SHA256**; o que o Lara grava para o site é

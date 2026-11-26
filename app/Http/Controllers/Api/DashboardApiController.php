@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 /**
  * Dashboards do site (Next.js, área /painel): só o sócio com perfil
  * `administrador` (middlewares `api_token` + `login_token` + `member_admin`).
- * O perfil é dado em Reservas › Contas do site.
+ * O perfil é dado em Quadras › Contas do site.
  *
  * Painéis: Ingressos (aqui) e Vendas do MultiVendas
  * (SalesDashboardApiController). Painel novo (MultiClubes) entra em PANELS e

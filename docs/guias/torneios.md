@@ -37,7 +37,7 @@ O catálogo de categorias é feito uma vez por modalidade e reaproveitado em tod
 
 Para alterar, clique em **Editar** na linha e depois em **Salvar**; para tirar do catálogo, **Remover**. Mudar ou remover aqui não mexe em torneios já criados: o torneio guarda uma cópia da categoria.
 
-A idade é conferida na data de início do torneio, e o sexo vem do cadastro do sócio no MultiClubes. Se aparecer "Nenhum grupo de espaços esportivo cadastrado", os grupos precisam ser criados antes em **Reservas › Locais e Grupos**.
+A idade é conferida na data de início do torneio, e o sexo vem do cadastro do sócio no MultiClubes. Se aparecer "Nenhum grupo de espaços esportivo cadastrado", os grupos precisam ser criados antes em **Quadras › Locais e Grupos**.
 
 ## Como criar um torneio
 <!-- telas: tournaments.index -->
@@ -77,7 +77,7 @@ Em **Torneios › Torneios**, abra o torneio e clique em **Inscrições**. No fi
 3. Se for preciso, escreva a **Justificativa** (ex.: cadastro com sexo errado, confirmado com documento). Ela fica registrada na inscrição.
 4. Clique em **Inscrever**.
 
-A pessoa precisa ter conta no site de locação; se não tiver, crie em **Reservas › Contas do site**. Os dados de sexo, nascimento e e-mail vêm do MultiClubes.
+A pessoa precisa ter conta no site de locação; se não tiver, crie em **Quadras › Contas do site**. Os dados de sexo, nascimento e e-mail vêm do MultiClubes.
 
 Pelo balcão a inscrição entra a qualquer momento. Se estiver fora do prazo, sem vaga, ou com sexo ou idade fora da categoria, O Lara mostra o aviso "Atenção: confira antes de seguir"; leia e clique em **Confirmar mesmo assim** ou **Não fazer**. Fora do prazo o site não aceita mais o pagamento: registre a **Baixa manual**.
 
@@ -174,7 +174,7 @@ A conta é por inscrição: um mesmo pagamento pode cobrir várias categorias.
 
 ### O sócio não consegue entrar no site ou esqueceu a senha
 
-As contas do site de locação são cuidadas em **Reservas › Contas do site**: lá se cria a conta, troca o e-mail e ajuda com a senha. Sem conta no site, a pessoa também não pode ser inscrita pelo balcão ("ainda não tem cadastro no site de locação").
+As contas do site de locação são cuidadas em **Quadras › Contas do site**: lá se cria a conta, troca o e-mail e ajuda com a senha. Sem conta no site, a pessoa também não pode ser inscrita pelo balcão ("ainda não tem cadastro no site de locação").
 
 ### Apareceu "Não há sócio de título ativo no MultiClubes com esse CPF nessa matrícula."
 <!-- telas: tournaments.index -->

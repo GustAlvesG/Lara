@@ -12,7 +12,7 @@
     </x-slot>
 
     <x-page>
-        <x-page-title :title="$item->name" :back="route('place-group.index')">
+        <x-page-title :title="$item->name" :back="\App\Http\Controllers\PlaceGroupController::listRoute($item->category)">
             Dados da modalidade, locais e regras de locação.
         </x-page-title>
 

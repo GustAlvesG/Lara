@@ -7,6 +7,7 @@ use App\Exceptions\ManualPaymentException;
 use App\Exceptions\SocialBookingException;
 use App\Http\Controllers\Controller;
 use App\Models\Place;
+use App\Models\PlaceGroup;
 use App\Models\SchedulePayment;
 use App\Models\Social\SocialBeverage;
 use App\Models\Social\SocialBooking;
@@ -19,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
@@ -26,7 +28,7 @@ use Illuminate\View\View;
 use PDF;
 
 /**
- * Painel das reservas de espaço social (Reservas › Espaços Sociais).
+ * Painel das reservas de espaço social (módulo Espaços Sociais: Agenda e Reservas).
  *
  * `reservas.sociais` vê, pré-reserva no balcão e cuida da lista de
  * convidados; `reservas.sociais.aprovar` decide — contrato, aprovação com
@@ -85,9 +87,93 @@ class SocialBookingController extends Controller
         ]);
     }
 
-    public function create(): View
+    /**
+     * Agenda (26/11/2026): o mês em calendário, com as reservas de cada dia,
+     * e o dia escolhido com todos os espaços — quem reservou, o que está
+     * livre (com atalho para pré-reservar), bloqueado ou fora da janela.
+     *
+     * Sem JavaScript: mês, dia e grupo vão na URL (`mes`, `dia`, `grupo`), e
+     * o link do dia volta para a mesma tela. Só as reservas que ocupam a data
+     * (ACTIVE_STAGES); as encerradas ficam na lista.
+     */
+    public function calendar(Request $request): View
     {
+        $data = $request->validate([
+            'mes' => 'nullable|date_format:Y-m',
+            'dia' => 'nullable|date_format:Y-m-d',
+            'grupo' => 'nullable|integer',
+        ]);
+
+        $today = now()->startOfDay();
+        $month = isset($data['mes'])
+            ? Carbon::createFromFormat('!Y-m', $data['mes'])
+            : (isset($data['dia']) ? Carbon::parse($data['dia'])->startOfMonth() : $today->copy()->startOfMonth());
+        $monthKey = $month->format('Y-m');
+
+        // O dia escolhido precisa estar no mês mostrado; sem escolha, hoje (se
+        // for deste mês) ou o primeiro dia com reserva.
+        $day = isset($data['dia']) && str_starts_with($data['dia'], $monthKey) ? $data['dia'] : null;
+
+        $groups = PlaceGroup::social()->orderBy('name')->get(['id', 'name']);
+        $groupId = isset($data['grupo']) && $groups->contains('id', (int) $data['grupo']) ? (int) $data['grupo'] : null;
+
+        $places = Place::with('group.weekdays')
+            ->where('status_id', 1)
+            ->whereHas('group', fn ($q) => $q->social())
+            ->when($groupId, fn ($q) => $q->where('place_group_id', $groupId))
+            ->get()
+            ->sortBy(fn (Place $p) => [optional($p->group)->name, $p->name])
+            ->values();
+
+        $statuses = $this->availability->monthForPlaces($places, $monthKey);
+
+        $bookings = SocialBooking::with(['place.group', 'member'])
+            ->active()
+            ->whereIn('place_id', $places->pluck('id'))
+            ->whereBetween('event_date', [$month->toDateString(), $month->copy()->endOfMonth()->toDateString()])
+            ->orderBy('event_date')
+            ->orderBy('start_time')
+            ->get();
+        $byDate = $bookings->groupBy(fn (SocialBooking $b) => $b->event_date->toDateString());
+
+        if (! $day) {
+            $day = $today->format('Y-m') === $monthKey ? $today->toDateString() : ($byDate->keys()->first() ?? null);
+        }
+
+        // O dia aberto: um espaço por linha, com a reserva dele (se houver).
+        $dayRows = $day ? $places->map(fn (Place $place) => [
+            'place' => $place,
+            'status' => $statuses[$place->id][$day] ?? SocialAvailabilityService::OUT_OF_WINDOW,
+            'booking' => ($byDate[$day] ?? collect())->firstWhere('place_id', $place->id),
+        ]) : collect();
+
+        return view('location.social.calendar', [
+            'month' => $month,
+            'prevMonth' => $month->copy()->subMonth()->format('Y-m'),
+            'nextMonth' => $month->copy()->addMonth()->format('Y-m'),
+            'today' => $today->toDateString(),
+            'day' => $day,
+            'groups' => $groups,
+            'groupId' => $groupId,
+            'places' => $places,
+            'statuses' => $statuses,
+            'byDate' => $byDate,
+            'dayRows' => $dayRows,
+            'monthCounts' => $bookings->countBy('stage'),
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        // Vindo da Agenda: espaço e data já escolhidos (só se forem válidos).
+        $date = (string) $request->query('date', '');
+        $prefill = [
+            'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && strtotime($date) ? $date : null,
+            'place_id' => ctype_digit((string) $request->query('place_id', '')) ? (string) $request->query('place_id') : null,
+        ];
+
         return view('location.social.create', [
+            'prefill' => $prefill,
             'places' => $this->socialPlaces(activeOnly: true),
             'beverages' => SocialBeverage::active()->orderBy('category')->orderBy('name')->get(),
         ]);

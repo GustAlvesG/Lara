@@ -1,4 +1,6 @@
-# Contas do site (Reservas › Contas do site)
+# Contas do site (Quadras › Contas do site)
+
+Até 26/11/2026 a tela ficava em Reservas › Contas do site; o módulo virou Quadras (e Espaços Sociais, com atalho na lista de reservas sociais).
 
 ## O que é
 

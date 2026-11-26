@@ -87,7 +87,7 @@ Na tela do pagamento (**Detalhes**):
 - **Consultar transação na Rede** busca na hora portador, final do cartão, status, NSU e TID (não existe para baixa manual);
 - **Estornar Pagamento** (só com a permissão de estorno): informe o valor ou deixe em branco para estornar tudo o que está disponível, clique em **Estornar** e confirme. Pode ser parcial.
 
-O estorno aqui devolve o dinheiro, mas **não cancela** a reserva. Para cancelar e estornar juntos, use o cancelamento no agendamento ou na reserva social (módulo Reservas).
+O estorno aqui devolve o dinheiro, mas **não cancela** a reserva. Para cancelar e estornar juntos, use o cancelamento no agendamento ou na reserva social (módulos Quadras e Espaços Sociais).
 
 ## Relatório financeiro dos torneios
 <!-- telas: tournaments.finance.index -->

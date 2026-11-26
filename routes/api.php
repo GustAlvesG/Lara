@@ -553,6 +553,9 @@ Route::middleware('api_token:' . ApiScopes::SITE)->group(function () {
             Route::get('/groups', [SocialBookingApiController::class, 'groups'])->name('api.social.groups');
             Route::get('/groups/{group}/places', [SocialBookingApiController::class, 'places'])->whereNumber('group')->name('api.social.places');
             Route::get('/availability', [SocialBookingApiController::class, 'availability'])->name('api.social.availability');
+            // Calendário › Local (26/11/2026): livres por dia no mês e os espaços de um dia.
+            Route::get('/calendar', [SocialBookingApiController::class, 'calendar'])->name('api.social.calendar');
+            Route::get('/availability/day', [SocialBookingApiController::class, 'day'])->name('api.social.availability.day');
             Route::get('/beverages', [SocialBookingApiController::class, 'beverages'])->name('api.social.beverages');
             Route::get('/furniture', [SocialBookingApiController::class, 'furniture'])->name('api.social.furniture');
             Route::get('/limits', [SocialBookingApiController::class, 'limits'])->name('api.social.limits');

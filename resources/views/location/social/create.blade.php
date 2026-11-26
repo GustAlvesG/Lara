@@ -25,7 +25,7 @@
 
         @if ($places->isEmpty())
             <x-empty-state icon="home">
-                Nenhum espaço social ativo. Cadastre um grupo com categoria <strong>Social</strong> e os espaços dele em Reservas › Locais e Grupos.
+                Nenhum espaço social ativo. Cadastre um grupo com categoria <strong>Social</strong> e os espaços dele em Espaços Sociais › Locais e Grupos.
             </x-empty-state>
         @else
         <form method="POST" action="{{ route('social-booking.store') }}" id="social-form" enctype="multipart/form-data" class="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -33,7 +33,8 @@
             <input type="hidden" name="cpf" value="{{ old('cpf') }}">
             <input type="hidden" name="title" value="{{ old('title') }}">
             <input type="hidden" name="birthDate" value="{{ old('birthDate') }}">
-            <input type="hidden" name="date" id="date" value="{{ old('date') }}">
+            {{-- A Agenda manda espaço e data na URL (botão "Pré-reservar"). --}}
+            <input type="hidden" name="date" id="date" value="{{ old('date', $prefill['date'] ?? null) }}">
 
             <div class="space-y-6 lg:col-span-2">
                 {{-- Espaço e data --}}
@@ -54,7 +55,7 @@
                                 data-duration="{{ (int) $place->event_duration_hours }}"
                                 data-earliest="{{ $place->event_earliest_start ? substr($place->event_earliest_start, 0, 5) : '' }}"
                                 data-latest="{{ $place->event_latest_start ? substr($place->event_latest_start, 0, 5) : '' }}"
-                                @selected((string) old('place_id') === (string) $place->id)>
+                                @selected((string) old('place_id', $prefill['place_id'] ?? null) === (string) $place->id)>
                                 {{ optional($place->group)->name }} – {{ $place->name }} (R$ {{ number_format((float) $place->price, 2, ',', '.') }})
                             </option>
                         @endforeach
@@ -73,7 +74,7 @@
                         <x-pill kind="warn" :icon="false">Bloqueado</x-pill>
                         <x-pill kind="off" :icon="false">Fora da janela</x-pill>
                     </div>
-                    <p class="mt-3 text-sm font-bold text-ink">Data escolhida: <span id="date-label" class="font-mono">{{ old('date') ? \Illuminate\Support\Carbon::parse(old('date'))->format('d/m/Y') : '—' }}</span></p>
+                    <p class="mt-3 text-sm font-bold text-ink">Data escolhida: <span id="date-label" class="font-mono">{{ old('date', $prefill['date'] ?? null) ? \Illuminate\Support\Carbon::parse(old('date', $prefill['date'] ?? null))->format('d/m/Y') : '—' }}</span></p>
                     <div id="start-time-box" class="mt-4 hidden">
                         <x-input-label for="start_time" value="Horário de início" />
                         <x-text-input type="time" name="start_time" id="start_time" class="mt-1 sm:w-40" :value="old('start_time')" />

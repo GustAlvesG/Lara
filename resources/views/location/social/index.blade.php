@@ -10,8 +10,13 @@
         <x-page-title title="Espaços sociais">
             Churrasqueiras e salões: pré-reserva, contrato, aprovação e pagamento pelo app.
             <x-slot:actions>
+                <x-secondary-button-a href="{{ route('social-booking.calendar') }}"><x-icon name="calendar" /> Agenda</x-secondary-button-a>
                 @can(\App\Authorization\Permissions::RESERVAS_CONFIGURAR)
                     <x-secondary-button-a href="{{ route('social-booking.beverages.index') }}"><x-icon name="tag" /> Bebidas</x-secondary-button-a>
+                @endcan
+                {{-- Contas do site moram em Quadras (servem aos dois módulos). --}}
+                @can(\App\Authorization\Permissions::RESERVAS_CONTAS_SITE)
+                    <x-secondary-button-a href="{{ route('site-accounts.index') }}"><x-icon name="key" /> Contas do site</x-secondary-button-a>
                 @endcan
                 <x-primary-button-a href="{{ route('social-booking.create') }}"><x-icon name="plus" /> Nova pré-reserva</x-primary-button-a>
             </x-slot:actions>

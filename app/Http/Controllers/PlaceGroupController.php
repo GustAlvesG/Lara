@@ -83,17 +83,32 @@ class PlaceGroupController extends Controller
         return response()->json($groups);
     }
 
-    public function index(){
-        //Get all place groups and their places
-        $groups = PlaceGroup::all();
-
-        //Order by name
-        $groups = $groups->sortBy('name');
-
-        
+    /**
+     * Locais e Grupos do módulo Quadras: só os grupos esportivos. Os sociais
+     * têm a lista deles no módulo Espaços Sociais (indexSocial), desde
+     * 26/11/2026.
+     */
+    public function index()
+    {
         return view('location.placeGroup.index', [
-            'groups' => $groups,
+            'groups' => PlaceGroup::sport()->get()->sortBy('name'),
+            'category' => PlaceGroup::CATEGORY_SPORT,
         ]);
+    }
+
+    /** Locais e Grupos do módulo Espaços Sociais (`social-booking.groups`). */
+    public function indexSocial()
+    {
+        return view('location.placeGroup.index', [
+            'groups' => PlaceGroup::social()->get()->sortBy('name'),
+            'category' => PlaceGroup::CATEGORY_SOCIAL,
+        ]);
+    }
+
+    /** A lista de onde o grupo veio: a de Quadras ou a de Espaços Sociais. */
+    public static function listRoute(?string $category): string
+    {
+        return $category === PlaceGroup::CATEGORY_SOCIAL ? route('social-booking.groups') : route('place-group.index');
     }
 
     /**
@@ -120,7 +135,7 @@ class PlaceGroupController extends Controller
             return redirect()->back()->withErrors(['error' => 'Failed to create Place Group: ' . $e->getMessage()]);
         }
 
-        return redirect()->route('place-group.index');
+        return redirect(self::listRoute($request->input('category')));
     }
 
     /**
@@ -176,7 +191,7 @@ class PlaceGroupController extends Controller
             return redirect()->back()->withErrors(['error' => 'Failed to update Place Group: ' . $e->getMessage()]);
         }
 
-        return redirect()->route('place-group.index');
+        return redirect(self::listRoute($placeGroup->fresh()->category ?? $request->input('category')));
     }
 
 

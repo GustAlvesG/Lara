@@ -19,7 +19,7 @@
         @endif
 
         @if ($groups->isEmpty())
-            <x-empty-state icon="trophy">Nenhum grupo de espaços esportivo cadastrado. Cadastre em Reservas › Locais e Grupos.</x-empty-state>
+            <x-empty-state icon="trophy">Nenhum grupo de espaços esportivo cadastrado. Cadastre em Quadras › Locais e Grupos.</x-empty-state>
         @else
             <form method="POST" action="{{ $item ? route('tournaments.update', $item) : route('tournaments.store') }}" enctype="multipart/form-data" class="flex flex-col gap-6">
                 @csrf

@@ -17,7 +17,7 @@ A tela fica em **Home Assistant** no menu e tem três abas: **Contatores**, **Ag
 |---|---|
 | Abrir a tela Home Assistant, ligar e desligar luzes, cadastrar contatores, criar agendamentos e configurar o autoatendimento | Home Assistant › Painel de iluminação e autoatendimento |
 | Escolher o interruptor (Switch vinculado) de uma quadra no cadastro do local | Home Assistant › Painel de iluminação e autoatendimento (além da permissão de configurar locais, em Reservas) |
-| Marcar se a quadra aceita autoatendimento ("Permitir que o sócio acenda a luz pelo aplicativo") | Reservas › Locais, grupos e regras de reserva |
+| Marcar se a quadra aceita autoatendimento ("Permitir que o sócio acenda a luz pelo aplicativo") | Quadras e Espaços Sociais › Locais, grupos e regras de reserva; bebidas e mobiliário |
 
 Quem libera é a TI ou a Gerência, na tela **Setores** (ou só para uma pessoa, na tela **Usuários**); o coordenador do setor pede a liberação e coloca a equipe no setor pela tela **Meu setor**. Na prática, o painel costuma ficar com a TI e com quem cuida das quadras.
 
@@ -34,7 +34,7 @@ O topo da tela mostra os números do momento: **Ligados agora**, **Em modo manua
 
 O acendimento pelo sócio (autoatendimento) entra como um comando manual com prazo: enquanto o tempo dele não acaba, a luz fica acesa.
 
-O botão **Acender** da agenda de reservas (Reservas › Novo Agendamento, faixa **Luz da quadra**) também entra como comando manual com prazo, em minutos. Acender de novo renova o prazo. No cartão do contator ele aparece como **Manual**; para apagar antes, use **Desligado** ou **Automático**.
+O botão **Acender** da agenda de reservas (Quadras › Novo Agendamento, faixa **Luz da quadra**) também entra como comando manual com prazo, em minutos. Acender de novo renova o prazo. No cartão do contator ele aparece como **Manual**; para apagar antes, use **Desligado** ou **Automático**.
 
 ## Ligar ou desligar uma luz agora
 <!-- telas: home-assistant.index -->
@@ -79,7 +79,7 @@ Clique em **Cadastrar contator**.
 
 Para editar ou remover, use o menu de três pontos do cartão: **Editar** (salve com **Salvar alterações**), **Copiar entity_id** ou **Remover**. Ao remover, os espaços ligados a ele ficam sem contator e ele sai dos agendamentos.
 
-Depois de cadastrar, ligue o contator à quadra: em **Reservas › Locais e Grupos**, abra o grupo, edite o local e escolha o contator em **Switch vinculado**. Só assim as reservas daquela quadra acendem a luz. Esse campo só pode ser alterado por quem tem a permissão do Home Assistant; para os demais, aparece como "Restrito a TI".
+Depois de cadastrar, ligue o contator à quadra: em **Quadras › Locais e Grupos**, abra o grupo, edite o local e escolha o contator em **Switch vinculado**. Só assim as reservas daquela quadra acendem a luz. Esse campo só pode ser alterado por quem tem a permissão do Home Assistant; para os demais, aparece como "Restrito a TI".
 
 ## Criar um agendamento de iluminação
 <!-- telas: home-assistant.index -->
@@ -133,7 +133,7 @@ Regras para o sócio:
 Para uma quadra aparecer no site, ela precisa:
 
 1. ter um **Switch vinculado** (o contator), e
-2. estar marcada em **Permitir que o sócio acenda a luz pelo aplicativo**, no cadastro do local (Reservas › Locais e Grupos › editar o local), e
+2. estar marcada em **Permitir que o sócio acenda a luz pelo aplicativo**, no cadastro do local (Quadras › Locais e Grupos › editar o local), e
 3. pertencer a um grupo.
 
 No topo da aba aparece se há quadras abertas agora (ou "Fechado agora") e quando será a próxima abertura. A lista **Quadras liberadas** mostra cada quadra marcada, o contator e o horário de hoje ("fechada hoje" quando não abre). **Acesas agora pelos sócios** lista as quadras acesas pelo autoatendimento, o sócio e até que horas.
@@ -189,7 +189,7 @@ Há uma regra por data: salvar a mesma data de novo substitui a anterior. A list
 Confira na tela **Home Assistant**, no cartão do contator:
 
 - A reserva está **confirmada**? Reserva pendente (esperando pagamento no site) não acende.
-- O cartão mostra "Nenhum espaço vinculado: reservas não acendem este contator"? Então a quadra não tem o **Switch vinculado**: ajuste em Reservas › Locais e Grupos › editar o local.
+- O cartão mostra "Nenhum espaço vinculado: reservas não acendem este contator"? Então a quadra não tem o **Switch vinculado**: ajuste em Quadras › Locais e Grupos › editar o local.
 - O cartão está em **Manual · Desligado** ou há um agendamento **Manter desligado** ou com faixa **Desliga** valendo? Eles vencem a reserva.
 - A luz liga só 5 minutos antes do início da reserva.
 

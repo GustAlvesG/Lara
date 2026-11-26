@@ -20,7 +20,7 @@
 
                 <div>
                     <x-input-label for="category" :value="__('Tipo de Espaço')" />
-                    @php $category = old('category', $item->category ?? \App\Models\PlaceGroup::CATEGORY_SPORT) ?: \App\Models\PlaceGroup::CATEGORY_SPORT; @endphp
+                    @php $category = old('category', $item->category ?? request('category', \App\Models\PlaceGroup::CATEGORY_SPORT)) ?: \App\Models\PlaceGroup::CATEGORY_SPORT; @endphp
                     <select name="category" id="category" class="w-full mt-1 px-3 py-2 border border-line-strong rounded-lg shadow-card focus:border-grena focus:ring-grena-tint bg-surface text-ink">
                         @foreach (\App\Models\PlaceGroup::CATEGORIES as $value => $label)
                             <option value="{{ $value }}" @selected($category === $value)>{{ $label }}</option>

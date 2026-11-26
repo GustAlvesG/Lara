@@ -1,4 +1,4 @@
-{{-- Reservas › Contas do site: as contas dos sócios no site de locação,
+{{-- Quadras › Contas do site (era Reservas › Contas do site até 26/11/2026): as contas dos sócios no site de locação,
      com busca, filtro das duplicadas e dos administradores (dashboards do
      site) e cadastro manual. --}}
 @php

@@ -21,7 +21,7 @@
         @endif
 
         @if ($groups->isEmpty())
-            <x-empty-state icon="trophy">Nenhum grupo de espaços esportivo cadastrado. Cadastre em Reservas › Locais e Grupos.</x-empty-state>
+            <x-empty-state icon="trophy">Nenhum grupo de espaços esportivo cadastrado. Cadastre em Quadras › Locais e Grupos.</x-empty-state>
         @else
             <form method="GET" action="{{ route('tournaments.categories.index') }}" class="flex flex-wrap items-end gap-3">
                 <div class="w-full sm:w-72">

@@ -19,7 +19,7 @@ mostra os gráficos.
   `Session`. Não há login de funcionário nem senha separada.
 - A conta tem um **perfil no site** (`members.site_role`): `usuario` (padrão, todo sócio) ou
   `administrador`. **Só o administrador** abre os dashboards.
-- O perfil é definido no Lara, em **Reservas › Contas do site** → conta → **Perfil no site**,
+- O perfil é definido no Lara, em **Quadras › Contas do site** → conta → **Perfil no site**,
   por quem tem a permissão `reservas.contas-site.perfil` (ver
   [contas-do-site.md](contas-do-site.md)).
 - Com dois níveis, **todo administrador vê todos os painéis**. Se um dia alguém precisar ver

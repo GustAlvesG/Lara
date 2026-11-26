@@ -47,12 +47,12 @@ Setores. "Secretaria" é o setor **Atendimento**; "Financeiro" é a
 | SIV › Placas Diretoria | `siv.placas-diretoria` | Atendimento |
 | SIV › Frota, Viagens, Veículos | `siv.frota`, `siv.viagens`, `siv.veiculos` | Atendimento, Portaria, Manutenção |
 | Home Assistant | `home-assistant` | Atendimento |
-| Reservas › Agendamentos | `reservas.agendamentos` | Atendimento, Comercial |
+| Quadras › Agendamentos (era Reservas até 26/11/2026) | `reservas.agendamentos` | Atendimento, Comercial |
 | Financeiro › Reservas (e estorno) — era Reservas › Pagamentos | `reservas.pagamentos`, `reservas.pagamentos.estornar` | Atendimento, Contabilidade |
 | Financeiro › Visão geral e Recebimentos (desde 13/11/2026) | `financeiro.recebimentos` | nasce sem setor — dar à Contabilidade na tela de Setores |
-| Reservas › Baixa manual de pagamento (pago fora da plataforma, quadras e espaços sociais) | `reservas.pagamentos.baixa-manual` | nasce sem setor (desde 19/10/2026) — dar na tela de Setores |
-| Reservas › Espaços Sociais (consultar, pré-reservar, convidados) | `reservas.sociais` | nasce sem setor (desde 14/10/2026) — dar na tela de Setores |
-| Reservas › Espaços Sociais (contrato, aprovar, recusar, cancelar) | `reservas.sociais.aprovar` | nasce sem setor — dar na tela de Setores |
+| Quadras e Espaços Sociais › Baixa manual de pagamento (pago fora da plataforma) | `reservas.pagamentos.baixa-manual` | nasce sem setor (desde 19/10/2026) — dar na tela de Setores |
+| Espaços Sociais › Agenda e reservas (consultar, pré-reservar, convidados) — era Reservas › Espaços Sociais | `reservas.sociais` | nasce sem setor (desde 14/10/2026) — dar na tela de Setores |
+| Espaços Sociais › Contrato, aprovar, recusar e cancelar | `reservas.sociais.aprovar` | nasce sem setor — dar na tela de Setores |
 | Externos › Empresas e Monitor de Acesso | — (todo mundo logado) | — |
 | Externos › Liberação Pontual | `externos.liberacao-pontual` | Atendimento |
 | Externos › Histórico | `externos.historico` | Atendimento, Portaria |
@@ -72,9 +72,9 @@ Setores. "Secretaria" é o setor **Atendimento**; "Financeiro" é a
 | Placar Clube | `placar.cadastro`, `placar.scout` | Esporte |
 | Torneios (catálogo de categorias, torneios, chaveamento, inscrições, times, resultados e código de lançamento pelo site, baixa manual, estorno, financeiro) | `torneios.gerenciar`, `torneios.inscricoes`, `torneios.resultados`, `torneios.pagamentos.baixa-manual`, `torneios.pagamentos.estornar`, `torneios.financeiro` | nascem sem setor (desde 22/10/2026; `financeiro` desde 23/10) — dar ao Esporte na tela de Setores |
 | Ingressos (eventos, tipos e lotes; pedidos e emissão; check-in; cortesia; cupons; baixa manual; estorno; financeiro) | `ingressos.gerenciar`, `ingressos.vendas`, `ingressos.checkin`, `ingressos.cortesias`, `ingressos.cupons`, `ingressos.pagamentos.baixa-manual`, `ingressos.pagamentos.estornar`, `ingressos.financeiro` | nascem sem setor (27/10/2026) — dar a quem organiza os eventos, à secretaria, à entrada e ao financeiro na tela de Setores. A lista e a tela do evento abrem com qualquer uma (Gate `acessar-ingressos`). |
-| Reservas › Contas do site (senha provisória, e-mail, cadastro manual, duplicadas) | `reservas.contas-site` | nasce sem setor (23/10/2026) — dar a quem atende os sócios |
-| Reservas › Contas do site: perfil no site (usuário / administrador dos dashboards do site) | `reservas.contas-site.perfil` | nasce sem setor (12/11/2026) — além da de cima; o administrador vê os números dos ingressos no site |
-| Reservas › Acender a luz da quadra pela agenda | `reservas.luz` | nasce sem setor (05/11/2026) — dar a quem atende o balcão das quadras |
+| Quadras › Contas do site (senha provisória, e-mail, cadastro manual, duplicadas) | `reservas.contas-site` | nasce sem setor (23/10/2026) — dar a quem atende os sócios |
+| Quadras › Contas do site: perfil no site (usuário / administrador dos dashboards do site) | `reservas.contas-site.perfil` | nasce sem setor (12/11/2026) — além da de cima; o administrador vê os números dos ingressos no site |
+| Quadras › Acender a luz da quadra pela agenda | `reservas.luz` | nasce sem setor (05/11/2026) — dar a quem atende o balcão das quadras |
 | RePET (câmeras, layouts e vídeos das quadras) | `replay` | TI (acesso total); Marketing recebe na tela de Setores |
 | RePET › Transmissões (live no YouTube: ligar, desligar, placar, nomes, volume) | `replay.transmissao` | nasce sem setor (06/11/2026) — dar a quem opera o placar dos jogos transmitidos |
 | RePET › Transmissões › Canal do YouTube (stream key e URL RTMP da quadra) | `replay.transmissao.canal` | nasce sem setor (06/11/2026) — só a quem administra o canal (TI/Marketing). Usa junto com `replay.transmissao` |
@@ -82,7 +82,7 @@ Setores. "Secretaria" é o setor **Atendimento**; "Financeiro" é a
 | Disparo de E-mails (campanhas, listas, envio e "Não enviar para") | `disparo-emails` | nasce sem setor (29/10/2026) — dar a quem faz as campanhas (Marketing, Comunicação) |
 | Banco de Horas (importação do espelho de ponto) | `banco-horas.admin` | RH |
 | Login da API do Telegram | `telegram.login` | Comercial |
-| Locais e regras de reserva, Sócios/Acessos | `reservas.configurar`, `socios.consulta` | TI (acesso total) |
+| Locais e regras de reserva (Quadras e Espaços Sociais), Sócios/Acessos | `reservas.configurar`, `socios.consulta` | TI (acesso total) |
 | Usuários, Setores | `usuarios.gerenciar`, `setores.gerenciar` | acesso total |
 | Integrações (tokens da API, desde 17/11/2026) | `integracoes.visualizar`, `integracoes.gerenciar` | acesso total ([gestao-tokens.md](gestao-tokens.md)) |
 

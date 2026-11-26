@@ -462,7 +462,7 @@ Dois cuidados que os dados exigiram (conferidos em 22/10/2026):
 | F8 | Fechamento: docs, [guia](../guias/torneios.md), prompt do Next.js consolidado, suíte | feita (23/10/2026) |
 
 A "F9" pedida em 23/10 (cadastro manual de associados e senha) **não é do módulo de
-torneios**: virou **Reservas › Contas do site**, no Lara — ver
+torneios**: virou **Reservas › Contas do site** (hoje **Quadras › Contas do site**), no Lara — ver
 [contas-do-site.md](contas-do-site.md).
 
 ## Dados de teste (`php artisan torneios:dados-teste`)

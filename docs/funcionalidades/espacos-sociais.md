@@ -26,6 +26,12 @@ pré-reserva ──► em análise ──► contrato ok + aprovação ──►
 No balcão, a equipe também pode fazer a reserva **por completo** de uma vez — contrato, aprovação
 e, se o sócio já pagou, a baixa — ver [Reserva completa no balcão](#reserva-completa-no-balcão).
 
+**Onde fica no menu (desde 26/11/2026):** módulo próprio, **Espaços Sociais**, com as abas
+**Agenda** (o mês em calendário — ver [Agenda](#agenda-do-mês)), **Reservas** (a lista com a fila),
+**Bebidas e mobiliário** e **Locais e Grupos** (só os grupos sociais). Até então era a aba Espaços
+Sociais do módulo Reservas, que virou **Quadras**. Rotas e permissões (`reservas.*`) não mudaram;
+na tela Setores as permissões aparecem nos grupos "Espaços Sociais" e "Quadras e Espaços Sociais".
+
 ## Para quem
 
 | Quem | O que faz | Permissão |
@@ -43,7 +49,7 @@ As permissões nascem sem setor: dê a cada setor na tela de **Setores**.
 
 ### 1. Grupo social
 
-Em **Reservas › Locais e Grupos**, crie (ou edite) um grupo com **Tipo de Espaço = Social**. Os
+Em **Espaços Sociais › Locais e Grupos**, crie (ou edite) um grupo com **Tipo de Espaço = Social**. Os
 campos de quadra (horário, janela de vendas, duração, limite diário) somem, e aparecem:
 
 | Campo | Para quê |
@@ -131,9 +137,27 @@ sentidos.
 
 ## Fluxo passo a passo (painel)
 
+### Agenda do mês
+
+**Espaços Sociais › Agenda** (`social-booking.calendar`, `reservas.sociais`, desde 26/11/2026): o
+mês em calendário com as reservas de cada dia e, no dia escolhido, **todos os espaços** com a
+situação.
+
+- Cada dia mostra quantos espaços ainda estão livres e as reservas (nome do espaço, cor da
+  situação: confirmada, aguardando pagamento, em análise). Só entram as reservas que ocupam a data;
+  recusadas, canceladas e expiradas ficam na lista.
+- O dia aberto lista os espaços sociais ativos: com reserva (sócio, evento, início, **Abrir**),
+  **Livre** (botão **Pré-reservar**, que abre a Nova pré-reserva com espaço e data preenchidos),
+  **Ocupado** sem reserva própria (conflito com um espaço ligado), **Bloqueado** (regra de
+  exclusão) e **Fora da janela**.
+- Filtro por grupo (quando há mais de um), troca de mês e **Hoje**. Mês, dia e grupo vão na URL
+  (`?mes=2026-11&dia=2026-11-14&grupo=3`), sem JavaScript.
+- A situação de cada dia é a mesma régua do calendário da pré-reserva e do site
+  (`SocialAvailabilityService`).
+
 ### Pré-reserva no balcão
 
-Reservas › **Espaços Sociais** › **Nova pré-reserva**:
+Espaços Sociais › **Reservas** › **Nova pré-reserva** (ou **Pré-reservar** num espaço livre da Agenda):
 
 1. Escolha o espaço; o calendário do mês mostra cada dia como **Livre**, **Reservado**,
    **Bloqueado** (regra de exclusão do espaço) ou **Fora da janela**. Clique num dia livre.
@@ -374,13 +398,23 @@ houve).
 - **App de locação (Next.js)**: API `/api/social/*` — contrato e prompt em
   [reservas-sociais-prompt-site-locacao.md](../reservas-sociais-prompt-site-locacao.md) (um
   prompt só, com tudo até 19/10/2026: mesas, horário, contato, reserva do balcão e baixa manual).
+- **Dois caminhos de busca no site (26/11/2026)**: além de **Local › Calendário** (grupo → espaço →
+  `GET /api/social/availability?place_id=&month=`), o site oferece **Calendário › Local**:
+  - `GET /api/social/calendar?month=Y-m[&place_group_id=]` → `{month, place_group_id, days: [{date,
+    available, total}]}`: quantos espaços sociais ativos estão livres em cada dia;
+  - `GET /api/social/availability/day?date=Y-m-d[&place_group_id=]` → `{date, place_group_id,
+    places}`: os espaços ativos no formato do `/groups/{group}/places`, com `group: {id, name}` e
+    `status` (`available`/`reserved`/`blocked`/`out_of_window`), livres primeiro.
+  Mesma autenticação do resto do `/api/social/*` (`api_token:site` + `login_token`); grupo que não
+  é social dá 404 `place_not_social`. Prompt:
+  [espacos-sociais-calendario-local-prompt.md](../prompts/NextJS/espacos-sociais-calendario-local-prompt.md).
 - **Sino do painel**: notificações `social_booking_requested` e `social_booking_contact_overdue`.
 - **Rede (Itaú)**: pagamento pelo app e estorno no cancelamento (não para baixa manual).
 - **Monitor de Acesso (Externos)**: convidados como liberação pontual.
 
 ## Referência técnica
 
-- Resumo para agentes: [docs/resumo-modulos/Reservas.md](../resumo-modulos/Reservas.md)
+- Resumo para agentes: [docs/resumo-modulos/Espaços Sociais.md](../resumo-modulos/Espa%C3%A7os%20Sociais.md) (e [Quadras.md](../resumo-modulos/Quadras.md), o código compartilhado)
 - Serviços: `App\Services\Social\SocialBookingService` (fluxo), `SocialAvailabilityService`
   (calendário e limites), `SocialBookingNotifier` (e-mails), `SocialStaffNotifier` (sino da
   equipe), `SocialCounterBookingService` (reserva completa no balcão);

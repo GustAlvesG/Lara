@@ -361,6 +361,8 @@ class EspacosSociaisScreensTest extends TestCase
         $expected = [
             'payment.manual' => P::RESERVAS_PAGAMENTOS_BAIXA_MANUAL,
             'social-booking.index' => P::RESERVAS_SOCIAIS,
+            'social-booking.calendar' => P::RESERVAS_SOCIAIS,
+            'social-booking.groups' => P::RESERVAS_CONFIGURAR,
             'social-booking.store' => P::RESERVAS_SOCIAIS,
             'social-booking.guests' => P::RESERVAS_SOCIAIS,
             'social-booking.guests.pdf' => P::RESERVAS_SOCIAIS,
@@ -383,7 +385,7 @@ class EspacosSociaisScreensTest extends TestCase
             $this->assertContains('can:' . $permission, $middleware, "{$name} deveria exigir {$permission}");
         }
 
-        foreach (['api.social.bookings.store', 'api.social.bookings.show', 'api.social.limits'] as $name) {
+        foreach (['api.social.bookings.store', 'api.social.bookings.show', 'api.social.limits', 'api.social.calendar', 'api.social.availability.day'] as $name) {
             $this->assertContains('login_token', Route::getRoutes()->getByName($name)->gatherMiddleware(), $name);
         }
 
@@ -427,5 +429,86 @@ class EspacosSociaisScreensTest extends TestCase
         $this->assertStringContainsString('Escondida', $html);
         $this->assertStringContainsString(route('place-group.photos.cover', 41), $html);
         $this->assertStringContainsString(route('place-group.photos.destroy', 42), $html);
+    }
+    /** Espaços Sociais › Agenda (26/11/2026): o mês com as reservas e o dia com todos os espaços. */
+    public function test_agenda_mostra_o_mes_e_os_espacos_do_dia(): void
+    {
+        $booking = $this->booking();
+        $booking->place->id = 7;
+        $booking->place_id = 7;
+        $livre = new Place(['name' => 'Salão Lua', 'price' => 300]);
+        $livre->id = 8;
+        $livre->setRelation('group', $booking->place->group);
+
+        $html = $this->tela($this->secretaria(), 'social-booking.calendar', [], 'location.social.calendar', [
+            'month' => Carbon::parse('2026-11-01'),
+            'prevMonth' => '2026-10',
+            'nextMonth' => '2026-12',
+            'today' => '2026-10-14',
+            'day' => '2026-11-14',
+            'groups' => collect(),
+            'groupId' => null,
+            'places' => collect([$booking->place, $livre]),
+            'statuses' => [7 => ['2026-11-14' => 'reserved'], 8 => ['2026-11-14' => 'available', '2026-11-15' => 'available']],
+            'byDate' => collect(['2026-11-14' => collect([$booking])]),
+            'dayRows' => collect([
+                ['place' => $booking->place, 'status' => 'reserved', 'booking' => $booking],
+                ['place' => $livre, 'status' => 'available', 'booking' => null],
+            ]),
+            'monthCounts' => collect(['requested' => 1]),
+        ]);
+
+        $this->assertStringContainsString('Agenda dos espaços sociais', $html);
+        // A célula do dia leva ao próprio dia, e diz quantas reservas e livres tem.
+        $this->assertStringContainsString('data-date="2026-11-14"', $html);
+        $this->assertStringContainsString('1 reserva(s), 1 de 2 espaço(s) livre(s)', $html);
+        $this->assertStringContainsString(e(route('social-booking.calendar', ['mes' => '2026-12'])), $html);
+        // O dia: a reserva com o sócio e o atalho de pré-reservar no livre.
+        $this->assertStringContainsString('Ana Sócia', $html);
+        $this->assertStringContainsString(route('social-booking.show', $booking), $html);
+        $this->assertStringContainsString(e(route('social-booking.create', ['place_id' => 8, 'date' => '2026-11-14'])), $html);
+        $this->assertStringContainsString('data-status="reserved"', $html);
+    }
+
+    /** Reservas virou dois módulos (26/11/2026): Quadras e Espaços Sociais. */
+    public function test_menu_separa_quadras_e_espacos_sociais(): void
+    {
+        $user = $this->usuario(new UserAccess([P::RESERVAS_SOCIAIS]));
+        $this->actingAs($user);
+        $groups = collect(\App\View\Navigation::build($user, $this->requisicaoEm('social-booking.calendar'))['links'])->keyBy('label');
+
+        $this->assertArrayNotHasKey('Quadras', $groups->all());
+        $this->assertSame(['social-booking.calendar', 'social-booking.index'], array_column($groups['Espaços Sociais']['children'], 'route'));
+
+        $user = $this->usuario(new UserAccess([P::RESERVAS_AGENDAMENTOS, P::RESERVAS_SOCIAIS, P::RESERVAS_CONFIGURAR, P::RESERVAS_CONTAS_SITE]));
+        $this->actingAs($user);
+        $nav = \App\View\Navigation::build($user, $this->requisicaoEm('social-booking.groups'));
+        $groups = collect($nav['links'])->keyBy('label');
+
+        $this->assertSame(['schedule.index', 'schedule.list', 'site-accounts.index', 'place-group.index'], array_column($groups['Quadras']['children'], 'route'));
+        $this->assertSame(['social-booking.calendar', 'social-booking.index', 'social-booking.beverages.index', 'social-booking.groups'], array_column($groups['Espaços Sociais']['children'], 'route'));
+        // A capa da tela é a do módulo social, na aba certa.
+        $this->assertSame('Espaços Sociais', $nav['current']['group']['label']);
+        $this->assertSame('social-booking.groups', $nav['current']['key']);
+
+        // O detalhe de uma reserva cai na aba Reservas, não na Agenda.
+        $nav = \App\View\Navigation::build($user, $this->requisicaoEm('social-booking.show', ['booking' => 5]));
+        $this->assertSame('social-booking.index', $nav['current']['key']);
+    }
+
+    public function test_locais_e_grupos_de_cada_modulo(): void
+    {
+        $social = new PlaceGroup(['name' => 'Churrasqueiras', 'category' => 'social']);
+        $social->id = 3;
+        $social->setRelation('places', collect());
+
+        $html = $this->tela($this->secretaria(), 'social-booking.groups', [], 'location.placeGroup.index', [
+            'groups' => collect([$social]),
+            'category' => PlaceGroup::CATEGORY_SOCIAL,
+        ]);
+
+        $this->assertStringContainsString('Grupos de espaços sociais', $html);
+        $this->assertStringContainsString(e(route('place-group.create', ['category' => 'social'])), $html);
+        $this->assertStringContainsString('Churrasqueiras', $html);
     }
 }

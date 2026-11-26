@@ -229,14 +229,18 @@ final class Permissions
 
         self::HOME_ASSISTANT => ['Home Assistant', 'Painel de iluminação e autoatendimento'],
 
-        self::RESERVAS_AGENDAMENTOS => ['Reservas', 'Agendamentos (criar, ver e editar)'],
-        self::RESERVAS_PAGAMENTOS_BAIXA_MANUAL => ['Reservas', 'Baixa manual de pagamento (pago fora da plataforma)'],
-        self::RESERVAS_CONFIGURAR => ['Reservas', 'Locais, grupos e regras de reserva'],
-        self::RESERVAS_SOCIAIS => ['Reservas', 'Espaços sociais: consultar, pré-reservar e lista de convidados'],
-        self::RESERVAS_SOCIAIS_APROVAR => ['Reservas', 'Espaços sociais: contrato, aprovar, recusar e cancelar'],
-        self::RESERVAS_CONTAS_SITE => ['Reservas', 'Contas do site: corrigir dados, senha provisória, cadastro manual e duplicadas'],
-        self::RESERVAS_CONTAS_SITE_PERFIL => ['Reservas', 'Contas do site: definir o perfil do sócio no site (usuário ou administrador dos dashboards)'],
-        self::RESERVAS_LUZ => ['Reservas', 'Acender a luz da quadra pela agenda'],
+        // O módulo Reservas virou Quadras e Espaços Sociais em 26/11/2026. Os
+        // nomes (`reservas.*`) ficaram: só o grupo e o rótulo da tela Setores
+        // mudaram, e o PermissionCatalogSeeder acerta a descrição no deploy.
+        // Configurar e baixa manual valem para os dois módulos.
+        self::RESERVAS_AGENDAMENTOS => ['Quadras', 'Agendamentos (criar, ver e editar)'],
+        self::RESERVAS_LUZ => ['Quadras', 'Acender a luz da quadra pela agenda'],
+        self::RESERVAS_CONTAS_SITE => ['Quadras', 'Contas do site: corrigir dados, senha provisória, cadastro manual e duplicadas'],
+        self::RESERVAS_CONTAS_SITE_PERFIL => ['Quadras', 'Contas do site: definir o perfil do sócio no site (usuário ou administrador dos dashboards)'],
+        self::RESERVAS_SOCIAIS => ['Espaços Sociais', 'Agenda e reservas: consultar, pré-reservar e lista de convidados'],
+        self::RESERVAS_SOCIAIS_APROVAR => ['Espaços Sociais', 'Contrato, aprovar, recusar e cancelar'],
+        self::RESERVAS_CONFIGURAR => ['Quadras e Espaços Sociais', 'Locais, grupos e regras de reserva; bebidas e mobiliário'],
+        self::RESERVAS_PAGAMENTOS_BAIXA_MANUAL => ['Quadras e Espaços Sociais', 'Baixa manual de pagamento (pago fora da plataforma)'],
 
         self::EXTERNOS_LIBERACAO_PONTUAL => ['Externos', 'Liberação pontual'],
         self::EXTERNOS_HISTORICO => ['Externos', 'Histórico de acessos'],

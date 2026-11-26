@@ -173,7 +173,8 @@ class FinanceModuleTest extends TestCase
 
         $this->assertSame(['finance.index', 'finance.receipts.index', 'payment.index', 'tickets.finance.index'],
             array_column($groups['Financeiro']['children'], 'route'));
-        $this->assertNotContains('payment.index', array_column($groups['Reservas']['children'], 'route'));
+        // Reservas virou Quadras (e Espaços Sociais) em 26/11/2026.
+        $this->assertNotContains('payment.index', array_column($groups['Quadras']['children'], 'route'));
     }
 
     public function test_enderecos_antigos_levam_ao_financeiro(): void

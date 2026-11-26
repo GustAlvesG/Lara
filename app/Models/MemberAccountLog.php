@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * O que a equipe fez numa conta do site (Reservas › Contas do site). Só
+ * O que a equipe fez numa conta do site (Quadras › Contas do site). Só
  * acrescenta. `details` guarda o antes e o depois dos dados corrigidos; a
  * senha nunca entra.
  */

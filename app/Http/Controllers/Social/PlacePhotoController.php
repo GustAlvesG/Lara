@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 
 /**
  * Galeria de fotos do espaço social, na tela de edição do espaço
- * (Reservas › Locais e Grupos). Permissão `reservas.configurar`, a mesma do
+ * (Espaços Sociais › Locais e Grupos). Permissão `reservas.configurar`, a mesma do
  * cadastro do espaço (o grupo de rotas já exige).
  */
 class PlacePhotoController extends Controller

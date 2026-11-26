@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Contas do site de locação, cuidadas pela equipe do clube (Reservas ›
+ * Contas do site de locação, cuidadas pela equipe do clube (Quadras ›
  * Contas do site): "esqueci a senha", "meu login não entra", "meu e-mail
  * está errado".
  *

@@ -60,6 +60,49 @@ class SocialAvailabilityService
     }
 
     /**
+     * O mês de vários espaços de uma vez — a Agenda do painel e o caminho
+     * "Calendário › Local" do site (26/11/2026). Mesma régua do `month()`,
+     * espaço por espaço (conflito e regra de cada um).
+     *
+     * @param  iterable<Place>  $places  com `group.weekdays` carregado
+     * @return array<int, array<string, string>>  place_id => [Y-m-d => situação]
+     */
+    public function monthForPlaces(iterable $places, string $month, ?Carbon $now = null): array
+    {
+        $result = [];
+
+        foreach ($places as $place) {
+            $result[$place->id] = collect($this->month($place, $month, $now))->pluck('status', 'date')->all();
+        }
+
+        return $result;
+    }
+
+    /**
+     * Quantos espaços estão livres em cada dia do mês.
+     *
+     * @param  iterable<Place>  $places
+     * @return array<int, array{date: string, available: int, total: int}>
+     */
+    public function monthSummary(iterable $places, string $month, ?Carbon $now = null): array
+    {
+        $byPlace = $this->monthForPlaces($places, $month, $now);
+        $first = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
+        $days = [];
+
+        for ($day = $first->copy(); $day->month === $first->month; $day->addDay()) {
+            $date = $day->toDateString();
+            $days[] = [
+                'date' => $date,
+                'available' => count(array_filter($byPlace, fn ($statuses) => ($statuses[$date] ?? null) === self::AVAILABLE)),
+                'total' => count($byPlace),
+            ];
+        }
+
+        return $days;
+    }
+
+    /**
      * Situação de um dia só. `$ignoreScheduleId` tira a própria ocupação da
      * conta; `$checkWindow = false` olha só ocupação e regra (a aprovação de
      * uma pré-reserva antiga não reprova pela antecedência de hoje).

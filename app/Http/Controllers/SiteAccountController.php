@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Reservas › Contas do site (permissão `reservas.contas-site`): a equipe
+ * Quadras › Contas do site (permissão `reservas.contas-site`): a equipe
  * resolve "esqueci a senha", "meu login não entra" e "meu e-mail está
  * errado" das contas do site de locação. Regras em SiteAccountService.
  */

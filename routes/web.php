@@ -649,8 +649,15 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::delete('/{beverage}', [SocialBeverageController::class, 'destroy'])->name('destroy');
         });
 
+        // Locais e Grupos do módulo Espaços Sociais: só os grupos sociais. A
+        // edição é a de sempre (place-group.*), com a mesma permissão.
+        Route::get('/grupos', [PlaceGroupController::class, 'indexSocial'])
+            ->middleware('can:' . P::RESERVAS_CONFIGURAR)->name('groups');
+
         Route::middleware('can:' . P::RESERVAS_SOCIAIS)->group(function () {
             Route::get('/', [SocialBookingController::class, 'index'])->name('index');
+            // Agenda: o mês em calendário, com as reservas e os espaços de cada dia.
+            Route::get('/agenda', [SocialBookingController::class, 'calendar'])->name('calendar');
             Route::get('/create', [SocialBookingController::class, 'create'])->name('create');
             Route::post('/', [SocialBookingController::class, 'store'])->name('store');
             Route::get('/availability', [SocialBookingController::class, 'availability'])->name('availability');
