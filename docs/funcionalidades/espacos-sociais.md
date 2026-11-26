@@ -150,10 +150,33 @@ situação.
   **Livre** (botão **Pré-reservar**, que abre a Nova pré-reserva com espaço e data preenchidos),
   **Ocupado** sem reserva própria (conflito com um espaço ligado), **Bloqueado** (regra de
   exclusão) e **Fora da janela**.
-- Filtro por grupo (quando há mais de um), troca de mês e **Hoje**. Mês, dia e grupo vão na URL
-  (`?mes=2026-11&dia=2026-11-14&grupo=3`), sem JavaScript.
+- Filtro por grupo (quando há mais de um), setas **‹ mês ano ›** junto do título e **Voltar para
+  hoje**. Mês, dia e grupo vão na URL (`?mes=2026-11&dia=2026-11-14&grupo=3`).
+- **Sem recarregar:** os links da agenda (`data-agenda`) são buscados com o header
+  `X-Agenda-Board`, e o controller devolve só o quadro (`partials/agenda-board`, com
+  `Vary: X-Agenda-Board`); a URL acompanha por `history.pushState`. Os meses vizinhos são buscados
+  de antemão (e o link sob o mouse também), num cache de 30 s. Sem JavaScript, os mesmos links
+  recarregam a página. A disponibilidade do mês sai em lote (`monthForPlaces`: três consultas no
+  total, não duas por espaço).
+- Cada reserva na célula mostra o **local** e o **responsável** (primeiro e último nome).
 - A situação de cada dia é a mesma régua do calendário da pré-reserva e do site
   (`SocialAvailabilityService`).
+
+### Exportar um período
+
+Na Agenda, **Exportar** (`social-booking.calendar.export`, `GET /social-bookings/agenda/exportar`,
+mesma permissão `reservas.sociais`): `de`, `ate` (até 366 dias), `grupo` opcional, `formato` =
+`tabela` (`arquivo` = `pdf` ou `xlsx`) ou `calendario` (PDF, um mês por página) e `confirmadas`
+(só as pagas; sem ele entram as que ocupam a data, e a tabela ganha a coluna Situação).
+
+A tabela segue a planilha que a secretaria usava: faixa vermelha, **Data** ("20/nov"), **Horário**
+("13h00 às 19h00" ou "Dia inteiro", `SocialBooking::scheduleLabel`), **Local**, **Evento**,
+**Responsável** (em maiúsculas), **Requisição** em duas colunas — **Abastecimento** quando a reserva
+tem alguma bebida do catálogo (qualquer quantidade; mobiliário não conta) e **Consumo no bar** quando
+não tem (`SocialBooking::hasBeverages`, regra do usuário em 26/11/2026) — e **Informações gerais**
+("15 mesas e 60 cadeiras", `tablesTotal`/`chairsTotal`). PDF e Excel saem das mesmas linhas
+(`App\Services\Social\SocialAgendaExport::rows`). O Excel é gerado com PhpSpreadsheet num arquivo
+temporário, apagado depois do envio.
 
 ### Pré-reserva no balcão
 

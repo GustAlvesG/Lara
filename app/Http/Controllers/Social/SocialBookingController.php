@@ -12,6 +12,7 @@ use App\Models\SchedulePayment;
 use App\Models\Social\SocialBeverage;
 use App\Models\Social\SocialBooking;
 use App\Services\MemberService;
+use App\Services\Social\SocialAgendaExport;
 use App\Services\Social\SocialAvailabilityService;
 use App\Services\Social\SocialBookingService;
 use App\Services\Social\SocialCounterBookingService;
@@ -96,7 +97,7 @@ class SocialBookingController extends Controller
      * o link do dia volta para a mesma tela. Só as reservas que ocupam a data
      * (ACTIVE_STAGES); as encerradas ficam na lista.
      */
-    public function calendar(Request $request): View
+    public function calendar(Request $request): View|\Illuminate\Http\Response
     {
         $data = $request->validate([
             'mes' => 'nullable|date_format:Y-m',
@@ -147,7 +148,10 @@ class SocialBookingController extends Controller
             'booking' => ($byDate[$day] ?? collect())->firstWhere('place_id', $place->id),
         ]) : collect();
 
-        return view('location.social.calendar', [
+        // A troca de mês, de dia e de grupo pede só o quadro (fetch com
+        // `X-Agenda-Board`), sem o layout: a página não recarrega.
+        $partial = (bool) $request->header('X-Agenda-Board');
+        $data = [
             'month' => $month,
             'prevMonth' => $month->copy()->subMonth()->format('Y-m'),
             'nextMonth' => $month->copy()->addMonth()->format('Y-m'),
@@ -160,7 +164,69 @@ class SocialBookingController extends Controller
             'byDate' => $byDate,
             'dayRows' => $dayRows,
             'monthCounts' => $bookings->countBy('stage'),
+        ];
+
+        if ($partial) {
+            // Mesma URL da página inteira: o Vary impede o navegador de servir
+            // um pelo outro do cache.
+            return response()->view('location.social.partials.agenda-board', $data)->header('Vary', 'X-Agenda-Board');
+        }
+
+        return view('location.social.calendar', $data);
+    }
+
+    /**
+     * Exportação da Agenda (26/11/2026): as reservas de um período em tabela
+     * (PDF ou Excel, no formato da planilha da secretaria) ou em calendário
+     * (PDF). Regras e colunas em SocialAgendaExport.
+     */
+    public function export(Request $request, SocialAgendaExport $export)
+    {
+        $data = $request->validate([
+            'de' => 'required|date_format:Y-m-d',
+            'ate' => 'required|date_format:Y-m-d|after_or_equal:de',
+            'formato' => 'required|in:tabela,calendario',
+            'arquivo' => 'nullable|in:pdf,xlsx',
+            'grupo' => 'nullable|integer',
+            'confirmadas' => 'nullable|boolean',
+        ], [
+            'ate.after_or_equal' => 'O fim do período precisa ser igual ou depois do início.',
         ]);
+
+        $from = Carbon::parse($data['de'])->startOfDay();
+        $to = Carbon::parse($data['ate'])->startOfDay();
+        if ($from->diffInDays($to) >= SocialAgendaExport::MAX_DAYS) {
+            return back()->with('error', 'Exporte no máximo ' . SocialAgendaExport::MAX_DAYS . ' dias de uma vez.');
+        }
+
+        $group = isset($data['grupo']) ? PlaceGroup::social()->find((int) $data['grupo']) : null;
+        $confirmedOnly = $request->boolean('confirmadas');
+        $bookings = $export->bookings($from, $to, $group?->id, $confirmedOnly);
+
+        $title = 'Agenda dos espaços sociais' . ($group ? ' — ' . $group->name : '')
+            . ' — ' . $from->format('d/m/Y') . ($from->eq($to) ? '' : ' a ' . $to->format('d/m/Y'))
+            . ($confirmedOnly ? ' (confirmadas)' : '');
+        $name = 'agenda-espacos-sociais-' . $from->format('Y-m-d') . '-a-' . $to->format('Y-m-d');
+
+        if ($data['formato'] === 'calendario') {
+            return PDF::loadView('location.social.export.calendar-pdf', [
+                'title' => $title,
+                'months' => $export->months($from, $to, $bookings),
+            ])->setPaper('a4', 'landscape')->download($name . '-calendario.pdf');
+        }
+
+        $rows = $export->rows($bookings);
+
+        // Sem "só confirmadas", a situação de cada reserva vai numa coluna a mais.
+        if (($data['arquivo'] ?? 'pdf') === 'xlsx') {
+            return response()->download($export->xlsx($rows, $title, ! $confirmedOnly), $name . '.xlsx')->deleteFileAfterSend();
+        }
+
+        return PDF::loadView('location.social.export.table-pdf', [
+            'title' => $title,
+            'rows' => $rows,
+            'withStage' => ! $confirmedOnly,
+        ])->setPaper('a4', 'landscape')->download($name . '.pdf');
     }
 
     public function create(Request $request): View

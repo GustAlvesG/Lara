@@ -658,6 +658,8 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::get('/', [SocialBookingController::class, 'index'])->name('index');
             // Agenda: o mês em calendário, com as reservas e os espaços de cada dia.
             Route::get('/agenda', [SocialBookingController::class, 'calendar'])->name('calendar');
+            // Exportação de um período: tabela (PDF ou Excel) ou calendário (PDF).
+            Route::get('/agenda/exportar', [SocialBookingController::class, 'export'])->name('calendar.export');
             Route::get('/create', [SocialBookingController::class, 'create'])->name('create');
             Route::post('/', [SocialBookingController::class, 'store'])->name('store');
             Route::get('/availability', [SocialBookingController::class, 'availability'])->name('availability');

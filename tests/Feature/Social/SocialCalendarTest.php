@@ -6,6 +6,9 @@ use App\Http\Controllers\Social\SocialBookingController;
 use App\Models\Place;
 use App\Models\PlaceGroup;
 use App\Providers\Services\JwtService;
+use App\Models\Social\SocialBeverage;
+use App\Models\Social\SocialBooking;
+use App\Services\Social\SocialAgendaExport;
 use App\Services\Social\SocialAvailabilityService as A;
 use App\Services\Social\SocialBookingService;
 use Illuminate\Http\Request;
@@ -181,5 +184,118 @@ class SocialCalendarTest extends TestCase
             ->assertJsonPath('reason', 'place_not_social');
         $this->withHeaders($this->headers())->getJson('/api/social/calendar?month=11-2026')->assertStatus(422);
         $this->withHeaders($this->headers())->getJson('/api/social/availability/day')->assertStatus(422);
+    }
+
+    public function test_quadro_da_agenda_sem_o_layout_para_trocar_sem_recarregar(): void
+    {
+        $request = Request::create('/social-bookings/agenda', 'GET', ['mes' => '2026-11', 'dia' => self::EVENT]);
+        $request->headers->set('X-Agenda-Board', '1');
+
+        $response = app(SocialBookingController::class)->calendar($request);
+
+        $this->assertInstanceOf(\Illuminate\Http\Response::class, $response);
+        $this->assertSame('X-Agenda-Board', $response->headers->get('Vary'));
+        $html = $response->getContent();
+        $this->assertStringNotContainsString('<html', $html);
+        $this->assertStringContainsString('data-month="2026-11"', $html);
+        // Os vizinhos para buscar de antemão e o local + responsável no dia ocupado.
+        $this->assertStringContainsString(e(route('social-booking.calendar', ['mes' => '2026-12'])), $html);
+        $this->assertStringContainsString('Salão Estrela, Ana', $html);
+    }
+
+    public function test_mes_em_lote_igual_ao_de_um_espaco_por_vez(): void
+    {
+        // Lua ligada à Churrasqueira; regra de exclusão na Lua de 20 a 22/11.
+        DB::table('place_conflicts')->insert(['place_id' => $this->lua->id, 'conflicting_place_id' => $this->churrasqueira->id]);
+        $ruleId = DB::table('schedule_rules')->insertGetId(['name' => 'Manutenção', 'type' => 'exclude', 'start_date' => '2026-11-20', 'end_date' => '2026-11-22']);
+        DB::table('place_schedule_rule')->insert(['place_id' => $this->lua->id, 'schedule_rule_id' => $ruleId]);
+        app(SocialBookingService::class)->request($this->churrasqueira->load('group.weekdays'), 1, ['date' => '2026-11-28', 'event_type' => 'Festa'], 9);
+
+        $service = app(A::class);
+        $places = Place::with('group.weekdays')->whereIn('id', [$this->estrela->id, $this->lua->id, $this->churrasqueira->id])->get();
+        $batch = $service->monthForPlaces($places, '2026-11');
+
+        foreach ($places as $place) {
+            $one = collect($service->month($place, '2026-11'))->pluck('status', 'date')->all();
+            $this->assertSame($one, $batch[$place->id], $place->name);
+        }
+        $this->assertSame(A::RESERVED, $batch[$this->lua->id]['2026-11-28']);
+        $this->assertSame(A::BLOCKED, $batch[$this->lua->id]['2026-11-21']);
+        $this->assertSame(A::RESERVED, $batch[$this->estrela->id][self::EVENT]);
+    }
+
+    private function exportar(array $query)
+    {
+        return app(SocialBookingController::class)->export(
+            Request::create('/social-bookings/agenda/exportar', 'GET', $query),
+            app(SocialAgendaExport::class)
+        );
+    }
+
+    public function test_exportacao_marca_abastecimento_quando_ha_bebida_e_bar_quando_nao(): void
+    {
+        $agua = SocialBeverage::create(['name' => 'Água', 'price' => 30, 'mv_code' => 'MV-9', 'active' => true, 'category' => 'bebida']);
+        $mesa = SocialBeverage::create(['name' => 'Jogo de mesa', 'price' => 20, 'mv_code' => 'MV-1', 'active' => true, 'category' => 'mobiliario', 'tables_per_unit' => 1, 'chairs_per_unit' => 4]);
+        $service = app(SocialBookingService::class);
+        $service->request($this->lua->load('group.weekdays'), 1, ['date' => '2026-11-20', 'event_type' => 'Aniversário', 'items' => [['beverage_id' => $agua->id, 'quantity' => 1]]], 9);
+        $service->request($this->churrasqueira->load('group.weekdays'), 1, ['date' => '2026-11-21', 'event_type' => 'Festa Particular', 'items' => [['beverage_id' => $mesa->id, 'quantity' => 2]]], 9);
+
+        $export = app(SocialAgendaExport::class);
+        $rows = $export->rows($export->bookings(Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30')));
+
+        $this->assertSame(['14/nov', '20/nov', '21/nov'], array_column($rows, 'date'));
+        // Sem item: consumo no bar. Com bebida: abastecimento. Só mobiliário: bar.
+        $this->assertSame([true, false, true], array_column($rows, 'bar'));
+        $this->assertSame([false, true, false], array_column($rows, 'supply'));
+        $this->assertSame('Dia inteiro', $rows[0]['time']);
+        $this->assertSame('ANA', $rows[1]['member']);
+        $this->assertSame('2 mesas e 8 cadeiras', $rows[2]['info']);
+
+        // Só confirmadas: nada (todas em análise). Por grupo: só os salões.
+        $this->assertCount(0, $export->bookings(Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30'), null, true));
+        $this->assertCount(2, $export->bookings(Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30'), $this->saloes->id));
+    }
+
+    public function test_horario_no_formato_da_planilha(): void
+    {
+        $booking = new SocialBooking(['start_time' => '13:00:00', 'end_time' => '19:00:00']);
+        $this->assertSame('13h00 às 19h00', $booking->scheduleLabel());
+
+        $booking = new SocialBooking(['start_time' => '20:00:00', 'end_time' => '02:00:00']);
+        $this->assertSame('20h00 às 02h00 (dia seguinte)', $booking->scheduleLabel());
+    }
+
+    public function test_exportacao_em_excel_pdf_tabela_e_pdf_calendario(): void
+    {
+        $xlsx = $this->exportar(['de' => '2026-11-01', 'ate' => '2026-11-30', 'formato' => 'tabela', 'arquivo' => 'xlsx']);
+        $this->assertInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $xlsx);
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($xlsx->getFile()->getPathname())->getActiveSheet();
+        $this->assertStringContainsString('01/11/2026 a 30/11/2026', $sheet->getCell('A1')->getValue());
+        $this->assertSame('Requisição', $sheet->getCell('F2')->getValue());
+        $this->assertSame('Consumo no bar', $sheet->getCell('F3')->getValue());
+        $this->assertSame('Abastecimento', $sheet->getCell('G3')->getValue());
+        $this->assertSame('Salão Estrela', $sheet->getCell('C4')->getValue());
+        $this->assertSame('X', $sheet->getCell('F4')->getValue());
+        $this->assertSame('Em análise', $sheet->getCell('I4')->getValue());
+        @unlink($xlsx->getFile()->getPathname());
+
+        $pdf = $this->exportar(['de' => '2026-11-01', 'ate' => '2026-11-30', 'formato' => 'tabela', 'arquivo' => 'pdf']);
+        $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+
+        $cal = $this->exportar(['de' => '2026-10-20', 'ate' => '2026-11-30', 'formato' => 'calendario']);
+        $this->assertStringContainsString('calendario.pdf', $cal->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF', $cal->getContent());
+
+        $months = app(SocialAgendaExport::class)->months(Carbon::parse('2026-10-20'), Carbon::parse('2026-11-30'), collect());
+        $this->assertCount(2, $months);
+        $this->assertFalse($months[0]['weeks'][0][4]['in_range']); // 1º de outubro (quinta), fora do período
+        $this->assertTrue($months[1]['weeks'][0][0]['in_range']); // 1º de novembro (domingo)
+    }
+
+    public function test_exportacao_recusa_periodo_invertido(): void
+    {
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->exportar(['de' => '2026-11-30', 'ate' => '2026-11-01', 'formato' => 'tabela']);
     }
 }

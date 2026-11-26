@@ -28,13 +28,13 @@ Quem recebe o aviso no sino quando chega uma pré-reserva de espaço social pelo
 ## Ver a agenda do mês
 <!-- telas: social-booking.calendar -->
 
-A tela **Espaços Sociais › Agenda** mostra o mês em calendário. No alto, a faixa verde traz o mês em letra grande, as setas para o **mês anterior** e o **próximo mês**, o botão **Hoje** e quantas reservas do mês estão **confirmadas**, **aguardando pagamento** e **em análise**. Quando há mais de um grupo (por exemplo, Churrasqueiras e Salões), os botões com o nome de cada grupo filtram a agenda; **Todos** volta a mostrar tudo.
+A tela **Espaços Sociais › Agenda** mostra o mês em calendário. Trocar de mês, de dia ou de grupo não recarrega a página: só o calendário muda, e o endereço acompanha (o botão Voltar do navegador volta ao que você viu antes). No alto, a faixa verde traz o mês e o ano em letra grande, com as setas **‹** (mês anterior) e **›** (próximo mês) dos dois lados do nome; passando o mouse na seta aparece para qual mês ela vai. Fora do dia de hoje aparece também **Voltar para hoje**. A faixa mostra ainda quantas reservas do mês estão **confirmadas**, **aguardando pagamento** e **em análise**. Quando há mais de um grupo (por exemplo, Churrasqueiras e Salões), os botões com o nome de cada grupo filtram a agenda; **Todos** volta a mostrar tudo.
 
 Em cada dia do calendário aparecem:
 
 - o número do dia (hoje fica destacado em grená);
 - **N livres**: quantos espaços ainda podem ser reservados naquele dia;
-- as reservas do dia, com o nome do espaço e a cor da situação: verde **Confirmada**, amarelo **Aguardando pagamento**, grená claro **Em análise**. Passando o mouse, aparecem o sócio e a situação. Mais de três reservas viram "+ N".
+- as reservas do dia: o **local** e, embaixo, **quem reservou** (primeiro e último nome), na cor da situação: verde **Confirmada**, amarelo **Aguardando pagamento**, grená claro **Em análise**. Passando o mouse, aparecem o nome completo, o horário e a situação. Mais de três reservas viram "+ N".
 
 No celular, cada reserva vira um pontinho colorido; toque no dia para ver os detalhes.
 
@@ -46,7 +46,24 @@ No celular, cada reserva vira um pontinho colorido; toque no dia para ver os det
 - **Bloqueado**: uma regra de exclusão vale para o dia;
 - **Fora da janela**: data passada, fora da antecedência do grupo ou dia da semana em que o grupo não abre.
 
-A agenda mostra só as reservas que ocupam a data (em análise, aguardando pagamento e confirmadas). Recusadas, canceladas e expiradas ficam na lista, em **Espaços Sociais › Reservas**. Os botões **Lista** e **Nova pré-reserva** ficam no alto da tela.
+A agenda mostra só as reservas que ocupam a data (em análise, aguardando pagamento e confirmadas). Recusadas, canceladas e expiradas ficam na lista, em **Espaços Sociais › Reservas**. Os botões **Lista**, **Exportar** e **Nova pré-reserva** ficam no alto da tela.
+
+## Exportar as reservas de um período
+<!-- telas: social-booking.calendar -->
+
+Na tela **Espaços Sociais › Agenda**, clique em **Exportar** (no alto) ou abra o painel **Exportar reservas de um período**.
+
+1. Escolha o período em **De** e **Até**. O painel já vem com o mês que está na tela. Até 366 dias por vez.
+2. Se quiser, escolha um **Grupo** (por exemplo, só as churrasqueiras).
+3. Escolha o **Formato**:
+   - **Tabela**: uma linha por reserva, com **Data**, **Horário**, **Local**, **Evento**, **Responsável**, **Requisição** (**Consumo no bar** ou **Abastecimento**) e **Informações gerais** (total de mesas e cadeiras). Em **Arquivo da tabela**, escolha **PDF** ou **Excel (.xlsx)**.
+   - **Calendário (PDF)**: um mês por página, com as reservas de cada dia (local, horário e responsável) na cor da situação.
+4. Marque **Só as confirmadas (pagas)** para a lista da operação. Sem marcar, entram também as reservas em análise e as aguardando pagamento, e a tabela ganha a coluna **Situação**.
+5. Clique em **Baixar**.
+
+Na **Requisição**, a reserva com **alguma bebida** do catálogo, em qualquer quantidade, sai marcada em **Abastecimento**. A reserva sem bebida sai em **Consumo no bar**. Mesas e cadeiras não contam como bebida. O **Horário** aparece como "13h00 às 19h00", ou "Dia inteiro" quando o espaço não tem horário de evento.
+
+Se o fim do período vier antes do início, a tela avisa "O fim do período precisa ser igual ou depois do início.".
 
 ## Como funciona a reserva de espaço social
 <!-- telas: social-booking.index -->

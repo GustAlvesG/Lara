@@ -29,17 +29,27 @@ Contas do site fica no módulo Quadras (serve aos dois); a lista social tem o bo
 
 ## Agenda (desde 26/11/2026)
 
-`SocialBookingController@calendar` → `resources/views/location/social/calendar.blade.php`. **Sem JavaScript**: mês, dia
-e grupo vão na URL, cada célula é um link para o próprio dia.
+`SocialBookingController@calendar` → `resources/views/location/social/calendar.blade.php` (página) +
+`partials/agenda-board.blade.php` (o quadro). Mês, dia e grupo vão na URL; cada célula é um link para o próprio dia.
+Com o header `X-Agenda-Board` o controller devolve só o quadro (`Vary: X-Agenda-Board`), e o script da página troca o
+quadro sem recarregar (pushState, popstate, prefetch dos meses vizinhos e do link sob o mouse, cache de 30 s). Sem
+JS, os links recarregam a página. Link novo dentro do quadro que deva trocar sem recarregar leva `data-agenda`.
 
 - Espaços = sociais **ativos** (`status_id` 1), por grupo e nome; filtro `grupo` só aceita grupo social.
 - Situação de cada espaço em cada dia: `SocialAvailabilityService::monthForPlaces()` (a mesma régua do calendário da
-  pré-reserva: `available` / `reserved` / `blocked` / `out_of_window`, com conflito e regra de exclusão).
+  pré-reserva: `available` / `reserved` / `blocked` / `out_of_window`, com conflito e regra de exclusão), **em lote**:
+  três consultas no total (conflitos, ocupações, regras). `test_mes_em_lote_igual_ao_de_um_espaco_por_vez` prova que
+  dá o mesmo que `month()` espaço a espaço — mudou a régua de um, mude a do outro.
 - Reservas: só `SocialBooking::active()` (as que ocupam a data). Recusada, cancelada e expirada ficam na lista.
 - Dia aberto: um espaço por linha com a reserva própria (se houver). `reserved` **sem** reserva própria = ocupado por
   conflito (`place_conflicts`). `available` → "Pré-reservar" (`social-booking.create?place_id=&date=`; o `create`
   valida os dois antes de usar como valor inicial — `old()` vence).
 - Sem `dia`: hoje, se for do mês; senão o primeiro dia com reserva; senão nenhum.
+- **Exportar** (`social-booking.calendar.export`, `reservas.sociais`): período até 366 dias, tabela (PDF/Excel) ou
+  calendário (PDF), `confirmadas` opcional. `App\Services\Social\SocialAgendaExport` (`bookings`, `rows` — fonte única
+  das linhas do PDF e do Excel —, `months`, `xlsx`); views `location/social/export/table-pdf` e `calendar-pdf`.
+  Requisição: `SocialBooking::hasBeverages()` → Abastecimento; senão Consumo no bar (mobiliário não conta). Horário em
+  `scheduleLabel()` ("13h00 às 19h00" / "Dia inteiro").
 - Teste: `tests/Feature/Social/SocialCalendarTest.php` (dados do controller e API) e
   `EspacosSociaisScreensTest::test_agenda_mostra_o_mes_e_os_espacos_do_dia` (tela).
 

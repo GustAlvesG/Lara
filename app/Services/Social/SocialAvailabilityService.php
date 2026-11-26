@@ -10,6 +10,7 @@ use App\Models\ScheduleRules;
 use App\Models\Social\SocialBooking;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Que dias um espaço social está livre, e quanto o sócio ainda pode reservar.
@@ -61,18 +62,82 @@ class SocialAvailabilityService
 
     /**
      * O mês de vários espaços de uma vez — a Agenda do painel e o caminho
-     * "Calendário › Local" do site (26/11/2026). Mesma régua do `month()`,
-     * espaço por espaço (conflito e regra de cada um).
+     * "Calendário › Local" do site (26/11/2026). Mesma régua do `month()`
+     * (conflito e regra de cada espaço), mas em lote: três consultas no total
+     * (conflitos, ocupações e regras), e não duas por espaço — a Agenda troca
+     * de mês sem recarregar a página e precisa responder rápido.
      *
      * @param  iterable<Place>  $places  com `group.weekdays` carregado
      * @return array<int, array<string, string>>  place_id => [Y-m-d => situação]
      */
     public function monthForPlaces(iterable $places, string $month, ?Carbon $now = null): array
     {
-        $result = [];
+        $places = collect($places)->values();
+        if ($places->isEmpty()) {
+            return [];
+        }
 
+        $first = Carbon::createFromFormat('!Y-m', $month)->startOfMonth();
+        $last = $first->copy()->endOfMonth()->startOfDay();
+        $ids = $places->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        // Quem ocupa cada espaço: ele mesmo e os ligados (nos dois sentidos).
+        $related = array_fill_keys($ids, []);
+        foreach ($ids as $id) {
+            $related[$id][] = $id;
+        }
+        DB::table('place_conflicts')
+            ->whereIn('place_id', $ids)
+            ->orWhereIn('conflicting_place_id', $ids)
+            ->get(['place_id', 'conflicting_place_id'])
+            ->each(function ($pair) use (&$related) {
+                $a = (int) $pair->place_id;
+                $b = (int) $pair->conflicting_place_id;
+                if (isset($related[$a]) && $a !== $b) {
+                    $related[$a][] = $b;
+                }
+                if (isset($related[$b]) && $a !== $b) {
+                    $related[$b][] = $a;
+                }
+            });
+        $allIds = array_values(array_unique(array_merge(...array_values($related))));
+
+        $datesByPlace = [];
+        Schedule::withoutGlobalScopes()
+            ->whereIn('place_id', $allIds)
+            ->whereNotIn('status_id', [0, 4])
+            ->where('start_schedule', '<=', $last->copy()->endOfDay())
+            ->where('end_schedule', '>=', $first->copy()->startOfDay())
+            ->get(['place_id', 'start_schedule', 'end_schedule'])
+            ->each(function (Schedule $schedule) use (&$datesByPlace) {
+                foreach ($this->scheduleDates($schedule) as $date) {
+                    $datesByPlace[(int) $schedule->place_id][$date] = true;
+                }
+            });
+
+        $rulesByPlace = [];
+        ScheduleRules::where('type', 'exclude')
+            ->whereHas('places', fn ($q) => $q->whereIn('place_id', $ids))
+            ->with(['places' => fn ($q) => $q->withoutGlobalScopes()->select('places.id'), 'weekdays'])
+            ->get()
+            ->each(function (ScheduleRules $rule) use (&$rulesByPlace) {
+                foreach ($rule->places as $place) {
+                    $rulesByPlace[(int) $place->id][] = $rule;
+                }
+            });
+
+        $result = [];
         foreach ($places as $place) {
-            $result[$place->id] = collect($this->month($place, $month, $now))->pluck('status', 'date')->all();
+            $occupied = collect();
+            foreach (array_unique($related[(int) $place->id]) as $id) {
+                $occupied = $occupied->merge(array_keys($datesByPlace[$id] ?? []));
+            }
+            $occupied = $occupied->unique()->values();
+            $rules = collect($rulesByPlace[(int) $place->id] ?? []);
+
+            for ($day = $first->copy(); $day->lte($last); $day->addDay()) {
+                $result[$place->id][$day->toDateString()] = $this->resolve($place, $day, $occupied, $rules, $now);
+            }
         }
 
         return $result;
@@ -323,18 +388,22 @@ class SocialAvailabilityService
             ->where('end_schedule', '>=', $from->copy()->startOfDay())
             ->when($ignoreScheduleId, fn ($q) => $q->where('id', '!=', $ignoreScheduleId))
             ->get(['start_schedule', 'end_schedule'])
-            ->flatMap(function (Schedule $schedule) {
-                $dates = [];
-                $day = $schedule->start_schedule->copy()->startOfDay();
-                // Fim exclusivo: o horário das 23:00 às 00:00 não ocupa o dia seguinte.
-                $end = $schedule->end_schedule->copy()->subSecond();
-                for (; $day->lte($end); $day->addDay()) {
-                    $dates[] = $day->toDateString();
-                }
-
-                return $dates;
-            })
+            ->flatMap(fn (Schedule $schedule) => $this->scheduleDates($schedule))
             ->unique()
             ->values();
+    }
+
+    /** @return list<string> datas (Y-m-d) que a ocupação cobre. */
+    private function scheduleDates(Schedule $schedule): array
+    {
+        $dates = [];
+        $day = $schedule->start_schedule->copy()->startOfDay();
+        // Fim exclusivo: o horário das 23:00 às 00:00 não ocupa o dia seguinte.
+        $end = $schedule->end_schedule->copy()->subSecond();
+        for (; $day->lte($end); $day->addDay()) {
+            $dates[] = $day->toDateString();
+        }
+
+        return $dates;
     }
 }

@@ -362,6 +362,7 @@ class EspacosSociaisScreensTest extends TestCase
             'payment.manual' => P::RESERVAS_PAGAMENTOS_BAIXA_MANUAL,
             'social-booking.index' => P::RESERVAS_SOCIAIS,
             'social-booking.calendar' => P::RESERVAS_SOCIAIS,
+            'social-booking.calendar.export' => P::RESERVAS_SOCIAIS,
             'social-booking.groups' => P::RESERVAS_CONFIGURAR,
             'social-booking.store' => P::RESERVAS_SOCIAIS,
             'social-booking.guests' => P::RESERVAS_SOCIAIS,
@@ -468,6 +469,13 @@ class EspacosSociaisScreensTest extends TestCase
         $this->assertStringContainsString(route('social-booking.show', $booking), $html);
         $this->assertStringContainsString(e(route('social-booking.create', ['place_id' => 8, 'date' => '2026-11-14'])), $html);
         $this->assertStringContainsString('data-status="reserved"', $html);
+        // Setas junto do mês (dizendo para qual mês vão), local e responsável na célula, e a exportação.
+        $this->assertStringContainsString('aria-label="Mês anterior: outubro de 2026"', $html);
+        $this->assertStringContainsString('aria-label="Próximo mês: dezembro de 2026"', $html);
+        $this->assertStringContainsString('Churrasqueira 21, Ana Sócia', $html);
+        $this->assertStringContainsString(route('social-booking.calendar.export'), $html);
+        $this->assertStringContainsString('value="calendario"', $html);
+        $this->assertStringContainsString('value="xlsx"', $html);
     }
 
     /** Reservas virou dois módulos (26/11/2026): Quadras e Espaços Sociais. */

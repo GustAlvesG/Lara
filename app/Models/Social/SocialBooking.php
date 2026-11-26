@@ -252,6 +252,24 @@ class SocialBooking extends Model
         return (int) $this->base_chairs + (int) $this->items->sum(fn ($item) => $item->quantity * $item->chairs_per_unit);
     }
 
+    /**
+     * Requisição da exportação da agenda (26/11/2026, regra do usuário): a
+     * reserva com alguma bebida do catálogo, em qualquer quantidade, é
+     * "abastecimento"; sem bebida, "consumo no bar". Mobiliário não conta.
+     */
+    public function hasBeverages(): bool
+    {
+        return $this->items->contains(fn (SocialBookingItem $item) => ! $item->isFurniture() && (int) $item->quantity > 0);
+    }
+
+    /** "13h00 às 19h00", "20h00 às 02h00 (dia seguinte)" ou "Dia inteiro" — a coluna Horário da exportação. */
+    public function scheduleLabel(): string
+    {
+        $label = $this->timeLabel();
+
+        return $label === null ? 'Dia inteiro' : preg_replace('/(\d{2}):(\d{2})/', '$1h$2', $label);
+    }
+
     /** "18:00 às 00:00" / "20:00 às 02:00 (dia seguinte)"; null sem horário. */
     public function timeLabel(): ?string
     {
