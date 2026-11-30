@@ -29,8 +29,8 @@
                     Está sendo feito um registro em massa
                 @endif
                 em que <strong>{{ count($contracts) }} contratos</strong> passam do limite de
-                {{ \App\Models\FreelancerService::WEEKLY_LIMIT }} serviços numa janela de
-                {{ \App\Models\FreelancerService::WEEKLY_WINDOW_DAYS }} dias:
+                {{ \App\Models\FreelancerService::WEEKLY_LIMIT }} serviços por semana
+                (segunda a domingo):
             </p>
 
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0"

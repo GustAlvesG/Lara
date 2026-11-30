@@ -250,7 +250,7 @@
                                 @endif>
                                 <td class="px-4 py-4">
                                     @if($exceeds)
-                                        <span title="Freelancer com mais de {{ \App\Models\FreelancerService::WEEKLY_LIMIT }} serviços numa janela de 7 dias" class="text-warn">⚠️</span>
+                                        <span title="Freelancer com mais de {{ \App\Models\FreelancerService::WEEKLY_LIMIT }} serviços na semana deste contrato (segunda a domingo)" class="text-warn">⚠️</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-4 font-mono text-xs text-ink-3 whitespace-nowrap">#{{ $service->id }}</td>

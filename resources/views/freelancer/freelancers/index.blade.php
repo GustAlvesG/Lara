@@ -21,7 +21,7 @@
             $incompletos = $freelancers->reject(fn ($f) => $f->hasCompleteContractData())->count();
             $heroStats = [
                 ['label' => 'Freelancers cadastrados', 'value' => $freelancers->count()],
-                ['label' => 'Com excesso de serviços', 'value' => $excesso, 'tone' => $excesso ? 'warn' : null],
+                ['label' => 'Com excesso nesta semana', 'value' => $excesso, 'tone' => $excesso ? 'warn' : null],
                 ['label' => 'Cadastro incompleto', 'value' => $incompletos, 'tone' => $incompletos ? 'danger' : null],
             ];
         @endphp
@@ -85,7 +85,7 @@
                         @if($freelancer->exceeds_weekly_limit || ! $freelancer->hasCompleteContractData())
                             <div class="flex flex-wrap gap-1.5">
                                 @if($freelancer->exceeds_weekly_limit)
-                                    <span title="Mais de {{ \App\Models\FreelancerService::WEEKLY_LIMIT }} serviços numa janela de 7 dias">
+                                    <span title="{{ $freelancer->services_this_week }} serviços nesta semana ({{ isset($weekStart) ? $weekStart->format('d/m') . ' a ' . $weekEnd->format('d/m') : 'segunda a domingo' }}) — limite: {{ \App\Models\FreelancerService::WEEKLY_LIMIT }}">
                                         <x-pill kind="warn">Excesso de serviços</x-pill>
                                     </span>
                                 @endif

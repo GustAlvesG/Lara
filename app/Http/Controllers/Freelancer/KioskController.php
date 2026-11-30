@@ -1346,6 +1346,7 @@ class KioskController extends Controller
     {
         $count = FreelancerService::countInWeeklyWindow($data['freelancer_id'], $data['start_date']);
         $freelancer = Freelancer::find($data['freelancer_id']);
+        [$weekStart, $weekEnd] = FreelancerService::weekBoundsFor($data['start_date']);
 
         // Os contratos que estão ocupando as vagas da semana. É com eles que a
         // tela oferece a saída certa antes da liberação: se um daqueles dias
@@ -1366,8 +1367,8 @@ class KioskController extends Controller
             'services_in_window' => $count,
             'services_after_save' => $count + 1,
             'message' => 'Com este registro, ' . ($freelancer?->name ?? 'o freelancer') . ' passa a ter '
-                . ($count + 1) . ' serviços numa janela de ' . FreelancerService::WEEKLY_WINDOW_DAYS
-                . ' dias (limite: ' . FreelancerService::WEEKLY_LIMIT . ').',
+                . ($count + 1) . ' serviços na semana de ' . $weekStart->format('d/m') . ' a '
+                . $weekEnd->format('d/m') . ' (segunda a domingo; limite: ' . FreelancerService::WEEKLY_LIMIT . ').',
             'week_services' => $weekServices,
         ];
     }

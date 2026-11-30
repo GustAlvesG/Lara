@@ -196,6 +196,29 @@ class FreelancerFunctionSearchTest extends TestCase
         $this->assertSame([], array_column($this->buscar($this->garcom)['blocked'], 'name'));
     }
 
+    /**
+     * O caso do freelancer 433 (30/11/2026): três serviços numa semana antiga
+     * (terça, sábado e domingo) e nada na atual. Na segunda seguinte a conta
+     * zera — é essa conta que o selo "Excesso de serviços" do cartão usa
+     * (FreelancerController::index), e não o histórico inteiro.
+     */
+    public function test_na_segunda_a_contagem_da_semana_zera(): void
+    {
+        $joao = $this->freelancer('João');
+        foreach (['2026-09-08', '2026-09-12', '2026-09-13'] as $dia) {
+            $this->servico($joao, $this->garcom, $dia);
+        }
+
+        $domingo = FreelancerService::weeklyCountsFor([$joao->id], '2026-09-13');
+        $segunda = FreelancerService::weeklyCountsFor([$joao->id], '2026-09-14');
+
+        $this->assertSame(3, $domingo->get($joao->id));
+        $this->assertTrue($domingo->get($joao->id) > FreelancerService::WEEKLY_LIMIT);
+        $this->assertNull($segunda->get($joao->id), 'Na segunda a semana é outra: nada contado.');
+        $this->assertFalse(FreelancerService::wouldExceedWeeklyLimit($joao->id, '2026-09-14'));
+        $this->assertSame(['João'], array_column($this->buscar($this->garcom, '2026-09-14')['available'], 'name'));
+    }
+
     /** O telefone é texto livre no cadastro: formata o que dá, mostra o resto como veio. */
     public function test_o_telefone_e_formatado_para_exibir_e_discar(): void
     {

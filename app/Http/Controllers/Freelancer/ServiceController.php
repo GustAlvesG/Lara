@@ -394,10 +394,10 @@ class ServiceController extends Controller
 
         return count($exceeding) === 1
             ? 'A linha ' . $lines . ' passa do limite de ' . FreelancerService::WEEKLY_LIMIT
-                . ' serviços em ' . FreelancerService::WEEKLY_WINDOW_DAYS . ' dias. Para gravar o lote, o '
+                . ' serviços por semana (segunda a domingo). Para gravar o lote, o '
                 . 'coordenador do setor ' . self::COORDINATOR_SECTOR . ' precisa liberar.'
             : 'As linhas ' . $lines . ' passam do limite de ' . FreelancerService::WEEKLY_LIMIT
-                . ' serviços em ' . FreelancerService::WEEKLY_WINDOW_DAYS . ' dias. Para gravar o lote, o '
+                . ' serviços por semana (segunda a domingo). Para gravar o lote, o '
                 . 'coordenador do setor ' . self::COORDINATOR_SECTOR . ' precisa liberar.';
     }
 
@@ -472,7 +472,7 @@ class ServiceController extends Controller
 
         if ($exceeding->isNotEmpty()) {
             $redirect->with('warning', 'Acima do limite recomendado de '
-                . FreelancerService::WEEKLY_LIMIT . ' serviços em 7 dias: ' . $exceeding->implode(', ') . '.');
+                . FreelancerService::WEEKLY_LIMIT . ' serviços na mesma semana (segunda a domingo): ' . $exceeding->implode(', ') . '.');
         }
 
         return $redirect;
@@ -622,10 +622,11 @@ class ServiceController extends Controller
     {
         $freelancer = Freelancer::find($data['freelancer_id']);
         $total = FreelancerService::countInWeeklyWindow($data['freelancer_id'], $data['start_date']) + 1;
+        [$weekStart, $weekEnd] = FreelancerService::weekBoundsFor($data['start_date']);
 
         return 'Com este registro, ' . ($freelancer?->name ?? 'o freelancer') . ' passa a ter ' . $total
-            . ' serviços numa janela de ' . FreelancerService::WEEKLY_WINDOW_DAYS
-            . ' dias (limite: ' . FreelancerService::WEEKLY_LIMIT . '). Para prosseguir, o coordenador do setor '
+            . ' serviços na semana de ' . $weekStart->format('d/m') . ' a ' . $weekEnd->format('d/m')
+            . ' (segunda a domingo; limite: ' . FreelancerService::WEEKLY_LIMIT . '). Para prosseguir, o coordenador do setor '
             . self::COORDINATOR_SECTOR . ' precisa liberar com a matrícula e o PIN dele.';
     }
 
@@ -640,7 +641,7 @@ class ServiceController extends Controller
     private function weeklyLimitMessage(FreelancerService $service): string
     {
         return 'Atenção: ' . $service->freelancer->name . ' já possui mais de '
-            . FreelancerService::WEEKLY_LIMIT . ' serviços registrados numa janela de 7 dias '
+            . FreelancerService::WEEKLY_LIMIT . ' serviços registrados na mesma semana (segunda a domingo) '
             . '(limite recomendado: ' . FreelancerService::WEEKLY_LIMIT . ').';
     }
 }

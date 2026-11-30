@@ -30,8 +30,8 @@
                 @endif
                 para <strong>{{ $freelancer->name }}</strong> em
                 <strong>{{ $startDate->format('d/m/Y') }}</strong>. Com ele, o freelancer passa a ter
-                <strong>{{ $servicesAfterSave }} serviços</strong> numa janela de
-                {{ \App\Models\FreelancerService::WEEKLY_WINDOW_DAYS }} dias — acima do limite de
+                <strong>{{ $servicesAfterSave }} serviços</strong> na mesma semana
+                (segunda a domingo) — acima do limite de
                 {{ \App\Models\FreelancerService::WEEKLY_LIMIT }}.
             </p>
             <p style="margin:0 0 14px;font-size:15px;line-height:1.55;">

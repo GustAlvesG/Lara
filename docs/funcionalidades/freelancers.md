@@ -855,7 +855,20 @@ Ainda **sem** essa exigência (só aviso depois de salvar): a **edição** de um
 `confirm_weekly_limit` + a senha do usuário de `created_by` (ver seção da API) — ou seja, ali quem
 confirma ainda é o próprio atendente, não o coordenador.
 
-Selo ⚠️ no index de Serviços e no index de Freelancers marca quem está acima do limite.
+Selo ⚠️ no index de Serviços e na ficha do freelancer marca **cada contrato** que caiu numa semana
+acima do limite (é histórico: a semana antiga continua marcada).
+
+No **cartão do freelancer** (index de Freelancers) e no contador "Com excesso nesta semana" da faixa
+do topo, o selo **"Excesso de serviços" olha só a semana atual** (segunda a domingo que contém hoje,
+`weeklyCountsFor($ids, today())` > `WEEKLY_LIMIT`). Na segunda-feira o selo apaga junto com a
+contagem. Até 30/11/2026 o cartão olhava o histórico inteiro: quem passou do limite numa semana
+antiga ficava com o selo aceso para sempre e parecia bloqueado (caso do freelancer 433, com 3
+serviços em 17–23/11 gravados por planilha/lote, que só avisa). O título do selo mostra quantos
+serviços há na semana e o intervalo (ex.: "3 serviços nesta semana (30/11 a 06/12) — limite: 2").
+
+As mensagens de aviso (painel, tablet, e-mail do código, lote e importação) dizem "na semana de
+dd/mm a dd/mm (segunda a domingo)" — e não "janela de 7 dias", que soava como os 7 dias corridos
+anteriores ao contrato.
 
 ### Registro em massa pelo painel
 Tela **Serviços → Em massa** (`/freelancer-services/em-massa`): várias linhas na própria página,
@@ -873,7 +886,7 @@ quem calcula de verdade continua sendo o servidor.
 - Mesmas travas do registro individual: freelancer com **cadastro incompleto** fica desabilitado no
   select e é recusado no servidor; turno precisa ter ao menos um bloco de 15 min; turno que vira a
   meia-noite é sinalizado na linha.
-- **Limite de 7 dias:** as linhas do mesmo envio **contam umas com as outras**
+- **Limite semanal (segunda a domingo):** as linhas do mesmo envio **contam umas com as outras**
   (`FreelancerService::rowsExceedingWeeklyLimit()`), somadas ao que já está no banco — três linhas
   do mesmo freelancer na mesma semana estouram ainda que ele não tenha nada gravado. Estourando, o
   lote inteiro só grava com a liberação do coordenador do Comercial, pedida **uma vez** para o

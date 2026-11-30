@@ -68,7 +68,7 @@
 
         @if($exceedsWeeklyLimit)
             <div class="p-4 bg-warn-soft border border-warn/40 text-warn rounded-lg text-sm font-medium">
-                ⚠️ Este freelancer possui mais de {{ \App\Models\FreelancerService::WEEKLY_LIMIT }} serviços registrados numa janela de {{ \App\Models\FreelancerService::WEEKLY_WINDOW_DAYS }} dias em torno desta data.
+                ⚠️ Este freelancer possui mais de {{ \App\Models\FreelancerService::WEEKLY_LIMIT }} serviços registrados na semana deste contrato (segunda a domingo).
                 {{-- Quem liberou o excedente. Contratos anteriores à regra não têm o registro.
                      Sem autor: veio do código de e-mail, que vai para todos os
                      coordenadores do Comercial e não identifica qual deles ditou. --}}

@@ -129,7 +129,7 @@ class FreelancerService extends Model
     const ISSUE_FILTERS = [
         'any' => 'Qualquer falha',
         'none' => 'Sem falhas',
-        'weekly' => 'Excesso em 7 dias',
+        'weekly' => 'Excesso na semana',
         'late' => 'Assinatura em atraso',
         'unsigned_late' => 'Sem assinatura, turno já começou',
     ];

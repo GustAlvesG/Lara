@@ -172,6 +172,8 @@ Não há máquina de estados central: o estado é **derivado** das colunas (`*_s
   gravação). Aditivo não conta no limite semanal nem tem prazo de assinatura.
 - **Limite semanal:** 2 por semana **seg–dom** (`WEEKLY_LIMIT`); o 3º grava só com PIN do coordenador
   do Comercial ou código por e-mail (preso a freelancer + data, uso único, hash). Cancelado/falta não contam.
+  O selo do **cartão** (index de Freelancers) é só da semana atual (`weeklyCountsFor($ids, today())`);
+  o ⚠️ por contrato (ficha e index de Serviços) é histórico (`flagExcessWithinCollection`).
   No registro em massa, **um código só cobre o lote**: `issueForContracts()` grava uma linha por
   contrato acima do limite com o mesmo hash, e `consumeAll()` só queima se servir para todos. No trait,
   `authorizeCommercialCoordinatorFor($matricula, $segredo, $contratos)` é a forma em lote, e

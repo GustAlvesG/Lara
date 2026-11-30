@@ -25,7 +25,6 @@ class FreelancerController extends Controller
         $search = $request->query('q');
 
         $freelancers = Freelancer::withCount('freelancerServices')
-            ->with('freelancerServices:id,freelancer_id,start_date,status_id,parent_service_id')
             ->when($search, fn($query) => $query->where(fn($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('cpf', 'like', "%{$search}%")
@@ -37,21 +36,25 @@ class FreelancerController extends Controller
             ->orderBy('name')
             ->get();
 
-        $excessFlags = FreelancerService::flagExcessWithinCollection(
-            $freelancers->flatMap->freelancerServices
-        );
+        // O selo "Excesso de serviços" do cartão é da SEMANA ATUAL (segunda a
+        // domingo): na segunda a contagem zera e o selo apaga. Olhar o
+        // histórico inteiro deixava aceso para sempre quem passou do limite
+        // numa semana antiga — e parecia que o freelancer estava bloqueado.
+        // O histórico com ⚠️ por contrato continua na ficha do freelancer.
+        [$weekStart, $weekEnd] = FreelancerService::weekBoundsFor(today());
+        $weeklyCounts = FreelancerService::weeklyCountsFor($freelancers->modelKeys(), today());
 
         $functionCounts = FreelancerService::functionCountsFor($freelancers->modelKeys());
 
         foreach ($freelancers as $freelancer) {
-            $freelancer->exceeds_weekly_limit = $freelancer->freelancerServices
-                ->contains(fn($service) => $excessFlags[$service->id] ?? false);
+            $freelancer->services_this_week = (int) ($weeklyCounts[$freelancer->id] ?? 0);
+            $freelancer->exceeds_weekly_limit = $freelancer->services_this_week > FreelancerService::WEEKLY_LIMIT;
 
             // Em que funções já atuou, para as tags do card.
             $freelancer->function_counts = $functionCounts[$freelancer->id] ?? [];
         }
 
-        return view('freelancer.freelancers.index', compact('freelancers', 'search'));
+        return view('freelancer.freelancers.index', compact('freelancers', 'search', 'weekStart', 'weekEnd'));
     }
 
     public function create(FreelancerImport $import)

@@ -97,7 +97,7 @@ Na tela **Freelancers › Freelancers**, use a busca (nome, CPF com ou sem ponto
 
 **Excluir:** o botão **Excluir Freelancer** (ou a lixeira no cartão) só funciona para quem **não tem nenhum contrato**. Com contrato vinculado, aparece a mensagem "Não é possível excluir … pois possui serviços vinculados".
 
-Os selos do cartão: **Excesso de serviços** (passou do limite semanal de contratos) e **Cadastro incompleto** (passe o mouse para ver o que falta).
+Os selos do cartão: **Excesso de serviços** (passou do limite de contratos **nesta semana**, de segunda a domingo — na segunda-feira o selo some junto com a contagem; semanas antigas ficam marcadas só na ficha do freelancer, contrato a contrato) e **Cadastro incompleto** (passe o mouse para ver o que falta).
 
 ## Cadastrar e editar funções
 <!-- telas: freelancer-functions.index -->
@@ -179,7 +179,7 @@ Na tela **Freelancers › Serviços / Contratos**, use o quadro de filtros e cli
 - **Busca** — nome, CPF (com ou sem pontos) ou evento/local.
 - **Freelancer** e **Serviço** (a função).
 - **Assinatura** — Não assinado, Aguardando coordenador (assinatura ou validação), Aguardando freelancer, Assinado, Cancelado, Falta do freelancer.
-- **Registro** — falhas do registro: Qualquer falha, Sem falhas, Excesso em 7 dias (acima do limite semanal), Assinatura em atraso, Sem assinatura, turno já começou.
+- **Registro** — falhas do registro: Qualquer falha, Sem falhas, Excesso na semana (acima do limite semanal), Assinatura em atraso, Sem assinatura, turno já começou.
 - **Redação** — qual texto de contrato foi assinado.
 - **Período · de / Até** — pela data do turno.
 
