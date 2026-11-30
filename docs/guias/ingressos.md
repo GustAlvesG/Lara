@@ -42,7 +42,7 @@ Na tela **Ingressos › Eventos**, clique em **Novo evento**.
 2. **Datas**: **Início do evento**, **Fim do evento**, **Vendas abrem** e **Vendas fecham**. O site para de vender no fim do evento, mesmo que o fechamento das vendas esteja marcado para depois.
 3. **Lotação do evento** (opcional): o máximo de pessoas somando todos os tipos. Vazio = só as quantidades dos lotes limitam.
 4. **Ingressos por pedido (não sócio)**: quantos o não sócio compra de uma vez. O sócio não tem esse limite — compra um ingresso para cada pessoa do título dele (titular e dependentes).
-5. **Imagem**: envie um **Arquivo** ou cole o **Ou link da imagem**.
+5. **Imagem**: envie um **Arquivo** ou cole o **Ou link da imagem**. O tamanho ideal é **1600 × 900 pixels** (proporção 16:9, deitada): assim o site mostra a arte inteira, no cartão e na página do evento. Ao escolher o arquivo, o Lara mede a imagem e avisa se a proporção está errada (o site corta as bordas) ou se ela é pequena demais (fica borrada). Deixe textos e rostos longe das bordas.
 6. Salve.
 
 O evento nasce em **rascunho** e não aparece no site. Depois, na tela do evento, cadastre os tipos de ingresso e os lotes e, por fim, clique em **Publicar no site**.

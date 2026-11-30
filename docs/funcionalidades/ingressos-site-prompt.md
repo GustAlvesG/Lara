@@ -404,6 +404,10 @@ Erros de validação de formato (campo faltando, e-mail inválido) vêm no padr�
 ### Telas
 
 1. **/ingressos** — cartões dos eventos (imagem, título, data, local, "a partir de R$ x").
+   **Imagem do evento (`image_url`)**: O Lara orienta quem cadastra a mandar **1600 × 900 px
+   (16:9)**. Mostre-a **sempre em 16:9** (`aspect-ratio: 16 / 9`, `object-fit: cover`,
+   centralizada), no cartão e no topo do detalhe, para a arte aparecer inteira; não use
+   altura fixa que mude a proporção. Imagem fora de 16:9 pode ser cortada nas bordas.
 2. **/ingressos/{id}** — detalhes, regras, tipos com o lote vigente e os dois preços (realce
    o preço que vale para quem está vendo: sócio logado → sócio; senão → não sócio, com um
    aviso "Sócio? Entre para pagar R$ y"). Botão Comprar. **[v4]** Evento de vários dias: um

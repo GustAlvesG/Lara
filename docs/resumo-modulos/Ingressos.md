@@ -68,6 +68,9 @@ F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cat
 
 ## Regras que costumam pegar
 
+- **Imagem do evento em 16:9** (desde 30/11/2026): o form pede 1600 × 900 px e um script
+  avisa se o arquivo foge da proporção ou tem menos de 1200 px de largura (não recusa). O
+  site mostra a imagem em `aspect-ratio: 16/9`; mudou a proporção, muda o site junto.
 - **Site só vê `published`** (`TicketEvent::VISIBLE`, desde 12/11/2026): encerrado some da
   vitrine e dá 404 no detalhe. A lista do painel, sem filtro, mostra `TicketEvent::MAIN_LIST`
   (publicados e depois rascunhos); encerrados e cancelados só pelo filtro (`status=all` = todas).

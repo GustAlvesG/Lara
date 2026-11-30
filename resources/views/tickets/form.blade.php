@@ -59,7 +59,11 @@
 
             <section class="grid grid-cols-1 gap-4 rounded-card bg-surface p-5 shadow-card sm:grid-cols-2">
                 <h2 class="text-sm font-black uppercase tracking-widest text-ink-3 sm:col-span-2">Imagem</h2>
-                <div><x-input-label for="image" value="Arquivo" /><input type="file" id="image" name="image" accept="image/*" class="mt-1 block w-full text-sm text-ink-2"></div>
+                <p class="text-xs text-ink-3 sm:col-span-2">Tamanho ideal: <strong class="text-ink-2">1600 × 900 pixels</strong> (proporção 16:9, deitada). É assim que o site mostra a imagem inteira, no cartão e na página do evento; outra proporção é cortada nas bordas. Deixe textos e rostos longe das bordas.</p>
+                <div>
+                    <x-input-label for="image" value="Arquivo" /><input type="file" id="image" name="image" accept="image/*" class="mt-1 block w-full text-sm text-ink-2">
+                    <p id="image-size-hint" class="mt-1 hidden text-xs"></p>
+                </div>
                 <div><x-input-label for="image_url" value="Ou link da imagem" /><x-text-input id="image_url" name="image_url" class="mt-1" :value="old('image_url')" placeholder="https://i.imgur.com/…" /></div>
                 @if ($item?->image)
                     <img src="{{ \App\Support\ImageSource::url($item->image) }}" alt="" class="max-h-40 rounded-xl sm:col-span-2">
@@ -71,5 +75,40 @@
                 <x-primary-button>{{ $item ? 'Salvar' : 'Criar evento' }}</x-primary-button>
             </div>
         </form>
+
+        <script>
+            // Mede a imagem escolhida e avisa se a proporção foge de 16:9 (o site corta o resto).
+            (() => {
+                const input = document.getElementById('image');
+                const hint = document.getElementById('image-size-hint');
+                if (!input || !hint) return;
+                input.addEventListener('change', () => {
+                    hint.classList.add('hidden');
+                    const file = input.files && input.files[0];
+                    if (!file) return;
+                    const url = URL.createObjectURL(file);
+                    const img = new Image();
+                    img.onload = () => {
+                        const w = img.naturalWidth, h = img.naturalHeight;
+                        const ratio = w / h, ideal = 16 / 9;
+                        let text, tone;
+                        if (Math.abs(ratio - ideal) / ideal > 0.03) {
+                            text = `Esta imagem tem ${w} × ${h} px: não é 16:9, o site vai cortar ${ratio > ideal ? 'as laterais' : 'em cima e embaixo'}.`;
+                            tone = 'text-amber-600';
+                        } else if (w < 1200) {
+                            text = `Esta imagem tem ${w} × ${h} px: a proporção está certa, mas pode ficar borrada. Prefira 1600 × 900.`;
+                            tone = 'text-amber-600';
+                        } else {
+                            text = `Esta imagem tem ${w} × ${h} px: tamanho bom, aparece inteira no site.`;
+                            tone = 'text-emerald-600';
+                        }
+                        hint.textContent = text;
+                        hint.className = `mt-1 text-xs ${tone}`;
+                        URL.revokeObjectURL(url);
+                    };
+                    img.src = url;
+                });
+            })();
+        </script>
     </x-page>
 </x-app-layout>

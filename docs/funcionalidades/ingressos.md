@@ -488,6 +488,11 @@ O relatório financeiro e o Caixa mudaram em 13/11/2026 para o módulo **Finance
 - **Lista de eventos** (`/ingressos`) com busca e filtro de situação; vendidos e lotação.
 - **Novo/editar evento** (`/ingressos/novo`, `/ingressos/{id}/editar`): nome, local,
   descrição, regras, datas do evento e das vendas, lotação, ingressos por pedido, imagem.
+  Desde 30/11/2026 a seção Imagem indica o tamanho ideal, **1600 × 900 px (16:9)**, e um
+  script mede o arquivo escolhido e avisa se a proporção foge de 16:9 (tolerância 3%) ou se
+  a largura é menor que 1200 px. É só orientação: o upload não recusa outros tamanhos. O site
+  mostra a imagem em 16:9 no cartão e no detalhe (contrato em
+  [ingressos-site-prompt.md](ingressos-site-prompt.md), "Telas").
 - **Tela do evento** (`/ingressos/{id}`): situação, vendas, lotação (por dia, no evento de
   vários dias), pedidos pendentes; botões de Pedidos, Emitir, Dashboard, Cupons, Check-in, Listagem (PDF
   e CSV), Financeiro e Editar conforme a permissão. **Dias e sessões** (criar, editar, apagar; agrupados por data; só `gerenciar`). Por
