@@ -324,6 +324,11 @@ que gravam algo (Enter na busca não pode enviar o formulário).
   (gray→ink/line/subtle, red→grena ou danger conforme o sentido, green→ok, amber→warn,
   indigo/blue→grena) e tirar todo `dark:`. Revise depois: ação vira grená, estado vira
   ok/warn/danger, e nada de `shadow` virar outro nome dentro de PHP ou JS.
+- **`resources/views/vendor/` vai para o repositório.** Até 01/12/2026 o `.gitignore` tinha
+  `vendor` sem barra, que ignorava também essa pasta: a paginação nova só existia na máquina de
+  quem a escreveu e a produção mostrava a do framework ("Mostrando 1 até 24 de 127 resultados").
+  A regra agora é `/vendor` (só o Composer). View do framework publicada em `resources/views/vendor`:
+  confira com `git status` que entrou no commit.
 
 ## Testes
 
