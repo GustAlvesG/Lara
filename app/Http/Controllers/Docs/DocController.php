@@ -12,6 +12,7 @@ use App\Models\Sector;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\Docs\DocContent;
+use App\Services\Docs\DocFiles;
 use App\Services\Docs\DocLinkResolver;
 use App\Services\Docs\DocWriter;
 use App\Services\Docs\SecretScanner;
@@ -21,10 +22,13 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * Módulo Docs: lista, leitura, criar e editar documentação, prévia do editor,
@@ -34,7 +38,6 @@ use Illuminate\View\View;
  */
 class DocController extends Controller
 {
-    public const IMAGE_DIR = 'docs/images';
     private const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
     private const IMAGE_MAX_KB = 5120;
 
@@ -164,6 +167,8 @@ class DocController extends Controller
             'trail' => $this->trail($request->query('conjunto'), $doc, $user),
             'canEdit' => $doc->isEditableBy($user),
             'canManage' => Doc::canManageAll($user),
+            'attachments' => $doc->attachments()->with('uploader:id,name')->get(),
+            'canAttach' => $doc->isEditableBy($user),
         ]);
     }
 
@@ -295,24 +300,58 @@ class DocController extends Controller
         ], ['image' => 'imagem']);
 
         $file = $request->file('image');
-        $name = Str::uuid() . '.' . strtolower($file->extension() ?: $file->getClientOriginalExtension());
-        $file->storeAs(self::IMAGE_DIR, $name, 'local');
+        $extension = strtolower($file->extension() ?: $file->getClientOriginalExtension());
 
-        return response()->json(['url' => route('club-docs.images.show', $name, false)]);
+        // No FTP (DocFiles), nunca no servidor do Lara.
+        $stream = fopen($file->getRealPath(), 'rb');
+        try {
+            $name = DocFiles::storeImage($stream, $extension);
+        } catch (Throwable $e) {
+            Log::warning('Docs: imagem não foi para o FTP', ['erro' => $e->getMessage()]);
+
+            return response()->json(['message' => DocFiles::FTP_DOWN], 503);
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
+        return response()->json(['url' => DocFiles::imageUrl($name)]);
     }
 
     /**
      * Imagens só para quem está logado: documentação de setor pode ter print
-     * de servidor. Por isso não vão para public/images.
+     * de servidor. Por isso não vão para public/images. Ficam no FTP; a
+     * enviada antes de 03/12/2026 que o `docs:images-to-ftp` ainda não levou
+     * é achada no disco local.
      */
-    public function showImage(string $file)
+    public function showImage(string $file): Response
     {
-        abort_unless(preg_match('/^[0-9a-f-]{36}\.(png|jpe?g|gif|webp)$/', $file), 404);
+        abort_unless(preg_match(DocFiles::IMAGE_NAME, $file), 404);
 
-        $path = self::IMAGE_DIR . '/' . $file;
-        abort_unless(Storage::disk('local')->exists($path), 404);
+        $headers = [
+            'Content-Type' => DocFiles::IMAGE_TYPES[strtolower(pathinfo($file, PATHINFO_EXTENSION))],
+            'Cache-Control' => 'private, max-age=604800',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
 
-        return response()->file(Storage::disk('local')->path($path), ['Cache-Control' => 'private, max-age=604800']);
+        $ftpDown = false;
+        try {
+            $disk = DocFiles::disk();
+            if ($disk->exists(DocFiles::imagePath($file))) {
+                return $disk->response(DocFiles::imagePath($file), $file, $headers, 'inline');
+            }
+        } catch (Throwable $e) {
+            $ftpDown = true;
+            Log::warning('Docs: imagem não veio do FTP', ['imagem' => $file, 'erro' => $e->getMessage()]);
+        }
+
+        $legacy = DocFiles::LEGACY_IMAGE_DIR . '/' . $file;
+        if (Storage::disk('local')->exists($legacy)) {
+            return response()->file(Storage::disk('local')->path($legacy), $headers);
+        }
+
+        abort($ftpDown ? 503 : 404);
     }
 
     // --- apoio ---

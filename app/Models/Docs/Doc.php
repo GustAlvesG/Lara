@@ -74,6 +74,12 @@ class Doc extends Model
         return $this->belongsTo(DocVersion::class, 'current_version_id');
     }
 
+    /** Anexos atuais (os tirados ficam com `withTrashed`, para o histórico). */
+    public function attachments()
+    {
+        return $this->hasMany(DocAttachment::class)->orderBy('created_at')->orderBy('id');
+    }
+
     public function sectors()
     {
         return $this->belongsToMany(Sector::class, 'doc_sector');

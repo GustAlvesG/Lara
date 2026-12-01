@@ -28,6 +28,8 @@ class DocHistoryController extends Controller
             'doc' => $doc,
             'versions' => $doc->versions()->with('creator:id,name', 'restoredFrom:id,number')->paginate(30),
             'canEdit' => $doc->isEditableBy($request->user()),
+            // Anexos postos e tirados (os tirados só quem edita ainda baixa).
+            'attachments' => $doc->attachments()->withTrashed()->with('uploader:id,name', 'remover:id,name')->get(),
         ]);
     }
 

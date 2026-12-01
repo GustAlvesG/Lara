@@ -5,6 +5,7 @@ namespace Tests\Feature\Docs;
 use App\Models\Docs\Doc;
 use App\Models\Docs\DocVersion;
 use App\Models\User;
+use App\Services\Docs\DocFiles;
 use App\Services\Docs\LegacyDocsImport;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -35,7 +36,7 @@ class LegacyDocsImportTest extends TestCase
     {
         parent::setUp();
         $this->createDocsSchema();
-        Storage::fake('local');
+        Storage::fake(DocFiles::DISK);
         Http::preventStrayRequests();
 
         $this->erick = $this->makeUser('Erick Porto', ['email' => 'erick@clube.test']);
@@ -199,7 +200,7 @@ class LegacyDocsImportTest extends TestCase
 
         // Imagens baixadas para o Lara; a que falhou fica com o endereço de fora.
         $this->assertMatchesRegularExpression('#!\[Pinout\]\(/documentacoes/imagens/[0-9a-f-]{36}\.jpg\)#', $esp->source);
-        $this->assertCount(2, Storage::disk('local')->files('docs/images'));
+        $this->assertCount(2, Storage::disk(DocFiles::DISK)->files('Lara/Docs/imagens'));
         $radioSource = $radio->currentVersion->source;
         $this->assertMatchesRegularExpression('#<img width="250px" src="/documentacoes/imagens/[0-9a-f-]{36}\.jpg">#', $radioSource);
         $this->assertStringContainsString('https://i.imgur.com/sumiu.png', $radioSource);

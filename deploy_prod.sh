@@ -202,6 +202,9 @@ php artisan db:seed --class=PermissionCatalogSeeder --force
 # vira documentação arquivada. Ver docs/funcionalidades/docs.md.
 echo "📚 Atualizando as documentações do repositório no módulo Docs..."
 php artisan docs:sync-repo
+# Imagens do Docs enviadas antes de 03/12/2026 saem do servidor do Lara para o
+# FTP. Sem nada para levar não faz nada; FTP fora só avisa (não derruba o deploy).
+php artisan docs:images-to-ftp
 php artisan view:clear
 php artisan config:cache
 php artisan route:cache

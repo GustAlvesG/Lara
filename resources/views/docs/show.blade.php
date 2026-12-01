@@ -113,6 +113,49 @@
                     </div>
                 </article>
 
+                @if ($attachments->isNotEmpty() || $canAttach)
+                    {{-- Anexos: quem lê baixa; quem edita põe e tira (tirado fica no histórico). --}}
+                    <section id="anexos" class="scroll-mt-6 rounded-card bg-surface p-5 shadow-card">
+                        <h3 class="mb-3 flex items-center gap-2 text-base font-bold text-ink"><x-icon name="paperclip" class="h-4 w-4" /> Anexos @if ($attachments->isNotEmpty())<span class="text-sm font-normal text-ink-3">({{ $attachments->count() }})</span>@endif</h3>
+
+                        @if ($attachments->isNotEmpty())
+                            <ul class="flex flex-col divide-y divide-line">
+                                @foreach ($attachments as $file)
+                                    <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                                        <a href="{{ route('club-docs.attachments.download', [$doc, $file->id]) }}" class="min-w-0 flex-1 break-all font-semibold text-grena-ink hover:underline" @if ($file->inlineMime()) target="_blank" rel="noopener" @endif>
+                                            <x-icon :name="$file->inlineMime() ? 'eye' : 'download'" class="mr-1 inline h-4 w-4" />{{ $file->name }}
+                                        </a>
+                                        <span class="text-xs text-ink-3">{{ strtoupper($file->extension()) ?: 'ARQUIVO' }} · {{ $file->humanSize() }} · {{ $file->created_at?->format('d/m/Y') }}@if ($file->uploader), {{ $file->uploader->name }}@endif</span>
+                                        @if ($canAttach)
+                                            <form method="POST" action="{{ route('club-docs.attachments.destroy', [$doc, $file->id]) }}" onsubmit="return confirm('Tirar o anexo {{ addslashes($file->name) }}? Ele continua no histórico da documentação.')">
+                                                @csrf @method('DELETE')
+                                                <button class="text-xs font-bold text-danger hover:underline">Tirar</button>
+                                            </form>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @else
+                            <p class="text-sm text-ink-3">Nenhum anexo ainda.</p>
+                        @endif
+
+                        @if ($canAttach)
+                            <form method="POST" action="{{ route('club-docs.attachments.store', $doc) }}" enctype="multipart/form-data" class="mt-4 flex flex-col gap-2 border-t border-line pt-4" x-data="{ count: 0 }">
+                                @csrf
+                                <label class="flex cursor-pointer flex-wrap items-center gap-3">
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-subtle px-3 py-1.5 text-sm font-bold text-ink-2 hover:bg-grena-tint hover:text-grena-ink"><x-icon name="plus" class="h-4 w-4" /> Escolher arquivos</span>
+                                    <span class="text-sm text-ink-3" x-text="count ? count + (count === 1 ? ' arquivo escolhido' : ' arquivos escolhidos') : 'PDF, planilha, documento, imagem, script ou .zip — até 20 MB cada'"></span>
+                                    <input type="file" name="files[]" multiple class="sr-only" accept="{{ collect(\App\Models\Docs\DocAttachment::EXTENSIONS)->map(fn ($e) => '.' . $e)->implode(',') }}" @change="count = $event.target.files.length">
+                                </label>
+                                <x-input-error :messages="array_merge($errors->get('files'), $errors->get('files.*') ? array_merge(...array_values($errors->get('files.*'))) : [])" />
+                                <div x-show="count" x-cloak>
+                                    <x-primary-button><x-icon name="paperclip" /> Anexar</x-primary-button>
+                                </div>
+                            </form>
+                        @endif
+                    </section>
+                @endif
+
                 @if ($citedBy->isNotEmpty())
                     <section class="rounded-card bg-surface p-5 shadow-card">
                         <h3 class="mb-3 text-base font-bold text-ink">Citada em</h3>
