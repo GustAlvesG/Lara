@@ -33,6 +33,7 @@ trait CreatesDocsSchema
             'database/migrations/2026_12_01_100000_create_docs_tables.php',
             'database/migrations/2026_12_01_110000_add_repository_source_to_docs.php',
             'database/migrations/2026_12_02_100000_add_source_seen_to_doc_collections.php',
+            'database/migrations/2026_12_03_100000_create_doc_attachments_table.php',
         ]]);
 
         $this->shareSqliteWithUserConnection();

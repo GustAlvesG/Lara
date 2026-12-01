@@ -58,6 +58,7 @@ use App\Http\Controllers\ParkingAuthorizationController;
 use App\Http\Controllers\Fleet\FleetController;
 use App\Http\Controllers\DocumentationController;
 use App\Http\Controllers\EmailController;
+use App\Http\Controllers\Docs\DocAttachmentController;
 use App\Http\Controllers\Docs\DocCollectionController;
 use App\Http\Controllers\Docs\DocController;
 use App\Http\Controllers\Docs\DocHistoryController;
@@ -923,7 +924,10 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
 
         Route::prefix('/{doc}')->group(function () {
             Route::get('/', [DocController::class, 'show'])->name('show');
+            Route::get('/anexos/{attachment}', [DocAttachmentController::class, 'download'])->whereNumber('attachment')->name('attachments.download');
             Route::middleware('can:escrever-documentacoes')->group(function () {
+                Route::post('/anexos', [DocAttachmentController::class, 'store'])->name('attachments.store');
+                Route::delete('/anexos/{attachment}', [DocAttachmentController::class, 'destroy'])->whereNumber('attachment')->name('attachments.destroy');
                 Route::get('/editar', [DocController::class, 'edit'])->name('edit');
                 Route::put('/', [DocController::class, 'update'])->name('update');
                 Route::post('/historico/{number}/restaurar', [DocHistoryController::class, 'restore'])->whereNumber('number')->name('history.restore');

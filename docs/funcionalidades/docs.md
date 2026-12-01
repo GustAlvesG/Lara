@@ -77,6 +77,7 @@ vive noutra conexão.
 | `doc_links` | Quem cita quem (refeito a cada salvamento) |
 | `doc_collections` + `doc_collection_items` | Conjuntos e a ordem (`position`); soft delete no conjunto |
 | `doc_reads` | Por pessoa: maior `percent` rolado, `opened_at`, `completed_at`, `completed_version_id` |
+| `doc_attachments` | Anexos: `name` (original), `path` (caminho no FTP), `mime`, `size`, `uploaded_by`, `removed_by`, soft delete (ver "Anexos") |
 
 Nada é sobrescrito: editar cria versão, "Tornar versão atual" copia a antiga para uma nova
 (`DocWriter::restore`), excluir é soft delete (as versões ficam).
@@ -136,9 +137,45 @@ ativa e o `format`.
 - **Senha no texto**: `SecretScanner` procura senha, `Bearer`, chave de API, chave privada e URL
   com senha. **Só avisa** (ao salvar, `doc_warnings`, e ao vivo na prévia) e devolve **tipo e
   linha, nunca o trecho**. Ignora `********`, `$variavel` e `{placeholder}`.
-- **Imagens**: até 5 MB (PNG, JPG, GIF, WEBP), gravadas em `storage/app/docs/images/{uuid}.ext`
-  (disco `local`) e servidas por `club-docs.images.show`, **só para quem está logado** —
-  documentação de setor pode ter print de servidor, então elas não vão para `public/images`.
+- **Imagens**: até 5 MB (PNG, JPG, GIF, WEBP). Desde 03/12/2026 ficam **no FTP** (disco `docs_ftp`,
+  pasta `DOCS_FTP_IMAGES_FOLDER`, padrão `Lara/Docs/imagens`, nome `{uuid}.ext`), nunca no servidor
+  do Lara, por decisão do usuário. São servidas por `club-docs.images.show`, **só para quem está
+  logado**: documentação de setor pode ter print de servidor, então elas não vão para
+  `public/images`. O texto guarda só `/documentacoes/imagens/{uuid}.ext`, então não troque a pasta
+  sem mover os arquivos. Com o FTP fora, o envio devolve 503 com a mensagem (o editor mostra) e a
+  leitura da imagem dá 503.
+- **Imagens de antes do FTP**: as enviadas antes de 03/12/2026 ficaram em `storage/app/docs/images`.
+  A leitura ainda as acha lá, e o `php artisan docs:images-to-ftp` (no deploy, depois do
+  `docs:sync-repo`) as leva para o FTP. Ele confere o tamanho antes de apagar a cópia local, não
+  faz nada quando não há o que levar e, com o FTP fora, só avisa sem derrubar o deploy.
+
+## Anexos (`DocAttachmentController`, `DocAttachment`)
+
+Desde 03/12/2026. Arquivos anexos à documentação, na seção **Anexos** da leitura (`#anexos`).
+
+- **Onde ficam**: no FTP, disco `docs_ftp` (config/filesystems.php, o mesmo das imagens, por
+  `App\Services\Docs\DocFiles`), **nunca no servidor do Lara**, por decisão do usuário. Por padrão
+  é o mesmo servidor e a mesma conta das fotos do SIV (`FTP_*`); as variáveis `DOCS_FTP_*` mudam
+  isso. `DOCS_FTP_ATTACHMENTS_FOLDER` (padrão `Lara/Docs/anexos`) é a pasta, criada no primeiro
+  envio, com uma subpasta por documentação e nome UUID. O caminho
+  inteiro fica em `doc_attachments.path`, então mudar a pasta não quebra os antigos. O FTP não é
+  exposto: o Lara repassa o arquivo a quem tem acesso.
+- **Régua**: baixar = `Doc::isReadableBy` (404 para quem não lê). Pôr e tirar = `Doc::isEditableBy`
+  (rotas sob `escrever-documentacoes`). A documentação do repositório não tem anexos. Sem
+  permissão nova.
+- **Tirar** é soft delete (`deleted_at` + `removed_by`): o arquivo continua no FTP, e o
+  **Histórico** lista quem pôs e quem tirou cada anexo. Tirado, só quem edita ainda baixa. Anexo
+  não é versionado com o texto: "Tornar atual" não mexe nos anexos.
+- **Tipos**: allow-list em `DocAttachment::EXTENSIONS` (documentos, planilhas, texto, scripts,
+  imagens, compactados, drawio). Ficam de fora de propósito cofre (`.kdbx`), chaves e certificados,
+  `.env`, executáveis e HTML/SVG. Até 20 MB cada, 10 por envio e 30 por documentação. PDF e
+  imagem abrem no navegador; o resto baixa como `application/octet-stream`, com `nosniff`.
+- **Senha em arquivo de texto** (`TEXT_EXTENSIONS`, até 2 MB): passa pelo `SecretScanner` e cai no
+  mesmo aviso do texto (`doc_warnings`, tipo e linha, nunca o valor). Não bloqueia.
+- **FTP fora**: o disco tem `throw`. Ao anexar, a tela diz que o FTP não respondeu e quantos
+  arquivos já tinham entrado (o registro só é criado depois que o arquivo foi gravado). Ao baixar,
+  dá 503 com a mesma mensagem. Os dois casos vão para o log, sem o conteúdo.
+- O HAL não vê os anexos: `/api/docs/search` continua só com o texto.
 
 ## Histórico (`DocHistoryController`, `DocDiff`)
 
@@ -218,10 +255,22 @@ publicadas (arquivadas com `include_archived=1`). Contrato em
 formato da resposta → atualize lá e gere o prompt para o agent da VM da IA
 (`docs/prompts/IA/`).
 
+## Documentação dos sistemas externos
+
+O site Next.js e o Monitor de Acesso (app da guarita) documentam a si mesmos no Docs. Não existe
+API de escrita: o agent de cada sistema escreve os `.md` em `docs/lara-docs/` no próprio
+repositório. Lá fica também um README com título, resumo, quem lê, tags, ordem de leitura e
+prints pendentes. A TI cria cada documentação pela tela (**Abrir arquivo .md**) e monta o
+conjunto. Prompts: `docs/prompts/NextJS/docs-documentacao-do-site-prompt.md` e
+`docs/prompts/LaraExternos/docs-documentacao-monitor-acesso-prompt.md`. Para qualquer outro
+assunto (procedimento, sistema, solução de problemas), use o prompt genérico
+`docs/prompts/docs-documentar-no-padrao-prompt.md`, com os campos a preencher. Mudou o formato que
+o Docs aceita (tags do sanitizador, linguagens de código, quadros), ajuste os três.
+
 ## Testes
 
 `tests/Feature/Docs/*` (conteúdo, régua e telas, histórico e progresso, links e conjuntos, API,
-documentações do repositório, importação do site antigo)
+documentações do repositório, importação do site antigo, anexos)
 e `tests/Unit/Docs/DocDiffAndSecretsTest`. O banco é montado por `tests/Concerns/CreatesDocsSchema`
 (acesso de verdade + a migration do módulo; `withoutVite()`, para não depender do build local).
 
@@ -235,7 +284,9 @@ o export tem senhas, não o mande por e-mail nem chat). O site antigo sai do ar 
 redirecionamento.
 
 Rode depois do deploy do módulo (migrations e `docs:sync-repo` já feitos: o link para o SIV
-precisa do guia sincronizado). Como rodar: `php artisan docs:import-legacy --dry-run` (ensaio: não grava nem baixa nada, mostra
+precisa do guia sincronizado). O export não vai pelo git nem pelo deploy: copie os `.json` para
+`storage/app/legacy-docs/export-docs/` no servidor (ex.: `scp`) e apague a pasta depois de
+importar, porque ela tem as senhas antes de serem mascaradas. Como rodar: `php artisan docs:import-legacy --dry-run` (ensaio: não grava nem baixa nada, mostra
 documento a documento o que acontece, quem lê, autor, imagens, links e senhas mascaradas) e, se
 estiver certo, o mesmo sem `--dry-run`. A importação grava tudo numa transação: ou entra tudo,
 ou nada. Se o ensaio mostrar ERRO (setor que não existe no Lara), a importação se recusa a rodar.
@@ -272,8 +323,9 @@ O caso a caso (decidido com o usuário em 01/12/2026) mora nas constantes do ser
   `doc:<slug novo>`. O da documentação vazia do SIV aponta para o guia do SIV
   (`LINK_REPLACEMENTS`), e o da página inicial vira só o texto. O selo "Ver documentação" do
   site antigo sai; os outros selos do shields.io viram link de texto ou `código`.
-- **Imagens**: as externas (imgur, etc.) são baixadas para `storage/app/docs/images` (como o
-  botão Imagem do editor; só abrem para quem está logado). A que falhar fica com o endereço de
+- **Imagens**: as externas (imgur, etc.) são baixadas para o FTP (`DocFiles`, como o botão
+  Imagem do editor; só abrem para quem está logado). Com o FTP fora, a imagem não baixada aparece
+  no relatório como "o FTP não gravou". A que falhar fica com o endereço de
   fora e aparece no relatório. `--sem-imagens` não baixa. Imagem sem endereço (`![x](img)`,
   `caminho/para/x.png`) sai. O `src="[url](google…)"` colado de chat é consertado.
 

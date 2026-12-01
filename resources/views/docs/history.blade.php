@@ -88,5 +88,45 @@
         </div>
 
         {{ $versions->links() }}
+
+        @if ($attachments->isNotEmpty())
+            {{-- Anexos não são versionados com o texto: aqui fica quem pôs e quem tirou cada um. --}}
+            <section class="overflow-hidden rounded-card bg-surface shadow-card">
+                <h3 class="flex items-center gap-2 border-b border-line px-4 py-3 text-base font-bold text-ink"><x-icon name="paperclip" class="h-4 w-4" /> Anexos</h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-line">
+                                <th class="{{ $th }}">Arquivo</th>
+                                <th class="{{ $th }}">Posto em</th>
+                                <th class="{{ $th }}">Tirado em</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($attachments as $file)
+                                <tr class="border-b border-line last:border-0">
+                                    <td class="{{ $td }} break-all">
+                                        @if (! $file->trashed() || $canEdit)
+                                            <a href="{{ route('club-docs.attachments.download', [$doc, $file->id]) }}" class="font-semibold text-grena-ink hover:underline">{{ $file->name }}</a>
+                                        @else
+                                            <span class="font-semibold text-ink-2">{{ $file->name }}</span>
+                                        @endif
+                                        <span class="text-xs text-ink-3">· {{ $file->humanSize() }}</span>
+                                    </td>
+                                    <td class="{{ $td }} whitespace-nowrap text-ink-2">{{ $file->created_at?->format('d/m/Y H:i') }}@if ($file->uploader), {{ $file->uploader->name }}@endif</td>
+                                    <td class="{{ $td }} whitespace-nowrap text-ink-2">
+                                        @if ($file->trashed())
+                                            {{ $file->deleted_at->format('d/m/Y H:i') }}@if ($file->remover), {{ $file->remover->name }}@endif
+                                        @else
+                                            <x-pill kind="ok">Atual</x-pill>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endif
     </x-page>
 </x-app-layout>

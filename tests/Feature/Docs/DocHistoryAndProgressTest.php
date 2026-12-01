@@ -5,6 +5,7 @@ namespace Tests\Feature\Docs;
 use App\Models\Docs\Doc;
 use App\Models\Docs\DocRead;
 use App\Models\User;
+use App\Services\Docs\DocFiles;
 use App\Services\Docs\DocWriter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -128,6 +129,7 @@ class DocHistoryAndProgressTest extends TestCase
 
     public function test_imagem_so_para_quem_esta_logado(): void
     {
+        Storage::fake(DocFiles::DISK);
         Storage::fake('local');
 
         $url = $this->actingAs($this->author)->post(route('club-docs.images.store'), [
@@ -135,7 +137,10 @@ class DocHistoryAndProgressTest extends TestCase
         ], ['Accept' => 'application/json'])->assertOk()->json('url');
 
         $this->assertMatchesRegularExpression('#^/documentacoes/imagens/[0-9a-f-]{36}\.png$#', $url);
-        $this->actingAs($this->reader)->get($url)->assertOk();
+        // No FTP, nunca no servidor do Lara.
+        Storage::disk(DocFiles::DISK)->assertExists(DocFiles::imagePath(basename($url)));
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        $this->actingAs($this->reader)->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
 
         $this->actingAs($this->author)->post(route('club-docs.images.store'), [
             'image' => UploadedFile::fake()->create('script.php', 1, 'text/plain'),
@@ -143,5 +148,45 @@ class DocHistoryAndProgressTest extends TestCase
 
         auth()->logout();
         $this->get($url)->assertRedirect();
+    }
+
+    public function test_imagem_antiga_do_disco_local_ainda_abre_e_vai_para_o_ftp(): void
+    {
+        Storage::fake(DocFiles::DISK);
+        Storage::fake('local');
+        $name = '0b2d6f0e-1111-4222-8333-444455556666.png';
+        Storage::disk('local')->put(DocFiles::LEGACY_IMAGE_DIR . '/' . $name, 'PNGDATA');
+        Storage::disk('local')->put(DocFiles::LEGACY_IMAGE_DIR . '/leia-me.txt', 'x');
+
+        // Enviada antes de 03/12/2026: ainda abre do disco local.
+        $this->actingAs($this->reader)->get(route('club-docs.images.show', $name))->assertOk();
+
+        $this->artisan('docs:images-to-ftp')->expectsOutputToContain('1 imagem(ns) levadas para o FTP.')->assertSuccessful();
+        $this->assertSame('PNGDATA', Storage::disk(DocFiles::DISK)->get(DocFiles::imagePath($name)));
+        Storage::disk('local')->assertMissing(DocFiles::LEGACY_IMAGE_DIR . '/' . $name);
+        Storage::disk('local')->assertExists(DocFiles::LEGACY_IMAGE_DIR . '/leia-me.txt');
+        $this->actingAs($this->reader)->get(route('club-docs.images.show', $name))->assertOk();
+
+        // De novo: nada a levar.
+        $this->artisan('docs:images-to-ftp')->expectsOutputToContain('nenhuma imagem')->assertSuccessful();
+    }
+
+    public function test_ftp_fora_na_imagem(): void
+    {
+        Storage::fake('local');
+        $broken = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $broken->shouldReceive('writeStream', 'exists')->andThrow(new \RuntimeException('Connection refused'));
+        Storage::set(DocFiles::DISK, $broken);
+
+        $this->actingAs($this->author)->post(route('club-docs.images.store'), [
+            'image' => UploadedFile::fake()->image('print.png', 40, 40),
+        ], ['Accept' => 'application/json'])->assertStatus(503)->assertJson(['message' => DocFiles::FTP_DOWN]);
+
+        $this->actingAs($this->reader)->get(route('club-docs.images.show', '0b2d6f0e-1111-4222-8333-444455556666.png'))->assertStatus(503);
+
+        // O comando do deploy só avisa.
+        Storage::disk('local')->put(DocFiles::LEGACY_IMAGE_DIR . '/0b2d6f0e-1111-4222-8333-444455556666.png', 'PNGDATA');
+        $this->artisan('docs:images-to-ftp')->expectsOutputToContain('o FTP não respondeu')->assertSuccessful();
+        Storage::disk('local')->assertExists(DocFiles::LEGACY_IMAGE_DIR . '/0b2d6f0e-1111-4222-8333-444455556666.png');
     }
 }

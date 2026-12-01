@@ -27,8 +27,11 @@ busca nelas por `GET /api/docs/search`, com a mesma régua da tela.
   `DocHtmlSanitizer`, senão some ao salvar.
 - **Link guarda o id**; o `DocLinkResolver::forViewer` resolve na leitura para cada pessoa. Não
   grave `href` de documentação no HTML.
-- **Imagens em `storage/app/docs/images`**, servidas só para logado (`club-docs.images.show`).
-  Não use `public/images` nem `Storage::disk('public')`.
+- **Imagens e anexos ficam no FTP** (disco `docs_ftp`, por `App\Services\Docs\DocFiles`), nunca no
+  servidor do Lara. As imagens são servidas só para logado (`club-docs.images.show`). Não use
+  `public/images`, `Storage::disk('public')` nem `local`. As de antes de 03/12/2026 saem de
+  `storage/app/docs/images` pelo `docs:images-to-ftp` no deploy. Nos testes,
+  `Storage::fake(DocFiles::DISK)`.
 - **Tags** iguais às dos Avisos: chips com Enter, `tags[]`, tabela `tags` compartilhada.
 - **JS e CSS**: `resources/js/docs.js` (highlight.js com as linguagens registradas à mão;
   linguagem nova = import + `registerLanguage`) e `.doc-prose`/`.doc-callout`/`.hljs-*` no fim de
@@ -42,6 +45,9 @@ busca nelas por `GET /api/docs/search`, com a mesma régua da tela.
   arquivo. Os três conjuntos dessas pastas, não: editam-se pela tela, e o sync só acrescenta
   arquivos novos no fim (`source_seen`). A antiga tela Documentação (`docs.*`) só redireciona. Ao criar ou renomear um `.md`
   nessas pastas, nada a fazer além do deploy.
+- **Anexos**: baixar segue `isReadableBy`; pôr e tirar, `isEditableBy`. Tirar é soft delete, e o arquivo fica
+  para o histórico. Tipo novo entra em `DocAttachment::EXTENSIONS`; cofre, chave, `.env`,
+  executável e HTML/SVG ficam de fora de propósito.
 - **Site antigo**: `php artisan docs:import-legacy` (`LegacyDocsImport`), uma vez e à mão, primeiro
   com `--dry-run`. É idempotente por `docs.legacy_id`. O caso a caso (o que fica de fora, o que
   entra arquivado, os setores trocados e as senhas mascaradas) está nas constantes do serviço.

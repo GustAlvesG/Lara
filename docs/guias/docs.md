@@ -86,11 +86,24 @@ Na barra do **Editor visual**:
 - **Tabela**: pergunta colunas e linhas (ex.: 3x4).
 - **Atenção**, **Dica** e **Obs.**: quadros de destaque (grená, verde e cinza).
 - **Documentação**: link para outra documentação (veja abaixo).
-- **Imagem**: envia um print ou foto (PNG, JPG, GIF ou WEBP, até 5 MB). A imagem só abre para quem está logado no Lara.
+- **Imagem**: envia um print ou foto (PNG, JPG, GIF ou WEBP, até 5 MB). A imagem fica no servidor de arquivos do clube e só abre para quem está logado no Lara. Se aparecer "O servidor de arquivos (FTP) não respondeu", tente de novo em alguns minutos.
 
 Texto colado de outro lugar entra sem a formatação de lá: formate aqui.
 
 Na aba **Markdown**, os botões inserem o trecho pronto, e **Abrir arquivo .md** traz um arquivo inteiro. Quadros são citações que começam com `[!ATENCAO]`, `[!DICA]` ou `[!NOTA]`. O texto do editor visual **não** é convertido para Markdown. O contrário funciona: ao voltar do Markdown para o editor visual, O Lara converte o texto.
+
+## Anexar arquivos a uma documentação
+<!-- telas: club-docs.index -->
+
+Planilha, PDF, manual do fornecedor, script ou `.zip` vão como anexo, na seção **Anexos** da documentação (abaixo do texto). A documentação precisa estar salva: anexo se põe na página dela, não no editor.
+
+1. Abra a documentação e desça até **Anexos**.
+2. Clique em **Escolher arquivos** e selecione um ou mais (até 10 de uma vez, 20 MB cada, 30 por documentação).
+3. Clique em **Anexar**.
+
+Quem lê a documentação baixa os anexos; PDF e imagem abrem no navegador. Quem edita tira um anexo em **Tirar**: ele sai da página, mas continua no **Histórico**, de onde quem edita ainda o baixa. Os arquivos ficam no servidor de arquivos do clube, não no Lara.
+
+Não são aceitos cofre de senhas (`.kdbx`), chaves e certificados (`.pem`, `.key`, `.pfx`), `.env`, programas (`.exe`) e páginas (`.html`, `.svg`). Se um arquivo de texto (`.txt`, `.ini`, `.ps1`, `.sql`…) tiver algo com cara de senha, o Lara avisa a linha, como faz com o texto.
 
 ## Colocar um link para outra documentação
 <!-- telas: club-docs.create -->
@@ -152,6 +165,11 @@ Pode. Na aba **Markdown**, cole o texto ou use **Abrir arquivo .md**. Tabelas, l
 <!-- telas: club-docs.index -->
 
 Vieram para cá, com o mesmo setor e as mesmas tags. A primeira versão no **Histórico** diz "Importada do site antigo". As imagens passaram a ficar no Lara e os links entre elas abrem aqui. O progresso de leitura não veio: todo mundo começa do zero. Ficaram de fora só as que estavam vazias ou só falavam do site antigo. As senhas que estavam no texto foram trocadas por `********`.
+
+### Aparece "O servidor de arquivos (FTP) não respondeu" ao anexar ou baixar
+<!-- telas: club-docs.index -->
+
+Os anexos ficam no servidor de arquivos do clube, e ele não respondeu naquela hora. Tente de novo em alguns minutos. Se continuar, avise a TI. O texto da documentação continua abrindo normalmente.
 
 ### Apaguei um trecho sem querer. Perdi?
 <!-- telas: club-docs.index -->

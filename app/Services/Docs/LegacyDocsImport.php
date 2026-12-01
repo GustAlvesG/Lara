@@ -2,7 +2,6 @@
 
 namespace App\Services\Docs;
 
-use App\Http\Controllers\Docs\DocController;
 use App\Models\Docs\Doc;
 use App\Models\Sector;
 use App\Models\Tag;
@@ -10,7 +9,6 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -31,7 +29,8 @@ use Throwable;
  * O texto entra como Markdown com o HTML do autor permitido (o site antigo
  * usava `marked` com HTML) e passa pelo DocContent (sanitizador). Os links
  * para o site antigo, que sai do ar, viram links entre documentações; as
- * imagens externas são baixadas para o Lara (só abrem para quem está logado).
+ * imagens externas são baixadas para o FTP do Lara (só abrem para quem está
+ * logado).
  */
 class LegacyDocsImport
 {
@@ -312,7 +311,7 @@ class LegacyDocsImport
             $file = $dir . DIRECTORY_SEPARATOR . $name . '.json';
             if (! is_file($file)) {
                 if ($name === 'documents') {
-                    throw new RuntimeException('Não achei documents.json em ' . $dir . '.');
+                    throw new RuntimeException('Não achei documents.json em ' . $dir . '. O export não vai pelo git nem pelo deploy (tem senhas): copie os .json do export para essa pasta (ex.: scp) e apague-os depois de importar.');
                 }
                 $out[$name] = [];
                 continue;
@@ -399,7 +398,7 @@ class LegacyDocsImport
     }
 
     /**
-     * Baixa uma imagem para storage/app/docs/images (como o botão Imagem do
+     * Baixa uma imagem para o FTP (DocFiles, como o botão Imagem do
      * editor). Devolve [caminho no Lara, null] ou [null, motivo].
      *
      * @return array{0: ?string, 1: ?string}
@@ -426,10 +425,13 @@ class LegacyDocsImport
             return [null, 'maior que 5 MB'];
         }
 
-        $name = Str::uuid() . '.' . self::IMAGE_TYPES[$type];
-        Storage::disk('local')->put(DocController::IMAGE_DIR . '/' . $name, $body);
+        try {
+            $name = DocFiles::storeImage($body, self::IMAGE_TYPES[$type]);
+        } catch (Throwable $e) {
+            return [null, 'o FTP não gravou'];
+        }
 
-        return [route('club-docs.images.show', $name, false), null];
+        return [DocFiles::imageUrl($name), null];
     }
 
     /**

@@ -102,6 +102,34 @@ return [
         ],
 
         /*
+         * Arquivos do módulo Docs no servidor de arquivos: os anexos e as
+         * imagens do texto (App\Services\Docs\DocFiles). Nunca no servidor do
+         * Lara.
+         *
+         * Por padrão o MESMO servidor e a mesma conta das fotos do SIV; as
+         * variáveis DOCS_FTP_* trocam isso sem mexer nos outros. Sem `root` de
+         * propósito (o driver exige que a raiz exista): as duas pastas abaixo
+         * são criadas no primeiro envio. Cada anexo guarda o caminho inteiro
+         * no banco (`doc_attachments.path`), então mudar a pasta dos anexos
+         * não quebra os antigos; a das imagens, sim (o texto guarda só o
+         * nome): mude só movendo os arquivos junto.
+         */
+        'docs_ftp' => [
+            'driver' => 'ftp',
+            'host' => env('DOCS_FTP_HOST', env('FTP_HOST')),
+            'username' => env('DOCS_FTP_USERNAME', env('FTP_USERNAME')),
+            'password' => env('DOCS_FTP_PASSWORD', env('FTP_PASSWORD')),
+            'port' => (int) env('DOCS_FTP_PORT', env('FTP_PORT', 21)),
+            'ssl' => (bool) env('DOCS_FTP_SSL', false),
+            'passive' => (bool) env('DOCS_FTP_PASSIVE', env('FTP_PASSIVE', true)),
+            'timeout' => (int) env('DOCS_FTP_TIMEOUT', 30),
+            'attachments_folder' => trim(env('DOCS_FTP_ATTACHMENTS_FOLDER', 'Lara/Docs/anexos'), '/'),
+            'images_folder' => trim(env('DOCS_FTP_IMAGES_FOLDER', 'Lara/Docs/imagens'), '/'),
+            // Falha vira exceção: a tela precisa dizer "FTP fora", não "salvo".
+            'throw' => true,
+        ],
+
+        /*
          * Clipes do Replay no servidor de arquivos (FTP).
          *
          * O sistema de captura grava o clipe aqui e só avisa o Lara do
