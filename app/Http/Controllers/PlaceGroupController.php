@@ -11,6 +11,7 @@ use App\Models\ScheduleRules;
 use Illuminate\Support\Facades\DB;
 use App\Services\PlaceGroupService;
 use App\Services\ScheduleRulesService;
+use App\Services\Social\SocialContractService;
 use App\Models\Contactor;
 use App\Support\ImageSource;
 
@@ -116,7 +117,27 @@ class PlaceGroupController extends Controller
      */
     public function create()
     {
-        return view('location.placeGroup.create');
+        return view('location.placeGroup.create', [
+            'contractTemplates' => $this->contracts()->templateOptions(),
+        ]);
+    }
+
+    private function contracts(): SocialContractService
+    {
+        return app(SocialContractService::class);
+    }
+
+    /**
+     * Modelo do contrato da reserva (01/12/2026): só grupo social tem; a
+     * escolha é conferida (modelo ativo de Assinaturas) e gravada pela raiz.
+     */
+    private function mergeContractTemplate(Request $request): void
+    {
+        $value = $request->input('category') === PlaceGroup::CATEGORY_SOCIAL
+            ? $this->contracts()->normalizeChoice($request->input('social_contract_template_id'))
+            : null;
+
+        $request->merge(['social_contract_template_id' => $value]);
     }
 
     /**
@@ -127,6 +148,7 @@ class PlaceGroupController extends Controller
         // Fora do try: link de imagem inválido volta ao formulário como erro
         // de validação, no campo dele.
         $images = $this->placeGroupService->resolveImages($request);
+        $this->mergeContractTemplate($request);
 
         try {
             $this->placeGroupService->store($request, $images);
@@ -162,8 +184,10 @@ class PlaceGroupController extends Controller
 
 
         return view('location.placeGroup.show', [
-            'item' => $placeGroup,  
+            'item' => $placeGroup,
             'rules' => $rules,
+            // Contrato pelo modelo de Assinaturas (01/12/2026): só o grupo social usa.
+            'contractTemplates' => $placeGroup->isSocial() ? $this->contracts()->templateOptions() : collect(),
         ]);
     }
 
@@ -183,6 +207,12 @@ class PlaceGroupController extends Controller
     public function update(UpdatePlaceGroupRequest $request, PlaceGroup $placeGroup)
     {
         $images = $this->placeGroupService->resolveImages($request, $placeGroup);
+
+        // O formulário de edição pode não mandar a categoria: vale a do grupo.
+        if (! $request->has('category')) {
+            $request->merge(['category' => $placeGroup->category]);
+        }
+        $this->mergeContractTemplate($request);
 
         try {
             $this->placeGroupService->update($request, $placeGroup, $images);
@@ -349,6 +379,7 @@ class PlaceGroupController extends Controller
             'contactors'  => Contactor::orderBy('name')->get(),
             'conflictOptions' => Place::with('group')->get(),
             'selectedConflicts' => [],
+            'contractTemplates' => $group->isSocial() ? $this->contracts()->templateOptions() : collect(),
         ]);
     }
 
@@ -412,7 +443,13 @@ class PlaceGroupController extends Controller
             'event_latest_start' => 'nullable|date_format:H:i',
         ]);
 
+        // Modelo do contrato só deste espaço (01/12/2026); vazio = o do grupo.
+        $contractTemplate = $request->has('social_contract_template_id')
+            ? $this->contracts()->normalizeChoice($request->input('social_contract_template_id'))
+            : null;
+
         return [
+            'social_contract_template_id' => $contractTemplate,
             'description' => $data['description'] ?? null,
             'amenities' => $data['amenities'] ?? null,
             'capacity' => $data['capacity'] ?? null,
@@ -493,6 +530,7 @@ class PlaceGroupController extends Controller
             'selectedConflicts' => Place::conflictingPlaceIds($place->id),
             // Galeria de fotos (carrossel do site): só espaço social.
             'photos' => $place->photos()->get(),
+            'contractTemplates' => $place->group?->isSocial() ? $this->contracts()->templateOptions() : collect(),
         ]);
     }
 

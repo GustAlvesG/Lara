@@ -36,6 +36,13 @@ class PlaceGroup extends Model
         'social_limit_days',
         'social_active_limit',
         'social_rules',
+        // Modelo de Assinaturas do contrato da reserva (raiz do modelo); o
+        // espaço pode usar outro. Ver SocialContractService (01/12/2026).
+        'social_contract_template_id',
+    ];
+
+    protected $casts = [
+        'social_contract_template_id' => 'integer',
     ];
 
     /** Quadras e afins: reserva por horário, paga na hora. */

@@ -5,6 +5,7 @@ namespace App\Models\Social;
 use App\Models\Member;
 use App\Models\Place;
 use App\Models\Schedule;
+use App\Models\SignatureDocument;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,9 @@ use Illuminate\Support\Carbon;
  * Reserva de espaço social (churrasqueira, salão, área de festa).
  *
  * O fluxo é diferente do da quadra: o sócio faz a pré-reserva do dia, a equipe
- * faz o contrato fora do sistema, marca "contrato ok" e aprova (com desconto,
+ * faz o contrato — gerado pelo modelo de Assinaturas do espaço/grupo e assinado
+ * no Lara (o assinado marca "contrato ok" sozinho), ou feito fora e marcado à
+ * mão —, marca "contrato ok" e aprova (com desconto,
  * se for o caso); só então o pagamento é liberado no app, com prazo. Pago,
  * está confirmado. As regras moram em SocialBookingService.
  *
@@ -98,6 +101,7 @@ class SocialBooking extends Model
         'contract_ok_at',
         'contract_ok_by',
         'contract_file',
+        'signature_document_id',
         'approved_at',
         'approved_by',
         'payment_due_at',
@@ -167,6 +171,16 @@ class SocialBooking extends Model
     public function contractChecker()
     {
         return $this->belongsTo(User::class, 'contract_ok_by');
+    }
+
+    /**
+     * O documento de assinatura do contrato, gerado pelo modelo do espaço ou
+     * do grupo (01/12/2026). É o último gerado: um cancelado dá lugar a outro.
+     * Ver SocialContractService.
+     */
+    public function contractDocument()
+    {
+        return $this->belongsTo(SignatureDocument::class, 'signature_document_id');
     }
 
     public function refuser()
@@ -308,12 +322,44 @@ class SocialBooking extends Model
      */
     public function isEditable(): bool
     {
-        return $this->stage === self::STAGE_REQUESTED && $this->contract_ok_at === null;
+        return $this->stage === self::STAGE_REQUESTED
+            && $this->contract_ok_at === null
+            && ! $this->hasLiveContractDocument();
     }
 
     public function contractOk(): bool
     {
         return $this->contract_ok_at !== null;
+    }
+
+    /**
+     * Há documento de contrato vivo (rascunho, em assinatura ou assinado)?
+     * Enquanto houver, a pré-reserva não muda: o documento foi preenchido com
+     * os dados dela. Cancelado, recusado ou vencido não conta — pode-se gerar
+     * outro.
+     */
+    public function hasLiveContractDocument(): bool
+    {
+        if ($this->signature_document_id === null) {
+            return false;
+        }
+
+        $document = $this->contractDocument;
+
+        return $document !== null && ! in_array($document->status, [
+            SignatureDocument::STATUS_CANCELED,
+            SignatureDocument::STATUS_REFUSED,
+            SignatureDocument::STATUS_EXPIRED,
+        ], true);
+    }
+
+    /** O documento de contrato foi assinado por todos (assinado ou finalizado). */
+    public function contractDocumentSigned(): bool
+    {
+        return in_array($this->contractDocument?->status, [
+            SignatureDocument::STATUS_SIGNED,
+            SignatureDocument::STATUS_FINALIZED,
+        ], true);
     }
 
     /**

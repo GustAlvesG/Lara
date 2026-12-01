@@ -678,6 +678,8 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
 
         Route::middleware('can:' . P::RESERVAS_SOCIAIS_APROVAR)->group(function () {
             Route::post('/{booking}/contract', [SocialBookingController::class, 'contract'])->name('contract');
+            // Contrato pelo modelo de Assinaturas do espaço/grupo (01/12/2026).
+            Route::post('/{booking}/contract/document', [SocialBookingController::class, 'generateContract'])->name('contract.generate');
             Route::post('/{booking}/approve', [SocialBookingController::class, 'approve'])->name('approve');
             Route::post('/{booking}/refuse', [SocialBookingController::class, 'refuse'])->name('refuse');
             Route::post('/{booking}/cancel', [SocialBookingController::class, 'cancel'])->name('cancel');

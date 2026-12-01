@@ -440,6 +440,10 @@ class SocialBookingApiController extends Controller
                 'cpf' => $guest->maskedCpf(),
             ])->values(),
             'guests_editable_until' => $booking->guestsEditableUntil()->toIso8601String(),
+            // Contrato (01/12/2026): `ok` libera a aprovação; `status` diz se há
+            // documento de contrato no Lara — `awaiting_signature` = o sócio
+            // assina no balcão ou pelo link que recebe por e-mail.
+            'contract' => $this->presentContract($booking),
             'can_edit' => $booking->isEditable(),
             'can_pay' => $booking->canPay($now),
             'can_cancel' => $booking->isUnpaid(),
@@ -447,6 +451,28 @@ class SocialBookingApiController extends Controller
             'refusal_reason' => $booking->refusal_reason,
             'cancel_reason' => $booking->cancel_reason,
         ];
+    }
+
+    /**
+     * `status`: null (sem documento no Lara, ou o último foi cancelado/recusado/
+     * vencido), `preparing` (rascunho na secretaria), `awaiting_signature` ou
+     * `signed` (todos assinaram).
+     *
+     * @return array{ok: bool, status: ?string}
+     */
+    private function presentContract(SocialBooking $booking): array
+    {
+        $status = null;
+
+        if ($booking->signature_document_id && $booking->hasLiveContractDocument()) {
+            $status = match ($booking->contractDocument->status) {
+                \App\Models\SignatureDocument::STATUS_DRAFT => 'preparing',
+                \App\Models\SignatureDocument::STATUS_AWAITING_SIGNATURE => 'awaiting_signature',
+                default => 'signed',
+            };
+        }
+
+        return ['ok' => $booking->contractOk(), 'status' => $status];
     }
 
     private function presentPlace(Place $place): array

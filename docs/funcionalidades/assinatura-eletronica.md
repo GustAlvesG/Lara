@@ -1797,6 +1797,18 @@ depois, sair com a mesma cara do original que a pessoa leu.
 As medidas da página — margens, cabeçalho, rodapé, faixa do visto — moram em
 `SignaturePageGeometry`, que o CSS do documento e o desenho do visto consultam.
 
+### Modelo como contrato da reserva de espaço social (01/12/2026)
+
+Um modelo pode ser o contrato de locação dos espaços sociais: o grupo social (ou um espaço)
+escolhe o modelo em Locais e Grupos, e a reserva gera, em Espaços Sociais, um documento **em
+rascunho** deste módulo, com o sócio como signatário e os campos de chave conhecida já
+preenchidos (`socio_nome`, `socio_cpf`, `espaco`, `data_evento`, `horario`, `valor_total`,
+`itens`… — a lista completa está em `docs/funcionalidades/espacos-sociais.md`, seção "Contrato
+pelo modelo de Assinaturas"). O sócio assina na parte `socio`, `locatario` ou `contratante` (ou
+na primeira parte livre). O resto é o fluxo de sempre: conferir, congelar, tablet, link remoto
+ou gov.br. Quando todos assinam, a `SignatureStateMachine` avisa a reserva (depois do commit), e
+ela fica "Contrato ok".
+
 ## Guia do usuário
 
 O passo a passo para quem escreve os modelos e para quem atende fica **dentro do sistema**, em

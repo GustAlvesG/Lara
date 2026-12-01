@@ -5,6 +5,8 @@
 @php
     $P = \App\Authorization\Permissions::class;
     $canDecide = auth()->user()->can($P::RESERVAS_SOCIAIS_APROVAR);
+    $contractTemplate = $contractTemplate ?? null;
+    $contractTemplateSource = $contractTemplateSource ?? null;
     $canRefund = auth()->user()->can($P::RESERVAS_PAGAMENTOS_ESTORNAR);
     $canRecordPayment = auth()->user()->can($P::RESERVAS_PAGAMENTOS_BAIXA_MANUAL);
     $money = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
@@ -67,7 +69,7 @@
                 @if ($booking->isEditable())
                     <details class="{{ $box }}" @if ($errors->any()) open @endif>
                         <summary class="cursor-pointer text-sm font-black uppercase tracking-widest text-ink-3">Editar pré-reserva (evento, extras e bebidas)</summary>
-                        <p class="mt-2 text-xs text-ink-3">Data e espaço não mudam: para isso, cancele e faça outra pré-reserva. Convidados ficam no quadro abaixo. Depois do contrato ok, nada mais muda — nem aqui, nem pelo app.</p>
+                        <p class="mt-2 text-xs text-ink-3">Data e espaço não mudam: para isso, cancele e faça outra pré-reserva. Convidados ficam no quadro abaixo. Depois do contrato ok (ou do documento de contrato gerado), nada mais muda — nem aqui, nem pelo app.</p>
                         <form method="POST" action="{{ route('social-booking.details', $booking) }}" class="mt-4 space-y-4">
                             @csrf @method('PUT')
                             @if (optional($booking->place)->event_duration_hours)
@@ -197,20 +199,65 @@
                     </section>
                 @endif
 
-                {{-- Contrato --}}
+                {{-- Contrato: pelo modelo de Assinaturas do espaço/grupo (01/12/2026) ou feito fora e marcado à mão --}}
+                @php
+                    $contractDoc = $booking->signature_document_id ? $booking->contractDocument : null;
+                    $docAlive = $booking->hasLiveContractDocument();
+                    $canGenerate = $canDecide && $booking->isActive() && ! $booking->contractOk() && $contractTemplate && ! $docAlive;
+                @endphp
                 <section class="{{ $box }}">
                     <h2 class="{{ $h2 }}">Contrato</h2>
                     @if ($booking->contractOk())
-                        <p class="text-sm text-ok"><x-icon name="check" class="inline h-4 w-4" /> Ok em {{ $booking->contract_ok_at->format('d/m/Y H:i') }} por {{ optional($booking->contractChecker)->name ?? '—' }}</p>
+                        <p class="text-sm text-ok"><x-icon name="check" class="inline h-4 w-4" /> Ok em {{ $booking->contract_ok_at->format('d/m/Y H:i') }}
+                            @if ($booking->contract_ok_by) por {{ optional($booking->contractChecker)->name ?? '—' }}
+                            @elseif ($booking->contractDocumentSigned()) pela assinatura do documento
+                            @endif
+                        </p>
                         @if ($booking->contract_file)
                             <a class="mt-2 inline-block text-sm font-bold text-grena-ink hover:underline" href="{{ route('social-booking.contract.download', $booking) }}">Baixar anexo</a>
                         @endif
-                    @else
-                        <p class="text-sm text-ink-2">Feito e assinado fora do Lara. Marque aqui quando estiver ok — aprovar depende disso.</p>
                     @endif
+
+                    @if ($contractDoc)
+                        <div class="mt-3 rounded-xl border border-line px-3 py-2 text-sm" data-contract-document>
+                            <p class="font-semibold text-ink">Documento de assinatura</p>
+                            <p class="text-ink-2">{{ $contractDoc->statusLabel() }}</p>
+                            @can('view', $contractDoc)
+                                <a class="mt-1 inline-block font-bold text-grena-ink hover:underline" href="{{ route('signature-documents.show', $contractDoc) }}">Abrir em Assinaturas</a>
+                            @else
+                                <p class="mt-1 text-xs text-ink-3">Quem conduz a assinatura é quem tem acesso a Assinaturas › Documentos.</p>
+                            @endcan
+                        </div>
+                    @endif
+
+                    @unless ($booking->contractOk())
+                        @if ($contractTemplate)
+                            <p class="mt-3 text-sm text-ink-2">
+                                Modelo: <span class="font-semibold text-ink">{{ $contractTemplate->name }}</span>
+                                <span class="text-xs text-ink-3">(do {{ $contractTemplateSource }})</span>.
+                                Gerado aqui, o documento vem preenchido com os dados da reserva; assinado por todos, o contrato fica ok sozinho.
+                            </p>
+                            @if ($docAlive)
+                                <p class="mt-2 text-xs text-ink-3">Enquanto o documento existir, a pré-reserva não muda. Para mudar algo, cancele o documento em Assinaturas e gere outro.</p>
+                            @endif
+                        @else
+                            <p class="mt-3 text-sm text-ink-2">Sem modelo de contrato neste espaço: o contrato é feito e assinado fora do Lara. Marque aqui quando estiver ok — aprovar depende disso.</p>
+                        @endif
+                    @endunless
+
+                    @if ($canGenerate)
+                        <form method="POST" action="{{ route('social-booking.contract.generate', $booking) }}" class="mt-3">
+                            @csrf
+                            <x-primary-button size="sm">{{ $contractDoc ? 'Gerar outro documento de contrato' : 'Gerar contrato pelo modelo' }}</x-primary-button>
+                        </form>
+                    @endif
+
                     @if ($canDecide && $booking->isActive())
                         <form method="POST" action="{{ route('social-booking.contract', $booking) }}" enctype="multipart/form-data" class="mt-3 space-y-2">
                             @csrf
+                            @if ($contractTemplate && ! $booking->contractOk())
+                                <p class="text-xs text-ink-3">Contrato assinado em papel? Marque à mão (anexo opcional).</p>
+                            @endif
                             <input type="file" name="contract_file" accept=".pdf,.jpg,.jpeg,.png" class="block w-full text-xs text-ink-2" aria-label="Anexo do contrato (opcional)">
                             <x-secondary-button type="submit" size="sm">{{ $booking->contractOk() ? 'Trocar anexo' : 'Contrato ok' }}</x-secondary-button>
                         </form>

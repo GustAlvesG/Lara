@@ -212,6 +212,16 @@ class SocialBookingService
             );
         }
 
+        // O documento de contrato foi preenchido com os dados de agora
+        // (01/12/2026): mudar a reserva deixaria o contrato dizendo outra coisa.
+        if ($booking->hasLiveContractDocument()) {
+            throw new SocialBookingException(
+                SocialBookingException::CONTRACT_CLOSED,
+                'O contrato desta reserva já foi gerado: a pré-reserva não aceita mais alterações. Fale com a secretaria.',
+                409
+            );
+        }
+
         return DB::transaction(function () use ($booking, $data, $userId) {
             $place = $booking->place;
             $extraGuests = array_key_exists('extra_guests', $data)
@@ -266,15 +276,25 @@ class SocialBookingService
         });
     }
 
-    /** Contrato feito e assinado fora do Lara; aqui só o registro (e o anexo, se houver). */
-    public function markContract(SocialBooking $booking, int $userId, ?string $file = null): SocialBooking
+    /**
+     * "Contrato ok". Dois caminhos (decisão do usuário, 01/12/2026):
+     * - à mão, pela equipe (`$userId`): contrato feito e assinado fora do Lara
+     *   (em papel), com anexo opcional;
+     * - sozinho, quando o documento de contrato gerado pelo modelo é assinado
+     *   por todos (`$userId` null — SocialContractService::documentSigned).
+     */
+    public function markContract(SocialBooking $booking, ?int $userId, ?string $file = null): SocialBooking
     {
         $this->assertStage($booking, [SocialBooking::STAGE_REQUESTED, SocialBooking::STAGE_AWAITING_PAYMENT, SocialBooking::STAGE_CONFIRMED], 'Reserva encerrada.');
 
-        $this->touchContact($booking, $userId);
+        if ($userId !== null) {
+            $this->touchContact($booking, $userId);
+        }
+
         $booking->forceFill([
-            'contract_ok_at' => Carbon::now(),
-            'contract_ok_by' => $userId,
+            // Trocar o anexo de um contrato já ok não muda quando ele ficou ok.
+            'contract_ok_at' => $booking->contract_ok_at ?? Carbon::now(),
+            'contract_ok_by' => $booking->contract_ok_at ? $booking->contract_ok_by : $userId,
             'contract_file' => $file ?? $booking->contract_file,
         ])->save();
 

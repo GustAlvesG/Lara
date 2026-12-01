@@ -15,7 +15,11 @@ pré-reserva ──► em análise ──► contrato ok + aprovação ──►
 
 1. O sócio faz a **pré-reserva** de um dia no app de locação (ou a secretaria lança no balcão).
    A data fica **presa** para ele enquanto a equipe analisa.
-2. A secretaria faz o **contrato fora do Lara** e marca "Contrato ok" (com anexo opcional).
+2. O **contrato**: com modelo de contrato no grupo ou no espaço (desde 01/12/2026), a secretaria
+   **gera o documento de assinatura** já preenchido e o sócio assina no Lara (tablet do balcão,
+   link pelo site ou gov.br); assinado por todos, o "Contrato ok" é marcado sozinho — ver
+   [Contrato pelo modelo](#contrato-pelo-modelo-de-assinaturas-01122026). Sem modelo (ou
+   contrato em papel), ela faz o contrato fora do Lara e marca "Contrato ok" (com anexo opcional).
 3. A equipe **aprova** (com desconto, se for o caso) ou **recusa**. Aprovar fixa o valor final e
    libera o **pagamento no app**, com prazo.
 4. O sócio paga online, pela Rede, no mesmo fluxo de pagamento das quadras. Pago, a reserva fica
@@ -37,7 +41,8 @@ na tela Setores as permissões aparecem nos grupos "Espaços Sociais" e "Quadras
 | Quem | O que faz | Permissão |
 |---|---|---|
 | Atendimento / secretaria | Consulta as reservas, lança pré-reserva no balcão, cuida da lista de convidados, imprime a lista da portaria | `reservas.sociais` |
-| Quem decide | Contrato ok, aprovar com desconto, recusar, cancelar | `reservas.sociais.aprovar` |
+| Quem decide | Contrato ok, gerar o contrato pelo modelo, aprovar com desconto, recusar, cancelar | `reservas.sociais.aprovar` |
+| Quem conduz a assinatura do contrato | Conferir o rascunho, congelar, gerar o QR ou mandar o link ao sócio | `assinatura.documentos` (Assinaturas › Documentos) |
 | Quem estorna | Valor devolvido no cancelamento de reserva paga | `reservas.pagamentos.estornar` (a mesma do estorno das quadras) |
 | Quem dá baixa | Marcar como paga a reserva recebida fora da plataforma | `reservas.pagamentos.baixa-manual` (a mesma das quadras) |
 | Quem configura | Grupos, espaços, conflitos, catálogo de bebidas e mobiliário e galeria de fotos | `reservas.configurar` |
@@ -213,18 +218,102 @@ Pré-reserva feita **pelo app** abre um prazo para a equipe falar com o sócio: 
 
 No detalhe da reserva (Abrir):
 
-1. **Contrato ok** — depois de feito e assinado fora do Lara (anexo opcional: PDF ou imagem;
-   fica em disco privado e só baixa quem tem `reservas.sociais`).
+1. **Contrato** — com modelo no espaço/grupo, **Gerar contrato pelo modelo** (ver
+   [Contrato pelo modelo](#contrato-pelo-modelo-de-assinaturas-01122026)); assinado por todos,
+   fica ok sozinho. Ou **Contrato ok** à mão, depois de feito e assinado fora do Lara (anexo
+   opcional: PDF ou imagem; fica em disco privado e só baixa quem tem `reservas.sociais`). Os dois
+   caminhos convivem: o manual continua mesmo com modelo (contrato em papel).
 2. **Editar a pré-reserva** — tudo, menos data e espaço: horário de início, tipo de evento,
    total de pessoas, convidados extras, observações, bebidas e mobiliário (incluir, tirar, mudar
    quantidade) e convidados. Vale
-   pelo painel e pelo app do sócio, **enquanto a reserva está em análise e o contrato ainda não
-   foi marcado ok**. Depois do contrato ok não há mais trocas (o app recebe `contract_closed`).
+   pelo painel e pelo app do sócio, **enquanto a reserva está em análise, o contrato ainda não
+   foi marcado ok e não há documento de contrato vivo** (rascunho, em assinatura ou assinado).
+   Depois disso não há mais trocas (o app recebe `contract_closed`).
    Para mudar data ou espaço, cancele e faça outra pré-reserva. Bebida que já estava mantém o
    preço contratado; bebida nova entra pelo preço atual do catálogo.
 3. **Aprovar e liberar pagamento** — desconto em reais (com motivo obrigatório). O sócio recebe
    o e-mail com o valor e o prazo. Desconto igual ao total confirma na hora, sem cobrança.
 4. Ou **Recusar**, com motivo (vai no e-mail).
+
+### Contrato pelo modelo de Assinaturas (01/12/2026)
+
+Liga a reserva ao módulo **Assinaturas**: o contrato da locação é um documento de assinatura
+gerado de um **modelo** (Assinaturas › Modelos), preenchido com os dados da reserva.
+
+**Decisões do usuário (01/12/2026):**
+
+| Tema | Decisão |
+|---|---|
+| Que modelo | Modelo de **Assinaturas › Modelos** (texto com `[[campos]]`) — não a Biblioteca de Contratos: sem validação da Gerência, sem número CTL. |
+| Onde se escolhe | No **grupo social**, com **exceção no espaço** (o do espaço vence; vazio = o do grupo). |
+| "Contrato ok" | **Os dois caminhos**: o documento assinado por todos marca sozinho, e o botão manual continua (contrato em papel). |
+
+**Configurar.** Em Locais e Grupos, edição do grupo social: **Modelo do contrato (Assinaturas)**.
+Na edição de um espaço, o mesmo campo, com "O do grupo" como padrão. Só aparecem modelos
+**ativos** que não são de uso único. Grava-se a **raiz** do modelo
+(`place_groups/places.social_contract_template_id`): publicar uma versão nova do modelo vale
+para as próximas reservas, sem mexer aqui. Modelo desativado = espaço sem modelo (a tela da
+reserva volta a oferecer só o manual).
+
+**Gerar.** No detalhe da reserva, quadro Contrato: **Gerar contrato pelo modelo**
+(`social-booking.contract.generate`, `reservas.sociais.aprovar`). O Lara
+(`App\Services\Social\SocialContractService::generate`):
+
+1. Recusa (`contract_unavailable`, aviso "Atenção") reserva encerrada, espaço sem modelo, sócio
+   sem CPF válido e reserva que já tem documento vivo.
+2. Cria o documento **em rascunho** pelo `SignatureDocumentService::create` (o mesmo da tela de
+   Documentos), com a versão ativa do modelo, o título "Contrato da reserva social #N — espaço —
+   data — sócio" e `created_by` = quem gerou.
+3. Preenche os campos do modelo cuja **chave** é um dado da reserva (tabela abaixo). Campo de
+   texto recebe o dado já escrito ("R$ 920,00", "19/12/2026"); campo de tipo que não aceita o
+   dado fica em branco, com aviso. O resto dos campos fica para o atendente.
+4. Põe o **sócio** como signatário (nome, CPF, e-mail, `member_id`) na parte chamada `socio`,
+   `locatario` ou `contratante`; sem nenhuma dessas, na primeira parte sem diretoria nem usuário
+   do Lara; modelo sem partes = o sócio é o único. Parte com **área da diretoria** recebe o
+   **titular** vigente; parte com **usuário do Lara**, esse usuário. Parte que sobra fica vazia,
+   com aviso — o congelamento cobra.
+5. Grava `social_bookings.signature_document_id` e leva o usuário ao documento (se ele pode
+   editá-lo em Assinaturas; senão, volta à reserva).
+
+Daí em diante é um documento como qualquer outro: confere, completa, congela, QR no tablet,
+**link remoto pelo site** (o sócio assina sem login) ou gov.br.
+
+**Dados da reserva que o modelo pode usar** (`SocialContractService::DATA_FIELDS`; a chave é a do
+campo no modelo — no texto, `[[chave]]`):
+
+| Chave | Dado | Tipo natural |
+|---|---|---|
+| `reserva_numero` | "#123" | texto |
+| `socio_nome`, `socio_cpf`, `socio_titulo`, `socio_email`, `socio_telefone` | Do cadastro do sócio | texto, CPF, texto, e-mail, telefone |
+| `grupo`, `espaco` | Nome do grupo e do espaço | texto |
+| `data_evento` | Data do evento | data (o modelo pode usar "data por extenso") |
+| `horario`, `hora_inicio`, `hora_fim` | "13h00 às 19h00" / "Dia inteiro"; início e fim | texto, hora, hora |
+| `tipo_evento` | Tipo de evento | texto |
+| `pessoas`, `convidados_incluidos`, `convidados_extras`, `mesas`, `cadeiras` | Números da reserva | número |
+| `itens` | Bebidas e mobiliário, um por linha ("3× Água — R$ 90,00"), ou "Nenhum" | texto longo |
+| `valor_locacao`, `valor_extras`, `valor_itens`, `desconto`, `valor_total` | Valores de agora | valor em reais |
+| `itens_fornecidos`, `regras`, `observacoes` | Do espaço, do grupo e da reserva | texto longo |
+
+- **Valores são os do momento da geração.** O desconto só é dado na aprovação, que vem depois do
+  contrato ok: se o contrato precisar do valor com desconto, o atendente ajusta o campo no
+  rascunho antes de congelar.
+- **Documento vivo trava a pré-reserva** (`SocialBooking::hasLiveContractDocument()`: rascunho,
+  aguardando assinatura, assinado ou finalizado): `isEditable()` fica falso e `updateDetails`
+  recusa com `contract_closed`. Para mudar algo, cancela-se o documento em Assinaturas e gera-se
+  outro (cancelado, recusado ou vencido libera o botão de novo: **Gerar outro documento**).
+- **Assinado por todos → "Contrato ok"**: `SignatureStateMachine::documentTo` (para `signed`),
+  depois do commit, chama `SocialContractService::documentSigned` — reserva ativa e sem contrato
+  ok recebe `markContract($booking, null)` (`contract_ok_by` nulo; a tela diz "pela assinatura do
+  documento"). Falha ali só vai ao log; a equipe marca à mão.
+- **Manual continua.** Com modelo, o botão "Contrato ok" segue no quadro ("Contrato assinado em
+  papel?"). Marcado à mão, a assinatura posterior não muda quem marcou nem quando. Trocar o anexo
+  de um contrato já ok também não muda mais a data do ok.
+- **API do site**: cada reserva traz `contract: {ok, status}` — `status` nulo (sem documento
+  vivo), `preparing` (rascunho), `awaiting_signature` ou `signed`. Prompt:
+  `docs/prompts/NextJS/espacos-sociais-contrato-assinatura-prompt.md`.
+- Migration `2026_12_04_100000_add_signature_contract_to_social_bookings` (idempotente, sem FK).
+  Testes: `tests/Feature/Social/SocialContractTest.php`, `SocialBookingApiTest` (`contract`) e
+  `EspacosSociaisScreensTest` (quadro e formulários).
 
 ### Reserva completa no balcão
 

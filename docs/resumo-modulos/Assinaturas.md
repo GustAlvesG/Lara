@@ -426,6 +426,22 @@ no FTP (`… - relatorio gov.br.pdf`) e na tela (`?versao=relatorio`).
   (que já cai no rótulo quando está em branco — `SignatureTemplate`); o rótulo vai miúdo embaixo só se for
   diferente. Não volte a mostrar o rótulo como título. `data-fill-label` segue com o rótulo (palpite do dado).
 
+## Contrato da reserva de espaço social (01/12/2026)
+
+Espaços Sociais usa um modelo daqui como contrato da locação: o grupo social (ou o espaço) escolhe
+o modelo, e a reserva gera o documento **em rascunho** com os campos de chave conhecida
+preenchidos (`socio_nome`, `espaco`, `data_evento`, `valor_total`… — lista em
+`App\Services\Social\SocialContractService::DATA_FIELDS`) e o sócio como signatário. Detalhes em
+[Espaços Sociais.md](Espaços%20Sociais.md) e `docs/funcionalidades/espacos-sociais.md`.
+
+- O documento é comum (sem flag própria); a ligação mora em `social_bookings.signature_document_id`.
+- **Gancho na `SignatureStateMachine::documentTo`**: indo para `signed`, depois do commit, chama
+  `SocialContractService::documentSigned` (marca o "Contrato ok" da reserva). Mesmo desenho do
+  gancho de Contratos; falha só vai ao log. Não tire ao mexer na máquina de estados.
+- Modelo com chave nova para a reserva: a chave precisa estar em `DATA_FIELDS`. Renomear a chave
+  de um campo num modelo usado por reserva faz o campo deixar de vir preenchido.
+- As telas de Assinaturas não consultam `social_bookings` (a suíte daqui roda sem a tabela).
+
 ## Modelo vinculado (29/10/2026)
 
 "Quem assina X assina também Y", num sentido só. Y entra **no mesmo PDF** de X, em página nova; o

@@ -1,6 +1,6 @@
 ---
 modulo: Espaços Sociais
-palavras: espaço social, churrasqueira, salão, festa, evento, pré-reserva, contrato, aprovar, recusar, convidados, portaria, lista de convidados, bebidas, mobiliário, mesas, cadeiras, agenda, calendário, agenda do mês, espaços livres, data livre, galeria de fotos, carrossel, pagamento, baixa manual, estorno, cancelar reserva social, limite de reservas
+palavras: espaço social, churrasqueira, salão, festa, evento, pré-reserva, contrato, modelo de contrato, gerar contrato, assinatura do contrato, contrato de locação, aprovar, recusar, convidados, portaria, lista de convidados, bebidas, mobiliário, mesas, cadeiras, agenda, calendário, agenda do mês, espaços livres, data livre, galeria de fotos, carrossel, pagamento, baixa manual, estorno, cancelar reserva social, limite de reservas
 ---
 
 # Espaços Sociais — guia de uso
@@ -18,7 +18,8 @@ Quem libera é a TI ou a Gerência, na tela **Setores** (ou só para uma pessoa,
 | Para | Permissão (como aparece na tela Setores) |
 |---|---|
 | Ver a agenda e a lista, lançar pré-reserva e cuidar da lista de convidados | Espaços Sociais › Agenda e reservas: consultar, pré-reservar e lista de convidados |
-| Marcar contrato ok, aprovar com desconto, recusar e cancelar reserva social | Espaços Sociais › Contrato, aprovar, recusar e cancelar |
+| Marcar contrato ok, gerar o contrato pelo modelo, aprovar com desconto, recusar e cancelar reserva social | Espaços Sociais › Contrato, aprovar, recusar e cancelar |
+| Conferir, congelar e colher a assinatura do contrato gerado (tablet, link ou gov.br) | Assinaturas › Criar documentos e liberar para assinatura no tablet |
 | Marcar como pago o que foi recebido fora do site | Quadras e Espaços Sociais › Baixa manual de pagamento (pago fora da plataforma) |
 | Estornar pagamento ao cancelar | Financeiro › Reservas: estornar pagamento |
 | Criar e editar grupos sociais, espaços, galeria de fotos, regras e o catálogo de bebidas e mobiliário | Quadras e Espaços Sociais › Locais, grupos e regras de reserva; bebidas e mobiliário |
@@ -72,7 +73,7 @@ Churrasqueiras e salões são reservados **pelo dia inteiro** e passam por anál
 
 1. **Pré-reserva** — o sócio pede pelo site do clube, ou a secretaria lança no balcão. A data fica presa para ele enquanto a equipe analisa (situação "em análise").
 2. **Contato** — pedido feito pelo site abre um prazo de **2 dias úteis** para a equipe falar com o sócio. Quem atende recebe um aviso no sino.
-3. **Contrato ok** — o contrato é feito e assinado **fora do Lara**; a equipe marca "Contrato ok" (com anexo opcional).
+3. **Contrato** — se o espaço tem **modelo de contrato**, a equipe gera o documento no Lara, já preenchido, e o sócio assina (no tablet do balcão, pelo link no e-mail ou pelo gov.br). Quando todos assinam, a reserva fica **Contrato ok** sozinha. Sem modelo, ou com contrato assinado em papel, a equipe marca "Contrato ok" à mão (com anexo opcional).
 4. **Aprovação** — a equipe aprova (com desconto, se for o caso) ou recusa. Aprovar fixa o valor e libera o pagamento no site, com prazo.
 5. **Pagamento** — o sócio paga pelo site. Pago, a reserva fica **confirmada** e os convidados não sócios passam a constar na portaria. Pagou fora do site? A equipe dá baixa manual.
 6. Sem pagamento no prazo, a reserva **expira** e a data volta a ficar livre.
@@ -124,13 +125,33 @@ Resultado:
 
 Abra a reserva em **Espaços Sociais › Reservas › Abrir**. Estas ações pedem a permissão de contrato, aprovação, recusa e cancelamento.
 
-1. **Contrato:** depois que o contrato estiver assinado (fora do Lara), anexe o arquivo se quiser (PDF ou imagem) e clique em **Contrato ok**. Com o contrato marcado, o botão passa a ser **Trocar anexo**, e **Baixar anexo** abre o arquivo.
+1. **Contrato:** se o espaço tem modelo de contrato, o quadro **Contrato** mostra o nome do modelo e o botão **Gerar contrato pelo modelo** — ver [Gerar o contrato da reserva pelo modelo](#gerar-o-contrato-da-reserva-social-pelo-modelo). Se o contrato foi assinado fora do Lara (em papel), anexe o arquivo se quiser (PDF ou imagem) e clique em **Contrato ok**. Com o contrato marcado, o botão passa a ser **Trocar anexo**, e **Baixar anexo** abre o arquivo.
 2. **Aprovar:** informe o **Desconto (R$)**, se houver, e o **Motivo do desconto** (obrigatório quando há desconto). Clique em **Aprovar e liberar pagamento**. O sócio recebe o e-mail com o valor e o prazo para pagar, que é o prazo do grupo (padrão de 7 dias) e nunca passa da véspera do evento.
 3. **Recusar:** escreva o motivo (vai no e-mail ao sócio) e clique em **Recusar pré-reserva**. A data volta a ficar livre.
 
 O botão de aprovar fica apagado enquanto o contrato não está ok.
 
-**Editar a pré-reserva:** enquanto ela está em análise e antes do contrato ok, a área **Editar pré-reserva (evento, extras e bebidas)** permite mudar horário de início, tipo de evento, pessoas, extras, observações, bebidas e mobiliário. Data e espaço não mudam: para isso, cancele e faça outra pré-reserva. Depois do contrato ok, nada mais muda — nem pelo Lara, nem pelo site.
+**Editar a pré-reserva:** enquanto ela está em análise, antes do contrato ok e antes de gerar o documento de contrato, a área **Editar pré-reserva (evento, extras e bebidas)** permite mudar horário de início, tipo de evento, pessoas, extras, observações, bebidas e mobiliário. Data e espaço não mudam: para isso, cancele e faça outra pré-reserva. Depois do contrato ok (ou com o documento de contrato gerado), nada mais muda — nem pelo Lara, nem pelo site.
+
+## Gerar o contrato da reserva social pelo modelo
+<!-- telas: social-booking.index -->
+
+Quando o grupo social (ou o espaço) tem um **modelo de contrato**, o contrato da reserva é feito e assinado no próprio Lara. Para escolher o modelo, veja [Configurar um grupo de espaços sociais](#configurar-um-grupo-de-espaços-sociais).
+
+1. Abra a reserva em **Espaços Sociais › Reservas › Abrir**.
+2. No quadro **Contrato**, confira o modelo ("Modelo: … (do grupo)" ou "(do espaço)") e clique em **Gerar contrato pelo modelo**.
+3. O Lara cria o documento de assinatura **em rascunho**, com o sócio como signatário e os dados da reserva já preenchidos (nome e CPF do sócio, espaço, data, horário, valores, bebidas e mobiliário). Quem tem acesso a **Assinaturas › Documentos** é levado direto ao documento.
+4. No documento, confira o texto e complete o que faltar. Se aparecer um aviso "Atenção" (por exemplo, uma parte sem quem assine, ou um campo que não foi preenchido), resolva antes de congelar.
+5. **Congele** e colha a assinatura do sócio como em qualquer documento: QR no tablet do balcão, **link por e-mail** (o sócio assina pelo site, sem ir ao clube) ou gov.br.
+6. Quando todos assinam, a reserva fica **Contrato ok** sozinha, com "pela assinatura do documento". Aí é só aprovar.
+
+O quadro **Contrato** da reserva mostra a situação do documento (Rascunho, Aguardando assinatura, Assinado…) e o link **Abrir em Assinaturas**.
+
+Os valores vão como estão na hora de gerar. O desconto só é dado na aprovação, depois do contrato: se o contrato precisar do valor com desconto, ajuste o campo no documento antes de congelar.
+
+**Contrato assinado em papel?** O botão **Contrato ok** continua no quadro, com anexo opcional, mesmo quando o espaço tem modelo.
+
+**Precisa mudar a reserva depois de gerar o contrato?** Com o documento gerado, a pré-reserva não muda mais. Cancele o documento em **Assinaturas** (enquanto ninguém assinou), corrija a reserva e clique em **Gerar outro documento de contrato**.
 
 ## Registrar o contato com o sócio na reserva social
 <!-- telas: social-booking.index -->
@@ -204,6 +225,24 @@ No formulário do grupo social:
 - **Ant. Mín. (d)** e **Ant. Máx. (d)**: com quantos dias de antecedência o sócio pode reservar. Máxima 0 = sem limite.
 - **Disponibilidade Semanal**: os dias em que o grupo funciona.
 - **Prazo p/ pagar (d)** (padrão 7, contado da aprovação), **Ativas ao mesmo tempo**, **Máx. de reservas** **A cada (dias)** (ex.: 1 a cada 30 dias) e **Regras mostradas ao sócio (app e e-mail)**. Em branco, os limites não se aplicam.
+- **Modelo do contrato (Assinaturas)**: o modelo usado para gerar o contrato das reservas do grupo. "Sem modelo" = o contrato é feito fora do Lara e marcado à mão. A lista mostra os modelos ativos de **Assinaturas › Modelos**; uma versão nova do modelo passa a valer sozinha. Cada espaço pode usar outro modelo (veja abaixo).
+
+**Como escrever o modelo do contrato.** Em **Assinaturas › Modelos**, crie o modelo e use, no texto, os campos abaixo com estas chaves. O Lara preenche sozinho os que encontrar; os outros ficam para o atendente completar no documento.
+
+| Campo no modelo | O que entra |
+|---|---|
+| `[[reserva_numero]]` | Número da reserva (#123) |
+| `[[socio_nome]]`, `[[socio_cpf]]`, `[[socio_titulo]]`, `[[socio_email]]`, `[[socio_telefone]]` | Dados do sócio |
+| `[[grupo]]`, `[[espaco]]` | Grupo e espaço |
+| `[[data_evento]]` | Data do evento (use o tipo "data por extenso" para sair "19 de dezembro de 2026") |
+| `[[horario]]`, `[[hora_inicio]]`, `[[hora_fim]]` | Horário ("13h00 às 19h00" ou "Dia inteiro"), início e fim |
+| `[[tipo_evento]]`, `[[pessoas]]` | Tipo de evento e total de pessoas |
+| `[[convidados_incluidos]]`, `[[convidados_extras]]`, `[[mesas]]`, `[[cadeiras]]` | Números da reserva |
+| `[[itens]]` | Bebidas e mobiliário, um por linha |
+| `[[valor_locacao]]`, `[[valor_extras]]`, `[[valor_itens]]`, `[[desconto]]`, `[[valor_total]]` | Valores em reais |
+| `[[itens_fornecidos]]`, `[[regras]]`, `[[observacoes]]` | Itens do espaço, regras do grupo e observações da reserva |
+
+O sócio assina na parte chamada **socio**, **locatario** ou **contratante** (ou na primeira parte livre). Uma parte ligada a uma área da Diretoria já vem com o titular; as demais o atendente escolhe no documento.
 - **Mídia e Design**: **Imagem vertical** e **Imagem horizontal**, por arquivo (JPG, PNG, WEBP ou GIF) ou por link (Usar link).
 
 Clique em **Enviar** para salvar. A tela do grupo e as de editar são as mesmas para os dois tipos e abrem com a capa do módulo Quadras; o botão de voltar do grupo social volta para Espaços Sociais › Locais e Grupos.
@@ -216,6 +255,7 @@ Em **Espaços Sociais › Locais e Grupos**, abra o grupo e use **Novo local**, 
 - **Nome do Local**, **Status** (Ativo ou Inativo; só os ativos aparecem na agenda e no site) e **Preço** (a diária).
 - **Capacidade total (pessoas)**, **Não sócios incluídos no preço**, **Não sócios extras (máximo)**, **Preço por convidado extra**, **Mesas incluídas**, **Cadeiras incluídas**, **Duração do evento (horas)** (preenchida, o sócio informa o início), **Início a partir de** / **Início até**, **Itens fornecidos** e **Observações**.
 - **Não pode ser usado no mesmo dia que**: marque os locais em conflito (segure Ctrl para marcar mais de um). Vale nos dois sentidos: uma reserva ativa em um ocupa o outro no dia. Na agenda, o espaço ligado aparece como **Ocupado**.
+- **Modelo do contrato (Assinaturas)**: deixe em **O do grupo** (o padrão). Escolha outro modelo só se este espaço tiver um contrato diferente do resto do grupo.
 - **Imagem do espaço**, por arquivo ou link.
 
 Clique em **Enviar** (novo) ou **Atualizar** (edição). Espaço social não tem interruptor de luz: a reserva ocupa o dia inteiro e deixaria a luz acesa 24 horas.
@@ -251,12 +291,19 @@ O dia passa a aparecer como **Bloqueado** na Agenda, no calendário da Nova pré
 ### Por que o botão "Aprovar e liberar pagamento" está apagado?
 <!-- telas: social-booking.index -->
 
-Aprovar depende do contrato. Na reserva social, marque **Contrato ok** primeiro (com ou sem anexo). Se aparecer "Marque o contrato como ok antes de aprovar.", é o mesmo motivo. "O desconto precisa ficar entre zero e o valor da reserva." e "Informe o motivo do desconto." são erros no desconto da aprovação.
+Aprovar depende do contrato. Na reserva social, o contrato precisa estar ok: assinado por todos no documento gerado pelo modelo (fica ok sozinho) ou marcado à mão em **Contrato ok** (com ou sem anexo). Se aparecer "Marque o contrato como ok antes de aprovar.", é o mesmo motivo. "O desconto precisa ficar entre zero e o valor da reserva." e "Informe o motivo do desconto." são erros no desconto da aprovação.
 
 ### "O contrato já foi fechado: a pré-reserva não aceita mais alterações."
 <!-- telas: social-booking.index -->
 
 Depois do Contrato ok, os dados da pré-reserva (evento, extras, bebidas, horário) não mudam mais, nem pelo Lara nem pelo site. Se precisar mudar data ou espaço, ou algo depois do contrato, cancele a reserva e faça outra pré-reserva. A lista de convidados continua editável.
+
+Com o documento de contrato gerado pelo modelo, o site mostra "O contrato desta reserva já foi gerado: a pré-reserva não aceita mais alterações." Para corrigir antes de alguém assinar, cancele o documento em **Assinaturas**, edite a reserva e gere outro documento.
+
+### "Este espaço não tem modelo de contrato" ou "O sócio desta reserva está sem CPF válido"
+<!-- telas: social-booking.index -->
+
+Aparecem ao clicar em **Gerar contrato pelo modelo**. No primeiro caso, escolha o **Modelo do contrato (Assinaturas)** na edição do grupo ou do espaço (o modelo pode ter sido desativado em Assinaturas › Modelos). No segundo, o cadastro do sócio precisa de CPF para a assinatura: corrija o cadastro, ou faça o contrato fora do Lara e marque **Contrato ok**. "Esta reserva já tem um documento de contrato em andamento" quer dizer que já existe um documento vivo — use **Abrir em Assinaturas** no quadro Contrato.
 
 ### Por que a data aparece como Reservado, Bloqueado ou Fora da janela?
 <!-- telas: social-booking.index -->

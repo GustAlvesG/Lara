@@ -108,6 +108,24 @@
                 <label for="amenities" class="block text-sm font-semibold text-ink mb-1">Itens fornecidos</label>
                 <textarea name="amenities" id="amenities" rows="2" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink shadow-card focus:border-grena focus:ring-grena-tint" placeholder="Ex.: 15 jogos de mesa com 4 cadeiras, fogão e geladeira.">{{ old('amenities', $item->amenities ?? '') }}</textarea>
             </div>
+            {{-- Contrato pelo modelo de Assinaturas (01/12/2026): vazio = o do grupo. --}}
+            @php
+                $contractTemplates = $contractTemplates ?? collect();
+                $contractChoice = (int) old('social_contract_template_id', $item->social_contract_template_id ?? 0);
+                $groupTemplate = $contractTemplates->firstWhere('root_id', (int) ($formGroup->social_contract_template_id ?? 0));
+            @endphp
+            <div class="sm:col-span-2">
+                <label for="social_contract_template_id" class="block text-sm font-semibold text-ink mb-1">Modelo do contrato (Assinaturas)</label>
+                <select name="social_contract_template_id" id="social_contract_template_id"
+                    class="w-full px-3 py-2 border border-line-strong rounded-lg shadow-card focus:border-grena focus:ring-grena-tint bg-surface text-ink text-sm">
+                    <option value="">O do grupo{{ $groupTemplate ? ' — ' . $groupTemplate->name : ' (sem modelo)' }}</option>
+                    @foreach ($contractTemplates as $template)
+                        <option value="{{ $template->root_id }}" @selected($contractChoice === (int) $template->root_id)>{{ $template->name }} (v{{ $template->version }})</option>
+                    @endforeach
+                </select>
+                @error('social_contract_template_id')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
+                <p class="mt-1 text-xs text-ink-3">Só se este espaço tiver um contrato diferente do resto do grupo.</p>
+            </div>
             <div class="sm:col-span-2">
                 <label for="description" class="block text-sm font-semibold text-ink mb-1">Observações</label>
                 <textarea name="description" id="description" rows="2" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink shadow-card focus:border-grena focus:ring-grena-tint" placeholder="Ex.: Proibida a utilização de fogão.">{{ old('description', $item->description ?? '') }}</textarea>

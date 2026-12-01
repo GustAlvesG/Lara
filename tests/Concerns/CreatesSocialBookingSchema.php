@@ -32,6 +32,8 @@ trait CreatesSocialBookingSchema
         '2026_10_19_100000_add_manual_fields_to_schedule_payments.php',
         // Galeria de fotos dos espaços (carrossel do site).
         '2026_11_10_100000_create_place_photos_table.php',
+        // Contrato pelo modelo de Assinaturas (01/12/2026).
+        '2026_12_04_100000_add_signature_contract_to_social_bookings.php',
     ];
 
     /**

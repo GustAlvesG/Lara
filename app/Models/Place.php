@@ -34,6 +34,9 @@ class Place extends Model
         'event_duration_hours',
         'event_earliest_start',
         'event_latest_start',
+        // Modelo de Assinaturas do contrato só deste espaço (raiz do modelo);
+        // vazio = o do grupo. Ver SocialContractService (01/12/2026).
+        'social_contract_template_id',
         'status_id',
     ];
 
@@ -46,6 +49,7 @@ class Place extends Model
         'base_tables' => 'integer',
         'base_chairs' => 'integer',
         'event_duration_hours' => 'integer',
+        'social_contract_template_id' => 'integer',
     ];
 
     //Order by name

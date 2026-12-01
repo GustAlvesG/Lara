@@ -8,6 +8,8 @@ use App\Models\Member;
 use App\Models\Place;
 use App\Models\PlaceGroup;
 use App\Models\Schedule;
+use App\Models\SignatureDocument;
+use App\Models\SignatureTemplate;
 use App\Models\Social\SocialBeverage;
 use App\Models\Social\SocialBooking;
 use App\Models\Social\SocialBookingGuest;
@@ -174,6 +176,77 @@ class EspacosSociaisScreensTest extends TestCase
             'beverages' => $this->beverages(),
         ]);
         $this->assertStringNotContainsString(route('social-booking.details', 5), $comContrato);
+    }
+
+    public function test_detalhe_com_modelo_oferece_gerar_o_contrato_e_mantem_o_manual(): void
+    {
+        $modelo = new SignatureTemplate(['name' => 'Contrato de locação']);
+
+        $html = $this->tela($this->secretaria(), 'social-booking.show', ['booking' => 5], 'location.social.show', [
+            'booking' => $this->booking(),
+            'beverages' => $this->beverages(),
+            'contractTemplate' => $modelo,
+            'contractTemplateSource' => 'grupo',
+        ]);
+
+        $this->assertStringContainsString(route('social-booking.contract.generate', 5), $html);
+        $this->assertStringContainsString('Gerar contrato pelo modelo', $html);
+        $this->assertStringContainsString('Contrato de locação', $html);
+        $this->assertStringContainsString('(do grupo)', $html);
+        // Os dois caminhos (decisão do usuário): o "Contrato ok" à mão continua.
+        $this->assertStringContainsString(route('social-booking.contract', 5), $html);
+        $this->assertStringContainsString('Contrato assinado em papel?', $html);
+    }
+
+    public function test_documento_de_contrato_vivo_tira_a_edicao_e_o_gerar(): void
+    {
+        $booking = $this->booking();
+        $booking->signature_document_id = 10;
+        $documento = new SignatureDocument(['title' => 'Contrato da reserva social #5', 'status' => SignatureDocument::STATUS_DRAFT]);
+        $documento->id = 10;
+        $booking->setRelation('contractDocument', $documento);
+
+        $html = $this->tela($this->secretaria(), 'social-booking.show', ['booking' => 5], 'location.social.show', [
+            'booking' => $booking,
+            'beverages' => $this->beverages(),
+            'contractTemplate' => new SignatureTemplate(['name' => 'Contrato de locação']),
+            'contractTemplateSource' => 'espaço',
+        ]);
+
+        $this->assertStringContainsString('data-contract-document', $html);
+        $this->assertStringContainsString('Rascunho', $html);
+        $this->assertStringNotContainsString(route('social-booking.contract.generate', 5), $html);
+        $this->assertStringNotContainsString(route('social-booking.details', 5), $html);
+        $this->assertStringContainsString('cancele o documento em Assinaturas', $html);
+    }
+
+    public function test_formularios_do_grupo_e_do_espaco_escolhem_o_modelo_do_contrato(): void
+    {
+        $modelo = new SignatureTemplate(['name' => 'Contrato de locação', 'version' => 2]);
+        $modelo->root_id = 30;
+
+        $group = new PlaceGroup(['name' => 'Churrasqueiras', 'category' => 'social', 'social_contract_template_id' => 30]);
+        $group->id = 4;
+
+        $espaco = $this->tela($this->secretaria(), 'place-group.createPlace', ['id' => 4], 'location.place.create', [
+            'place_group' => $group,
+            'rules' => [],
+            'contactors' => collect(),
+            'conflictOptions' => collect(),
+            'selectedConflicts' => [],
+            'contractTemplates' => collect([$modelo]),
+        ]);
+
+        $this->assertStringContainsString('name="social_contract_template_id"', $espaco);
+        $this->assertStringContainsString('O do grupo — Contrato de locação', $espaco);
+        $this->assertStringContainsString('<option value="30"', $espaco);
+
+        $grupo = $this->tela($this->secretaria(), 'place-group.create', [], 'location.placeGroup.create', [
+            'contractTemplates' => collect([$modelo]),
+        ]);
+
+        $this->assertStringContainsString('name="social_contract_template_id"', $grupo);
+        $this->assertStringContainsString('Contrato de locação (v2)', $grupo);
     }
 
     public function test_detalhe_mostra_horario_mesas_e_prazo_de_contato(): void

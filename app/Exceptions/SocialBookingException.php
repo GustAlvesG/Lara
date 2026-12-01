@@ -52,6 +52,12 @@ class SocialBookingException extends RuntimeException
     /** Aprovar exige o contrato marcado como ok. */
     public const CONTRACT_PENDING = 'contract_pending';
 
+    /**
+     * Gerar o contrato pelo modelo (01/12/2026) não deu: espaço sem modelo,
+     * sócio sem CPF válido, documento já em andamento. Só no painel.
+     */
+    public const CONTRACT_UNAVAILABLE = 'contract_unavailable';
+
     /** Pagamento recusado: fora do prazo ou valor diferente do total. */
     public const PAYMENT_MISMATCH = 'payment_mismatch';
 

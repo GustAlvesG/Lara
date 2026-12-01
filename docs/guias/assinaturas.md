@@ -457,6 +457,15 @@ Errar o PIN cinco vezes trava a matrícula por 15 minutos. O comprovante do PDF 
 
 Desde 04/11/2026, os contratos redigidos em cláusulas ficam no menu **Contratos**, com o guia próprio: redigir, validar na Gerência (também pelo tablet do balcão), a revisão pelo Claude, a biblioteca e a assinatura, na aba **Contratos › Assinaturas**. A assinatura de um contrato segue o processo deste guia (congelar, QR Code no balcão, link por e-mail, gov.br, diretoria), e o documento dele também aparece em **Assinaturas › Documentos** com o filtro **Contratos**. O cabeçalho e o rodapé (papel timbrado) e o presidente que assina continuam configurados aqui, em Assinaturas.
 
+## Contrato da reserva de espaço social
+<!-- telas: signature-documents.index -->
+
+Desde 01/12/2026, um modelo daqui pode ser o **contrato de locação** das churrasqueiras e salões. O modelo é escolhido no grupo social (ou no espaço), em **Espaços Sociais › Locais e Grupos**. Na reserva, a secretaria clica em **Gerar contrato pelo modelo**, e o documento aparece em **Assinaturas › Documentos**, em rascunho, com o título "Contrato da reserva social #…", o sócio como signatário e os dados da reserva já preenchidos.
+
+A partir daí é um documento como os outros: confira, complete o que faltar, congele e colha a assinatura (QR no balcão, link por e-mail ou gov.br). Quando todos assinam, a reserva fica **Contrato ok** sozinha, em Espaços Sociais.
+
+Para o Lara preencher os campos, o modelo usa chaves combinadas, como `[[socio_nome]]`, `[[espaco]]`, `[[data_evento]]` e `[[valor_total]]`. A lista completa está no guia de Espaços Sociais, em "Configurar um grupo de espaços sociais". Se você mudar a chave de um desses campos no modelo, ele deixa de vir preenchido.
+
 ## Dúvidas comuns
 
 ### Por que não consigo corrigir um documento?

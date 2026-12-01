@@ -15,6 +15,7 @@ use App\Services\MemberService;
 use App\Services\Social\SocialAgendaExport;
 use App\Services\Social\SocialAvailabilityService;
 use App\Services\Social\SocialBookingService;
+use App\Services\Social\SocialContractService;
 use App\Services\Social\SocialCounterBookingService;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
@@ -349,13 +350,20 @@ class SocialBookingController extends Controller
         return redirect()->route('social-booking.show', $booking)->with('success', $message);
     }
 
-    public function show(SocialBooking $booking): View
+    public function show(SocialBooking $booking, SocialContractService $contracts): View
     {
         $booking->load(['place.group', 'member', 'items', 'guests.oneOffAccess', 'schedule.schedulePayment.recorder','approver', 'contractChecker', 'refuser', 'canceller', 'creator', 'contactedBy']);
+
+        if ($booking->signature_document_id) {
+            $booking->load('contractDocument');
+        }
 
         return view('location.social.show', [
             'booking' => $booking,
             'beverages' => SocialBeverage::active()->orderBy('category')->orderBy('name')->get(),
+            // Contrato pelo modelo (01/12/2026): o modelo que vale e de onde ele vem.
+            'contractTemplate' => $booking->place ? $contracts->templateFor($booking->place) : null,
+            'contractTemplateSource' => $booking->place ? $contracts->templateSource($booking->place) : null,
         ]);
     }
 
@@ -397,6 +405,31 @@ class SocialBookingController extends Controller
         $file = $request->hasFile('contract_file') ? $this->storeContract($request->file('contract_file'), (string) $booking->id) : null;
 
         return $this->attempt(fn () => $this->bookings->markContract($booking, $request->user()->id, $file), $booking, 'Contrato registrado.');
+    }
+
+    /**
+     * Gera o documento de contrato pelo modelo do espaço/grupo, em rascunho
+     * no módulo Assinaturas, e leva o usuário até ele quando pode conduzi-lo.
+     */
+    public function generateContract(Request $request, SocialBooking $booking, SocialContractService $contracts): RedirectResponse
+    {
+        try {
+            $result = $contracts->generate($booking, $request->user()->id, $request->user()->name);
+        } catch (SocialBookingException $e) {
+            // Recusa de regra ("Atenção"), não falha do sistema: o "error" manda procurar a TI.
+            return redirect()->route('social-booking.show', $booking)->with('warning', $e->getMessage());
+        }
+
+        $message = 'Documento de contrato gerado em rascunho. Confira, congele e colha a assinatura do sócio em Assinaturas.';
+        $redirect = $request->user()->can('update', $result['document'])
+            ? redirect()->route('signature-documents.show', $result['document'])
+            : redirect()->route('social-booking.show', $booking);
+
+        $redirect->with('success', $message);
+
+        return $result['warnings'] !== []
+            ? $redirect->with('warning', implode(' ', $result['warnings']))
+            : $redirect;
     }
 
     public function downloadContract(SocialBooking $booking)

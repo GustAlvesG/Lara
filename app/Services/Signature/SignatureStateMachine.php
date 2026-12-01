@@ -177,6 +177,22 @@ class SignatureStateMachine
             });
         }
 
+        // Reserva de espaço social (01/12/2026): o contrato gerado pelo modelo foi
+        // assinado por todos — a reserva fica "contrato ok". Mesmo cuidado: depois
+        // do commit, e a falha não desfaz a assinatura (a equipe marca à mão).
+        if ($to === SignatureDocument::STATUS_SIGNED) {
+            DB::afterCommit(function () use ($document) {
+                try {
+                    app(\App\Services\Social\SocialContractService::class)->documentSigned($document);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Reserva social: contrato ok pela assinatura não registrado.', [
+                        'documento' => $document->id,
+                        'erro' => $e->getMessage(),
+                    ]);
+                }
+            });
+        }
+
         return $resultado;
     }
 

@@ -208,9 +208,16 @@ class SocialBookingApiTest extends TestCase
 
         $this->withHeaders($this->headers(self::CPF_BRUNO))->putJson("/api/social/bookings/{$id}", ['notes' => 'x'])->assertNotFound();
 
+        // Sem documento de contrato no Lara (01/12/2026): `contract.status` nulo.
+        $this->withHeaders($this->headers())->getJson("/api/social/bookings/{$id}")
+            ->assertJsonPath('contract.ok', false)
+            ->assertJsonPath('contract.status', null);
+
         app(SocialBookingService::class)->markContract(SocialBooking::find($id), 9);
 
-        $this->withHeaders($this->headers())->getJson("/api/social/bookings/{$id}")->assertJsonPath('can_edit', false);
+        $this->withHeaders($this->headers())->getJson("/api/social/bookings/{$id}")
+            ->assertJsonPath('can_edit', false)
+            ->assertJsonPath('contract.ok', true);
         $this->withHeaders($this->headers())->putJson("/api/social/bookings/{$id}", ['notes' => 'x'])
             ->assertStatus(409)->assertJsonPath('reason', 'contract_closed');
     }

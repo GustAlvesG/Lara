@@ -163,6 +163,27 @@
                 "Máx. de reservas a cada X dias" usa as datas dos eventos (ex.: 1 a cada 30 dias).
             </p>
 
+            {{-- Contrato pelo modelo de Assinaturas (01/12/2026): o espaço pode usar outro. --}}
+            @php
+                $contractTemplates = $contractTemplates ?? collect();
+                $contractChoice = (int) old('social_contract_template_id', $item->social_contract_template_id ?? 0);
+            @endphp
+            <div class="mt-6">
+                <x-input-label for="social_contract_template_id" :value="__('Modelo do contrato (Assinaturas)')" />
+                <select name="social_contract_template_id" id="social_contract_template_id"
+                    class="mt-1 w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink shadow-card focus:border-grena focus:ring-grena-tint">
+                    <option value="">Sem modelo — contrato feito fora do Lara</option>
+                    @foreach ($contractTemplates as $template)
+                        <option value="{{ $template->root_id }}" @selected($contractChoice === (int) $template->root_id)>{{ $template->name }} (v{{ $template->version }})</option>
+                    @endforeach
+                </select>
+                @error('social_contract_template_id')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
+                <p class="mt-1 text-xs text-ink-3">
+                    Com modelo, a reserva gera o documento de assinatura já preenchido (sócio, espaço, data, valores) e o contrato fica ok quando todos assinam.
+                    Cada espaço pode usar outro modelo na edição dele. Os campos que o Lara preenche estão no guia de Espaços Sociais.
+                </p>
+            </div>
+
             <div class="mt-6">
                 <x-input-label for="social_rules" :value="__('Regras mostradas ao sócio (app e e-mail)')" />
                 <textarea name="social_rules" id="social_rules" rows="4" class="mt-1 w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink shadow-card focus:border-grena focus:ring-grena-tint" placeholder="Ex.: Crianças com idade inferior a 4 anos não são contabilizadas como convidados.">{{ old('social_rules', $item->social_rules ?? '') }}</textarea>

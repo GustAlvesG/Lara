@@ -7,7 +7,8 @@ Reservas (hoje [Quadras](Quadras.md)): o código é o mesmo das quadras (`PlaceG
 
 ## Em uma frase
 
-Churrasqueiras e salões, reservados **o dia inteiro** com pré-reserva → contato → contrato → aprovação → pagamento
+Churrasqueiras e salões, reservados **o dia inteiro** com pré-reserva → contato → contrato (assinado no Lara pelo
+modelo de Assinaturas do grupo/espaço, ou feito fora e marcado à mão) → aprovação → pagamento
 pelo site (Next.js, o mesmo das quadras) ou no balcão; o painel tem a **Agenda** do mês, a lista com a fila de análise,
 o catálogo de bebidas e mobiliário e os grupos sociais.
 
@@ -19,7 +20,7 @@ Permissões continuam com o nome `reservas.*` (o catálogo só mudou o grupo e o
 |---|---|---|
 | Agenda (desde 26/11/2026) | `social-booking.calendar` (`GET /social-bookings/agenda?mes=Y-m&dia=Y-m-d&grupo=`) | `reservas.sociais` |
 | Reservas (a lista) | `social-booking.index/create/store/show/details/guests/guests.pdf/contract.download/availability/contact` | `reservas.sociais` |
-| Decidir | `social-booking.contract/approve/refuse/cancel` (estornar pede também `reservas.pagamentos.estornar`) | `reservas.sociais.aprovar` |
+| Decidir | `social-booking.contract/contract.generate/approve/refuse/cancel` (estornar pede também `reservas.pagamentos.estornar`) | `reservas.sociais.aprovar` |
 | Bebidas e mobiliário (aba desde 26/11/2026; também botão na lista) | `social-booking.beverages.*` | `reservas.configurar` |
 | Locais e Grupos (desde 26/11/2026: só os grupos sociais) | `social-booking.groups` (`PlaceGroupController@indexSocial`); edição em `place-group.*` | `reservas.configurar` |
 | Galeria de fotos (na edição do espaço) | `place-group.photos.*` | `reservas.configurar` |
@@ -81,8 +82,8 @@ Guia completo: [espacos-sociais.md](../funcionalidades/espacos-sociais.md). Pont
   dele segue `SocialBooking::SCHEDULE_STATUS`. `ExpirePendingSchedules` usa `withoutSocial()`;
   `updateSchedulesStatus` e `destroyPending` recusam schedule social.
 - Edição da pré-reserva (`updateDetails`, painel e `PUT /api/social/bookings/{id}`): tudo menos
-  data e espaço, só em `requested` **e antes do contrato ok** (`SocialBooking::isEditable()`;
-  depois, `contract_closed`). Campo ausente fica; `items`/`guests` substituem a lista.
+  data e espaço, só em `requested` **e antes do contrato ok e do documento de contrato**
+  (`SocialBooking::isEditable()`; depois, `contract_closed`). Campo ausente fica; `items`/`guests` substituem a lista.
 - Valor = `base_price` + `extras_total` + `items_total` − `discount` (desconto só na aprovação,
   com motivo). Preços congelados na pré-reserva (itens copiam nome, código MV e preço).
 - Convidados: lista até `max_guests` + `extra_guests` contratados; confirmada → `OneOffAccess` na
@@ -114,6 +115,37 @@ Guia completo: [espacos-sociais.md](../funcionalidades/espacos-sociais.md). Pont
   `reservas.sociais.aprovar`) e `paid_now` (pede também `reservas.pagamentos.baixa-manual`).
 - API: `origin` (`site` | `secretaria`, por `created_by_user`) e `payment` (null ou
   `{paid_amount, paid_at, method, method_label, manual, refunded_amount}`).
+
+## Contrato pelo modelo de Assinaturas (desde 01/12/2026)
+
+Doc: [espacos-sociais.md › Contrato pelo modelo](../funcionalidades/espacos-sociais.md#contrato-pelo-modelo-de-assinaturas-01122026).
+
+- **Decisões do usuário:** modelo de **Assinaturas › Modelos** (não a Biblioteca de Contratos);
+  escolhido no **grupo**, com exceção no **espaço**; "Contrato ok" pelos **dois caminhos**
+  (assinado marca sozinho + botão manual).
+- Colunas: `place_groups.social_contract_template_id` e `places.social_contract_template_id`
+  (RAIZ do modelo; a versão é a ativa na hora de gerar) e `social_bookings.signature_document_id`
+  (o último documento gerado). Migration `2026_12_04_100000` (no `CreatesSocialBookingSchema`).
+- `App\Services\Social\SocialContractService`: `templateOptions`, `normalizeChoice` (ativo, não
+  `single_use`; grava a raiz), `templateFor`/`templateSource` (espaço vence grupo), `generate`
+  (rascunho pelo `SignatureDocumentService::create`, campos pela chave em `DATA_FIELDS`, sócio na
+  parte `socio`/`locatario`/`contratante` ou na primeira livre, diretoria → titular, usuário do
+  Lara → ele; recusa = `SocialBookingException::CONTRACT_UNAVAILABLE`) e `documentSigned`.
+- **Gancho em Assinaturas:** `SignatureStateMachine::documentTo` → `signed` chama, depois do
+  commit, `SocialContractService::documentSigned` (`markContract($booking, null)`). Confere
+  `Schema::hasTable('social_bookings')` sem memória estática (a suíte de Assinaturas roda sem a
+  tabela). `markContract` aceita `?int $userId` e não muda a data/autor de um ok que já existia.
+- **Trava:** `SocialBooking::hasLiveContractDocument()` (doc não cancelado/recusado/vencido) entra
+  no `isEditable()` e no `updateDetails` (`contract_closed`). `contractDocumentSigned()` para a tela.
+- Tela: quadro Contrato do `show` (modelo e origem vêm do controller: `contractTemplate`,
+  `contractTemplateSource`); selects nos formulários do grupo (`placeGroup/partials/form`, editado
+  na tela `show` do grupo) e do espaço (`place/partials/form`), alimentados por `contractTemplates`
+  (só grupo social consulta). Grupo: `PlaceGroupController::mergeContractTemplate`; espaço:
+  `socialAttributes`.
+- API: `contract: {ok, status}` no `present()` (`presentContract`). Prompt do site:
+  `docs/prompts/NextJS/espacos-sociais-contrato-assinatura-prompt.md`.
+- Testes: `tests/Feature/Social/SocialContractTest.php` (+ `CreatesSignatureSchema`),
+  `SocialBookingApiTest`, `EspacosSociaisScreensTest`.
 
 ## Galeria de fotos dos espaços sociais (desde 10/11/2026)
 
