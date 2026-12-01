@@ -190,6 +190,14 @@ final class Permissions
     // dependente). À parte porque expõe os e-mails de todo o quadro social.
     public const DISPARO_EMAILS_MULTICLUBES = 'disparo-emails.multiclubes';
 
+    // Docs (01/12/2026): documentação dos processos do clube. Ler não pede
+    // permissão — a régua é o setor da documentação (geral = todos). Editar
+    // cria e altera as documentações gerais e as dos próprios setores, e
+    // monta conjuntos; gerenciar alcança as de qualquer setor, arquiva,
+    // exclui e vê quem leu. Nascem sem setor.
+    public const DOCUMENTACOES_EDITAR = 'documentacoes.editar';
+    public const DOCUMENTACOES_GERENCIAR = 'documentacoes.gerenciar';
+
     public const BANCO_HORAS_ADMIN = 'banco-horas.admin';
     public const TELEGRAM_LOGIN = 'telegram.login';
     public const SOCIOS_CONSULTA = 'socios.consulta';
@@ -313,6 +321,9 @@ final class Permissions
         self::DISPARO_EMAILS => ['Disparo de E-mails', 'Criar campanhas, importar listas de destinatários, enviar e manter o "Não enviar para"'],
         self::DISPARO_EMAILS_MULTICLUBES => ['Disparo de E-mails', 'Importar a lista de sócios do MultiClubes (filtros por tipo de título, situação, idade, sexo, titular/dependente)'],
 
+        self::DOCUMENTACOES_EDITAR => ['Docs', 'Escrever e editar as documentações gerais e as dos próprios setores, e montar conjuntos'],
+        self::DOCUMENTACOES_GERENCIAR => ['Docs', 'Documentações de qualquer setor: ler, editar, arquivar, excluir e ver quem leu'],
+
         self::BANCO_HORAS_ADMIN => ['Banco de Horas', 'Importar espelho de ponto'],
 
         self::TELEGRAM_LOGIN => ['Integrações', 'Login pela API do Telegram'],
@@ -336,6 +347,11 @@ final class Permissions
     public const ANY_OF = [
         // Integrações: quem gerencia os tokens também vê a tela.
         'acessar-integracoes' => [self::INTEGRACOES_VISUALIZAR, self::INTEGRACOES_GERENCIAR],
+
+        // Docs: escrever (nova documentação, editar, imagens, conjuntos) abre
+        // para quem edita OU gerencia; cada documentação ainda confere a régua
+        // do setor (Doc::isEditableBy).
+        'escrever-documentacoes' => [self::DOCUMENTACOES_EDITAR, self::DOCUMENTACOES_GERENCIAR],
 
         // Documentos: quem atende no balcão OU quem só consulta os assinados
         // (a mesma regra de SignatureDocumentPolicy::viewAny).

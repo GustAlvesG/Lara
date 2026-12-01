@@ -258,6 +258,18 @@ final class Navigation
                     ['route' => 'email-suppressions.index', 'label' => 'Não enviar para', 'permission' => P::DISPARO_EMAILS, 'active' => 'email-suppressions.*'],
                 ],
             ],
+            // Docs: documentação dos processos do clube (01/12/2026). Ler é de
+            // todo mundo (a régua é o setor de cada documentação); escrever
+            // pede `escrever-documentacoes`.
+            ['label' => 'Docs', 'area' => 'info', 'glyph' => 'doc',
+                'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
+                'children' => [
+                    ['route' => 'club-docs.index', 'label' => 'Documentações',
+                        'active' => ['club-docs.index', 'club-docs.show', 'club-docs.edit', 'club-docs.history*', 'club-docs.compare', 'club-docs.readers']],
+                    ['route' => 'club-docs.collections.index', 'label' => 'Conjuntos', 'active' => 'club-docs.collections.*'],
+                    ['route' => 'club-docs.create', 'label' => 'Nova documentação', 'permission' => 'escrever-documentacoes'],
+                ],
+            ],
             // Banco de Horas: escondido do menu por decisão anterior. Para
             // voltar, é descomentar — a consulta é do Gate `view-comp-time`
             // (RH, coordenador ou quem tem matrícula) e o cadastro é da

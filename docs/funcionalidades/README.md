@@ -12,7 +12,7 @@ rotas).
 
 | Guia | Descrição |
 |------|-----------|
-| [Guias do usuário](guias-do-usuario.md) | **Um guia por módulo, para quem usa as telas** (`docs/guias/`): formato, quando atualizar e como o HAL (IA) busca neles. Os guias aparecem na tela Documentação, em "Guias do usuário". |
+| [Guias do usuário](guias-do-usuario.md) | **Um guia por módulo, para quem usa as telas** (`docs/guias/`): formato, quando atualizar e como o HAL (IA) busca neles. Os guias aparecem no módulo Docs, no conjunto "Guias de uso", para todos os setores. |
 | [Sistema de Informações](informacoes.md) | Catálogo versionado de atividades/serviços do clube, com histórico de alterações. |
 | [Fila de Espera das modalidades](fila-de-espera.md) | InfoClube › Fila de Espera: não sócios por turma (sem vínculo com o MultiClubes), CPF obrigatório, várias filas por pessoa, ordem de chegada, ligações registradas sem mudar a posição, saída e reativação. [Guia](../guias/infoclube.md). |
 | [Placas de Carro / Estacionamento](estacionamento-placas.md) | Busca de veículos por placa e identificação do condutor provável. |
@@ -26,6 +26,7 @@ rotas).
 | [Funcionários](funcionarios.md) | Cadastro do RH (CRUD e planilha .xlsx) com matrícula, CPF e setor; férias, afastamentos e rescisão bloqueiam. Autentica o pedido de carro de aplicativo e o motorista da frota; o setor do funcionário coloca o usuário de mesma matrícula no setor. |
 | [Funcionários — ajuste da portaria](../funcionarios-prompt-portaria.md) | Prompt de **mudança** (20/10/2026) para a aplicação da guarita: `funcionario_bloqueado` no carro de aplicativo e `driver_blocked`/`driver_not_employee` na frota. |
 | [App da guarita — prompt geral](../externos-prompt-portaria-geral.md) | Prompt **consolidado** (28/10/2026) para o app da guarita (Lara Externos): liberação pontual, ingresso (mesa, cortesia, passaporte), fila do Uber pelo id, funcionário bloqueado e frota, com a ordem "levante o que já existe, implemente o que falta". Mudou a API da portaria, atualize este arquivo. |
+| [Docs](docs.md) | Documentação dos processos do clube: editor visual, Markdown ou HTML (com código, tabela, quadros de aviso e link para outra documentação), setores que restringem a leitura, tags, conjuntos por assunto, histórico com comparação e volta de versão, e progresso de leitura. Os `.md` deste `docs/` também entram (guias para todos, o resto só para a TI). O HAL busca nelas. [Guia](../guias/docs.md). |
 | [Disparo de E-mails](disparo-emails.md) | Campanhas por e-mail: lista importada (.csv ou .xlsx), editor visual para quem não sabe HTML (ou o código à mão), prévia, variáveis por coluna, e-mail de teste, envio agendado, pausa e "Não enviar para". O envio roda no servidor (scheduler), sem depender da tela aberta. [Guia](../guias/disparo-emails.md). |
 | [Banco de Horas](banco-de-horas.md) | Importação de ponto, cálculo de saldo e ajustes. |
 | [Torneios](torneios.md) | Catálogo de categorias, torneios, inscrição individual com pagamento eRede, times, chaveamento, resultados (Lara e site, com código de lançamento) e financeiro. [Guia do Esporte](../guias/torneios.md); prompt do site: [torneios-site-prompt.md](torneios-site-prompt.md). |

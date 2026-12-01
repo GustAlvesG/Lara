@@ -7,7 +7,7 @@ palavras: conta, perfil, senha, trocar senha, mudar senha, PIN, PIN de assinatur
 
 O menu da conta fica no canto superior direito do Lara: clique no círculo com as suas iniciais. Ali estão os atalhos **Perfil**, **Documentação**, **Meu setor** (só para coordenadores), **Usuários** e **Setores** (só para quem administra os acessos), **Integrações** (só para quem cuida dos tokens dos sistemas externos), além de **Sair**.
 
-No **Perfil** cada pessoa cuida dos próprios dados: nome, e-mail, matrícula, CPF (só enquanto não tem), telefone, senha e PIN de assinatura. Na **Documentação** ficam os guias de uso dos módulos.
+No **Perfil** cada pessoa cuida dos próprios dados: nome, e-mail, matrícula, CPF (só enquanto não tem), telefone, senha e PIN de assinatura. A **Documentação** leva ao módulo **Docs**, onde ficam os guias de uso dos módulos.
 
 O que cada pessoa enxerga no Lara depende dos **setores** em que ela está. Cada setor recebe permissões (uma por tela ou ação), e quem entra no setor passa a ter tudo o que ele alcança. Três setores têm **acesso total**: Gerência, Diretoria e TI. Além disso, uma pessoa pode receber **permissões individuais**. O coordenador cuida de quem está na equipe dele em **Meu setor**; a TI e a Gerência definem o que cada setor alcança em **Setores** e cuidam das contas em **Usuários**.
 
@@ -78,7 +78,7 @@ O quadro avisa se você já tem PIN ("PIN definido. Preencha abaixo para trocá-
 ## Onde encontro os guias e a documentação do Lara
 <!-- telas: docs.index -->
 
-Clique nas suas iniciais, no canto superior direito, e escolha **Documentação**. A tela tem um índice à esquerda, dividido em **Guias do usuário** (o passo a passo de cada módulo, escrito para quem usa o sistema), **Geral** e **Funcionalidades** (documentos mais detalhados de cada parte). Clique no título para abrir o documento à direita.
+Clique nas suas iniciais, no canto superior direito, e escolha **Documentação**: ela abre o módulo **Docs** (também no menu, em **Docs › Documentações**). Os guias de uso de cada módulo, escritos para quem usa o sistema, ficam no conjunto **Guias de uso** (**Docs › Conjuntos**) e abrem para todos os setores. A documentação técnica do Lara (instalação, arquitetura, funcionalidades) é só da TI.
 
 Também dá para perguntar ao HAL, o assistente do chat: ele responde com base nesses mesmos guias e indica a tela onde a tarefa é feita.
 

@@ -51,6 +51,7 @@ use App\Http\Controllers\Replay\Api\CameraController as ReplayApiCameraControlle
 use App\Http\Controllers\Replay\Api\VideoController as ReplayApiVideoController;
 use App\Http\Controllers\Replay\Api\PortalController as ReplayPortalController;
 use App\Support\Replay\ReplayAbilities;
+use App\Http\Controllers\DocSearchController;
 use App\Support\ApiTokens\ApiScopes;
 
 
@@ -382,6 +383,14 @@ Route::middleware('api_token:' . ApiScopes::IA)->group(function () {
         // informado (privacidade do aviso) — consumida pelo HAL (IA).
         Route::get('/search', [AvisoSearchController::class, 'index'])
             ->name('api.avisos.search');
+    });
+
+    Route::prefix('docs')->group(function () {
+        // Busca nas documentações do módulo Docs, em nome do user_id: só o
+        // que a pessoa leria na tela (geral ou do setor dela) — consumida
+        // pelo HAL (IA). Desde 01/12/2026.
+        Route::get('/search', [DocSearchController::class, 'index'])
+            ->name('api.docs.search');
     });
 
     Route::prefix('guias')->group(function () {

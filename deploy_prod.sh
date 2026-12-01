@@ -196,6 +196,12 @@ php artisan migrate --force
 # solta e é atribuída na tela de Setores.
 echo "🔑 Sincronizando o catálogo de permissões..."
 php artisan db:seed --class=PermissionCatalogSeeder --force
+
+# Docs: os .md de docs/ (guias para todos, o resto só para a TI) viram
+# documentações do módulo Docs. Só cria versão do que mudou; arquivo apagado
+# vira documentação arquivada. Ver docs/funcionalidades/docs.md.
+echo "📚 Atualizando as documentações do repositório no módulo Docs..."
+php artisan docs:sync-repo
 php artisan view:clear
 php artisan config:cache
 php artisan route:cache

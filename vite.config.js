@@ -16,6 +16,8 @@ export default defineConfig({
                 // Tablet da Gerência (/assinatura/kiosk/gerencia).
                 'resources/css/quiosque-gerencia.css',
                 'resources/js/quiosque-gerencia.js',
+                // Docs: destaque de código e índice da leitura (só nas telas do módulo).
+                'resources/js/docs.js',
             ],
             refresh: true,
         }),

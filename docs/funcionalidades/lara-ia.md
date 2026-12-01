@@ -225,7 +225,8 @@ Além do estatuto, a IA consulta O Lara por API, com o `api_token`:
 `GET /api/avisos/search` (avisos, filtrados pelo funcionário que pergunta — a IA repassa o
 mesmo `usuario_id: "portal_{id}"` que recebe do Lara) e `GET /api/guias/search` (os
 [guias do usuário](guias-do-usuario.md), para ensinar a usar O Lara, dizendo em cada seção se a
-pessoa alcança a tarefa). Também desde 28/10, `POST /perguntar` leva o **contexto da tela** em que
+pessoa alcança a tarefa). Desde 01/12/2026 também `GET /api/docs/search` (as documentações do
+módulo [Docs](docs.md), com a régua de setor da tela). Também desde 28/10, `POST /perguntar` leva o **contexto da tela** em que
 a pessoa está (`contexto: {modulo, pagina, caminho, rota}`), para "como faço isso aqui?". Contrato
 completo em [lara-ia-consultas.md](lara-ia-consultas.md).
 
