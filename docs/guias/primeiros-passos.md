@@ -156,8 +156,10 @@ A primeira tela de cada módulo abre com uma faixa escura, na cor do módulo, co
 
 ## Ler a documentação
 
-Clique nas suas iniciais e em **Documentação**. A seção **Guias do usuário** traz um guia por
-módulo, escrito para quem usa as telas — este é um deles. As outras seções são técnicas.
+Clique nas suas iniciais e em **Documentação** (ou, no menu, em **Docs**). O conjunto **Guias de
+uso** traz um guia por módulo, escrito para quem usa as telas — este é um deles. A documentação
+técnica do Lara é só da TI; as outras documentações são as que cada setor escreve sobre os seus
+processos.
 
 ## Sair do Lara
 

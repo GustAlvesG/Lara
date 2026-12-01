@@ -2,13 +2,14 @@
 
 O agente de IA (VM separada, ver [lara-ia.md](lara-ia.md)) responde sobre o estatuto pela
 própria base, e sobre o dia a dia do clube e o uso do sistema consultando **O Lara** por API.
-São três buscas por palavra-chave, todas no grupo `api_token`:
+São quatro buscas por palavra-chave, todas no grupo `api_token:ia`:
 
 | Endpoint | Rota | O que devolve | Quem pode ver |
 |---|---|---|---|
 | `GET /api/information/search` | `api.information.search` | Informações do InfoClube (atividades, serviços, horários, preços) | Todos — informação é pública |
 | `GET /api/avisos/search` | `api.avisos.search` | Avisos do InfoClube (comunicados, mudanças, prazos) | **Só o que foi dirigido ao `user_id`** |
 | `GET /api/guias/search` | `api.guias.search` | Seções dos guias do usuário (como usar O Lara), desde 28/10/2026 | Todos; cada seção diz se o `user_id` **alcança** a tarefa |
+| `GET /api/docs/search` | `api.docs.search` | Documentações do módulo Docs (processos, configurações, passo a passo), desde 01/12/2026 | **Só o que o `user_id` leria na tela**: gerais e as dos setores dele |
 
 E, no sentido inverso, desde 28/10/2026 o Lara manda em `POST /perguntar` o **contexto da tela**
 em que a pessoa está (ver "Contexto da tela" no fim) e, desde 30/10/2026, o **erro da tela** quando a pessoa clica em
@@ -161,7 +162,7 @@ descartados; pergunta sem nenhum termo útil devolve `total: 0`.
 
 ### Acesso — o que muda por `user_id`
 
-Guia não é sigiloso (a tela Documentação abre para qualquer logado): **nenhuma seção é
+Guia não é sigiloso (no Docs ele é geral, abre para qualquer logado): **nenhuma seção é
 escondida**. Cada seção diz se a pessoa **alcança** a tarefa:
 
 - a seção cita telas do menu (`<!-- telas: -->` no guia) → `tem_acesso` se a pessoa abre alguma
@@ -211,6 +212,62 @@ Quem libera permissão é a **TI ou a Gerência** (tela Setores, ou por pessoa e
 
 `texto` vem em texto puro (sem Markdown), até 3000 caracteres. `url` abre o guia na seção
 (âncora). `terms` são os radicais usados.
+
+## Busca de documentações (Docs)
+
+`GET /api/docs/search?q=quanto tempo fica o backup&user_id=portal_12[&include_archived=1][&limit=8]`
+
+Desde 01/12/2026. Busca nas documentações do módulo **Docs** (`DocSearchController`) em nome de
+quem pergunta. Mesmos parâmetros comuns (`q`/`keyword`/`palavra_chave`, `user_id`/`usuario_id`
+com ou sem `portal_`).
+
+### Régua
+
+A mesma da tela (`Doc::scopeReadableBy`): documentação **geral** para todos; de **setor** só para
+quem está num dos setores dela; quem tem `documentacoes.gerenciar` (ou setor com acesso total) lê
+todas. **Rascunho nunca entra.** Arquivada só com `include_archived=1` (vem com `archived: true` —
+pode estar desatualizada). Diferente dos avisos, não há conteúdo pessoal: o que a pessoa abre na
+tela, a IA pode resumir para ela. A IA não deve repetir para uma pessoa o que achou numa busca
+feita em nome de outra.
+
+### Filtros e pesos
+
+Cada termo casa em `title` (peso 3), `summary` (2), tags (2) ou no texto inteiro (1). Ordem:
+relevância, depois a mais recente. `limit` de 1 a 20 (padrão 8).
+
+### Resposta
+
+```json
+{
+  "keyword": "quanto tempo fica o backup", "terms": ["tempo", "fica", "backup"],
+  "user_id": 12, "include_archived": false, "total": 1,
+  "data": [{
+    "id": 7,
+    "title": "Backup dos bancos SQL Server da VM Multiclubes",
+    "summary": "Full diário e diferenciais a cada 2 horas no servidor Veeam.",
+    "content": "Visão geral O servidor Veeam não instala nada na VM… Retenção Backups 8 dias…",
+    "truncated": false,
+    "sections": ["Visão geral da arquitetura", "Estratégia de backup", "Retenção"],
+    "audience": "setores",
+    "sectors": ["TI"],
+    "tags": ["backup", "sql server", "veeam"],
+    "archived": false,
+    "version": 3,
+    "updated_at": "2026-12-01T10:12:00-03:00",
+    "url": "https://<lara>/documentacoes/backup-dos-bancos-sql-server-da-vm-multiclubes",
+    "relevance": 7
+  }]
+}
+```
+
+Os **guias de uso** também são documentações do Docs (gerais, trazidas de `docs/guias` pelo
+`docs:sync-repo`), então aparecem nesta busca, além da `/api/guias/search`. Para "como uso tal
+tela", prefira a de guias, que diz se a pessoa alcança a tarefa. A documentação técnica do Lara
+(`docs/*.md`, `docs/funcionalidades/*.md`) só aparece para quem é da TI.
+
+`content` é o texto puro da versão atual (código incluído), até 8000 caracteres; acima disso vem
+cortado com `[…]` e `truncated: true` — mande o link. `sections` são os títulos (o índice da
+leitura). `url` abre a documentação para quem está logado no Lara.
 
 ## Contexto da tela (`POST /perguntar`)
 

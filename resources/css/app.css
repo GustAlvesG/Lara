@@ -87,6 +87,7 @@
         --chat-deep: 10 54 46;
         --mail-deep: 12 46 60;
         --staff-deep: 52 36 24;
+        --docs-deep: 30 34 48;
 
         --shadow-card: 0 1px 2px rgb(30 18 21 / .05), 0 6px 20px -12px rgb(30 18 21 / .22);
         --shadow-pop: 0 28px 56px -24px rgb(30 18 21 / .45);
@@ -1121,6 +1122,7 @@
 .mod-band--chat { background-color: rgb(var(--chat-deep)); }
 .mod-band--mail { background-color: rgb(var(--mail-deep)); }
 .mod-band--staff { background-color: rgb(var(--staff-deep)); }
+.mod-band--docs { background-color: rgb(var(--docs-deep)); }
 
 /* O cupom de Compras: borda de baixo serrilhada. */
 .mod-receipt {
@@ -1226,3 +1228,72 @@
     .hal-ring, .hal-typing span { animation: none; }
     .hal-chip:hover:not(:disabled) { transform: none; }
 }
+
+/*
+ | Docs (01/12/2026): o texto das documentações — leitura, prévia do editor e
+ | o próprio editor visual usam `.doc-prose`. Os quadros de aviso são o
+ | <aside class="doc-callout doc-callout--warn|tip|note|danger"> do
+ | DocContent. Código: highlight.js (resources/js/docs.js), tema próprio nas
+ | cores do Lara, claro e escuro.
+ */
+.doc-prose { color: rgb(var(--ink)); font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; }
+.doc-prose > :first-child { margin-top: 0; }
+.doc-prose h1, .doc-prose h2, .doc-prose h3, .doc-prose h4 { font-family: var(--font-display, inherit); font-weight: 700; line-height: 1.25; color: rgb(var(--ink)); scroll-margin-top: 96px; }
+.doc-prose h1 { font-size: 28px; margin: 40px 0 14px; padding-bottom: 8px; border-bottom: 1px solid rgb(var(--line)); color: rgb(var(--grena-ink)); }
+.doc-prose h2 { font-size: 23px; margin: 34px 0 12px; color: rgb(var(--grena-ink)); }
+.doc-prose h3 { font-size: 19px; margin: 26px 0 10px; }
+.doc-prose h4 { font-size: 16px; margin: 20px 0 8px; text-transform: uppercase; letter-spacing: .04em; color: rgb(var(--ink-2)); }
+.doc-prose p { margin: 0 0 14px; }
+.doc-prose ul { list-style: disc; padding-left: 26px; margin: 0 0 14px; }
+.doc-prose ol { list-style: decimal; padding-left: 26px; margin: 0 0 14px; }
+.doc-prose li { margin: 4px 0; }
+.doc-prose li > ul, .doc-prose li > ol { margin: 4px 0 0; }
+.doc-prose a { color: rgb(var(--grena-ink)); text-decoration: underline; text-underline-offset: 2px; }
+.doc-prose a.doc-link { text-decoration-style: dotted; }
+.doc-prose a.doc-link::before { content: "\2197\00a0"; font-size: .85em; text-decoration: none; display: inline-block; }
+.doc-prose .doc-link-off { color: rgb(var(--ink-3)); text-decoration: line-through; cursor: help; }
+.doc-prose a[data-doc-id]:not([href]), .doc-prose a[data-doc-missing] { color: rgb(var(--grena-ink)); text-decoration: underline dotted; }
+.doc-prose a[data-doc-missing] { color: rgb(var(--danger)); }
+.doc-prose strong, .doc-prose b { font-weight: 700; }
+.doc-prose mark { background: rgb(var(--warn-soft)); color: inherit; padding: 0 2px; border-radius: 3px; }
+.doc-prose hr { border: 0; border-top: 1px solid rgb(var(--line-strong)); margin: 28px 0; }
+.doc-prose img { display: block; max-width: 100%; height: auto; margin: 8px 0 16px; border-radius: 12px; }
+.doc-prose blockquote { margin: 0 0 16px; padding: 4px 0 4px 16px; border-left: 3px solid rgb(var(--line-strong)); color: rgb(var(--ink-2)); }
+.doc-prose kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; padding: 1px 6px; border: 1px solid rgb(var(--line-strong)); border-bottom-width: 2px; border-radius: 6px; background: rgb(var(--subtle)); }
+.doc-prose :not(pre) > code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; padding: 1px 6px; border-radius: 6px; background: rgb(var(--grena-tint)); color: rgb(var(--grena-ink)); overflow-wrap: anywhere; }
+.doc-prose pre { position: relative; margin: 0 0 18px; padding: 16px 18px; border-radius: 14px; background: #1d1a22; color: #ece6e8; overflow-x: auto; font-size: 13.5px; line-height: 1.6; overflow-wrap: normal; }
+.doc-prose pre code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: transparent; padding: 0; white-space: pre; }
+.doc-prose pre[data-lang]::before { content: attr(data-lang); position: absolute; top: 8px; right: 64px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #9d939a; }
+.doc-copy { position: absolute; top: 6px; right: 8px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #ece6e8; background: rgb(255 255 255 / .1); transition: background .15s; }
+.doc-copy:hover { background: rgb(255 255 255 / .2); }
+.doc-prose table { width: 100%; border-collapse: collapse; margin: 0 0 18px; font-size: 14.5px; display: block; overflow-x: auto; }
+.doc-prose th, .doc-prose td { border: 1px solid rgb(var(--line)); padding: 8px 12px; text-align: left; vertical-align: top; }
+.doc-prose th { background: rgb(var(--subtle)); font-weight: 700; }
+.doc-prose input[type="checkbox"] { margin-right: 6px; }
+.doc-callout { margin: 0 0 18px; padding: 14px 18px; border-left: 4px solid; border-radius: 4px 14px 14px 4px; }
+.doc-callout > :last-child { margin-bottom: 0; }
+.doc-callout::before { display: block; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 4px; }
+.doc-callout--warn { border-color: rgb(var(--grena)); background: rgb(var(--grena-tint)); }
+.doc-callout--warn::before { content: "Atenção"; color: rgb(var(--grena-ink)); }
+.doc-callout--tip { border-color: rgb(var(--ok)); background: rgb(var(--ok-soft)); }
+.doc-callout--tip::before { content: "Dica"; color: rgb(var(--ok)); }
+.doc-callout--note { border-color: rgb(var(--line-strong)); background: rgb(var(--subtle)); }
+.doc-callout--note::before { content: "Observação"; color: rgb(var(--ink-2)); }
+.doc-callout--danger { border-color: rgb(var(--danger)); background: rgb(var(--danger-soft)); }
+.doc-callout--danger::before { content: "Perigo"; color: rgb(var(--danger)); }
+.doc-editor:empty::before { content: 'Escreva aqui a documentação…'; color: rgb(var(--ink-3)); }
+.doc-editor pre { white-space: pre; }
+.doc-toc a[aria-current="true"] { color: rgb(var(--grena-ink)); border-color: rgb(var(--grena)); font-weight: 700; }
+
+/* highlight.js — cores do código (fundo escuro nos dois temas). */
+.hljs-comment, .hljs-quote { color: #8f8590; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type { color: #f28ca8; }
+.hljs-string, .hljs-attr-value, .hljs-template-tag, .hljs-regexp { color: #a7e3b5; }
+.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet { color: #fbbf72; }
+.hljs-title, .hljs-section, .hljs-function .hljs-title { color: #9cc7ff; }
+.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-params { color: #ffd479; }
+.hljs-meta, .hljs-name, .hljs-tag { color: #c9b3ff; }
+.hljs-deletion { color: #ff9b9b; background: rgb(255 0 0 / .12); }
+.hljs-addition { color: #a7e3b5; background: rgb(0 255 0 / .08); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }

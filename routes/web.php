@@ -58,6 +58,10 @@ use App\Http\Controllers\ParkingAuthorizationController;
 use App\Http\Controllers\Fleet\FleetController;
 use App\Http\Controllers\DocumentationController;
 use App\Http\Controllers\EmailController;
+use App\Http\Controllers\Docs\DocCollectionController;
+use App\Http\Controllers\Docs\DocController;
+use App\Http\Controllers\Docs\DocHistoryController;
+use App\Http\Controllers\Docs\DocProgressController;
 use App\Http\Controllers\EmailCampaign\EmailCampaignController;
 use App\Http\Controllers\EmailCampaign\EmailSuppressionController;
 use App\Http\Controllers\EmailCampaign\MultiClubesRecipientController;
@@ -884,6 +888,57 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
                 Route::delete('/destinatarios', 'clearRecipients')->name('recipients.clear');
                 Route::get('/destinatarios/exportar', 'exportRecipients')->name('recipients.export');
             });
+        });
+    });
+
+    // Docs: documentação dos processos do clube — ver docs/funcionalidades/docs.md.
+    // Ler não pede permissão (a régua é o setor da documentação, conferida no
+    // controller); escrever pede `escrever-documentacoes` (editar OU
+    // gerenciar). As rotas fixas vêm antes de `{doc}` (slug): `nova`,
+    // `conjuntos`, `previa`, `imagens` e `buscar-links` são palavras
+    // reservadas no Doc::uniqueSlug.
+    Route::prefix('documentacoes')->name('club-docs.')->group(function () {
+        Route::get('/', [DocController::class, 'index'])->name('index');
+        Route::get('/imagens/{file}', [DocController::class, 'showImage'])->name('images.show');
+
+        Route::prefix('conjuntos')->name('collections.')->controller(DocCollectionController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::middleware('can:escrever-documentacoes')->group(function () {
+                Route::get('/novo', 'create')->name('create');
+                Route::post('/', 'store')->name('store');
+                Route::get('/{collection}/editar', 'edit')->name('edit');
+                Route::put('/{collection}', 'update')->name('update');
+            });
+            Route::delete('/{collection}', 'destroy')->middleware('can:' . P::DOCUMENTACOES_GERENCIAR)->name('destroy');
+            Route::get('/{collection}', 'show')->name('show');
+        });
+
+        Route::middleware('can:escrever-documentacoes')->controller(DocController::class)->group(function () {
+            Route::get('/nova', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::post('/previa', 'preview')->name('preview');
+            Route::post('/imagens', 'uploadImage')->name('images.store');
+            Route::get('/buscar-links', 'linkSearch')->name('link-search');
+        });
+
+        Route::prefix('/{doc}')->group(function () {
+            Route::get('/', [DocController::class, 'show'])->name('show');
+            Route::middleware('can:escrever-documentacoes')->group(function () {
+                Route::get('/editar', [DocController::class, 'edit'])->name('edit');
+                Route::put('/', [DocController::class, 'update'])->name('update');
+                Route::post('/historico/{number}/restaurar', [DocHistoryController::class, 'restore'])->whereNumber('number')->name('history.restore');
+            });
+            Route::middleware('can:' . P::DOCUMENTACOES_GERENCIAR)->group(function () {
+                Route::post('/arquivar', [DocController::class, 'archive'])->name('archive');
+                Route::delete('/', [DocController::class, 'destroy'])->name('destroy');
+                Route::get('/leituras', [DocProgressController::class, 'readers'])->name('readers');
+            });
+            Route::get('/historico', [DocHistoryController::class, 'index'])->name('history');
+            Route::get('/historico/{number}', [DocHistoryController::class, 'show'])->whereNumber('number')->name('history.show');
+            Route::get('/comparar', [DocHistoryController::class, 'compare'])->name('compare');
+            Route::post('/progresso', [DocProgressController::class, 'progress'])->middleware('throttle:120,1')->name('progress');
+            Route::post('/concluir', [DocProgressController::class, 'complete'])->name('complete');
+            Route::delete('/concluir', [DocProgressController::class, 'reopen'])->name('reopen');
         });
     });
 

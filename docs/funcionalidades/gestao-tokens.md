@@ -27,7 +27,7 @@ Catálogo em `App\Support\ApiTokens\ApiScopes`. A rota declara o escopo no middl
 | Escopo | Quem usa | Rotas |
 |---|---|---|
 | `site` | Site Next.js (locação) | `/api/login`, `/register`, `/check-member`, `/change-password`, `/send-email`, `/tournaments*`, `/social-showcase*`, `/tickets*`, `/replay/places*`, e todo o grupo `login_token` (`/member/*`, `/places*`, `/place/*`, `/schedule*`, `/social/*`, `/lighting/*`, `/dashboard/*`, `/replay/my-videos`, `/verify-token`) |
-| `ia` | VM do HAL (IA) | `/api/information/search`, `/api/avisos/search`, `/api/guias/search` |
+| `ia` | VM do HAL (IA) | `/api/information/search`, `/api/avisos/search`, `/api/guias/search`, `/api/docs/search` (desde 01/12/2026) |
 | `portaria` | Monitor de Acesso, câmeras, app da guarita | `/api/parking/*`, `/api/fleet/*` e `/api/company-access/*` (este com `api_token_portaria`, ver abaixo) |
 | `home-assistant` | Home Assistant | `GET /api/schedule/home-assistant/automation`, `POST /api/schedule/home-assistant/contactors/{id}/manual` |
 | `telegram` | Bot do Telegram | `/api/telegram/*` e o comando manual do Home Assistant (a rota aceita `home-assistant` ou `telegram`) |

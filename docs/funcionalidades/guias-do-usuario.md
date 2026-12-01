@@ -6,7 +6,9 @@ Um guia por módulo do menu, mais "Primeiros passos", escrito para **quem usa as
 passo, os botões, as regras em linguagem simples e as dúvidas comuns. Ficam em `docs/guias/` e
 têm dois leitores:
 
-- a **tela Documentação** (menu da conta), na seção "Guias do usuário";
+- o módulo **Docs**, no conjunto "Guias de uso", para todos os setores (desde 01/12/2026 o
+  `docs:sync-repo` traz cada guia a cada deploy — ver [docs.md](docs.md); a antiga tela
+  Documentação do menu da conta só redireciona para lá);
 - a **HAL (IA)**, que busca neles pela API `GET /api/guias/search` para ensinar o funcionário a
   usar O Lara (contrato em [lara-ia-consultas.md](lara-ia-consultas.md)).
 
@@ -69,7 +71,7 @@ Na tela **Ingressos › Eventos**, …
 - `UserGuides` recorta cada arquivo em seções (`##` e `###`; `####` fica dentro da de cima; o texto
   entre o `#` e o primeiro `##` é a "Visão geral") e guarda em cache até algum arquivo mudar —
   editar um guia vale na pergunta seguinte, sem deploy de código.
-- A tela Documentação esconde o cabeçalho e as anotações e dá âncora a cada título; a âncora é a
+- O Docs (e a antiga tela Documentação) esconde o cabeçalho e as anotações e dá âncora a cada título; a âncora é a
   mesma que a busca manda no link (`GuideMarkdown::anchor`).
 
 ## Conferência automática

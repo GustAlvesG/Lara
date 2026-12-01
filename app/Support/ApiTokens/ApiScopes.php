@@ -31,7 +31,7 @@ final class ApiScopes
     /** escopo => [rótulo, o que libera] */
     private const CATALOG = [
         self::SITE => ['Site (Next.js)', 'Login e conta do sócio, reservas, espaços sociais, torneios, ingressos, iluminação, replay, dashboards e formulário de contato'],
-        self::IA => ['HAL (IA)', 'Consultas da IA: informações do InfoClube, avisos e guias do usuário'],
+        self::IA => ['HAL (IA)', 'Consultas da IA: informações do InfoClube, avisos, guias do usuário e documentações do Docs'],
         self::PORTARIA => ['Portaria', 'Monitor de Acesso e câmeras: placas autorizadas, registro de acessos e check-in de ingressos (company-access) e frota'],
         self::HOME_ASSISTANT => ['Home Assistant', 'Automação da iluminação e comando manual dos contatores'],
         self::TELEGRAM => ['Telegram', 'Bot do Telegram: contatos, login por matrícula e cadastro de freelancers'],

@@ -1,8 +1,8 @@
 @props([
-    // Cor da faixa: ext | freela | pen | buy | card | score | tix | rec | ha | chat | mail | staff
+    // Cor da faixa: ext | freela | pen | buy | card | score | tix | rec | ha | chat | mail | staff | docs
     'variant' => 'pen',
     // O objeto à direita (lg+). Sem informar, vem o do variant:
-    // badge | punch | signature | receipt | card | score | bracket | ticket | rec | bulb | chat | mail
+    // badge | punch | signature | receipt | card | score | bracket | ticket | rec | bulb | chat | mail | book
     'motif' => null,
     // Texto da faixa do crachá (motif badge).
     'badgeLabel' => 'Externo',
@@ -29,7 +29,7 @@
     $motif ??= [
         'ext' => 'badge', 'staff' => 'badge', 'freela' => 'punch', 'pen' => 'signature', 'buy' => 'receipt',
         'card' => 'card', 'score' => 'score', 'tix' => 'ticket', 'rec' => 'rec', 'ha' => 'bulb',
-        'chat' => 'chat', 'mail' => 'mail',
+        'chat' => 'chat', 'mail' => 'mail', 'docs' => 'book',
     ][$variant] ?? 'signature';
 
     $tones = [
@@ -244,6 +244,26 @@
                         <circle cx="187" cy="42" r="10" fill="rgb(var(--plate-band))" fill-opacity=".85" />
                         <rect x="24" y="104" width="80" height="7" rx="3.5" fill="rgb(var(--mail-deep))" fill-opacity=".55" />
                         <rect x="24" y="118" width="54" height="6" rx="3" fill="rgb(var(--mail-deep))" fill-opacity=".25" />
+                    </svg>
+                    @break
+
+                @case('book')
+                    {{-- Docs: o livro aberto, texto de um lado e código do outro. --}}
+                    <svg class="h-36 w-56" viewBox="0 0 224 144">
+                        <path d="M112 22C88 10 46 8 10 14v114c36-6 78-4 102 8z" fill="#fbfaf6" />
+                        <path d="M112 22c24-12 66-14 102-8v114c-36-6-78-4-102 8z" fill="#f1ede4" />
+                        <path d="M112 22v114" stroke="rgb(var(--docs-deep))" stroke-opacity=".35" stroke-width="2" />
+                        <rect x="26" y="34" width="62" height="7" rx="3.5" fill="rgb(var(--plate-band))" fill-opacity=".85" />
+                        <rect x="26" y="52" width="70" height="5" rx="2.5" fill="rgb(var(--docs-deep))" fill-opacity=".25" />
+                        <rect x="26" y="64" width="64" height="5" rx="2.5" fill="rgb(var(--docs-deep))" fill-opacity=".25" />
+                        <rect x="26" y="76" width="70" height="5" rx="2.5" fill="rgb(var(--docs-deep))" fill-opacity=".25" />
+                        <rect x="26" y="88" width="48" height="5" rx="2.5" fill="rgb(var(--docs-deep))" fill-opacity=".25" />
+                        <rect x="128" y="34" width="72" height="62" rx="6" fill="rgb(var(--docs-deep))" fill-opacity=".9" />
+                        <rect x="136" y="44" width="30" height="4" rx="2" fill="#86efac" />
+                        <rect x="140" y="54" width="46" height="4" rx="2" fill="#fbfaf6" fill-opacity=".7" />
+                        <rect x="140" y="64" width="38" height="4" rx="2" fill="#fbbf24" fill-opacity=".9" />
+                        <rect x="136" y="74" width="24" height="4" rx="2" fill="#fbfaf6" fill-opacity=".7" />
+                        <rect x="128" y="104" width="56" height="5" rx="2.5" fill="rgb(var(--docs-deep))" fill-opacity=".25" />
                     </svg>
                     @break
 
