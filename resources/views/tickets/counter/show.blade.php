@@ -61,7 +61,8 @@
                 @csrf
                 <input type="hidden" name="buyer_kind" value="" data-buyer-kind>
                 <input type="hidden" name="force" value="" data-force>
-                <div data-items-fields></div>
+                {{-- Só campos escondidos (counter.js). Fica fora da grade: como célula vazia, empurrava as seções para a coluna da direita. --}}
+                <div class="hidden" data-items-fields></div>
 
                 <div class="flex flex-col gap-6 lg:col-span-2">
                     {{-- 1. Quem compra --}}
