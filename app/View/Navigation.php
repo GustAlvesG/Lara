@@ -224,6 +224,8 @@ final class Navigation
             ['label' => 'Ingressos', 'area' => 'reservas', 'glyph' => 'ticket',
                 'icon' => 'M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z',
                 'children' => [
+                    // A venda no balcão (03/12/2026): a tela da atendente.
+                    ['route' => 'tickets.counter.pick', 'label' => 'Vender', 'permission' => 'vender-ingressos', 'active' => 'tickets.counter.*'],
                     ['route' => 'tickets.index', 'label' => 'Eventos', 'permission' => 'acessar-ingressos',
                         'active' => ['tickets.index', 'tickets.create', 'tickets.show', 'tickets.edit', 'tickets.coupons.*', 'tickets.orders.*', 'tickets.issue.*']],
                     ['route' => 'tickets.checkin.index', 'label' => 'Check-in', 'permission' => P::INGRESSOS_CHECKIN, 'active' => 'tickets.checkin.*'],

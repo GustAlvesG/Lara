@@ -92,6 +92,12 @@ class TicketOrderService
     /** Cortesias em quantidade (sem nome e CPF) de uma vez só, no máximo. */
     public const MAX_COURTESY_BATCH = 500;
 
+    /**
+     * Só dentro do `quote`: o titular ainda sem CPF (a atendente está
+     * digitando) entra no cálculo como a cortesia sem CPF, em vez de recusar.
+     */
+    private bool $lenientHolders = false;
+
     public function __construct(
         private TicketInventory $inventory,
         private MemberProfileLookup $profiles,
@@ -185,7 +191,7 @@ class TicketOrderService
             $warnings[] = "O pedido tem {$seatCount} lugares; o site aceita até {$event->max_per_order} por pedido.";
         }
 
-        $items = $this->normalizeHolders($items, $event->types->pluck('ticket_event_day_id', 'id')->all(), $seatedTypes, $anonymous);
+        $items = $this->normalizeHolders($items, $event->types->pluck('ticket_event_day_id', 'id')->all(), $seatedTypes, $anonymous || $this->lenientHolders);
 
         if (! $buyer->isMember()) {
             foreach ($items as $index => $item) {
@@ -462,6 +468,57 @@ class TicketOrderService
         $this->notifier->notify($order, TicketNotifier::PAID);
 
         return $order;
+    }
+
+    /**
+     * O pedido calculado sem gravar nada (03/12/2026): o mesmo `create`, numa
+     * transação que se desfaz no fim — preço do lote, cupom, lugar e lotação
+     * saem pela régua de verdade, sem uma segunda conta que possa divergir.
+     * Serve à tela Vender (total ao vivo) e ao site (`POST .../quote`).
+     *
+     * No site (`$counter` nulo), as recusas saem como no pedido
+     * (TicketException). No balcão, os avisos voltam em `warnings` em vez de
+     * parar em ConfirmationRequired. `$partialHolders`: titular sem CPF ainda
+     * não recusa (o formulário do balcão está pela metade).
+     *
+     * @param  list<array{type_id: int, holder_name?: ?string, holder_cpf?: ?string, seat_id?: ?int}>  $items
+     * @return array{total: float, discount_total: float, coupon_code: ?string, warnings: list<string>, items: list<array<string, mixed>>}
+     */
+    public function quote(TicketEvent $event, TicketBuyer $buyer, array $items, ?User $counter = null, ?string $couponCode = null, bool $partialHolders = false): array
+    {
+        $warnings = [];
+        $this->lenientHolders = $partialHolders;
+
+        DB::beginTransaction();
+        try {
+            try {
+                $order = $this->create($event, $buyer, $items, $counter, false, false, $couponCode, notify: false);
+            } catch (ConfirmationRequired $e) {
+                $warnings = $e->warnings;
+                $order = $this->create($event, $buyer, $items, $counter, true, false, $couponCode, notify: false);
+            }
+
+            return [
+                'total' => (float) $order->total,
+                'discount_total' => (float) $order->discount_total,
+                'coupon_code' => $order->coupon_code,
+                'warnings' => $warnings,
+                'items' => $order->tickets->map(fn (Ticket $t) => [
+                    'type_id' => $t->ticket_type_id,
+                    'type' => $t->type?->fullName(),
+                    'lot' => $t->lot?->name,
+                    'seat_id' => $t->ticket_seat_id,
+                    'seat' => $t->seat?->label,
+                    'holder_name' => $t->holder_name,
+                    'list_price' => (float) $t->list_price,
+                    'discount_amount' => (float) $t->discount_amount,
+                    'amount' => (float) $t->amount,
+                ])->values()->all(),
+            ];
+        } finally {
+            DB::rollBack();
+            $this->lenientHolders = false;
+        }
     }
 
     /**

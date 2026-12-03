@@ -9,7 +9,7 @@ espalhado pelos módulos:
 |---|---|---|
 | — | **Visão geral** | `finance.index` |
 | — | **Recebimentos** | `finance.receipts.index`, `finance.receipts.csv` |
-| Ingressos › Caixa (só ingressos) | **Caixa** (Reservas, Torneios e Ingressos) | `finance.cash.index`, `.pdf`, `.csv` |
+| Ingressos › Caixa (só ingressos) | **Caixa** (Reservas, Torneios e Ingressos) | `finance.cash.index`, `.pdf`, `.csv`, `.thermal` (03/12/2026) |
 | Reservas › Pagamentos (`/payments`) | **Reservas** | `payment.index`, `payment.show`, `payment.export`, `payment.refund` |
 | Torneios › Financeiro (`/torneios/financeiro`) | **Torneios** | `tournaments.finance.*` |
 | Ingressos › Financeiro (`/ingressos/financeiro`) | **Ingressos** | `tickets.finance.*` |
@@ -35,7 +35,7 @@ deploy.
 |---|---|
 | `financeiro.recebimentos` (**nova**, nasce sem setor) | Visão geral e Recebimentos (as três origens juntas) |
 | `ingressos.caixa.todos` | Caixa de todas as pessoas, com o bloco Site (eRede) e o filtro por pessoa |
-| Gate `ver-caixa-financeiro` (ANY_OF) | O próprio Caixa: baixa manual de Reservas, Torneios ou Ingressos, `ingressos.vendas`, `ingressos.cortesias` ou `ingressos.caixa.todos`. Substituiu `ver-caixa-ingressos`. |
+| Gate `ver-caixa-financeiro` (ANY_OF) | O próprio Caixa: baixa manual de Reservas, Torneios ou Ingressos, `ingressos.vendas`, `ingressos.cortesias`, `ingressos.vender` (a atendente, desde 03/12/2026) ou `ingressos.caixa.todos`. Substituiu `ver-caixa-ingressos`. |
 | `reservas.pagamentos` / `reservas.pagamentos.estornar` | Financeiro › Reservas / estorno nele |
 | `torneios.financeiro` | Financeiro › Torneios |
 | `ingressos.financeiro` | Financeiro › Ingressos |
@@ -84,10 +84,21 @@ O antigo `TicketCashService`, agora com as três origens: recebimento = baixa ma
 na conta de `recorded_by`); cortesia e cancelamento continuam só dos ingressos; o bloco Site (eRede)
 sai por origem. Período máximo de 62 dias.
 
+`ticketBreakdown($from, $to, $userId)` (03/12/2026): os ingressos vendidos no balcão no período,
+por evento, tipo e lote (quantidade, face, cupom, cobrado), na régua das vendas do caixa — pedidos
+com baixa manual no `ticket_payments.paid_at`, de quem registrou; o cancelado depois continua
+contado (o cancelamento sai na linha própria) — e as cortesias de quem emitiu, por evento e tipo.
+Alimenta o **Fechamento (térmica)** (`GET /financeiro/caixa/termica`, `finance.cash.thermal`,
+`finance/cash/thermal.blade.php`): a tira de 80 mm com as formas, o dinheiro na gaveta, os
+ingressos por tipo, cortesias, cancelados, o site (só na visão de todos) e as assinaturas. Só
+leitura: imprimir não grava nada.
+
 ### Controllers (`App\Http\Controllers\Finance`)
 `FinanceOverviewController` (Visão geral, com o pago e o a pagar dos freelancers pelo scope
 `awaitingFinance`), `FinanceReceiptController` (lista + CSV), `FinanceCashController` (tela, PDF,
-CSV) e `LegacyFinanceRedirectController`.
+CSV, fechamento na térmica) e `LegacyFinanceRedirectController`. Financeiro › Ingressos ganhou em
+03/12/2026 o **Resumo (PDF)** do evento (`tickets.finance.pdf`; ver
+[ingressos.md](ingressos.md), *Relatório financeiro*).
 
 ## Endereços
 

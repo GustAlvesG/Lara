@@ -26,6 +26,7 @@ use App\Http\Controllers\Ticket\TicketDayController;
 use App\Http\Controllers\Ticket\TicketEventController;
 use App\Http\Controllers\Ticket\TicketFinanceController;
 use App\Http\Controllers\Ticket\TicketDashboardController;
+use App\Http\Controllers\Ticket\TicketCounterController;
 use App\Http\Controllers\Ticket\TicketHolderListController;
 use App\Http\Controllers\Ticket\TicketLotController;
 use App\Http\Controllers\Ticket\TicketMapController;
@@ -703,6 +704,8 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::get('/caixa', [FinanceCashController::class, 'index'])->name('finance.cash.index');
             Route::get('/caixa/pdf', [FinanceCashController::class, 'pdf'])->name('finance.cash.pdf');
             Route::get('/caixa/csv', [FinanceCashController::class, 'csv'])->name('finance.cash.csv');
+            // Fechamento do dia na térmica de 80 mm (03/12/2026).
+            Route::get('/caixa/termica', [FinanceCashController::class, 'thermal'])->name('finance.cash.thermal');
         });
 
         // Reservas: pagamentos (consulta na Rede e estorno). Era /payments.
@@ -729,6 +732,7 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::get('/', [TicketFinanceController::class, 'index'])->name('finance.index');
             Route::get('/{event}', [TicketFinanceController::class, 'show'])->whereNumber('event')->name('finance.show');
             Route::get('/{event}/csv', [TicketFinanceController::class, 'csv'])->whereNumber('event')->name('finance.csv');
+            Route::get('/{event}/pdf', [TicketFinanceController::class, 'pdf'])->whereNumber('event')->name('finance.pdf');
         });
 
         // Freelancers: pagamento dos lotes. Era /freelancer-services/financeiro.
@@ -1092,6 +1096,21 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::get('/{event}', [TicketEventController::class, 'show'])->whereNumber('event')->name('show');
         });
 
+        // Vender no balcão (03/12/2026): a tela da atendente (`ingressos.vender`)
+        // e de quem recebe por fora. Reimprimir, PDF e reenvio por aqui só das
+        // próprias vendas (com `ingressos.vendas`, de todas) — conferido no controller.
+        Route::middleware('can:vender-ingressos')->as('counter.')->group(function () {
+            Route::get('/vender', [TicketCounterController::class, 'pick'])->name('pick');
+            Route::get('/{event}/vender', [TicketCounterController::class, 'show'])->whereNumber('event')->name('show');
+            Route::post('/{event}/vender', [TicketCounterController::class, 'store'])->whereNumber('event')->name('store');
+            Route::get('/{event}/vender/comprador', [TicketCounterController::class, 'buyer'])->whereNumber('event')->middleware('throttle:60,1')->name('buyer');
+            Route::post('/{event}/vender/calcular', [TicketCounterController::class, 'quote'])->whereNumber('event')->middleware('throttle:120,1')->name('quote');
+            Route::get('/{event}/vender/mapas/{map}', [TicketCounterController::class, 'map'])->whereNumber(['event', 'map'])->scopeBindings()->middleware('throttle:120,1')->name('map');
+            Route::post('/vender/pedidos/{order}/imprimir', [TicketCounterController::class, 'print'])->whereNumber('order')->name('print');
+            Route::get('/vender/pedidos/{order}/pdf', [TicketCounterController::class, 'pdf'])->whereNumber('order')->name('pdf');
+            Route::post('/vender/pedidos/{order}/reenviar', [TicketCounterController::class, 'resend'])->whereNumber('order')->middleware('throttle:10,1')->name('resend');
+        });
+
         // Check-in na entrada do evento (a portaria também confere pelo Monitor de Acesso).
         Route::middleware('can:' . P::INGRESSOS_CHECKIN)->group(function () {
             Route::get('/checkin', [TicketCheckinController::class, 'index'])->name('checkin.index');
@@ -1145,6 +1164,8 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
 
         Route::middleware('can:' . P::INGRESSOS_GERENCIAR)->group(function () {
             Route::get('/novo', [TicketEventController::class, 'create'])->name('create');
+            // QR permanente "De quem é esta mesa?" para imprimir (03/12/2026).
+            Route::get('/qr-mesas', [TicketMapController::class, 'seatLookupQr'])->name('seat-lookup.qr');
             Route::post('/', [TicketEventController::class, 'store'])->name('store');
             Route::get('/{event}/editar', [TicketEventController::class, 'edit'])->whereNumber('event')->name('edit');
             Route::put('/{event}', [TicketEventController::class, 'update'])->whereNumber('event')->name('update');

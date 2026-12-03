@@ -63,6 +63,7 @@ A tela **Financeiro › Caixa** mostra o que foi recebido **no balcão** — res
 3. Abaixo, cada dia com uma linha por pessoa: quanto recebeu em cada forma, total, recebimentos e ingressos, cortesias e cancelados.
 4. Em **Lançamentos**, cada recebimento, cortesia e cancelamento, com a origem e o link para a tela dele.
 5. Baixe o **PDF** (com espaço para a assinatura de quem entrega e de quem confere) ou o **CSV**.
+6. **Fechamento (térmica)** imprime o mesmo período numa tira de 80 mm, na impressora térmica do balcão: o total de cada forma, o **dinheiro na gaveta**, os ingressos vendidos por evento, tipo e lote, as cortesias, os cancelados e as linhas de assinatura. É o fechamento do fim do dia da atendente.
 
 **Quem vê o quê:** cada pessoa vê **só o próprio caixa** ("Você vê só o seu caixa"). Quem tem a permissão do caixa de todas as pessoas escolhe a **Pessoa** e vê também o bloco **Site (eRede)**, por origem — o que foi pago pelo site, que não passa pelo caixa de ninguém.
 
@@ -103,7 +104,7 @@ A conta é por inscrição: um pagamento pode cobrir várias categorias. O estor
 
 Na tela **Financeiro › Ingressos**, escolha o ano e clique em **Ver**. Aparecem os eventos com ingressos **vendidos**, **cortesias**, **descontos** de cupom, valor **estornado** e **recebido** (site e baixa manual, menos os estornos).
 
-Clique num evento para o detalhe: os totais, **Por tipo e lote** (sócio e não sócio), **Por forma de pagamento**, **Cupons** usados e o botão **CSV dos ingressos** (uma linha por ingresso, com **Vendido por** e **Recebido por**). O atalho **Financeiro** também aparece na tela de cada evento.
+Clique num evento para o detalhe: os totais, **Site × balcão** (pedidos, ingressos, cobrado e recebido de cada canal), **Cortesias** (com o valor de face que deixou de entrar) e **Pendentes agora**, **Por tipo e lote** (sócio e não sócio), **Por forma de pagamento**, **Cupons** usados, **Quem recebeu no balcão** (cada pessoa, com as formas) e **Recebido por dia**. O botão **Resumo (PDF)** baixa tudo isso num documento para arquivar no fechamento do evento; o **CSV dos ingressos** traz uma linha por ingresso, com **Vendido por** e **Recebido por**. O atalho **Financeiro** também aparece na tela de cada evento.
 
 Use este relatório para quanto o evento arrecadou; para o dinheiro que cada pessoa recebeu no balcão, use **Financeiro › Caixa**.
 

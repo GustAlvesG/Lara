@@ -56,6 +56,11 @@ Evento ─┬─ Tipo de ingresso (Pista, Mesa, Infantil…)
 | 19 | **A diária vende até o fim da sessão (do dia) dela** (23/11/2026): um ingresso da sessão de sexta 18h foi comprado pelo site no sábado 00h22. Site recusa `session_closed`; balcão avisa. Decidido **fim** (não início) da sessão. |
 | 20 | **Código `YY-NNNNN`** (23/11/2026): as iniciais do evento (sem de/da/dos/e… e sem números) + 5 números (`CT-48291`). O `ING-XXXXXXXX` misturava letras e números e os porteiros não digitavam (só 1 de 17 ingressos teve entrada registrada). O antigo continua valendo. |
 | 21 | **Dashboard do evento no Lara** (23/11/2026, Ingressos › evento › Dashboard): no modelo do dashboard de Ingressos do site, mas com **pagos e cortesias sempre separados**. |
+| 22 | **Permissão "só vender"** (03/12/2026, `ingressos.vender`): a atendente vende no balcão (pagamento por fora), reimprime, baixa o PDF e reenvia o e-mail **só das vendas dela** e vê o próprio caixa. Não vê pedidos alheios, não cancela, não troca titular nem lugar, não dá baixa em pedido do site. Cancelar a própria venda errada também não: quem cancela é `ingressos.vendas`. |
+| 23 | **Fechamento do dia da atendente na térmica** (03/12/2026): quantidade por evento, tipo e lote, formas de pagamento, valores, cupons, cortesias e cancelados, na impressora de 80 mm. |
+| 24 | **QR permanente "de quem é esta mesa?"** (03/12/2026): **um QR só, para todos os eventos** (nada de reimprimir 60 QR a cada evento). Leu o QR → o site mostra os eventos **de hoje** → a pessoa escolhe o evento, o **tipo** (Mesa, Bistrô… os que o evento tiver) e digita o **número**. O Lara diz se o lugar está livre, reservado ou vendido e, vendido, para quem: **nome abreviado** ("Maria S.") e **final do código** ("CT-•••91"). Sem CPF nem nome inteiro: a tela é pública. |
+| 25 | **Resumo financeiro do evento** (03/12/2026): site × balcão, quem recebeu no balcão, por dia, cortesias com o valor de face, pendentes; em tela e em **PDF** para arquivar. Sem e-mail automático (por ora). |
+| 26 | **Venda simplificada** (03/12/2026): tela **Vender** do balcão (quantidade por tipo, o CPF decide se é sócio, total ao vivo, troco, impressão automática) e o **cálculo do total antes de pagar** para o site (`quote`). Na venda do balcão ao não sócio o **e-mail é opcional** (a térmica entrega); o CPF de cada titular continua obrigatório (ingresso nominal). |
 
 Decorrências fixadas na implementação:
 
@@ -464,6 +469,7 @@ deploy, dê aos setores pertinentes pela tela de Setores.
 |---|---|
 | `ingressos.gerenciar` | Eventos, tipos de ingresso e lotes (criar, editar, situação) |
 | `ingressos.vendas` | Pedidos e ingressos: consultar, reenviar e-mail, PDF, trocar titular, cancelar; abre a emissão |
+| `ingressos.vender` | **Só vender** (desde 03/12/2026, a atendente): a tela **Vender** (pagamento por fora), reimprimir, PDF e reenvio **só das próprias vendas** (`created_by` = a pessoa, origem balcão), o próprio Caixa e o fechamento na térmica. Nada de Pedidos, Emitir, cancelar, trocar titular ou lugar. |
 | `ingressos.pagamentos.baixa-manual` | Baixa manual de pedido pendente e emissão com pagamento por fora |
 | `ingressos.cortesias` | Emissão de cortesia |
 | `ingressos.pagamentos.estornar` | Estornar na eRede ao cancelar |
@@ -478,13 +484,22 @@ A lista de eventos e a tela do evento abrem para quem tem **qualquer** uma delas
 `acessar-ingressos`, no `AppServiceProvider`); o que cada um faz lá dentro segue a própria
 permissão.
 
+A tela **Vender** usa a habilidade composta `vender-ingressos` (`Permissions::ANY_OF`):
+`ingressos.vender` **ou** `ingressos.pagamentos.baixa-manual` (quem já recebia por fora no
+balcão). Reimprimir, PDF e reenvio pela tela Vender (`tickets.counter.print/pdf/resend`) conferem
+no controller: a própria venda, ou `ingressos.vendas` para qualquer uma.
+
 ## Telas
 
-Menu **Ingressos**: **Eventos** (`acessar-ingressos`) e **Check-in** (`ingressos.checkin`).
+Menu **Ingressos**: **Vender** (`vender-ingressos`, desde 03/12/2026), **Eventos** (`acessar-ingressos`) e **Check-in** (`ingressos.checkin`).
 O relatório financeiro e o Caixa mudaram em 13/11/2026 para o módulo **Financeiro**
 (**Financeiro › Ingressos**, `ingressos.financeiro`; **Financeiro › Caixa**, `ver-caixa-financeiro`) — ver
 [financeiro.md](financeiro.md).
 
+- **Vender** (`/ingressos/vender` → `/ingressos/{id}/vender`, `vender-ingressos`): a venda do balcão
+  numa tela só — ver *Venda no balcão (tela Vender)*.
+- **QR das mesas** (`/ingressos/qr-mesas`, `gerenciar`, botão na lista de eventos): a página A4
+  para imprimir o QR permanente (cartaz + seis cartões) — ver *QR das mesas*.
 - **Lista de eventos** (`/ingressos`) com busca e filtro de situação; vendidos e lotação.
 - **Novo/editar evento** (`/ingressos/novo`, `/ingressos/{id}/editar`): nome, local,
   descrição, regras, datas do evento e das vendas, lotação, ingressos por pedido, imagem.
@@ -530,6 +545,60 @@ O relatório financeiro e o Caixa mudaram em 13/11/2026 para o módulo **Finance
   ver *Relatório de caixa*; PDF e CSV.
 - No **Pedido**: **Imprimir (térmica)** e **Histórico**; nos **Pedidos**, filtro **Vendido
   por**; na **Emissão**, o bloco **Cortesias** (uma por pessoa ou em quantidade).
+
+## Venda no balcão (tela Vender; desde 03/12/2026, `TicketCounterController`)
+
+A venda presencial paga por fora (dinheiro, Pix, maquininha, transferência), numa tela só
+(`tickets/counter/show.blade.php` + `public/js/tickets/counter.js`, sem build):
+
+1. **Quem compra**: o CPF. `GET /ingressos/{id}/vender/comprador?cpf=&matricula=` consulta o
+   MultiClubes: sócio → as pessoas do título (`ref` cifrada `counter|cpf`, CPF mascarado,
+   `has_ticket`); CPF em mais de um título → `titles`; senão, não sócio. MultiClubes fora do ar →
+   não sócio (`offline`).
+2. **O que vende**: no não sócio, **−/+** por tipo de entrada (uma linha de titular por ingresso;
+   o primeiro já é "quem compra"); no sócio, o tipo de cada pessoa do título. Mesa, bistrô,
+   camarote: o mapa (`GET /ingressos/{id}/vender/mapas/{mapa}?dia=`, o JSON do site, **sem**
+   nome de quem comprou), um lugar por clique; o responsável é quem compra.
+3. **Total ao vivo**: `POST /ingressos/{id}/vender/calcular` → `TicketOrderService::quote` (o
+   mesmo `create`, numa transação **desfeita** no fim: preço do lote, cupom, lugar e lotação pela
+   régua de verdade, nada gravado, nenhum lugar preso). Os avisos do balcão voltam em
+   `warnings`; com aviso, o botão vira **Vender mesmo assim** (manda `force=1`). Titular ainda
+   pela metade (`partialHolders`) entra sem CPF no cálculo, em vez de recusar.
+4. **Pagamento**: botões das formas de `PaymentMethods::MANUAL`; no dinheiro, **valor recebido** e
+   troco (o recebido vai para `manual_notes`: "Recebido em dinheiro: R$ …").
+5. **Vender** (`POST /ingressos/{id}/vender`) → `issueAtCounter(..., ISSUE_EXTERNAL)`. Volta à tela
+   zerada; com **Imprimir na térmica ao vender** (lembrado no navegador), a página manda o
+   `POST .../vender/pedidos/{id}/imprimir` para um **iframe escondido** (sem aba nova, que o
+   bloqueador de pop-up barraria) e a impressão abre sozinha.
+
+Embaixo, **Minhas vendas de hoje** (as do evento, `created_by` = a pessoa): Imprimir de novo (2ª
+via), PDF e Reenviar e-mail. Erro de validação ou aviso: a tela remonta o carrinho do
+`old()` (a `ref` vira o CPF mascarado, para casar com a busca nova). Cortesia continua no
+**Emitir**. E-mail do não sócio é opcional; o nome e o CPF de cada titular, não.
+
+## QR das mesas: "de quem é esta mesa?" (desde 03/12/2026, `TicketSeatLookup`)
+
+Um **QR só, permanente**, para todos os eventos: aponta para
+`{TICKETS_SITE_URL}{TICKETS_SEAT_LOOKUP_PATH}` (padrão `/mesas`) — a tela do **site**, que pergunta
+ao Lara. Não depende do evento nem do lugar (os mapas são copiados e os lugares mudam de id), então
+não se reimprime a cada evento. A página para imprimir (cartaz + seis cartões, A4) é
+`GET /ingressos/qr-mesas` (`tickets.seat-lookup.qr`, `gerenciar`).
+
+1. `GET /api/tickets/seat-lookup` → os eventos **de hoje** com tipo de lugar ativo: evento
+   (`published`/`finished`) ou dia/sessão que **começa hoje** ou **está acontecendo agora** (o
+   baile que passa da meia-noite), com os dias de hoje e os tipos de lugar de cada dia.
+2. A pessoa escolhe o evento e o tipo e digita o número.
+   `GET /api/tickets/seat-lookup/{eventId}?type_id=&seat=` → a situação pelo
+   `TicketSeatService::layout` (a mesma do mapa): `sold`, `held` (pendente no prazo), `free`
+   (também a cativa sem comprador) ou `unavailable`. O número casa com o rótulo sem diferença de
+   maiúscula, espaço ou hífen ("m 12" = "M12") ou, se só um lugar do tipo tem aquele número, pelo
+   número ("12" acha "M12" e "Mesa 12").
+3. Vendido: `owner.name` = primeiro nome + inicial do último sobrenome (`TicketSeatLookup::shortName`,
+   "Maria S."), `owner.code_hint` = prefixo + `•••` + os 2 últimos (`codeHint`, "CT-•••91") e
+   `owner.sold_on`. **Nunca** CPF, e-mail, telefone ou o nome inteiro: a tela é pública.
+
+Recusas: `event_not_found` (404, evento que não é de hoje), `type_not_found` (404),
+`seat_not_found` (404, `context.labels` = os rótulos do tipo). 60/min a lista, 30/min a consulta.
 
 ## Listagem dos compradores (desde 20/11/2026; `TicketHolderList`)
 
@@ -582,7 +651,12 @@ Conta **por ingresso**: vendidos = válidos + usados; o cancelado entra só com 
 | Por tipo e lote | tipo, lote, público (sócio/não sócio), ingressos, cortesias, descontos, cobrado |
 | Por forma de pagamento | eRede (site) e cada forma de baixa manual: pedidos, pago, estornado |
 | Cupons | ingressos com desconto e total abatido, por código |
+| Site × balcão (03/12/2026, `channels`) | por origem do pedido: pedidos, ingressos vendidos (sem cortesia), cobrado, pago, estornado, recebido |
+| Cortesias e pendentes (`extras`) | cortesias com o valor de face (o que deixou de entrar); pedidos pendentes **no prazo** agora (pedidos, ingressos, total) — fora dos totais |
+| Quem recebeu no balcão (`bySeller`) | por `recorded_by` da baixa manual: vendas, ingressos, recebido e as formas — para conferir com o fechamento de cada pessoa |
+| Recebido por dia (`byDay`) | por `ticket_payments.paid_at`: pagamentos, pago, estornado |
 | CSV | um ingresso por linha (pagos, usados e cancelados), separador `;`, com BOM para o Excel; CPF do titular mascarado |
+| **Resumo (PDF)** (03/12/2026, `GET /financeiro/ingressos/{id}/pdf`, `tickets.finance.pdf`) | tudo acima numa folha A4 para arquivar (`tickets/finance/pdf.blade.php`); só números e o nome de quem recebeu — nada de CPF |
 
 A lista (`/financeiro/ingressos`) mostra os eventos do ano (`?ano=`), menos os rascunhos.
 O CSV traz também **Vendido por** (quem emitiu no Lara; "Site") e **Recebido por** (quem
@@ -617,6 +691,12 @@ pedido). **PDF** com as linhas de assinatura ("quem entrega o caixa" / "quem con
 `pessoa` é ignorado) e não vê o bloco do site. **É só relatório**: não há "fechar caixa" nem
 trava do dia.
 
+**Fechamento (térmica)** (03/12/2026, `GET /financeiro/caixa/termica`, mesmos filtros): a tira de
+80 mm do fim do dia — formas, total, **dinheiro na gaveta**, por origem (se houver Reservas ou
+Torneios), por evento os ingressos por tipo e lote (`CashReport::ticketBreakdown`: quantidade,
+valor, face − cupom), cortesias, cancelados, o site (só na visão de todos) e as linhas de
+assinatura. Na tela Vender, o botão **Fechamento do dia** abre o de hoje.
+
 ## API do site (`Api\TicketApiController`)
 
 Todas pedem o `api_token` (`Authorization: Bearer`). **L** = JWT do sócio no header
@@ -638,6 +718,10 @@ regra: `{message, reason, context?}` (`App\Exceptions\TicketException`).
 | POST | `/api/tickets/orders/{id}/payment` | L | `{payment_method, paid_amount, payment_integration_id, paid_at?}` → 201 (200 no reenvio do mesmo tid). |
 | DELETE | `/api/tickets/orders/{id}` | L | Desiste (só pendente). |
 | GET | `/api/tickets/orders/{id}/pdf` | L | PDF dos ingressos (só pago; senão 409 `invalid_status`). |
+| POST | `/api/tickets/events/{id}/quote` | L | O total antes de pagar (03/12/2026): o mesmo corpo do `orders` do sócio → `{total, discount_total, coupon_code, items: [{type_id, type, lot, seat_id, seat, list_price, discount_amount, amount}]}`. Nada é gravado nem preso; as recusas são as do pedido. 30/min. |
+| POST | `/api/tickets/events/{id}/guest-quote` | | O mesmo para o não sócio, com o corpo do `guest-orders`. 30/min. |
+| GET | `/api/tickets/seat-lookup` | | "De quem é esta mesa?" (03/12/2026): eventos de hoje com lugar marcado — `{events: [{id, title, venue, starts_at, ends_at, days: [{id, label}], types: [{id, name, map_name, seat_category, day_id, day_label}]}]}`. 60/min. |
+| GET | `/api/tickets/seat-lookup/{eventId}?type_id=&seat=` | | A situação do lugar: `{event, day, type, map, seat: {label, category, places}, status: sold\|held\|free\|unavailable, owner: {name, code_hint, sold_on}\|null, message}`. 30/min. |
 | POST | `/api/tickets/events/{id}/guest-orders` | | Não sócio: `{buyer: {cpf, name, email, phone?}, tickets: [{type_id, holder_name, holder_cpf, seat_id?}], coupon_code?}` → 201 pedido **com `access_token`** (a única vez que ele sai). 10/min. |
 | GET | `/api/tickets/guest-orders/{id}` | G | Pedido (token errado ou ausente: 404 `order_not_found`). |
 | POST | `/api/tickets/guest-orders/{id}/payment` | G | Igual ao do sócio. |
@@ -716,6 +800,7 @@ PDF (botão no pedido).
 | `TICKETS_HOLD_MINUTES` | 10 | Minutos em que o pedido pendente segura o estoque. |
 | `TICKETS_SITE_URL` | vazio | Endereço do site de locação, para o link do pedido do não sócio. |
 | `TICKETS_CHECKIN_HOURS_BEFORE` | 3 | Horas antes do início do evento em que a entrada abre (fecha no fim). |
+| `TICKETS_SEAT_LOOKUP_PATH` | `/mesas` | Caminho, no site, da tela "de quem é esta mesa?" que o QR permanente abre (`{TICKETS_SITE_URL}{caminho}`). Mudou, reimprima o QR. |
 
 Agendado: `ingressos:expirar-pedidos` a cada minuto (`routes/console.php`).
 
@@ -759,6 +844,7 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 | F16 | Ingresso físico na térmica de 80 mm (vias, "2ª VIA"); cortesia sem CPF e em quantidade | feita (28/10/2026) |
 | F17 | Mesa cativa (matrícula, liberação N dias antes por evento, tela, cópia com aviso, `seat_captive`; prompt do site v8, nota no prompt da portaria) | feita (28/10/2026) |
 | F18 | Listagem dos compradores (nome, CPF e ingresso por dia e tipo; PDF e CSV; `ingressos.listagem`) | feita (20/11/2026) |
+| F20 | Fechamento em completude (03/12/2026): permissão `ingressos.vender` (só vender), tela **Vender** com total ao vivo (`quote`) e impressão automática, fechamento do dia na térmica, QR permanente "de quem é esta mesa?" (`/api/tickets/seat-lookup`), resumo financeiro do evento (site × balcão, quem recebeu, por dia; PDF), `quote` na API do site; prompt do site v10 | feita (03/12/2026) |
 | F19 | Correções do primeiro evento: sessões no mesmo dia, diária vende até o fim da sessão (`session_closed`), código `YY-NNNNN` (digitado com ou sem letras, só os números), `ticket_not_found` no histórico da portaria, dashboard do evento (`ingressos.dashboard`); prompt do site v9 e prompt da portaria | feita (23/11/2026) |
 
 ## Depois do deploy
@@ -767,7 +853,8 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 2. Tela de **Setores**: dar `ingressos.*` aos setores pertinentes (quem organiza eventos:
    `gerenciar`, `vendas`, `cupons`, `cortesias`; secretaria: `vendas`, `pagamentos.baixa-manual`;
    portaria/entrada: `checkin`; financeiro: `financeiro`, `pagamentos.estornar`,
-   `caixa.todos`; quem acompanha o evento: `dashboard`).
+   `caixa.todos`; quem acompanha o evento: `dashboard`; **atendentes: só `vender`** — desde
+   03/12/2026).
 3. `.env`: `TICKETS_SITE_URL` (e `TICKETS_HOLD_MINUTES`, `TICKETS_CHECKIN_HOURS_BEFORE`, se
    não forem os padrões); depois `php artisan config:cache`.
 4. Conferir que o scheduler roda (`ingressos:expirar-pedidos`).
@@ -775,10 +862,14 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
    prompt da portaria ([docs/prompts/LaraExternos/](../prompts/LaraExternos/)) ao agente do app da guarita
    (lugar marcado: a atualização v7 do site e a de 28/10/2026 da portaria; mesa cativa: a v8
    do site e a nota "cortesia sem CPF" da portaria; sessões, fim da venda e código novo: a v9
-   do site e [ingressos-codigo-portaria-prompt.md](../prompts/LaraExternos/ingressos-codigo-portaria-prompt.md)).
+   do site e [ingressos-codigo-portaria-prompt.md](../prompts/LaraExternos/ingressos-codigo-portaria-prompt.md);
+   QR das mesas e total antes de pagar: a v10 do site,
+   [ingressos-mesas-quote-prompt.md](../prompts/NextJS/ingressos-mesas-quote-prompt.md)).
 6. Em homologação, `php artisan ingressos:dados-teste` para testar o site e a portaria.
 7. No computador da impressora térmica: driver, impressora padrão, papel 80 mm e, se quiser
    imprimir sem a janela, o atalho do Chrome com `--kiosk-printing` (ver *Ingresso físico*).
+8. Imprimir uma vez o **QR das mesas** (Ingressos › Eventos › QR das mesas) depois que a tela
+   `/mesas` do site estiver no ar (prompt v10) e `TICKETS_SITE_URL` preenchido.
 
 ## Para implementação futura
 
@@ -791,5 +882,8 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 - ~~**Histórico de troca de titular**~~: feito em 28/10/2026 (histórico do pedido).
 - **Fechar caixa** (a pessoa informa o dinheiro contado, o Lara mostra a diferença e trava o
   dia): decidido em 28/10/2026 que, por ora, é só o relatório.
+- **Resumo financeiro por e-mail** ao encerrar o evento (03/12/2026: por ora, tela e PDF em
+  Financeiro › Ingressos). Se entrar, é um e-mail para uma lista configurável, com o PDF do
+  `TicketFinanceController::pdf` anexado, disparado na transição para `finished`.
 - **Impressão direta por ESC/POS** (QZ Tray), com corte por comando e sem a janela: fica
   para se o `--kiosk-printing` não atender.

@@ -6,6 +6,7 @@ use App\Models\SchedulePayment;
 use App\Models\Ticket\Ticket;
 use App\Models\Ticket\TicketEvent;
 use App\Models\Ticket\TicketLot;
+use App\Models\Ticket\TicketOrder;
 use App\Models\Ticket\TicketPayment;
 use Illuminate\Support\Collection;
 
@@ -102,6 +103,107 @@ class TicketFinanceService
             ])
             ->sortBy('code')
             ->values();
+    }
+
+    /**
+     * Site × balcão (03/12/2026): pedidos e ingressos vendidos (sem cortesia),
+     * o líquido cobrado, o pago, o estornado e o recebido de cada canal.
+     *
+     * @return array<string, array{label: string, orders: int, tickets: int, net: float, paid: float, refunded: float, received: float}>
+     */
+    public function channels(TicketEvent $event): array
+    {
+        $sold = $this->soldTickets($event)->reject(fn (Ticket $t) => $t->order->courtesy);
+        $payments = TicketPayment::with('order')->whereHas('order', fn ($q) => $q->where('ticket_event_id', $event->id))->get();
+        $labels = [TicketOrder::ORIGIN_SITE => 'Site', TicketOrder::ORIGIN_COUNTER => 'Balcão (Lara)'];
+
+        return collect($labels)->map(function (string $label, string $origin) use ($sold, $payments) {
+            $tickets = $sold->filter(fn (Ticket $t) => $t->order->origin === $origin);
+            $paid = $payments->filter(fn (TicketPayment $p) => $p->order?->origin === $origin);
+
+            return [
+                'label' => $label,
+                'orders' => $tickets->pluck('ticket_order_id')->unique()->count(),
+                'tickets' => $tickets->count(),
+                'net' => round((float) $tickets->sum('amount'), 2),
+                'paid' => round((float) $paid->sum('paid_amount'), 2),
+                'refunded' => round((float) $paid->sum('refunded_amount'), 2),
+                'received' => round((float) $paid->sum('paid_amount') - (float) $paid->sum('refunded_amount'), 2),
+            ];
+        })->all();
+    }
+
+    /**
+     * Quem recebeu no balcão (baixa manual), com as formas: para conferir com
+     * o fechamento de caixa de cada pessoa.
+     *
+     * @return Collection<int, array{name: string, sales: int, tickets: int, paid: float, methods: array<string, float>}>
+     */
+    public function bySeller(TicketEvent $event): Collection
+    {
+        return TicketPayment::with(['recordedBy', 'order' => fn ($q) => $q->withCount('tickets')])
+            ->where('is_manual', true)
+            ->whereHas('order', fn ($q) => $q->where('ticket_event_id', $event->id))
+            ->get()
+            ->groupBy('recorded_by')
+            ->map(fn (Collection $group) => [
+                'name' => (string) ($group->first()->recordedBy?->name ?? '—'),
+                'sales' => $group->count(),
+                'tickets' => (int) $group->sum(fn (TicketPayment $p) => $p->order?->tickets_count ?? 0),
+                'paid' => round((float) $group->sum('paid_amount'), 2),
+                'methods' => $group->groupBy('payment_method')
+                    ->map(fn (Collection $g) => round((float) $g->sum('paid_amount'), 2))
+                    ->mapWithKeys(fn ($v, $m) => [SchedulePayment::MANUAL_METHODS[$m] ?? $m => $v])
+                    ->all(),
+            ])
+            ->sortBy('name')
+            ->values();
+    }
+
+    /**
+     * Recebido por dia do pagamento (`paid_at`): quantos pagamentos, pago e
+     * estornado.
+     *
+     * @return Collection<int, array{date: string, count: int, paid: float, refunded: float}>
+     */
+    public function byDay(TicketEvent $event): Collection
+    {
+        return TicketPayment::whereHas('order', fn ($q) => $q->where('ticket_event_id', $event->id))
+            ->whereNotNull('paid_at')
+            ->get()
+            ->groupBy(fn (TicketPayment $p) => $p->paid_at->toDateString())
+            ->map(fn (Collection $g, string $date) => [
+                'date' => $date,
+                'count' => $g->count(),
+                'paid' => round((float) $g->sum('paid_amount'), 2),
+                'refunded' => round((float) $g->sum('refunded_amount'), 2),
+            ])
+            ->sortKeys()
+            ->values();
+    }
+
+    /**
+     * Cortesias (valor de face do lote, o que deixou de entrar) e pedidos
+     * ainda pendentes dentro do prazo (o que pode entrar).
+     *
+     * @return array{courtesies: int, courtesy_face: float, pending_orders: int, pending_tickets: int, pending_total: float}
+     */
+    public function extras(TicketEvent $event): array
+    {
+        $courtesies = $this->soldTickets($event)->filter(fn (Ticket $t) => $t->order->courtesy);
+        $pending = TicketOrder::where('ticket_event_id', $event->id)
+            ->where('status', TicketOrder::STATUS_PENDING_PAYMENT)
+            ->where('hold_until', '>', now())
+            ->withCount('tickets')
+            ->get();
+
+        return [
+            'courtesies' => $courtesies->count(),
+            'courtesy_face' => round((float) $courtesies->sum('list_price'), 2),
+            'pending_orders' => $pending->count(),
+            'pending_tickets' => (int) $pending->sum('tickets_count'),
+            'pending_total' => round((float) $pending->sum('total'), 2),
+        ];
     }
 
     /**

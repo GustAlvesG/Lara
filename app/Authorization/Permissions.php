@@ -162,6 +162,11 @@ final class Permissions
     // Dashboard do evento (23/11/2026): vendas pagas e cortesias separadas,
     // entradas por sessão. Números, sem nome nem CPF.
     public const INGRESSOS_DASHBOARD = 'ingressos.dashboard';
+    // Só vender no balcão (03/12/2026): a atendente. Abre a tela Vender
+    // (pagamento recebido por fora), reimprime e reenvia as próprias vendas e
+    // vê o próprio caixa — sem pedidos alheios, cancelamento, troca de
+    // titular ou baixa em pedido do site (isso é `vendas`).
+    public const INGRESSOS_VENDER = 'ingressos.vender';
 
     // Replay (vídeos das quadras): formato, layouts de logomarca, câmeras e o
     // repositório dos clipes. Marketing e TI configuram; TI já alcança pelo
@@ -292,6 +297,7 @@ final class Permissions
 
         self::INGRESSOS_GERENCIAR => ['Ingressos', 'Eventos, tipos de ingresso e lotes'],
         self::INGRESSOS_VENDAS => ['Ingressos', 'Pedidos e ingressos (consultar, vender no balcão, trocar titular, cancelar)'],
+        self::INGRESSOS_VENDER => ['Ingressos', 'Só vender no balcão (vender, reimprimir as próprias vendas e ver o próprio caixa)'],
         self::INGRESSOS_CHECKIN => ['Ingressos', 'Check-in na entrada do evento'],
         self::INGRESSOS_CORTESIAS => ['Ingressos', 'Emitir cortesia (ingresso sem cobrança)'],
         self::INGRESSOS_CUPONS => ['Ingressos', 'Cupons de desconto (criar, editar, desativar)'],
@@ -363,8 +369,12 @@ final class Permissions
         'acessar-ingressos' => [
             self::INGRESSOS_GERENCIAR, self::INGRESSOS_VENDAS, self::INGRESSOS_CHECKIN,
             self::INGRESSOS_FINANCEIRO, self::INGRESSOS_CAIXA_TODOS, self::INGRESSOS_CUPONS,
-            self::INGRESSOS_LISTAGEM, self::INGRESSOS_DASHBOARD,
+            self::INGRESSOS_LISTAGEM, self::INGRESSOS_DASHBOARD, self::INGRESSOS_VENDER,
         ],
+
+        // Ingressos › Vender (03/12/2026): a atendente (`ingressos.vender`) ou
+        // quem já recebia por fora no balcão (`ingressos.pagamentos.baixa-manual`).
+        'vender-ingressos' => [self::INGRESSOS_VENDER, self::INGRESSOS_PAGAMENTOS_BAIXA_MANUAL],
 
         // Financeiro › Caixa (desde 13/11/2026, antes só dos ingressos): quem
         // recebe no balcão (baixa manual de Reservas, Torneios ou Ingressos,
@@ -373,7 +383,7 @@ final class Permissions
         'ver-caixa-financeiro' => [
             self::RESERVAS_PAGAMENTOS_BAIXA_MANUAL, self::TORNEIOS_PAGAMENTOS_BAIXA_MANUAL,
             self::INGRESSOS_VENDAS, self::INGRESSOS_PAGAMENTOS_BAIXA_MANUAL,
-            self::INGRESSOS_CORTESIAS, self::INGRESSOS_CAIXA_TODOS,
+            self::INGRESSOS_CORTESIAS, self::INGRESSOS_CAIXA_TODOS, self::INGRESSOS_VENDER,
         ],
 
         // Fila de revisão interna: a revisão comum ou a da coordenação (ver

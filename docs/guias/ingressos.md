@@ -1,6 +1,6 @@
 ---
 modulo: Ingressos
-palavras: ingresso, ingressos, dashboard, painel do evento, sessão, sessões, horário, código do ingresso, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, cupom, desconto, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
+palavras: ingresso, ingressos, vender, venda, vender no balcão, atendente, troco, fechamento do dia, de quem é a mesa, qr das mesas, mesa duplicada, resumo financeiro, dashboard, painel do evento, sessão, sessões, horário, código do ingresso, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, cupom, desconto, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
 ---
 
 # Ingressos — guia de uso
@@ -11,7 +11,7 @@ Cada evento tem **tipos de ingresso** (Pista, Mesa, Infantil…) e cada tipo tem
 
 Cada ingresso tem um código e um QR Code, e entra uma vez no evento — pelo check-in do Lara ou pela portaria do clube. O código são as **iniciais do evento e cinco números** (CT-48291 para a "Clínica de Tênis"), fácil de digitar na portaria; os ingressos antigos, que começam com ING-, continuam valendo.
 
-Quem usa: a organização dos eventos, a Secretaria (que vende e emite no balcão), quem faz a entrada e o Financeiro.
+Quem usa: a organização dos eventos, a Secretaria e as atendentes (que vendem no balcão pela tela **Vender**), quem faz a entrada e o Financeiro.
 
 ## Quem faz o quê
 
@@ -20,6 +20,7 @@ Cada parte pede uma permissão do grupo **Ingressos**. Quem libera é a TI ou a 
 | Para | Permissão (como aparece na tela Setores) |
 |---|---|
 | Criar eventos, tipos de ingresso e lotes; desenhar mapas; marcar mesas cativas | Eventos, tipos de ingresso e lotes |
+| **Só vender** no balcão (a atendente): a tela **Vender**, reimprimir e reenviar as próprias vendas, o próprio caixa e o fechamento do dia | Só vender no balcão (vender, reimprimir as próprias vendas e ver o próprio caixa) |
 | Ver pedidos, reenviar e-mail, trocar titular ou lugar, cancelar ingressos, ver ocupação | Pedidos e ingressos (consultar, vender no balcão, trocar titular, cancelar) |
 | Emitir ingressos pagos por fora e dar baixa em pedido pendente | Baixa manual de pedido (pago fora da eRede) |
 | Emitir cortesias | Emitir cortesia (ingresso sem cobrança) |
@@ -31,7 +32,7 @@ Cada parte pede uma permissão do grupo **Ingressos**. Quem libera é a TI ou a 
 | Ver o relatório financeiro | Relatório financeiro dos ingressos |
 | Ver o caixa de todo mundo (fechamento) | Relatório de caixa de todos os vendedores (fechamento do financeiro) |
 
-O botão **Emitir** precisa de "Pedidos e ingressos" **e** de "Baixa manual de pedido" ou "Emitir cortesia". Cada pessoa que vende no balcão vê o **próprio caixa**; o caixa fica em **Financeiro › Caixa**, e ver o de todos é do Financeiro.
+A atendente precisa só de "Só vender no balcão": ela vende, reimprime e reenvia **as vendas dela**, e não vê os outros pedidos, não cancela e não troca titular. A tela **Vender** também abre para quem tem "Baixa manual de pedido". O botão **Emitir** (cortesias e casos especiais) precisa de "Pedidos e ingressos" **e** de "Baixa manual de pedido" ou "Emitir cortesia". Cada pessoa que vende no balcão vê o **próprio caixa**; o caixa fica em **Financeiro › Caixa**, e ver o de todos é do Financeiro.
 
 ## Criar um evento
 <!-- telas: tickets.index -->
@@ -190,8 +191,38 @@ Regras importantes:
 - Ingresso **já usado** (que já entrou) não é cancelado.
 - Cancelar o evento inteiro não cancela nem estorna os ingressos: é preciso fazer aqui, pedido a pedido.
 
+## Vender no balcão (tela Vender)
+<!-- telas: tickets.counter.pick -->
+
+É a tela da venda presencial: o cliente paga na hora (dinheiro, Pix ou maquininha) e o ingresso sai na impressora térmica. Abra **Ingressos › Vender** (ou o botão **Vender** na tela do evento). Se só um evento estiver à venda, ele já abre direto.
+
+1. **Quem compra**: digite o **CPF** (ao completar os 11 números, o Lara busca sozinho; ou tecle Enter).
+   - Se for **sócio**, aparece "Sócio: nome · matrícula" e a lista das pessoas do título. Para cada pessoa, escolha o ingresso dela (ou "Não leva ingresso"). Quem já tem ingresso no evento aparece marcado. Se o CPF estiver em mais de um título, escolha a matrícula.
+   - Se **não for sócio**, preencha o **Nome** (telefone e e-mail são opcionais; sem e-mail, o ingresso sai só na térmica).
+2. **Ingressos**: no não sócio, use **−** e **+** em cada tipo. Mesa, bistrô ou camarote: **Escolher no mapa** e clique no lugar (repita para mais lugares; o **×** tira). O responsável pelo lugar é quem compra.
+3. **Quem entra** (não sócio): nome e CPF de cada pessoa. O primeiro ingresso já vem marcado como **é quem compra**.
+4. **Resumo**: o total aparece na hora, com o lote, o cupom (se digitar um) e os avisos. Se aparecer **Atenção**, leia: o botão passa a dizer **Vender mesmo assim**.
+5. **Forma de pagamento**: clique em Dinheiro, Pix, Cartão… No dinheiro, digite o **Valor recebido** e o Lara mostra o **troco** (o valor recebido fica anotado na venda).
+6. Clique em **Vender — R$ …**. Com **Imprimir na térmica ao vender** marcado, os ingressos saem sozinhos na impressora, e a tela volta limpa para o próximo cliente.
+
+Embaixo, **Minhas vendas de hoje** lista as suas vendas do evento, com **Imprimir de novo** (sai "2ª VIA"), **PDF** e **Reenviar e-mail**. Errou uma venda? Quem cancela é quem tem "Pedidos e ingressos" (a Secretaria): avise antes de o cliente sair.
+
+### Fechamento do dia da atendente
+<!-- telas: finance.cash.index -->
+
+No fim do turno, na tela **Vender**, clique em **Fechamento do dia** (ou, em **Financeiro › Caixa**, em **Fechamento (térmica)**). Sai na impressora térmica uma tira com:
+
+- o total recebido em cada forma de pagamento e o **dinheiro na gaveta**;
+- por evento, quantos ingressos de cada tipo e lote você vendeu e o valor (com o desconto de cupom, se houve);
+- as cortesias e os cancelamentos do dia;
+- as linhas de assinatura de quem entrega e de quem confere o caixa.
+
+Cada pessoa imprime só o próprio fechamento. Para outro dia, escolha a data em **Financeiro › Caixa** e clique em **Fechamento (térmica)**.
+
 ## Emitir ingressos no balcão e cortesias
 <!-- telas: tickets.index -->
+
+Para vender no dia a dia, use a tela **Vender** (acima). O **Emitir** é para cortesias e para os casos especiais (data do pagamento diferente, alguém de fora do título do sócio).
 
 Na tela do evento (**Ingressos › Eventos**, clique no evento), clique em **Emitir** (ou, em **Pedidos**, em **Emitir ingressos**).
 
@@ -226,6 +257,21 @@ O ingresso físico sai na impressora de cupom (80 mm), com o QR e o código — 
 4. Sem o atalho, na janela de impressão: destino = a térmica, **Margens: nenhuma** e sem cabeçalhos e rodapés.
 
 Se o ingresso sair cortado ou com margens grandes, quase sempre é a configuração de margens ou de papel na janela de impressão.
+
+## QR das mesas: de quem é esta mesa?
+<!-- telas: tickets.index -->
+
+Quando duas pessoas dizem que compraram a mesma mesa, o próprio cliente confere, sem precisar chamar um funcionário. É **um QR Code só, para todos os eventos**: imprima uma vez e deixe nas mesas (ou num cartaz na entrada do salão).
+
+**Imprimir o QR** (quem cria os eventos): em **Ingressos › Eventos**, clique em **QR das mesas**. Abre uma página com um cartaz (primeira folha) e seis cartões para recortar (segunda folha); imprima em A4. Não precisa imprimir de novo a cada evento.
+
+**Como o cliente usa:** aponta a câmera do celular para o QR e o site do clube abre. Ele escolhe o **evento de hoje**, o **tipo** (Mesa, Bistrô, Camarote…) e digita o **número da mesa** ("12" acha a "M12"). O site mostra:
+
+- **Vendida** para quem — o primeiro nome e a inicial do sobrenome ("Maria S.") e o final do código do ingresso ("CT-•••91"), para conferir com o ingresso na mão;
+- **Reservada** (o pagamento está em andamento);
+- ou **Ninguém comprou este lugar**.
+
+Nada de CPF ou nome inteiro aparece. O sistema não vende a mesma mesa duas vezes no mesmo dia; quase sempre a confusão é de **dia** (a mesa de sábado × a de domingo) ou de **mapa** (a Mesa 12 do salão × o Bistrô 12), e a tela mostra os dois.
 
 ## Fazer o check-in na entrada do evento
 <!-- telas: tickets.checkin.index -->
@@ -281,12 +327,14 @@ O dashboard não mostra nome nem CPF. Quem vê é quem tem a permissão "Dashboa
 ## Ver o relatório financeiro dos ingressos
 <!-- telas: tickets.finance.index -->
 
-Mudou para o módulo **Financeiro** em 13/11/2026: a antiga tela **Ingressos › Financeiro** agora é **Financeiro › Ingressos**, com o mesmo conteúdo (vendidos, cortesias, descontos, estornado e recebido por evento; detalhe por tipo e lote, por forma e cupons; CSV dos ingressos). O atalho **Financeiro** na tela de cada evento continua. O passo a passo está no guia do Financeiro.
+Mudou para o módulo **Financeiro** em 13/11/2026: a antiga tela **Ingressos › Financeiro** agora é **Financeiro › Ingressos** (vendidos, cortesias, descontos, estornado e recebido por evento; CSV dos ingressos). O atalho **Financeiro** na tela de cada evento continua.
+
+No evento, além dos totais, **por tipo e lote**, **por forma de pagamento** e **cupons**, aparecem **Site × balcão** (pedidos, ingressos, cobrado e recebido de cada canal), as **cortesias** com o valor que deixou de entrar, os pedidos **pendentes agora**, **Quem recebeu no balcão** (cada atendente, com as formas — para conferir com o fechamento de cada uma) e o **Recebido por dia**. O botão **Resumo (PDF)** baixa tudo isso num documento para arquivar no fechamento do evento. O passo a passo está no guia do Financeiro.
 
 ## Fechar o caixa dos ingressos
 <!-- telas: finance.cash.index -->
 
-Mudou para o módulo **Financeiro** em 13/11/2026: a antiga tela **Ingressos › Caixa** agora é **Financeiro › Caixa** e junta, além dos ingressos, as baixas manuais de reservas e de inscrições de torneio. Continua mostrando, por dia e pessoa, o que foi recebido em cada forma de pagamento, as **cortesias** e os ingressos **cancelados**, com PDF e CSV. Cada pessoa vê o próprio caixa. O passo a passo está no guia do Financeiro.
+Mudou para o módulo **Financeiro** em 13/11/2026: a antiga tela **Ingressos › Caixa** agora é **Financeiro › Caixa** e junta, além dos ingressos, as baixas manuais de reservas e de inscrições de torneio. Continua mostrando, por dia e pessoa, o que foi recebido em cada forma de pagamento, as **cortesias** e os ingressos **cancelados**, com PDF e CSV. Cada pessoa vê o próprio caixa. O botão **Fechamento (térmica)** imprime a tira do fechamento do dia (ver *Fechamento do dia da atendente*). O passo a passo está no guia do Financeiro.
 
 ## Como o site vende os ingressos
 
@@ -355,6 +403,21 @@ Quando duas pessoas escolhem o mesmo lugar ao mesmo tempo, a segunda recebe "ess
 <!-- telas: tickets.index -->
 
 O código vai para o e-mail informado na compra. Abra o pedido em **Pedidos** e confira se o e-mail está certo (procure também no spam). A troca do e-mail do pedido é feita pela equipe. Você também pode usar **Reenviar e-mail** ou mandar o **PDF**.
+
+### A atendente não vê Pedidos, Cancelar nem Trocar titular
+<!-- telas: tickets.counter.pick -->
+
+É assim de propósito: a permissão "Só vender no balcão" vende, reimprime e reenvia só as vendas da própria pessoa. Para cancelar uma venda errada ou trocar o titular, chame quem tem "Pedidos e ingressos" (a Secretaria), com o número da venda (está em **Minhas vendas de hoje**).
+
+### Vendi e o ingresso não saiu na impressora
+<!-- telas: tickets.counter.pick -->
+
+Confira se **Imprimir na térmica ao vender** estava marcado e se a térmica é a impressora padrão do computador. A venda já está feita: em **Minhas vendas de hoje**, clique em **Imprimir de novo** (sai como 2ª via) ou baixe o **PDF**.
+
+### Duas pessoas dizem que compraram a mesma mesa
+<!-- telas: tickets.index -->
+
+Peça que escaneiem o **QR das mesas** e digitem o número: a tela mostra para quem a mesa foi vendida (nome abreviado e final do código do ingresso), no dia e no mapa certos. Quem tiver o ingresso com aquele código é o dono. O Lara não vende o mesmo lugar duas vezes no mesmo dia.
 
 ### Por que só vejo o meu caixa?
 <!-- telas: finance.cash.index -->

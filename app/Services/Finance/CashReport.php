@@ -133,6 +133,64 @@ class CashReport
         return $rows;
     }
 
+    /**
+     * Fechamento do dia (03/12/2026): os ingressos vendidos no balcão, por
+     * evento e tipo — quantos, valor de face, cupom e cobrado. Na régua das
+     * vendas do caixa: os ingressos dos pedidos com baixa manual no período
+     * (`ticket_payments.paid_at`), na conta de quem registrou; o ingresso
+     * cancelado depois continua aqui (o cancelamento sai em linha própria).
+     * As cortesias emitidas pela pessoa, por evento e tipo, vão à parte.
+     *
+     * @return list<array{event: string, count: int, face: float, discount: float, amount: float, rows: list<array{type: string, lot: string, count: int, face: float, discount: float, amount: float}>, courtesies: list<array{type: string, count: int}>}>
+     */
+    public function ticketBreakdown(Carbon $from, Carbon $to, ?int $userId = null): array
+    {
+        $from = $from->copy()->startOfDay();
+        $to = $to->copy()->endOfDay();
+
+        $sold = Ticket::with(['event', 'type.day', 'lot'])
+            ->whereHas('order.payment', fn ($q) => $q->where('is_manual', true)
+                ->whereBetween('paid_at', [$from, $to])
+                ->when($userId, fn ($p) => $p->where('recorded_by', $userId)))
+            ->get();
+
+        $courtesies = Ticket::with(['event', 'type.day'])
+            ->whereHas('order', fn ($q) => $q->where('courtesy', true)
+                ->where('origin', TicketOrder::ORIGIN_COUNTER)
+                ->whereBetween('paid_at', [$from, $to])
+                ->when($userId, fn ($o) => $o->where('created_by', $userId)))
+            ->get();
+
+        $events = [];
+        foreach ($sold->groupBy('ticket_event_id') as $eventId => $tickets) {
+            $events[$eventId] = [
+                'event' => (string) $tickets->first()->event?->title,
+                'count' => $tickets->count(),
+                'face' => round((float) $tickets->sum('list_price'), 2),
+                'discount' => round((float) $tickets->sum('discount_amount'), 2),
+                'amount' => round((float) $tickets->sum('amount'), 2),
+                'rows' => $tickets->groupBy(fn (Ticket $t) => $t->ticket_type_id . '|' . $t->ticket_lot_id)
+                    ->map(fn (Collection $g) => [
+                        'type' => (string) $g->first()->type?->fullName(),
+                        'lot' => (string) $g->first()->lot?->name,
+                        'count' => $g->count(),
+                        'face' => round((float) $g->sum('list_price'), 2),
+                        'discount' => round((float) $g->sum('discount_amount'), 2),
+                        'amount' => round((float) $g->sum('amount'), 2),
+                    ])->sortBy('type')->values()->all(),
+                'courtesies' => [],
+            ];
+        }
+        foreach ($courtesies->groupBy('ticket_event_id') as $eventId => $tickets) {
+            $events[$eventId] ??= ['event' => (string) $tickets->first()->event?->title, 'count' => 0, 'face' => 0.0, 'discount' => 0.0, 'amount' => 0.0, 'rows' => [], 'courtesies' => []];
+            $events[$eventId]['courtesies'] = $tickets->groupBy('ticket_type_id')
+                ->map(fn (Collection $g) => ['type' => (string) $g->first()->type?->fullName(), 'count' => $g->count()])
+                ->sortBy('type')->values()->all();
+        }
+
+        return collect($events)->sortBy('event')->values()->all();
+    }
+
     /** Baixas manuais das três origens. */
     private function sales(Carbon $from, Carbon $to, ?int $userId): Collection
     {

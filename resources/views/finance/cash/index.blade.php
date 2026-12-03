@@ -22,6 +22,7 @@
         <x-page-title title="Caixa">
             {{ $all ? 'O que cada pessoa recebeu no balcão' : 'O que você recebeu no balcão' }} — Reservas, Torneios e Ingressos —, por forma de pagamento — {{ $period }}. Para o fechamento de caixa.
             <x-slot:actions>
+                <x-primary-button-a href="{{ route('finance.cash.thermal', $query) }}" target="_blank" rel="noopener" title="Tira de 80 mm com as vendas, as formas de pagamento e os ingressos por tipo, para conferir e assinar"><x-icon name="printer" /> Fechamento (térmica)</x-primary-button-a>
                 <x-secondary-button-a href="{{ route('finance.cash.pdf', $query) }}"><x-icon name="download" /> PDF</x-secondary-button-a>
                 <x-secondary-button-a href="{{ route('finance.cash.csv', $query) }}"><x-icon name="download" /> CSV</x-secondary-button-a>
             </x-slot:actions>

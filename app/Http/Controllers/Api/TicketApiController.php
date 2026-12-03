@@ -210,31 +210,94 @@ class TicketApiController extends Controller
             return $this->eventNotFound();
         }
 
-        $data = Validator::make($request->except(['user', 'member_id', 'cpf']), [
-            'type_id' => 'required_without:tickets|nullable|integer',
-            'tickets' => 'required_without:type_id|nullable|array|min:1|max:50',
-            'tickets.*.type_id' => 'required|integer',
-            'tickets.*.holder_ref' => 'nullable|string|max:1000',
-            'tickets.*.seat_id' => 'nullable|integer',
-            'coupon_code' => 'nullable|string|max:40',
-        ])->validate();
+        $data = Validator::make($request->except(['user', 'member_id', 'cpf']), self::MEMBER_RULES)->validate();
 
         try {
             $buyer = $this->orders->buyerFor($member);
-            $items = [];
-            foreach (array_values($data['tickets'] ?? [['type_id' => $data['type_id']]]) as $index => $item) {
-                $items[] = [
-                    'type_id' => (int) $item['type_id'],
-                    'holder_cpf' => $this->cpfFromRef($item['holder_ref'] ?? null, $buyer->title, $index),
-                    'seat_id' => isset($item['seat_id']) ? (int) $item['seat_id'] : null,
-                ];
-            }
-            $order = $this->orders->create($event, $buyer, $items, couponCode: $data['coupon_code'] ?? null);
+            $order = $this->orders->create($event, $buyer, $this->memberItems($data, $buyer), couponCode: $data['coupon_code'] ?? null);
         } catch (TicketException $e) {
             return response()->json($e->toArray(), $e->status);
         }
 
         return response()->json($this->presenter->order($order), 201);
+    }
+
+    /**
+     * O total antes de pagar (03/12/2026): o mesmo corpo do pedido do sócio,
+     * calculado pela régua do pedido sem gravar nem prender lugar
+     * (TicketOrderService::quote). As recusas são as do pedido.
+     */
+    public function quoteMember(Request $request, int $id): JsonResponse
+    {
+        $member = $this->member($request);
+        if (! $member) {
+            return $this->noSession();
+        }
+
+        $event = $this->visible()->find($id);
+        if (! $event) {
+            return $this->eventNotFound();
+        }
+
+        $data = Validator::make($request->except(['user', 'member_id', 'cpf']), self::MEMBER_RULES)->validate();
+
+        try {
+            $buyer = $this->orders->buyerFor($member);
+
+            return response()->json($this->siteQuote($this->orders->quote($event, $buyer, $this->memberItems($data, $buyer), couponCode: $data['coupon_code'] ?? null)));
+        } catch (TicketException $e) {
+            return response()->json($e->toArray(), $e->status);
+        }
+    }
+
+    /** Corpo do pedido do sócio (POST orders e quote). */
+    private const MEMBER_RULES = [
+        'type_id' => 'required_without:tickets|nullable|integer',
+        'tickets' => 'required_without:type_id|nullable|array|min:1|max:50',
+        'tickets.*.type_id' => 'required|integer',
+        'tickets.*.holder_ref' => 'nullable|string|max:1000',
+        'tickets.*.seat_id' => 'nullable|integer',
+        'coupon_code' => 'nullable|string|max:40',
+    ];
+
+    /** Corpo do pedido do não sócio (POST guest-orders e guest-quote). */
+    private const GUEST_RULES = [
+        'buyer' => 'required|array',
+        'buyer.cpf' => 'required|string|max:20',
+        'buyer.name' => 'required|string|min:3|max:255',
+        'buyer.email' => 'required|email|max:255',
+        'buyer.phone' => 'nullable|string|max:30',
+        'tickets' => 'required|array|min:1',
+        'tickets.*.type_id' => 'required|integer',
+        'tickets.*.holder_name' => 'required|string|max:255',
+        'tickets.*.holder_cpf' => 'required|string|max:20',
+        // Tipo de lugar marcado: o lugar do mapa; o titular é o responsável.
+        'tickets.*.seat_id' => 'nullable|integer',
+        'coupon_code' => 'nullable|string|max:40',
+    ];
+
+    /** Os itens do sócio: a `ref` de cada pessoa vira o CPF (vazio = ele). */
+    private function memberItems(array $data, TicketBuyer $buyer): array
+    {
+        $items = [];
+        foreach (array_values($data['tickets'] ?? [['type_id' => $data['type_id']]]) as $index => $item) {
+            $items[] = [
+                'type_id' => (int) $item['type_id'],
+                'holder_cpf' => $this->cpfFromRef($item['holder_ref'] ?? null, $buyer->title, $index),
+                'seat_id' => isset($item['seat_id']) ? (int) $item['seat_id'] : null,
+            ];
+        }
+
+        return $items;
+    }
+
+    /** O cálculo para o site: sem `holder_name` (o site já sabe quem é quem). */
+    private function siteQuote(array $quote): array
+    {
+        unset($quote['warnings']);
+        $quote['items'] = array_map(fn (array $i) => array_diff_key($i, ['holder_name' => true]), $quote['items']);
+
+        return $quote;
     }
 
     /** O CPF de uma `ref` de `my-title`; tem de ser do título de quem compra. */
@@ -313,23 +376,10 @@ class TicketApiController extends Controller
             return $this->eventNotFound();
         }
 
-        $data = Validator::make($request->all(), [
-            'buyer' => 'required|array',
-            'buyer.cpf' => 'required|string|max:20',
-            'buyer.name' => 'required|string|min:3|max:255',
-            'buyer.email' => 'required|email|max:255',
-            'buyer.phone' => 'nullable|string|max:30',
-            'tickets' => 'required|array|min:1',
-            'tickets.*.type_id' => 'required|integer',
-            'tickets.*.holder_name' => 'required|string|max:255',
-            'tickets.*.holder_cpf' => 'required|string|max:20',
-            // Tipo de lugar marcado: o lugar do mapa; o titular é o responsável.
-            'tickets.*.seat_id' => 'nullable|integer',
-            'coupon_code' => 'nullable|string|max:40',
-        ])->validate();
+        $data = Validator::make($request->all(), self::GUEST_RULES)->validate();
 
         if (! Cpf::isValid(Cpf::digits($data['buyer']['cpf']))) {
-            return response()->json(['message' => 'CPF de quem compra é inválido.', 'reason' => TicketException::INVALID_HOLDER, 'context' => ['field' => 'buyer.cpf']], 422);
+            return $this->invalidBuyerCpf();
         }
 
         $buyer = TicketBuyer::guest($data['buyer']['cpf'], $data['buyer']['name'], $data['buyer']['email'], $data['buyer']['phone'] ?? null);
@@ -341,6 +391,34 @@ class TicketApiController extends Controller
         }
 
         return response()->json($this->presenter->order($order, withToken: true), 201);
+    }
+
+    /** O total antes de pagar, para o não sócio (o mesmo corpo do guest-orders). */
+    public function quoteGuest(Request $request, int $id): JsonResponse
+    {
+        $event = $this->visible()->find($id);
+        if (! $event) {
+            return $this->eventNotFound();
+        }
+
+        $data = Validator::make($request->all(), self::GUEST_RULES)->validate();
+
+        if (! Cpf::isValid(Cpf::digits($data['buyer']['cpf']))) {
+            return $this->invalidBuyerCpf();
+        }
+
+        $buyer = TicketBuyer::guest($data['buyer']['cpf'], $data['buyer']['name'], $data['buyer']['email'], $data['buyer']['phone'] ?? null);
+
+        try {
+            return response()->json($this->siteQuote($this->orders->quote($event, $buyer, $data['tickets'], couponCode: $data['coupon_code'] ?? null)));
+        } catch (TicketException $e) {
+            return response()->json($e->toArray(), $e->status);
+        }
+    }
+
+    private function invalidBuyerCpf(): JsonResponse
+    {
+        return response()->json(['message' => 'CPF de quem compra é inválido.', 'reason' => TicketException::INVALID_HOLDER, 'context' => ['field' => 'buyer.cpf']], 422);
     }
 
     public function showGuest(Request $request, int $id): JsonResponse

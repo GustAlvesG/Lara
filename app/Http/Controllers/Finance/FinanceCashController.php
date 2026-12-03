@@ -57,6 +57,24 @@ class FinanceCashController extends Controller
         ])->setPaper('a4')->download('caixa-' . $from->format('Y-m-d') . ($from->isSameDay($to) ? '' : '-a-' . $to->format('Y-m-d')) . '.pdf');
     }
 
+    /**
+     * Fechamento do dia na impressora térmica de 80 mm (03/12/2026): o mesmo
+     * relatório, com os ingressos por evento e tipo, numa tira para conferir a
+     * gaveta e assinar. Só leitura (GET): imprimir não grava nada.
+     */
+    public function thermal(Request $request): View
+    {
+        [$from, $to, $userId, $all] = $this->filters($request);
+
+        return view('finance.cash.thermal', [
+            'report' => $this->cash->report($from, $to, $userId),
+            'tickets' => $this->cash->ticketBreakdown($from, $to, $userId),
+            'person' => $userId ? User::find($userId) : null,
+            'all' => $all,
+            'by' => $request->user(),
+        ]);
+    }
+
     public function csv(Request $request): StreamedResponse
     {
         [$from, $to, $userId] = $this->filters($request);

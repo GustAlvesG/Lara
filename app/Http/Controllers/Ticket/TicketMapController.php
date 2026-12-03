@@ -139,6 +139,23 @@ class TicketMapController extends Controller
         return response()->json($this->presenter->seatMap($map, $this->day($request, $event), panel: true));
     }
 
+    /**
+     * O QR permanente "De quem é esta mesa?" (03/12/2026), para imprimir e
+     * colar no salão: um só, para todos os eventos — aponta para a tela do
+     * site ({TICKETS_SITE_URL}{TICKETS_SEAT_LOOKUP_PATH}), que pergunta ao
+     * Lara pelo evento de hoje, o tipo e o número (TicketSeatLookup).
+     */
+    public function seatLookupQr(\App\Services\Signature\SignatureQrCode $qr): View
+    {
+        $site = rtrim((string) config('tickets.site_url'), '/');
+        $url = $site !== '' ? $site . '/' . ltrim((string) config('tickets.seat_lookup_path', '/mesas'), '/') : null;
+
+        return view('tickets.maps.seat-lookup-qr', [
+            'url' => $url,
+            'qr' => $url ? $qr->dataUri($url, 600) : null,
+        ]);
+    }
+
     /** Troca o lugar de um ingresso de lugar marcado (mesmo tipo, lugar livre). */
     public function changeSeat(Request $request, Ticket $ticket): RedirectResponse
     {

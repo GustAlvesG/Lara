@@ -24,7 +24,7 @@ Módulo do menu (13/11/2026) que reúne o financeiro antes espalhado: **Visão g
   `freelancer-services.finance*`), só a URL mudou; endereços antigos dão 301
   (`LegacyFinanceRedirectController`).
 - **Permissões:** os nomes antigos continuam (setores não perdem acesso), no grupo "Financeiro" do
-  catálogo. Nova só `financeiro.recebimentos`. Caixa: Gate `ver-caixa-financeiro`; ver o de todos =
+  catálogo. Nova só `financeiro.recebimentos`. Caixa: Gate `ver-caixa-financeiro` (inclui `ingressos.vender` desde 03/12/2026); ver o de todos =
   `ingressos.caixa.todos`.
 - A **baixa manual** e o estorno por cancelamento de Torneios/Ingressos ficam nas telas dos módulos.
 
@@ -33,7 +33,7 @@ Módulo do menu (13/11/2026) que reúne o financeiro antes espalhado: **Visão g
 | Arquivo | Papel |
 |---|---|
 | `app/Services/Finance/FinanceLedger.php` | Consulta conjunta, filtros e resumo |
-| `app/Services/Finance/CashReport.php` | Caixa por pessoa/dia/forma (três origens) |
+| `app/Services/Finance/CashReport.php` | Caixa por pessoa/dia/forma (três origens); `ticketBreakdown()` e o fechamento do dia na térmica de 80 mm (`FinanceCashController::thermal`, `finance/cash/thermal.blade.php`, 03/12/2026) |
 | `app/Services/Finance/PaymentRefunder.php` | Estorno eRede único |
 | `app/Services/Finance/PaymentMethods.php` | Formas de pagamento |
 | `app/Models/Concerns/FinancePayment.php` | Trait comum dos três pagamentos |

@@ -16,7 +16,11 @@
         <x-page-title title="Ingressos">
             Eventos com venda de ingressos no site de locação: tipos de ingresso, lotes por quantidade e data, preço de sócio e de não sócio.
             <x-slot:actions>
+                @can('vender-ingressos')
+                    <x-secondary-button-a href="{{ route('tickets.counter.pick') }}"><x-icon name="ticket" /> Vender</x-secondary-button-a>
+                @endcan
                 @can(\App\Authorization\Permissions::INGRESSOS_GERENCIAR)
+                    <x-secondary-button-a href="{{ route('tickets.seat-lookup.qr') }}" target="_blank" rel="noopener" title="Um QR só, para todos os eventos: quem escaneia vê de quem é a mesa"><x-icon name="printer" /> QR das mesas</x-secondary-button-a>
                     <x-primary-button-a href="{{ route('tickets.create') }}"><x-icon name="plus" /> Novo evento</x-primary-button-a>
                 @endcan
             </x-slot:actions>

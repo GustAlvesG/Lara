@@ -26,6 +26,9 @@
         <x-page-title :title="$event->title" :back="route('tickets.index')">
             {{ $event->datesLabel() }}@if ($event->venue) · {{ $event->venue }}@endif
             <x-slot:actions>
+                @can('vender-ingressos')
+                    <x-primary-button-a href="{{ route('tickets.counter.show', $event) }}"><x-icon name="ticket" /> Vender</x-primary-button-a>
+                @endcan
                 @can(P::INGRESSOS_VENDAS)
                     <x-secondary-button-a href="{{ route('tickets.orders.index', $event) }}"><x-icon name="list" /> Pedidos</x-secondary-button-a>
                     @if (auth()->user()->can(P::INGRESSOS_PAGAMENTOS_BAIXA_MANUAL) || auth()->user()->can(P::INGRESSOS_CORTESIAS))

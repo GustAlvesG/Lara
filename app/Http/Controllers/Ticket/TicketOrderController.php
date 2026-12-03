@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Ticket;
 use App\Authorization\Permissions as P;
 use App\Exceptions\TicketException;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Ticket\Concerns\ResolvesCounterBuyer;
 use App\Models\Member;
 use App\Models\SchedulePayment;
 use App\Models\Ticket\Ticket;
@@ -42,6 +43,8 @@ use InvalidArgumentException;
  */
 class TicketOrderController extends Controller
 {
+    use ResolvesCounterBuyer;
+
     public function __construct(private TicketOrderService $orders, private MemberProfileLookup $profiles)
     {
     }
@@ -280,28 +283,6 @@ class TicketOrderController extends Controller
             'paid_at' => 'nullable|date',
             'manual_notes' => 'nullable|string|max:500',
         ], [], ['payment_method' => 'forma de pagamento', 'manual_notes' => 'observação']);
-    }
-
-    /** O sócio do balcão, pelo MultiClubes; com o CPF em mais de um título, pede a matrícula. */
-    private function memberBuyer(string $cpf, ?string $title): TicketBuyer
-    {
-        $cpf = Cpf::digits($cpf);
-        $profiles = Cpf::isValid($cpf) ? $this->profiles->byCpf($cpf) : [];
-
-        if ($title !== null && trim($title) !== '') {
-            $profiles = array_values(array_filter($profiles, fn ($p) => $p->title === trim($title)));
-        }
-
-        if ($profiles === []) {
-            throw ValidationException::withMessages(['member_cpf' => 'Não há sócio de título ativo com este CPF' . ($title ? ' nesta matrícula' : '') . '. Emita como não sócio.']);
-        }
-
-        $titles = array_values(array_unique(array_map(fn ($p) => $p->title, $profiles)));
-        if (count($titles) > 1) {
-            throw ValidationException::withMessages(['member_title' => 'Este CPF está em mais de um título (' . implode(', ', $titles) . '): informe a matrícula.']);
-        }
-
-        return TicketBuyer::member($profiles[0], Member::where('cpf', $cpf)->first());
     }
 
     /** Recusa do serviço vira erro de formulário. */

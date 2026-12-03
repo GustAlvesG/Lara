@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\RemoteSignatureApiController;
 use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\Api\SalesDashboardApiController;
 use App\Http\Controllers\Api\TicketApiController;
+use App\Http\Controllers\Api\TicketSeatLookupController;
 use App\Http\Controllers\Api\TicketGuestAccessController;
 use App\Http\Controllers\Api\TournamentApiController;
 use App\Http\Controllers\Api\TournamentStaffApiController;
@@ -508,7 +509,13 @@ Route::middleware('api_token:' . ApiScopes::SITE)->group(function () {
         // Lugar marcado: o mapa com a situação dos lugares no dia (`?day_id=`).
         Route::get('/events/{id}/maps/{mapId}', [TicketApiController::class, 'map'])->whereNumber(['id', 'mapId'])->middleware('throttle:120,1')->name('events.map');
         Route::post('/events/{id}/coupon-check', [TicketApiController::class, 'checkCoupon'])->whereNumber('id')->middleware('throttle:20,1')->name('coupon.check');
+        // "De quem é esta mesa?" (03/12/2026): o QR permanente do salão. Eventos de
+        // hoje com lugar marcado → evento, tipo e número → situação e dono abreviado.
+        Route::get('/seat-lookup', [TicketSeatLookupController::class, 'index'])->middleware('throttle:60,1')->name('seat-lookup.index');
+        Route::get('/seat-lookup/{eventId}', [TicketSeatLookupController::class, 'show'])->whereNumber('eventId')->middleware('throttle:30,1')->name('seat-lookup.show');
         Route::post('/events/{id}/guest-orders', [TicketApiController::class, 'storeGuest'])->whereNumber('id')->middleware('throttle:10,1')->name('guest.store');
+        // O total antes de pagar, do não sócio (03/12/2026): o corpo do guest-orders, sem gravar.
+        Route::post('/events/{id}/guest-quote', [TicketApiController::class, 'quoteGuest'])->whereNumber('id')->middleware('throttle:30,1')->name('guest.quote');
         Route::post('/guest-orders/resend-link', [TicketApiController::class, 'resendGuestLink'])->middleware('throttle:5,1')->name('guest.resend');
         // "Meus ingressos" do não sócio: código por e-mail → acesso temporário (header `Ticket-Access-Token`).
         Route::prefix('/guest-access')->as('guest-access.')->group(function () {
@@ -608,6 +615,8 @@ Route::middleware('api_token:' . ApiScopes::SITE)->group(function () {
             // O mapa visto pelo sócio: a mesa cativa da matrícula dele aparece livre.
             Route::get('/events/{id}/maps/{mapId}/member', [TicketApiController::class, 'mapMember'])->whereNumber(['id', 'mapId'])->middleware('throttle:120,1')->name('map');
             Route::post('/events/{id}/orders', [TicketApiController::class, 'storeMember'])->whereNumber('id')->middleware('throttle:20,1')->name('store');
+            // O total antes de pagar (03/12/2026): o mesmo corpo do pedido, sem gravar.
+            Route::post('/events/{id}/quote', [TicketApiController::class, 'quoteMember'])->whereNumber('id')->middleware('throttle:30,1')->name('quote');
             Route::get('/my-orders', [TicketApiController::class, 'mine'])->name('mine');
             Route::get('/orders/{id}', [TicketApiController::class, 'showMember'])->whereNumber('id')->name('show');
             Route::post('/orders/{id}/payment', [TicketApiController::class, 'payMember'])->whereNumber('id')->middleware('throttle:20,1')->name('pay');

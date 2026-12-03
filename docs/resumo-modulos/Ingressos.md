@@ -23,7 +23,9 @@ sem CPF entra só pelo código). Evento com **sessões** (vários horários no m
 ## Onde está
 
 F1–F17 feitas em 27–28/10/2026, F18 (listagem dos compradores) em 20/11/2026, F19 (correções do primeiro evento: sessões, fim da venda da diária, código `YY-NNNNN`, dashboard) em 23/11/2026 (ver a tabela de fases em `ingressos.md`). F13 = lugar marcado;
-F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cativa.
+F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cativa. F20 (03/12/2026):
+permissão `ingressos.vender` (atendente), tela **Vender** do balcão, fechamento do dia na térmica,
+QR permanente "De quem é esta mesa?", resumo financeiro com PDF e `quote` (total antes de pagar).
 
 ## Peças
 
@@ -40,18 +42,20 @@ F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cat
 | `app/Http/Controllers/Ticket/TicketMapController.php`, `resources/views/tickets/maps/*`, `public/js/tickets/seat-map.js` | Mapas no painel: lista, editor (SVG), ocupação, JSON do mapa para a emissão, troca de lugar. JS sem build (`asset()`). |
 | `database/migrations/2026_10_28_140000_add_ticket_logs_print_captive.php` | `ticket_order_logs`, `tickets.print_count`/`printed_at`, `ticket_seats.captive_title`/`captive_name`, `ticket_events.captive_release_days`, `holder_cpf`/`buyer_cpf` nulos. |
 | `app/Models/Ticket/TicketOrderLog.php` | Histórico do pedido: `record()`, `label()`, `summary()`. `TicketOrder::logs()`. |
-| `app/Services/Finance/CashReport.php`, `app/Http/Controllers/Finance/FinanceCashController.php`, `resources/views/finance/cash/*` (módulo [Financeiro](Financeiro.md) desde 13/11/2026; era `TicketCashService`) | Relatório de caixa, agora com as baixas de Reservas e Torneios também: vendas (baixa manual, por `recorded_by`), cortesias (`created_by`), cancelamentos, site à parte; tela, PDF, CSV. |
+| `app/Services/Finance/CashReport.php`, `app/Http/Controllers/Finance/FinanceCashController.php`, `resources/views/finance/cash/*` (módulo [Financeiro](Financeiro.md) desde 13/11/2026; era `TicketCashService`) | Relatório de caixa, agora com as baixas de Reservas e Torneios também: vendas (baixa manual, por `recorded_by`), cortesias (`created_by`), cancelamentos, site à parte; tela, PDF, CSV e, desde 03/12/2026, o **fechamento na térmica** (`thermal`, com `ticketBreakdown()`: ingressos por evento e tipo/lote, cortesias). |
 | `app/Services/Ticket/TicketPrintService.php`, `resources/views/tickets/print/thermal.blade.php` | Ingresso na térmica de 80 mm: conta a via (`print_count`), grava no histórico, página que abre a impressão. |
 | `app/Services/Ticket/TicketCaptiveService.php`, `app/Http/Controllers/Ticket/TicketCaptiveController.php`, `resources/views/tickets/maps/captives.blade.php` | Mesa cativa: guardar (MultiClubes confere a matrícula), tirar, prazo de liberação, lista com situação. |
 | `app/Models/Ticket/*` | `TicketEvent`, `TicketEventDay`, `TicketType` (`validity()`, `fullName()`, `daysOverlap()`), `TicketLot`, `TicketCoupon`, `TicketOrder`, `Ticket`, `TicketCheckin`, `TicketPayment`; situações em constantes. |
 | `app/Services/Ticket/TicketInventory.php` | Ocupados por lote e por dia (`occupiedByDay`, `capacityOverflow`, `capacityLeftByDay`), lote vigente (`currentLot`), próximo lote, resumo por tipo. |
-| `app/Services/Ticket/TicketOrderService.php` | Pedido (site e balcão) com cupom, `issueAtCounter` (pago por fora / cortesia), pagamento, baixa manual, desistência, expiração, `cancelTickets` (um estorno só), `changeHolder`, `checkCoupon`, reenvio do link. |
+| `app/Services/Ticket/TicketOrderService.php` | Pedido (site e balcão) com cupom, `quote` (o mesmo `create` numa transação desfeita), `issueAtCounter` (pago por fora / cortesia), pagamento, baixa manual, desistência, expiração, `cancelTickets` (um estorno só), `changeHolder`, `checkCoupon`, reenvio do link. |
 | `app/Services/Ticket/TicketGuestAccessService.php`, `app/Http/Controllers/Api/TicketGuestAccessController.php`, `app/Models/Ticket/TicketGuestAccessCode.php` | "Meus ingressos" do não sócio: código por e-mail (HMAC, 10 min, 5 tentativas, 5/h) → acesso de 2 h (token cifrado, header `Ticket-Access-Token`) → pedidos com o token de cada um. |
 | `app/Services/Ticket/TicketBuyer.php` | Quem compra: sócio (do MultiClubes) ou não sócio. |
 | `app/Services/Ticket/TicketSetupService.php` | Situação do evento (`TRANSITIONS`), salvar/apagar dia, tipo e lote, `turnLots` (Virar lote agora), avisos. |
 | `app/Services/Ticket/TicketCheckinService.php` | Busca por código/CPF (`relevantFirst`), `evaluate`, `checkIn` (linha em `ticket_checkins`, única por ingresso e dia), janela por evento/dia (`windowLabel`), contagem por dia. Usado pelo Lara e pelo `CompanyService`. |
 | `app/Services/Ticket/TicketHolderList.php`, `app/Http/Controllers/Ticket/TicketHolderListController.php`, `resources/views/tickets/holders/pdf.blade.php` | Listagem dos compradores (20/11/2026, `ingressos.listagem`): nome, CPF inteiro e código dos pagos, por dia (diárias, depois passaporte) e tipo; PDF e CSV. |
-| `app/Services/Ticket/TicketFinanceService.php` | Totais, por lote, por forma, por cupom, linhas do CSV. |
+| `app/Services/Ticket/TicketFinanceService.php`, `TicketFinanceController::pdf`, `resources/views/tickets/finance/pdf.blade.php` | Totais, por lote, por forma, por cupom, linhas do CSV; desde 03/12/2026 `channels()` (site × balcão), `bySeller()` (quem recebeu no balcão), `byDay()`, `extras()` (cortesias com valor de face, pendentes) e o PDF do resumo. |
+| `app/Http/Controllers/Ticket/TicketCounterController.php`, `Concerns/ResolvesCounterBuyer.php`, `resources/views/tickets/counter/*`, `public/js/tickets/counter.js` | Tela **Vender** (03/12/2026, gate `vender-ingressos`): escolher evento, comprador (sócio pelo CPF, com as pessoas do título; ou não sócio), quantidades, mapa, titulares, total ao vivo pelo `quote`, forma de pagamento com troco, impressão automática na térmica (iframe), "Minhas vendas de hoje", reimpressão, PDF e reenvio só das próprias vendas. |
+| `app/Services/Ticket/TicketSeatLookup.php`, `app/Http/Controllers/Api/TicketSeatLookupController.php`, `TicketMapController::seatLookupQr`, `resources/views/tickets/maps/seat-lookup-qr.blade.php` | "De quem é esta mesa?" (03/12/2026): eventos de hoje com lugar marcado, busca do lugar por rótulo/número, dono com nome abreviado (`shortName`) e final do código (`codeHint`); página A4 do QR permanente (`TICKETS_SITE_URL` + `TICKETS_SEAT_LOOKUP_PATH`). |
 | `app/Services/Ticket/TicketEventDashboard.php`, `app/Http/Controllers/Ticket/TicketDashboardController.php`, `resources/views/tickets/dashboard.blade.php` | Dashboard do evento no Lara (23/11/2026, `ingressos.dashboard`): pagos e cortesias separados, entradas, por dia/sessão, por dia de venda (barras em HTML), por tipo e lote, por forma. |
 | `app/Services/Ticket/TicketPresenter.php` | JSON do site (evento, lote, cupom, pedido, ingresso com QR). |
 | `app/Services/Ticket/TicketPdf.php`, `resources/views/tickets/pdf.blade.php` | PDF dos ingressos pagos. |
@@ -62,9 +66,9 @@ F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cat
 | `app/Services/CompanyService.php` (`ticketAccessEntries`, `logTicketAccess`, `registerTicketAccess`) | O ingresso no Monitor de Acesso. |
 | `app/Console/Commands/ExpireTicketOrders.php`, `TicketTestData.php` | `ingressos:expirar-pedidos` (a cada minuto) e `ingressos:dados-teste`. |
 | `config/tickets.php` | `hold_minutes`, `site_url`, `checkin_hours_before`. |
-| `app/View/Navigation.php` | Entrada **Ingressos** (área `reservas`, ícone `ticket`): Eventos e Check-in. Financeiro e Caixa ficam no módulo Financeiro desde 13/11/2026. |
+| `app/View/Navigation.php` | Entrada **Ingressos** (área `reservas`, ícone `ticket`): Vender (`vender-ingressos`, desde 03/12/2026), Eventos e Check-in. Financeiro e Caixa ficam no módulo Financeiro desde 13/11/2026. |
 | `app/Providers/AppServiceProvider.php` | Gate `acessar-ingressos` (qualquer permissão do módulo abre lista e tela do evento) ; o Caixa usa `ver-caixa-financeiro` (Permissions::ANY_OF: baixa manual de qualquer origem, vendas, cortesias ou `ingressos.caixa.todos`). |
-| `app/Authorization/Permissions.php` | `INGRESSOS_*` (11 permissões, grupo Ingressos; `ingressos.caixa.todos` desde 28/10/2026; `ingressos.listagem` desde 20/11/2026; `ingressos.dashboard` desde 23/11/2026). |
+| `app/Authorization/Permissions.php` | `INGRESSOS_*` (12 permissões, grupo Ingressos; `ingressos.caixa.todos` desde 28/10/2026; `ingressos.listagem` desde 20/11/2026; `ingressos.dashboard` desde 23/11/2026; `ingressos.vender` desde 03/12/2026, que entra em `acessar-ingressos`, `ver-caixa-financeiro` e no ANY_OF `vender-ingressos` junto com a baixa manual). |
 
 ## Regras que costumam pegar
 
@@ -165,6 +169,16 @@ F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cat
   matrícula com `TicketSeat::sameTitle` (sem zeros à esquerda). `layout(..., title:)` deixa a
   cativa da matrícula livre; o painel recebe `captive_title`/`captive_name`. Cópia de mapa
   leva as cativas.
+- **`quote`** roda o `create()` de verdade numa transação que sempre leva `rollBack` (avisos do
+  balcão viram `warnings`; titular incompleto entra por `lenientHolders`). Não grave nada fora
+  do banco ali dentro (e-mail, eRede, arquivo): o rollback não desfaz. O site recebe o quote sem
+  `warnings` e sem `holder_name`.
+- **Atendente (`ingressos.vender`)** só vende, reimprime e vê o próprio caixa: o
+  `TicketCounterController::authorizeOrder` deixa a pessoa mexer só no pedido com `created_by`
+  dela e origem balcão. Não cancela, não troca titular, não dá baixa em pedido do site.
+- **"De quem é esta mesa?"** é público (escopo `SITE`): só nome abreviado ("Maria S.") e final
+  do código ("CT-•••91"); nunca CPF, e-mail ou nome inteiro. Só eventos de hoje (começa hoje ou
+  está acontecendo); o QR é um só, permanente.
 - **Impressão**: só pedido pago e ingresso válido; é POST (contar a via não pode ser efeito
   de um GET recarregado). O QR é o mesmo código do PDF.
 
@@ -180,15 +194,16 @@ Virar lote agora), `TicketGuestAccessTest` (meus ingressos do não sócio), `Tic
 (relatório, CSV, dados de teste), `TicketHolderListTest` (listagem por dia e tipo, só pagos, permissão), `TicketSeatMapTest` (lugar marcado: venda dupla, índice único,
 lugar por dia, pendente vencido, pagamento tardio, desenho, cópia, API, telas, check-in),
 `TicketSessionsTest` (sessões, fim da venda da diária, código `YY-NNNNN`, dashboard), `TicketTraceCashCaptiveTest` (histórico, filtro por vendedor, caixa próprio × todos,
-impressão e vias, cortesia sem CPF e em quantidade, mesa cativa, liberação, cópia) — sobre `Tests\Concerns\CreatesTicketSchema` e
+impressão e vias, cortesia sem CPF e em quantidade, mesa cativa, liberação, cópia), `TicketCounterSaleTest` (permissão da atendente, tela Vender, quote, fechamento na térmica, "De quem é esta mesa?", resumo financeiro, quote do site) — sobre `Tests\Concerns\CreatesTicketSchema` e
 `Tests\Concerns\BuildsTickets` (MultiClubes e eRede em memória). Confira o isolamento SQLite
 antes de rodar.
 
 ## O que não pode ser esquecido
 
 - O módulo conversa com o **Next.js**: toda mudança na API atualiza
-  `ingressos-site-prompt.md` e gera um prompt para o agente do site (última: v9, sessões,
-  `session_closed` e código novo; prompt em `docs/prompts/NextJS/ingressos-sessoes-codigo-prompt.md`).
+  `ingressos-site-prompt.md` e gera um prompt para o agente do site (última: v10, QR das mesas
+  e total antes de pagar; prompt em `docs/prompts/NextJS/ingressos-mesas-quote-prompt.md`; antes,
+  v9 em `ingressos-sessoes-codigo-prompt.md`).
 - Mapas e lugar marcado também estão na API do site (`/events/{id}/maps/{mapId}`, `seat_id` no
   pedido, `kind`/`seat` no ingresso): prompt v7 no mesmo arquivo. Mesa cativa (`captive`,
   `/maps/{mapId}/member`, `seat_captive`): prompt v8.
