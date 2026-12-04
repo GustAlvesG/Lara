@@ -121,6 +121,8 @@
                         @endforeach
                     </div>
                     <div class="sm:col-span-4"><x-secondary-button type="button" id="add-holder"><x-icon name="plus" /> Mais um ingresso</x-secondary-button></div>
+                    {{-- Mesas cativas de quem compra (sócio pela matrícula, não sócio pelo nome): um clique põe a mesa num ingresso. --}}
+                    <div class="hidden flex-col gap-2 rounded-xl border border-line bg-subtle px-4 py-3 text-sm text-ink sm:col-span-4" id="captive-box" aria-live="polite"></div>
 
                     @if ($event->types->contains(fn ($t) => $t->isSeated()))
                         <div class="flex flex-col gap-3 rounded-xl border border-line p-4 sm:col-span-4" id="seat-picker" style="display: none;">
@@ -192,6 +194,7 @@
             </template>
 
             <script src="{{ asset('js/tickets/seat-map.js') }}?v={{ filemtime(public_path('js/tickets/seat-map.js')) }}"></script>
+            <script type="application/json" id="issue-captives">{!! json_encode($captives, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
 
             <script>
                 (function () {
@@ -279,6 +282,8 @@
                             url: mapUrl(row),
                             typeId: Number(select.value),
                             selectedId: row.querySelector('[data-seat-id]').value,
+                            // Cativa de quem compra: sem o aviso no clique.
+                            isCaptiveOwner: (seat) => TicketSeatMap.captives.isOwner(seat, who()),
                             onPick: (seat, data, why) => {
                                 if (!seat) {
                                     if (why === 'taken') alert('O lugar escolhido acabou de ser reservado por outra pessoa. Escolha outro.');
@@ -306,8 +311,69 @@
                     });
                     holders.querySelectorAll('[data-holder]').forEach((row) => syncSeat(row, false));
 
+                    // Mesas cativas de quem compra (04/12/2026): sócio pela matrícula
+                    // digitada, não sócio pelo nome. "Pôr no pedido" cria um ingresso
+                    // com o tipo e o lugar já escolhidos.
+                    const captives = JSON.parse(document.getElementById('issue-captives').textContent || '[]');
+                    const captiveBox = document.getElementById('captive-box');
+                    const field = (name) => form.querySelector(`[name="${name}"]`);
+                    const who = () => {
+                        const member = form.querySelector('[data-buyer]:checked')?.value === '{{ TicketOrder::BUYER_MEMBER }}';
+                        return { title: member ? (field('member_title')?.value || '').trim() : null, name: member ? '' : (field('buyer_name')?.value || '') };
+                    };
+                    const seatsInOrder = () => [...holders.querySelectorAll('[data-holder]')].map((r) => r.querySelector('[data-seat-id]').value + '|' + r.querySelector('[data-type-select]').value);
+                    const typeIds = new Set([...(template.content.querySelector('[data-type-select]')?.options || [])].map((o) => o.value));
+                    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                    const renderCaptives = () => {
+                        const w = who();
+                        const member = w.title !== null;
+                        const mine = TicketSeatMap.captives.ownedBy(captives, w);
+                        const hint = member && !w.title && captives.some((c) => c.title)
+                            ? '<p class="text-xs text-ink-3">Para ver as mesas cativas do sócio, preencha a matrícula.</p>' : '';
+                        if (!mine.length) {
+                            captiveBox.innerHTML = hint;
+                            captiveBox.classList.toggle('hidden', !hint);
+                            captiveBox.classList.toggle('flex', !!hint);
+                            return;
+                        }
+                        const inOrder = seatsInOrder();
+                        const rows = mine.flatMap((c) => c.options.map((o) => {
+                            const action = inOrder.includes(c.seat_id + '|' + o.type_id)
+                                ? '<span class="text-xs text-ok">no pedido</span>'
+                                : !o.available ? '<span class="text-xs text-ink-3">já vendida ou indisponível</span>'
+                                : !typeIds.has(String(o.type_id)) ? '<span class="text-xs text-ink-3">tipo fora da venda</span>'
+                                : `<button type="button" class="rounded-lg border border-line-strong bg-surface px-3 py-1 text-xs font-semibold text-ink hover:border-grena" data-captive-add="${c.seat_id}" data-type="${o.type_id}" data-label="${esc(c.label)}">Pôr no pedido</button>`;
+                            return `<li class="flex flex-wrap items-center justify-between gap-2"><span><strong>${esc(c.label)}</strong> · ${esc(o.type)} <span class="text-ink-3">· cativa de ${esc(c.owner || '')}</span></span>${action}</li>`;
+                        }));
+                        captiveBox.innerHTML = `<p class="font-semibold">Mesas cativas de quem compra</p><ul class="flex flex-col gap-1">${rows.join('')}</ul>`;
+                        captiveBox.classList.remove('hidden');
+                        captiveBox.classList.add('flex');
+                    };
+                    captiveBox.addEventListener('click', (e) => {
+                        const btn = e.target.closest('[data-captive-add]');
+                        if (!btn) return;
+                        // Usa a última linha se ela está vazia (sem nome, CPF nem lugar); senão, uma nova.
+                        let row = [...holders.querySelectorAll('[data-holder]')].pop();
+                        const empty = row && !row.querySelector('[data-seat-id]').value
+                            && [...row.querySelectorAll('input[type=text], input:not([type])')].every((i) => !i.value.trim());
+                        if (!empty) {
+                            document.getElementById('add-holder').click();
+                            row = [...holders.querySelectorAll('[data-holder]')].pop();
+                        }
+                        row.querySelector('[data-type-select]').value = btn.dataset.type;
+                        syncSeat(row, true);
+                        row.querySelector('[data-seat-id]').value = btn.dataset.captiveAdd;
+                        row.querySelector('[data-seat-label]').textContent = btn.dataset.label;
+                        apply();
+                        renderCaptives();
+                    });
+                    form.addEventListener('input', (e) => { if (e.target.matches('[name="member_title"], [name="buyer_name"]')) renderCaptives(); });
+                    form.addEventListener('change', (e) => { if (e.target.matches('[data-buyer], [data-type-select]')) renderCaptives(); });
+                    holders.addEventListener('click', (e) => { if (e.target.closest('[data-remove-holder]')) setTimeout(renderCaptives, 0); });
+
                     renumber();
                     apply();
+                    renderCaptives();
                 })();
             </script>
         @endif

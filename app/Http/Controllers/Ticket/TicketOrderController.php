@@ -168,6 +168,8 @@ class TicketOrderController extends Controller
             'summary' => collect(app(\App\Services\Ticket\TicketInventory::class)->summary($event))->filter(fn ($row) => $row['type']->active)->values(),
             'manualMethods' => SchedulePayment::MANUAL_METHODS,
             'modes' => array_filter(TicketOrderService::ISSUE_LABELS, fn ($label, $mode) => $this->canIssue(request(), $mode), ARRAY_FILTER_USE_BOTH),
+            // As cativas guardadas: a tela mostra as de quem compra (04/12/2026).
+            'captives' => app(\App\Services\Ticket\TicketCaptiveService::class)->forSale($event),
         ]);
     }
 

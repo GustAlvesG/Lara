@@ -15,6 +15,7 @@ use App\Services\Finance\PaymentMethods;
 use App\Services\MultiClubes\MemberProfile;
 use App\Services\MultiClubes\MemberProfileLookup;
 use App\Services\Ticket\TicketBuyer;
+use App\Services\Ticket\TicketCaptiveService;
 use App\Services\Ticket\TicketInventory;
 use App\Services\Ticket\TicketOrderService;
 use App\Services\Ticket\TicketPdf;
@@ -71,7 +72,7 @@ class TicketCounterController extends Controller
         return view('tickets.counter.pick', ['events' => $events]);
     }
 
-    public function show(Request $request, TicketEvent $event, TicketInventory $inventory): View
+    public function show(Request $request, TicketEvent $event, TicketInventory $inventory, TicketCaptiveService $captives): View
     {
         $event->load(['days', 'types' => fn ($q) => $q->active()->with('lots', 'day', 'map'), 'coupons' => fn ($q) => $q->where('active', true)]);
 
@@ -86,6 +87,8 @@ class TicketCounterController extends Controller
             'recent' => $this->recent($event, $request),
             'printOrder' => $request->session()->get('counter_print'),
             'old' => $this->oldSale($request),
+            // As cativas guardadas: a tela mostra as de quem compra (04/12/2026).
+            'captives' => $captives->forSale($event),
         ]);
     }
 

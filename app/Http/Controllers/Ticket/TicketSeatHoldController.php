@@ -32,6 +32,11 @@ class TicketSeatHoldController extends Controller
             'map' => $map,
             'holds' => $this->holds->forMap($map),
             'labels' => TicketSeat::sortByLabel($map->seats()->pluck('label')),
+            // Cativas ainda guardadas: aviso ao digitar o lugar e busca pelo dono (04/12/2026).
+            'captives' => TicketSeat::sortByLabel($map->seats()->captive()->get())
+                ->filter(fn (TicketSeat $s) => $s->captiveHeld($event))
+                ->map(fn (TicketSeat $s) => ['label' => $s->label, 'owner' => $s->captiveOwnerLabel(), 'title' => $s->captive_title, 'name' => $s->captive_name])
+                ->values(),
         ]);
     }
 
@@ -43,9 +48,10 @@ class TicketSeatHoldController extends Controller
             'holder_name' => 'required|string|max:120',
             'member' => 'required|boolean',
             'note' => 'nullable|string|max:255',
+            'confirm_captive' => 'nullable|boolean',
         ], [], ['seats' => 'lugares', 'day' => 'dia', 'holder_name' => 'nome', 'member' => 'sócio', 'note' => 'observação']);
 
-        $created = $this->holds->hold($event, $map, $data['seats'], $data['day'] ?? null, $data['holder_name'], (bool) $data['member'], $data['note'] ?? null, $request->user());
+        $created = $this->holds->hold($event, $map, $data['seats'], $data['day'] ?? null, $data['holder_name'], (bool) $data['member'], $data['note'] ?? null, $request->user(), (bool) ($data['confirm_captive'] ?? false));
 
         $labels = TicketSeat::sortByLabel($created->map(fn (TicketSeatHold $h) => $h->seat->label)->unique())->implode(', ');
 

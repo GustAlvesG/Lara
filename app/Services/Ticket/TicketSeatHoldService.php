@@ -24,6 +24,10 @@ use Illuminate\Validation\ValidationException;
  *
  * Grava com a linha do evento travada (como o pedido) e o índice único
  * (lugar, dia) segura a corrida entre duas gravações.
+ *
+ * Mesa cativa ainda guardada (04/12/2026): pode ser vendida por fora, mas só
+ * com a confirmação de quem grava (`$confirmCaptive`); sem ela, o Lara diz de
+ * quem é a cativa e pede para confirmar.
  */
 class TicketSeatHoldService
 {
@@ -36,7 +40,7 @@ class TicketSeatHoldService
      *
      * @return Collection<int, TicketSeatHold>
      */
-    public function hold(TicketEvent $event, TicketMap $map, string $labels, int|string|null $dayId, string $name, bool $member, ?string $note, ?User $user): Collection
+    public function hold(TicketEvent $event, TicketMap $map, string $labels, int|string|null $dayId, string $name, bool $member, ?string $note, ?User $user, bool $confirmCaptive = false): Collection
     {
         $name = trim(preg_replace('/\s+/', ' ', $name));
         if ($name === '') {
@@ -46,7 +50,7 @@ class TicketSeatHoldService
         $seats = $this->seatsFromLabels($map, $labels);
         $dayKeys = $this->dayKeys($event, $dayId);
 
-        return DB::transaction(function () use ($event, $seats, $dayKeys, $name, $member, $note, $user) {
+        return DB::transaction(function () use ($event, $seats, $dayKeys, $name, $member, $note, $user, $confirmCaptive) {
             TicketEvent::whereKey($event->id)->lockForUpdate()->firstOrFail();
 
             $problems = [];
@@ -59,6 +63,14 @@ class TicketSeatHoldService
             }
             if ($problems !== []) {
                 throw ValidationException::withMessages(['seats' => array_values(array_unique($problems))]);
+            }
+
+            $captives = array_values(array_filter($seats, fn (TicketSeat $s) => $s->captiveHeld($event)));
+            if ($captives !== [] && ! $confirmCaptive) {
+                throw ValidationException::withMessages(['confirm_captive' => array_map(
+                    fn (TicketSeat $s) => "{$s->label} é mesa cativa de {$s->captiveOwnerLabel()}. Confira e marque \"Guardar mesmo sendo mesa cativa\".",
+                    $captives,
+                )]);
             }
 
             $created = collect();

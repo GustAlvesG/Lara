@@ -33,10 +33,17 @@
                     <x-input-label for="hold-seats" value="Lugares" />
                     <x-text-input id="hold-seats" name="seats" class="mt-1 w-full" required maxlength="2000" :value="old('seats')" placeholder="M12, M13" list="hold-seat-labels" autocomplete="off" />
                     <datalist id="hold-seat-labels">
-                        @foreach ($labels as $label)<option value="{{ $label }}">@endforeach
+                        @php $captiveOwner = $captives->pluck('owner', 'label'); @endphp
+                        @foreach ($labels as $label)<option value="{{ $label }}">{{ isset($captiveOwner[$label]) ? 'cativa de ' . $captiveOwner[$label] : '' }}</option>@endforeach
                     </datalist>
                 </div>
-                <div class="sm:col-span-2"><x-input-label for="hold-name" value="Nome de quem ficou com a mesa" /><x-text-input id="hold-name" name="holder_name" class="mt-1 w-full" required maxlength="120" :value="old('holder_name')" /></div>
+                <div class="sm:col-span-2"><x-input-label for="hold-name" value="Nome de quem ficou com a mesa" /><x-text-input id="hold-name" name="holder_name" class="mt-1 w-full" required maxlength="120" :value="old('holder_name')" autocomplete="off" /></div>
+                {{-- Mesas cativas (04/12/2026): as do nome digitado, para usar com um clique, e o aviso do lugar digitado que é cativa. --}}
+                <div class="hidden flex-col gap-1 rounded-xl border border-line bg-subtle px-4 py-3 text-sm text-ink sm:col-span-6" id="hold-owner-captives" aria-live="polite"></div>
+                <div class="{{ $errors->has('confirm_captive') ? 'flex' : 'hidden' }} flex-col gap-2 rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn sm:col-span-6" id="hold-captive-warn" role="status">
+                    <div data-captive-lines>@foreach ($errors->get('confirm_captive') as $line)<p>{{ $line }}</p>@endforeach</div>
+                    <label class="inline-flex items-center gap-2 font-semibold"><input type="checkbox" name="confirm_captive" value="1" @checked(old('confirm_captive'))> Guardar mesmo sendo mesa cativa</label>
+                </div>
                 <div>
                     <x-input-label for="hold-member" value="É sócio?" />
                     <select id="hold-member" name="member" class="{{ $select }}" required>
@@ -92,4 +99,71 @@
             @endif
         </section>
     </x-page>
+
+    <script src="{{ asset('js/tickets/seat-map.js') }}?v={{ filemtime(public_path('js/tickets/seat-map.js')) }}"></script>
+    <script type="application/json" id="hold-data">{!! json_encode(['labels' => $labels->values(), 'captives' => $captives], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
+    <script>
+        (function () {
+            const data = JSON.parse(document.getElementById('hold-data').textContent);
+            const seatsField = document.getElementById('hold-seats');
+            const nameField = document.getElementById('hold-name');
+            const memberField = document.getElementById('hold-member');
+            const ownerBox = document.getElementById('hold-owner-captives');
+            const warn = document.getElementById('hold-captive-warn');
+            const lines = warn.querySelector('[data-captive-lines]');
+            const confirmBox = warn.querySelector('input[name="confirm_captive"]');
+            const tools = window.TicketSeatMap.captives;
+            const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const show = (el, on) => { el.classList.toggle('hidden', !on); el.classList.toggle('flex', on); };
+
+            // O lugar digitado, como o servidor acha: rótulo sem maiúscula, espaço
+            // nem hífen, ou só o número se um lugar só tem esse número.
+            const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const num = (s) => String(s).replace(/\D/g, '').replace(/^0+/, '');
+            const resolve = (text) => {
+                const exact = data.labels.find((l) => norm(l) === norm(text));
+                if (exact || num(text) === '') return exact || null;
+                const byNumber = data.labels.filter((l) => num(l) === num(text));
+                return byNumber.length === 1 ? byNumber[0] : null;
+            };
+            const typed = () => seatsField.value.split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean).map(resolve).filter(Boolean);
+
+            const refresh = () => {
+                // Aviso: lugar digitado que é cativa.
+                const chosen = typed();
+                const hit = data.captives.filter((c) => chosen.includes(c.label));
+                if (hit.length) {
+                    lines.innerHTML = hit.map((c) => `<p>${esc(c.label)} é mesa cativa de ${esc(c.owner)}.</p>`).join('');
+                } else if (!lines.dataset.server) {
+                    confirmBox.checked = false;
+                }
+                show(warn, hit.length > 0 || !!lines.dataset.server);
+
+                // As cativas do nome digitado.
+                const mine = tools.ownedBy(data.captives, { title: null, name: nameField.value });
+                const missing = mine.filter((c) => !chosen.includes(c.label));
+                show(ownerBox, mine.length > 0);
+                ownerBox.innerHTML = mine.length ? `<p class="font-semibold">Mesas cativas com esse nome</p>
+                    <p>${mine.map((c) => `<strong>${esc(c.label)}</strong> <span class="text-ink-3">(${esc(c.owner)})</span>`).join(', ')}</p>
+                    ${missing.length ? `<p><button type="button" class="rounded-lg border border-line-strong bg-surface px-3 py-1 text-xs font-semibold text-ink hover:border-grena" data-use-captives>Usar ${missing.length > 1 ? 'estas mesas' : 'esta mesa'}</button></p>` : '<p class="text-xs text-ok">Já estão em Lugares.</p>'}` : '';
+                ownerBox.dataset.missing = JSON.stringify(missing.map((c) => ({ label: c.label, member: !!c.title })));
+            };
+
+            ownerBox.addEventListener('click', (e) => {
+                if (!e.target.closest('[data-use-captives]')) return;
+                const missing = JSON.parse(ownerBox.dataset.missing || '[]');
+                const current = seatsField.value.split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean);
+                seatsField.value = [...current, ...missing.map((c) => c.label)].join(', ');
+                if (missing.some((c) => c.member)) memberField.value = '1';
+                // Quem guarda escolheu pela cativa da própria pessoa: confirma.
+                confirmBox.checked = true;
+                refresh();
+            });
+
+            if (lines.textContent.trim()) lines.dataset.server = '1';
+            seatsField.addEventListener('input', () => { delete lines.dataset.server; refresh(); });
+            nameField.addEventListener('input', refresh);
+            refresh();
+        })();
+    </script>
 </x-app-layout>

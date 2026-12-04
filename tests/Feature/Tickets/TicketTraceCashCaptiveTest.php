@@ -10,10 +10,12 @@ use App\Models\Ticket\TicketMap;
 use App\Models\Ticket\TicketOrder;
 use App\Models\Ticket\TicketOrderLog;
 use App\Models\Ticket\TicketSeat;
+use App\Models\Ticket\TicketSeatHold;
 use App\Models\Ticket\TicketType;
 use App\Models\User;
 use App\Providers\Services\JwtService;
 use App\Services\Ticket\TicketBuyer;
+use App\Services\Ticket\TicketCaptiveService;
 use App\Services\Finance\CashReport;
 use App\Services\Ticket\TicketOrderService;
 use App\Services\Ticket\TicketSeatService;
@@ -389,6 +391,53 @@ class TicketTraceCashCaptiveTest extends TestCase
 
         $labels = collect($this->getJson("/api/tickets/events/{$this->event->id}/maps/{$this->map->id}", ['Authorization' => 'Bearer ' . $this->token])->assertOk()->json('seats'))->pluck('label')->all();
         $this->assertSame(\App\Models\Ticket\TicketSeat::sortByLabel(collect($labels))->all(), $labels);
+    }
+
+    public function test_venda_local_mostra_de_quem_e_a_cativa_e_as_cativas_de_quem_compra(): void
+    {
+        $this->seats['M1']->update(['captive_title' => '1001', 'captive_name' => 'Ana Souza']);
+        $this->seats['M3']->update(['captive_name' => 'José Lima']);
+
+        // Mapa do Lara (Vender): o dono vem para o aviso no clique. O do site, não.
+        $counter = collect($this->actingAs($this->staff)->getJson(route('tickets.counter.map', [$this->event, $this->map]))->assertOk()->json('seats'))->keyBy('label');
+        $this->assertSame('matrícula 1001 (Ana Souza)', $counter['M1']['captive_owner']);
+        $this->assertSame('1001', $counter['M1']['captive_title']);
+        $this->assertSame('não sócio José Lima', $counter['M3']['captive_owner']);
+        $site = collect($this->getJson("/api/tickets/events/{$this->event->id}/maps/{$this->map->id}", ['Authorization' => 'Bearer ' . $this->token])->assertOk()->json('seats'))->keyBy('label');
+        $this->assertArrayNotHasKey('captive_owner', $site['M1']);
+        $this->assertArrayNotHasKey('captive_name', $site['M3']);
+
+        // As cativas à venda, com o tipo que vende cada uma; vendida, deixa de estar disponível.
+        $forSale = collect(app(TicketCaptiveService::class)->forSale($this->event))->keyBy('label');
+        $this->assertSame(['M1', 'M3'], $forSale->keys()->all());
+        $this->assertSame([['type_id' => $this->mesa->id, 'type' => 'Mesa', 'available' => true]], $forSale['M1']['options']);
+        $this->assertTrue($forSale['M3']['guest']);
+        $this->orders->issueAtCounter($this->event, $this->guest(0), [$this->holder($this->mesa->id, 0) + ['seat_id' => $this->seats['M3']->id]], $this->staff, TicketOrderService::ISSUE_COURTESY, force: true);
+        $this->assertFalse(collect(app(TicketCaptiveService::class)->forSale($this->event))->firstWhere('label', 'M3')['options'][0]['available']);
+
+        // Vender e Emitir levam a lista para a tela.
+        $this->actingAs($this->staff)->get(route('tickets.counter.show', $this->event))->assertOk()->assertSee('data-captive-box', false)->assertSee('Ana Souza');
+        $this->actingAs($this->staff)->get(route('tickets.issue.create', $this->event))->assertOk()->assertSee('issue-captives', false)->assertSee('Ana Souza');
+
+        // Liberadas: a lista some.
+        $this->event->update(['captive_release_days' => 400]);
+        $this->assertSame([], app(TicketCaptiveService::class)->forSale($this->event->fresh()));
+    }
+
+    public function test_vendida_por_fora_de_mesa_cativa_pede_confirmacao(): void
+    {
+        $this->seats['M1']->update(['captive_title' => '1001', 'captive_name' => 'Ana Souza']);
+        $store = fn (array $extra = []) => $this->actingAs($this->staff)->post(route('tickets.maps.holds.store', [$this->event, $this->map]), ['seats' => 'M1, M2', 'holder_name' => 'Ana Souza', 'member' => '1'] + $extra);
+
+        $this->actingAs($this->staff)->get(route('tickets.maps.holds.index', [$this->event, $this->map]))->assertOk()
+            ->assertSee('cativa de matrícula 1001 (Ana Souza)')->assertSee('hold-owner-captives', false);
+
+        $store()->assertSessionHasErrors('confirm_captive');
+        $this->assertSame(0, TicketSeatHold::count());
+        $this->assertStringContainsString('M1 é mesa cativa de matrícula 1001 (Ana Souza)', session('errors')->first('confirm_captive'));
+
+        $store(['confirm_captive' => '1'])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame(2, TicketSeatHold::count());
     }
 
     public function test_cativa_libera_n_dias_antes_e_pode_ser_tirada(): void

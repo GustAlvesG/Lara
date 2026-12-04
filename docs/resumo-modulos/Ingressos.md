@@ -29,6 +29,7 @@ QR permanente "De quem é esta mesa?", resumo financeiro com PDF e `quote` (tota
 F21 (04/12/2026): limites do cupom — compras por conta e ingressos com desconto por compra.
 F23 (04/12/2026): mesa cativa de não sócio (só nome, balcão com confirmação) e "mesa reservada" no site (prompt v13).
 F24 (04/12/2026): mesas em ordem natural fora do desenho — use `TicketSeat::sortByLabel()`/`compareLabels()`, nunca `orderBy('label')`; o Lara (balcão e emissão) vende qualquer cativa com confirmação (aviso), só o site recusa.
+F25 (04/12/2026): venda local da cativa — aviso no clique (`opts.isCaptiveOwner` no viewer), "cativas de quem compra" (`TicketCaptiveService::forSale`, `TicketSeatMap.captives`) em Vender/Emitir, e Vendidas por fora com aviso, busca pelo nome e `confirm_captive`.
 
 ## Peças
 

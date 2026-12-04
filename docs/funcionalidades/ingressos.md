@@ -218,7 +218,21 @@ camarote exato.
   no site diz "O lugar M12 é uma mesa reservada até 20/12/2026. Escolha outro no mapa." (sem
   dizer de quem é).
 - No Lara (painel, balcão, editor) a cativa aparece com o dono: "matrícula 1001 (Ana)" ou
-  "não sócio José Lima" (`TicketSeat::captiveOwnerLabel()`, `captive_owner` no painel).
+  "não sócio José Lima" (`TicketSeat::captiveOwnerLabel()`). O JSON do mapa do Lara (painel e
+  balcão, `site: false`) leva `captive_title`, `captive_name` e `captive_owner`; o do site não.
+- **Venda local da cativa (04/12/2026, F25)**, em Vender, Emitir e Vendidas por fora:
+  - **aviso no clique**: no mapa de escolha (`TicketSeatMap.viewer`, modo `pick`), clicar numa
+    cativa abre "M1 é mesa cativa de … Escolher esta mesa?", salvo se quem compra é o dono
+    (`opts.isCaptiveOwner`: sócio pela matrícula; não sócio pelo nome igual). O aviso do
+    servidor na venda continua;
+  - **cativas de quem compra**: `TicketCaptiveService::forSale($event)` lista as cativas ainda
+    guardadas, com os tipos que vendem cada lugar e se ainda está à venda (vazia depois da
+    liberação). Vender e Emitir mostram as do comprador (sócio pela matrícula, não sócio pelo
+    nome; `TicketSeatMap.captives.ownedBy`) com **Pôr na venda** / **Pôr no pedido**. Em
+    Emitir, o sócio precisa da matrícula preenchida;
+  - **Vendidas por fora**: a sugestão dos lugares diz "cativa de …", o nome digitado mostra as
+    cativas com esse nome (**Usar esta mesa**) e guardar uma cativa pede a confirmação
+    "Guardar mesmo sendo mesa cativa" (`confirm_captive`; sem ela, erro com o dono).
 
 ### Ordem das mesas fora do desenho (desde 04/12/2026)
 
@@ -951,6 +965,7 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 | F21 | Limites do cupom: compras por conta (padrão 1 no formulário) e ingressos com desconto por compra; `coupon_account_limit`; prompt do site v11 | feita (04/12/2026) |
 | F23 | Mesa cativa de não sócio (só o nome; site não vende, balcão vende com confirmação); no site, "mesa reservada" em vez de "mesa cativa"; prompt do site v13 | feita (04/12/2026) |
 | F24 | Mesas em ordem natural (M1, M2… M10) em toda lista, tabela, menu e mensagem, fora do desenho; o Lara (balcão e emissão) vende qualquer cativa com confirmação, inclusive a de sócio; prompt do site v14 | feita (04/12/2026) |
+| F25 | Venda local da cativa: aviso no clique do mapa, "Mesas cativas de quem compra" em Vender e Emitir, aviso e busca pelo nome em Vendidas por fora (com confirmação) | feita (04/12/2026) |
 | F22 | Mesa vendida por fora (nome + sócio, sem ingresso; tela Vendidas por fora) e bloqueio do lugar (total, online, local, por período) no desenho; prompt do site v12 | feita (04/12/2026) |
 | F19 | Correções do primeiro evento: sessões no mesmo dia, diária vende até o fim da sessão (`session_closed`), código `YY-NNNNN` (digitado com ou sem letras, só os números), `ticket_not_found` no histórico da portaria, dashboard do evento (`ingressos.dashboard`); prompt do site v9 e prompt da portaria | feita (23/11/2026) |
 

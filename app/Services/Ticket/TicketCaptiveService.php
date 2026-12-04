@@ -144,6 +144,57 @@ class TicketCaptiveService
     }
 
     /**
+     * As cativas ainda guardadas do evento, para vender no Lara (04/12/2026):
+     * Vender e Emitir mostram as de quem compra (pela matrícula ou pelo nome)
+     * para pôr na venda com um clique. Em cada uma, os tipos que vendem o
+     * lugar (no evento de vários dias, um por dia) e se ele ainda está livre
+     * naquele tipo. Na ordem das mesas.
+     *
+     * @return list<array{seat_id: int, label: string, owner: ?string, title: ?string, name: ?string, guest: bool, options: list<array{type_id: int, type: string, available: bool}>}>
+     */
+    public function forSale(TicketEvent $event): array
+    {
+        if ($event->captivesReleased()) {
+            return [];
+        }
+
+        $types = $event->types()->active()->whereNotNull('ticket_map_id')->with('map', 'day')->orderBy('sort_order')->orderBy('id')->get();
+        $seatService = app(TicketSeatService::class);
+        $layouts = [];
+        $found = [];
+
+        foreach ($types as $type) {
+            $key = $type->ticket_map_id . '|' . ($type->ticket_event_day_id ?? 0);
+            $layouts[$key] ??= $seatService->layout($type->map, $type->day);
+
+            foreach ($layouts[$key]['seats'] as $row) {
+                /** @var TicketSeat $seat */
+                $seat = $row['seat'];
+                if (! $row['captive'] || ! $seat->soldBy($type)) {
+                    continue;
+                }
+                $found[$seat->id] ??= [
+                    'seat_id' => $seat->id,
+                    'label' => $seat->label,
+                    'owner' => $seat->captiveOwnerLabel(),
+                    'title' => $seat->captive_title,
+                    'name' => $seat->captive_name,
+                    'guest' => $seat->isGuestCaptive(),
+                    'options' => [],
+                ];
+                $found[$seat->id]['options'][] = [
+                    'type_id' => $type->id,
+                    'type' => $type->fullName(),
+                    // Cativa ainda à venda: `captive` (de outro) ou `free` (só se a matrícula viesse).
+                    'available' => in_array($row['status'], [TicketSeatService::STATUS_CAPTIVE, TicketSeatService::STATUS_FREE], true),
+                ];
+            }
+        }
+
+        return TicketSeat::sortByLabel(collect(array_values($found)), fn (array $c) => $c['label'])->all();
+    }
+
+    /**
      * De sócio: o pedido é da matrícula. De não sócio (só nome): vendida no
      * balcão antes da liberação — o site não a vende e o balcão confirmou
      * que era a pessoa.

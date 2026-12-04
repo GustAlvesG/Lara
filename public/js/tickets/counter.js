@@ -67,6 +67,7 @@
         fields: q('[data-items-fields]'),
         print: q('[data-print]'),
         picker: document.getElementById('seat-picker'),
+        captiveBox: q('[data-captive-box]'),
     };
 
     const setStatus = (text, tone) => {
@@ -289,6 +290,8 @@
             mode: 'pick',
             url: type.map_url,
             typeId: type.id,
+            // Cativa de quem compra: sem o aviso no clique.
+            isCaptiveOwner: (seat) => !!captiveTools && captiveTools.isOwner(seat, who()),
             onPick: (seat, data, why) => {
                 if (!seat) {
                     if (why === 'taken') alert('Esse lugar acabou de ser reservado por outra pessoa. Escolha outro.');
@@ -395,7 +398,45 @@
 
     const method = () => q('[data-method]:checked')?.value || '';
 
+    /* ------------------------------------------------- mesas cativas (04/12/2026) */
+
+    // Quem compra, para achar a cativa: sócio pela matrícula, não sócio pelo nome.
+    const who = () => ({ title: state.kind === cfg.member ? state.title : null, name: state.kind === cfg.guest ? buyerName() : '' });
+    const captiveTools = window.TicketSeatMap && window.TicketSeatMap.captives;
+
+    function renderCaptives() {
+        if (!el.captiveBox || !captiveTools) return;
+        const mine = state.kind ? captiveTools.ownedBy(cfg.captives, who()) : [];
+        show(el.captiveBox, mine.length > 0);
+        if (!mine.length) { el.captiveBox.innerHTML = ''; return; }
+        const rows = mine.flatMap((c) => c.options.map((o) => {
+            const inSale = state.seats.some((s) => s.seatId === c.seat_id && s.typeId === o.type_id);
+            const action = inSale
+                ? '<span class="text-xs text-ok">na venda</span>'
+                : !o.available
+                    ? '<span class="text-xs text-ink-3">já vendida ou indisponível</span>'
+                    : !types[o.type_id]
+                        ? '<span class="text-xs text-ink-3">tipo fora da venda</span>'
+                        : `<button type="button" class="rounded-lg border border-line-strong bg-surface px-3 py-1 text-xs font-semibold text-ink hover:border-grena" data-captive-add="${c.seat_id}" data-type="${o.type_id}" data-label="${esc(c.label)}">Pôr na venda</button>`;
+            return `<li class="flex flex-wrap items-center justify-between gap-2"><span><strong>${esc(c.label)}</strong> · ${esc(o.type)} <span class="text-ink-3">· cativa de ${esc(c.owner || '')}</span></span>${action}</li>`;
+        }));
+        el.captiveBox.innerHTML = `<p class="font-semibold">Mesas cativas de quem compra</p><ul class="flex flex-col gap-1">${rows.join('')}</ul>`;
+    }
+
+    el.captiveBox?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-captive-add]');
+        if (!btn) return;
+        const seatId = Number(btn.dataset.captiveAdd);
+        const typeId = Number(btn.dataset.type);
+        if (state.seats.some((s) => s.seatId === seatId && s.typeId === typeId)) return;
+        state.seats.push({ typeId, seatId, label: btn.dataset.label });
+        renderSeats();
+        render();
+        scheduleQuote();
+    });
+
     function render() {
+        renderCaptives();
         show(el.guest, state.kind === cfg.guest, 'grid');
         qa('[data-qty-box]').forEach((box) => show(box, state.kind !== cfg.member));
         qa('[data-type-card]').forEach((card) => {

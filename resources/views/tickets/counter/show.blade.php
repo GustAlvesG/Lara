@@ -33,6 +33,7 @@
         'member' => TicketOrder::BUYER_MEMBER,
         'guest' => TicketOrder::BUYER_GUEST,
         'old' => $old,
+        'captives' => $captives,
     ];
 @endphp
 <x-app-layout :bootstrap-grid="false">
@@ -76,6 +77,8 @@
                             <x-secondary-button type="button" class="h-11" data-buyer-search><x-icon name="search" /> Buscar</x-secondary-button>
                         </div>
                         <p class="text-sm" data-buyer-status aria-live="polite"></p>
+                        {{-- Mesas cativas de quem compra (pela matrícula ou pelo nome): pôr na venda com um clique. --}}
+                        <div class="hidden flex-col gap-2 rounded-xl border border-line bg-subtle px-4 py-3 text-sm text-ink" data-captive-box aria-live="polite"></div>
 
                         <div class="hidden" data-title-choice>
                             <x-input-label for="member_title" value="Este CPF está em mais de um título: escolha a matrícula" />

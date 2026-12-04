@@ -123,6 +123,7 @@ A lista embaixo mostra cada mesa (em ordem: M1, M2… M10), o nome, quem guardou
 - A mesa aparece **vendida** no site, na tela **Vender**, no **Emitir** e na **Ocupação** (passe o mouse para ver o nome). No QR "De quem é esta mesa?" aparece o nome abreviado.
 - **Não gera ingresso**: não tem código nem QR e não entra no financeiro, nas cortesias, no dashboard nem na listagem. Se a pessoa precisa entrar no evento, ela precisa do ingresso de entrada (emita em **Emitir**, se ainda não tem).
 - Mesa que já tem ingresso no Lara não pode ser guardada (o Lara avisa de quem é).
+- Mesa cativa pode ser guardada, mas o Lara mostra de quem é a cativa e pede para marcar **Guardar mesmo sendo mesa cativa**. Digitando o nome da pessoa, as cativas dela aparecem para usar com um clique.
 
 **Mesa bloqueada**: para segurar uma mesa sem dono — reservar para a diretoria, vender só no balcão, deixar só para o site ou tirar da venda por um tempo — use o **Bloqueio** no desenho do mapa (veja acima, em **Desenhar**). No canal bloqueado a mesa aparece indisponível e o Lara recusa a venda; para vender, tire o bloqueio e clique em **Salvar desenho**.
 
@@ -151,6 +152,12 @@ No **balcão**:
 - cativa de não sócio: o aviso é "mesa cativa de não sócio José Lima: confirme que quem compra é essa pessoa". Confira o nome e clique em **Vender mesmo assim** (em **Emitir**, **Confirmar mesmo assim**);
 - cativa de sócio vendida a outra pessoa: o aviso é "mesa cativa de matrícula 1001 (Ana Souza) e quem compra não é desse título: confirme a venda para outra pessoa". Confirmando, a venda sai e a cativa fica "Vendida a outra pessoa" na lista. Para o sócio da matrícula não há aviso;
 - a **troca de lugar** de um ingresso não vai para a cativa de sócio de outra matrícula: para isso, tire a cativa primeiro.
+
+Para achar e vender a cativa mais rápido:
+
+- **Aviso no clique**: ao clicar numa mesa cativa (★) no mapa de **Vender** ou **Emitir**, o Lara já mostra de quem ela é e pergunta "Escolher esta mesa?". Se quem compra é o dono (sócio da matrícula ou não sócio com o mesmo nome), não pergunta.
+- **Mesas cativas de quem compra**: em **Vender**, depois de buscar o CPF (sócio) ou digitar o nome (não sócio), aparece a caixa **Mesas cativas de quem compra** com as mesas da pessoa. Clique em **Pôr na venda**. Em **Emitir**, a caixa fica embaixo dos ingressos: para sócio, preencha a **matrícula**; para não sócio, o **nome**. Clique em **Pôr no pedido** e o ingresso da mesa entra com o tipo e o lugar escolhidos.
+- **Vendidas por fora**: a lista de lugares mostra "cativa de …" ao lado da mesa. Ao digitar o nome, aparecem as cativas com esse nome; **Usar esta mesa** coloca a mesa em **Lugares**. Guardar uma mesa cativa pede para marcar **Guardar mesmo sendo mesa cativa**.
 
 No desenho e no mapa da venda, a cativa tem uma ★ e, ao passar o mouse, mostra de quem é.
 

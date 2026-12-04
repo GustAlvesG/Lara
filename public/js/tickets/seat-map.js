@@ -4,8 +4,14 @@
  *   TicketSeatMap.viewer(container, opts)  — mostra o mapa com a situação dos
  *     lugares (emissão: escolher um lugar livre; ocupação: ver quem está em
  *     cada um). Busca o JSON em `opts.url` e recarrega a cada `refresh_after`.
- *     A mesa cativa (`captive`) também se escolhe no painel: o servidor
- *     avisa se quem compra não é o dono e quem vende confirma.
+ *     A mesa cativa (`captive`) também se escolhe no painel. Desde 04/12/2026
+ *     o aviso vem no clique: "M1 é mesa cativa de Fulano" (confirm), salvo se
+ *     `opts.isCaptiveOwner(seat)` disser que quem compra é o dono. O servidor
+ *     avisa de novo ao vender.
+ *   TicketSeatMap.captives                 — "cativas de quem compra" (Vender,
+ *     Emitir, Vendidas por fora): `ownedBy(list, {title, name})` acha as
+ *     cativas da matrícula ou do nome; `isOwner(seat, {title, name})` confere
+ *     um lugar do mapa.
  *   TicketSeatMap.editor(root, layout)     — desenha o mapa: lugares (clicar,
  *     arrastar, grade) e áreas de orientação (palco, piscina, banheiros).
  *     Desde 04/12/2026: desfazer/refazer (Ctrl+Z / Ctrl+Y), guias que grudam
@@ -152,6 +158,45 @@
         apply();
     }
 
+    /* ------------------------------------------------------------ mesa cativa */
+
+    // Nome sem acento, maiúscula nem espaço a mais: "José  Lima" = "jose lima".
+    const normName = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    // A mesma matrícula, sem zeros à esquerda (TicketSeat::sameTitle).
+    const normTitle = (t) => String(t || '').trim().replace(/^0+/, '');
+    const sameTitle = (a, b) => normTitle(a) !== '' && normTitle(a) === normTitle(b);
+    // O nome digitado bate com o da cativa (um contém o outro, 3+ letras).
+    const sameName = (typed, owner) => {
+        const a = normName(typed);
+        const b = normName(owner);
+        return a.length >= 3 && b !== '' && (a === b || b.includes(a) || a.includes(b));
+    };
+
+    const captives = {
+        normName,
+        sameTitle,
+        /** Quem compra é o dono? Sócio pela matrícula; não sócio pelo nome. */
+        isOwner(seat, who) {
+            if (seat.captive_title) return sameTitle(seat.captive_title, who.title);
+            return !!seat.captive_name && !who.title && normName(seat.captive_name) === normName(who.name);
+        },
+        /** As cativas da matrícula (sócio) ou do nome (não sócio, ou sócio sem matrícula à mão). */
+        ownedBy(list, who) {
+            return (list || []).filter((c) => (who.title && c.title ? sameTitle(c.title, who.title) : false)
+                || (!who.title && sameName(who.name, c.name)));
+        },
+    };
+
+    function captiveQuestion(seat, data) {
+        const owner = seat.captive_owner || 'outra pessoa';
+        const until = data && data.captive_release_at && new Date(data.captive_release_at) > new Date()
+            ? ` até ${new Date(data.captive_release_at).toLocaleDateString('pt-BR')}` : '';
+        const ask = seat.captive_title
+            ? 'Só escolha se quem compra é desse título ou se a venda para outra pessoa está combinada.'
+            : 'Só escolha se quem compra é essa pessoa.';
+        return `${seat.label} é mesa cativa de ${owner}${until}.\n\n${ask}\n\nEscolher esta mesa?`;
+    }
+
     /* ------------------------------------------------------------------ viewer */
 
     function viewer(container, opts) {
@@ -222,6 +267,9 @@
                 return;
             }
             if (!pickable(seat)) return;
+            if (seat.status === 'captive' && seat.id !== opts.currentSeatId && seat.id !== selected
+                && !(opts.isCaptiveOwner && opts.isCaptiveOwner(seat))
+                && !window.confirm(captiveQuestion(seat, data))) return;
             selected = seat.id;
             render();
             opts.onPick && opts.onPick(seat, data);
@@ -750,5 +798,5 @@
         render();
     }
 
-    window.TicketSeatMap = { viewer, editor, STATUS_LABELS };
+    window.TicketSeatMap = { viewer, editor, captives, STATUS_LABELS };
 })();

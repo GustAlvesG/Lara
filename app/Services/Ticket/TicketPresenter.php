@@ -152,6 +152,10 @@ class TicketPresenter
                     $data += [
                         'block' => $seat->blockActive() ? $seat->blockLabel() : null,
                         'external' => $hold ? ['name' => $hold->holder_name, 'member' => $hold->member, 'note' => $hold->note] : null,
+                        // De quem é a cativa: o balcão avisa no clique (04/12/2026).
+                        'captive_title' => $row['captive'] ? $seat->captive_title : null,
+                        'captive_name' => $row['captive'] ? $seat->captive_name : null,
+                        'captive_owner' => $row['captive'] ? $seat->captiveOwnerLabel() : null,
                     ];
                 }
 
@@ -162,9 +166,6 @@ class TicketPresenter
                         'holder_name' => $ticket?->holder_name,
                         'order_id' => $ticket?->ticket_order_id,
                         'ticket_id' => $ticket?->id,
-                        'captive_title' => $row['captive'] ? $seat->captive_title : null,
-                        'captive_name' => $row['captive'] ? $seat->captive_name : null,
-                        'captive_owner' => $row['captive'] ? $seat->captiveOwnerLabel() : null,
                     ];
                 }
 
