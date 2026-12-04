@@ -1,6 +1,6 @@
 ---
 modulo: Ingressos
-palavras: ingresso, ingressos, vender, venda, vender no balcão, atendente, troco, fechamento do dia, de quem é a mesa, qr das mesas, mesa duplicada, resumo financeiro, dashboard, painel do evento, sessão, sessões, horário, código do ingresso, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, cupom, desconto, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
+palavras: ingresso, ingressos, vender, venda, vender no balcão, atendente, troco, fechamento do dia, de quem é a mesa, qr das mesas, mesa duplicada, resumo financeiro, dashboard, painel do evento, sessão, sessões, horário, código do ingresso, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, cupom, desconto, limite do cupom, cupom por conta, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
 ---
 
 # Ingressos — guia de uso
@@ -93,8 +93,13 @@ Quando quem compra precisa escolher **a mesa certa**, use um mapa. A mesa é **s
    - **Área de orientação**: arraste para marcar palco, pista, bar, banheiros. Só orientam, não são vendidas.
    - **Novo lugar**: escolha o prefixo (M, B…), forma, tamanho, quantas pessoas e a categoria; cada clique no mapa põe um lugar numerado (M1, M2…).
    - **Grade de lugares**: muitas mesas de uma vez; clique em **Colocar grade no mapa** e depois no ponto da primeira mesa.
-   - Clique num lugar para editar; arraste para mover; Shift + clique seleciona vários.
-   - Clique em **Salvar desenho**. Sem salvar, nada muda no site.
+   - Clique num lugar para editar; arraste para mover; Shift + clique seleciona vários (arrastar no vazio também; **Ctrl+A** seleciona todos, **Esc** limpa).
+   - **Errou? Ctrl+Z** (ou o botão **Desfazer**) volta o último passo: mover, criar, apagar, alinhar, mudar um campo. **Ctrl+Y** (ou **Refazer**) refaz.
+   - **Alinhar sem esforço:** ao arrastar uma mesa (ou pôr uma nova) perto da linha ou da coluna de outra, ela **gruda** na mesma linha/coluna e aparece uma linha tracejada. Segure **Alt** para soltar livre.
+   - **Alinhar várias de uma vez:** selecione as mesas e, no painel, use **Alinhar na fileira** (Topo, Meio, Base) ou **Alinhar na coluna** (Esquerda, Centro, Direita).
+   - **Espaçar igual:** selecione e clique em **Espaçar › Na fileira** ou **Na coluna**. Vazio, o espaço fica igual entre a primeira e a última; com **Espaço entre lugares** preenchido (ex.: 20), cada mesa fica a essa distância da anterior.
+   - **Encaixe** (na barra de cima) faz a mesa pular de 5 em 5, 10 em 10… (ou "livre"); **Linhas de grade** desenha uma grade no fundo para conferir de olho.
+   - Clique em **Salvar desenho**. Sem salvar, nada muda no site (e Desfazer não desfaz o que já foi salvo).
 3. Na tela do evento, crie o tipo (ex.: "Mesa") e, em **Lugar marcado (mesa, bistrô…)**, escolha o mapa. Cadastre os lotes normalmente.
 
 **Preço diferente no mesmo mapa:** dê aos lugares a **Categoria** (Vip, Comum) e crie um tipo para cada categoria, no mesmo mapa. Em evento de vários dias, o lugar é **por dia**: crie uma "Mesa" para cada dia (não existe passaporte de mesa).
@@ -127,10 +132,14 @@ Na tela do evento (**Ingressos › Eventos**, clique no evento), clique em **Cup
 3. **Público**: sócios e não sócios, só sócios ou só não sócios.
 4. **Tipos de ingresso (nenhum marcado = todos)**.
 5. **Limite de ingressos** (opcional): quantos ingressos podem levar o desconto, somando todos os pedidos. Pedido não pago no prazo devolve o uso.
-6. **Vale a partir de / Vale até** (opcionais) e **Descrição** (aparece no site).
-7. Clique em **Criar cupom**.
+6. **Compras por conta**: quantas compras a mesma pessoa (o CPF de quem compra) pode fazer com o cupom. Já vem **1**; apague o número para não ter limite.
+7. **Ingressos com desconto por compra** (opcional): quantos ingressos de uma mesma compra levam o desconto. Com **1**, quem compra 2 ingressos paga um com desconto e o outro pelo preço cheio. Vazio = todos os ingressos da compra.
+8. **Vale a partir de / Vale até** (opcionais) e **Descrição** (aparece no site).
+9. Clique em **Criar cupom**.
 
-Exemplos: SOCIO20 — 20%, só sócios, todos os tipos; MESA50 — R$ 50, só o tipo Mesa, limite 30.
+Exemplos: SOCIO20 — 20%, só sócios, todos os tipos; MESA50 — R$ 50, só o tipo Mesa, limite 30; METADE — 50%, 1 compra por conta, 1 ingresso com desconto por compra.
+
+Na lista de cupons, a coluna **Usos** mostra os limites de cada um. Se a pessoa tentar usar no site um cupom que a conta dela já usou, o site recusa; no balcão, o Lara avisa e você pode **Vender mesmo assim**.
 
 Para parar um cupom, desmarque **Ativo** e clique em **Salvar cupom**. Cupom já usado não pode ser apagado. Cupom de 100% deixa o ingresso de graça (o pedido já sai pago).
 
@@ -355,6 +364,11 @@ O comprador usa o site do clube; O Lara recebe os pedidos e mostra tudo em **Ped
 <!-- telas: tickets.index -->
 
 A mensagem "Cadastre ao menos um tipo de ingresso ativo, com lote ativo, antes de publicar" quer dizer que falta um tipo marcado como **Ativo (à venda)** com pelo menos um lote **Ativo**. Crie ou ative o tipo e o lote na tela do evento e clique de novo em **Publicar no site**.
+
+### O cliente diz que o cupom deu desconto só num ingresso. Está errado?
+<!-- telas: tickets.index -->
+
+Provavelmente não. Se o cupom tem **Ingressos com desconto por compra**, só essa quantidade de ingressos da compra leva o desconto; os outros saem pelo preço do lote. E se ele tem **Compras por conta**, a mesma pessoa não usa o cupom de novo depois de chegar ao limite (uma compra não paga no prazo não conta). Confira os limites na coluna **Usos** da tela **Cupons**.
 
 ### Por que não consigo apagar um tipo, um lote ou um mapa?
 <!-- telas: tickets.index -->

@@ -28,6 +28,17 @@
 <div class="sm:col-span-2"><x-input-label for="{{ $key }}-description" value="Descrição (opcional, aparece no site)" /><x-text-input id="{{ $key }}-description" name="description" class="mt-1" :value="$coupon->description ?? ''" maxlength="255" /></div>
 <div><x-input-label for="{{ $key }}-max_uses" value="Limite de ingressos" /><x-text-input type="number" min="1" id="{{ $key }}-max_uses" name="max_uses" class="mt-1" :value="$coupon->max_uses ?? ''" placeholder="Sem limite" /></div>
 <div></div>
+{{-- Limites de 04/12/2026: o cupom novo nasce com 1 compra por conta; vazio = sem limite. --}}
+<div class="sm:col-span-2">
+    <x-input-label for="{{ $key }}-max_uses_per_account" value="Compras por conta" />
+    <x-text-input type="number" min="1" id="{{ $key }}-max_uses_per_account" name="max_uses_per_account" class="mt-1" :value="$coupon ? ($coupon->max_uses_per_account ?? '') : 1" placeholder="Sem limite" />
+    <p class="mt-1 text-xs text-ink-3">Quantas compras a mesma pessoa (CPF de quem compra) faz com o cupom.</p>
+</div>
+<div class="sm:col-span-2">
+    <x-input-label for="{{ $key }}-max_tickets_per_order" value="Ingressos com desconto por compra" />
+    <x-text-input type="number" min="1" id="{{ $key }}-max_tickets_per_order" name="max_tickets_per_order" class="mt-1" :value="$coupon->max_tickets_per_order ?? ''" placeholder="Todos" />
+    <p class="mt-1 text-xs text-ink-3">Ex.: 1 = numa compra de 2 ingressos, só o primeiro tem desconto.</p>
+</div>
 <div class="sm:col-span-2"><x-input-label for="{{ $key }}-starts_at" value="Vale a partir de (opcional)" /><x-text-input type="datetime-local" id="{{ $key }}-starts_at" name="starts_at" class="mt-1" :value="$dt($coupon?->starts_at)" /></div>
 <div class="sm:col-span-2"><x-input-label for="{{ $key }}-ends_at" value="Vale até (opcional)" /><x-text-input type="datetime-local" id="{{ $key }}-ends_at" name="ends_at" class="mt-1" :value="$dt($coupon?->ends_at)" /></div>
 <fieldset class="sm:col-span-4">

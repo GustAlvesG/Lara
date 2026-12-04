@@ -69,6 +69,19 @@
                     </div>
                 </details>
                 <span class="mx-1 h-6 w-px bg-line"></span>
+                <x-secondary-button type="button" data-history="undo" title="Desfazer (Ctrl+Z)" disabled><x-icon name="undo" /> Desfazer</x-secondary-button>
+                <x-secondary-button type="button" data-history="redo" title="Refazer (Ctrl+Y)" disabled><x-icon name="redo" /> Refazer</x-secondary-button>
+                <span class="mx-1 h-6 w-px bg-line"></span>
+                <label class="flex items-center gap-2 text-sm text-ink-2" title="Ao arrastar ou pôr um lugar, a posição pula de tanto em tanto">
+                    Encaixe
+                    <select data-snap class="h-10 rounded-xl border border-line-strong bg-surface px-2 text-sm text-ink">
+                        @foreach ([1 => 'livre', 5 => '5', 10 => '10', 25 => '25', 50 => '50'] as $value => $label)
+                            <option value="{{ $value }}" @selected($value === 5)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" data-show-grid> Linhas de grade</label>
+                <span class="mx-1 h-6 w-px bg-line"></span>
                 <x-secondary-button type="button" data-zoom="out" aria-label="Diminuir">−</x-secondary-button>
                 <x-secondary-button type="button" data-zoom="reset">100%</x-secondary-button>
                 <x-secondary-button type="button" data-zoom="in" aria-label="Aumentar">+</x-secondary-button>
@@ -124,11 +137,26 @@
                             <label class="col-span-2 flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" data-prop="seat-active"> Ativo (à venda)</label>
                         </div>
                         <p class="text-xs text-warn" data-locked-note style="display: none;">Lugar com ingresso (cadeado): rótulo e categoria travados; não apaga — desative.</p>
-                        <div class="flex flex-wrap gap-2">
-                            <x-secondary-button type="button" size="sm" data-align="row">Alinhar na fileira</x-secondary-button>
-                            <x-secondary-button type="button" size="sm" data-align="column">Alinhar na coluna</x-secondary-button>
-                            <x-secondary-button type="button" size="sm" data-distribute="row">Espaçar na fileira</x-secondary-button>
-                            <x-secondary-button type="button" size="sm" data-distribute="column">Espaçar na coluna</x-secondary-button>
+                        {{-- Alinhar e espaçar (2 ou mais selecionados; Ctrl+Z desfaz). --}}
+                        <div class="flex flex-col gap-2">
+                            <p class="text-xs font-semibold text-ink-2">Alinhar na fileira (horizontal)</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <x-secondary-button type="button" size="sm" data-align="top" title="Todos pela borda de cima do mais alto">Topo</x-secondary-button>
+                                <x-secondary-button type="button" size="sm" data-align="center-y" title="Todos na mesma linha, pelo meio">Meio</x-secondary-button>
+                                <x-secondary-button type="button" size="sm" data-align="bottom" title="Todos pela borda de baixo do mais baixo">Base</x-secondary-button>
+                            </div>
+                            <p class="text-xs font-semibold text-ink-2">Alinhar na coluna (vertical)</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <x-secondary-button type="button" size="sm" data-align="left" title="Todos pela borda esquerda">Esquerda</x-secondary-button>
+                                <x-secondary-button type="button" size="sm" data-align="center-x" title="Todos na mesma coluna, pelo centro">Centro</x-secondary-button>
+                                <x-secondary-button type="button" size="sm" data-align="right" title="Todos pela borda direita">Direita</x-secondary-button>
+                            </div>
+                            <p class="text-xs font-semibold text-ink-2">Espaçar</p>
+                            <div><x-input-label value="Espaço entre lugares (opcional)" /><input type="number" min="0" max="1000" data-gap class="{{ $input }}" placeholder="Igual entre o primeiro e o último"></div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <x-secondary-button type="button" size="sm" data-distribute="row">Na fileira</x-secondary-button>
+                                <x-secondary-button type="button" size="sm" data-distribute="column">Na coluna</x-secondary-button>
+                            </div>
                         </div>
                         <x-danger-button type="button" size="sm" data-remove>Apagar selecionado(s)</x-danger-button>
                     </div>

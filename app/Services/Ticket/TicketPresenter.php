@@ -214,6 +214,9 @@ class TicketPresenter
             'label' => $coupon->valueLabel(),
             'audience' => $coupon->audience,
             'type_ids' => $coupon->ticket_type_ids ? array_map('intval', $coupon->ticket_type_ids) : null,
+            // Desde 04/12/2026 (v11): compras por conta e ingressos com desconto por compra (nulo = sem limite).
+            'per_account' => $coupon->max_uses_per_account,
+            'tickets_per_order' => $coupon->max_tickets_per_order,
             'ends_at' => $coupon->ends_at?->toIso8601String(),
         ];
     }

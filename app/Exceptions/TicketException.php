@@ -77,6 +77,9 @@ class TicketException extends RuntimeException
     /** O cupom acabou: os usos que sobram não cobrem o pedido (`context.remaining`). */
     public const COUPON_EXHAUSTED = 'coupon_exhausted';
 
+    /** A conta (CPF de quem compra) já usou o cupom o tanto que ele permite (`context.per_account`). Desde 04/12/2026. */
+    public const COUPON_ACCOUNT_LIMIT = 'coupon_account_limit';
+
     /** Ingresso inexistente (código ou CPF sem ingresso no evento). */
     public const TICKET_NOT_FOUND = 'ticket_not_found';
 

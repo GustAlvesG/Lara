@@ -56,7 +56,10 @@
                                             Sem prazo
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3 font-mono">{{ $uses[$coupon->id] ?? 0 }}{{ $coupon->max_uses ? ' / ' . $coupon->max_uses : '' }}</td>
+                                    <td class="px-4 py-3">
+                                        <span class="font-mono">{{ $uses[$coupon->id] ?? 0 }}{{ $coupon->max_uses ? ' / ' . $coupon->max_uses : '' }}</span>
+                                        @if ($coupon->limitsLabel() !== '')<span class="block text-xs text-ink-3">{{ $coupon->limitsLabel() }}</span>@endif
+                                    </td>
                                     <td class="px-4 py-3 text-right">
                                         <form method="POST" action="{{ route('tickets.coupons.destroy', [$event, $coupon]) }}" class="inline" onsubmit="return confirm('Apagar o cupom {{ $coupon->code }}?')">
                                             @csrf @method('DELETE')

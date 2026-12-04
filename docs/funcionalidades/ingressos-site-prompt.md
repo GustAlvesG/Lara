@@ -20,7 +20,9 @@
 > [v8](#prompt-de-atualização--v8-mesa-cativa) (28/10/2026), depois o
 > [v9](#prompt-de-atualização--v9-sessões-fim-da-venda-da-diária-e-código-novo) (23/11/2026) e o
 > [v10](#prompt-de-atualização--v10-qr-das-mesas-e-total-antes-de-pagar) (03/12/2026: tela
-> "De quem é esta mesa?" e o total antes de pagar). O contrato é o que o Lara expõe hoje
+> "De quem é esta mesa?" e o total antes de pagar) e o
+> [v11](#prompt-de-atualização--v11-limites-do-cupom) (04/12/2026: limites do cupom por conta e
+> por compra, `coupon_account_limit`). O contrato é o que o Lara expõe hoje
 > (`routes/api.php`, prefixo `tickets`); se a API mudar, este arquivo muda junto. As regras
 > por trás dele estão em [ingressos.md](ingressos.md). O check-in **não** é do site (é feito
 > no Lara e no Monitor de Acesso da portaria).
@@ -202,12 +204,16 @@ que vale é o do pedido, que confere tudo de novo.
 
 ```json
 { "code": "FESTA10", "description": "Desconto de lançamento", "kind": "percent", "value": 10,
-  "label": "10%", "audience": "all", "type_ids": null, "ends_at": null }
+  "label": "10%", "audience": "all", "type_ids": null, "ends_at": null,
+  "per_account": 1, "tickets_per_order": null }
 ```
 
 - `kind`: `percent` (porcentagem do preço do lote) ou `fixed` (valor em reais por ingresso).
 - `audience`: `all`, `member` (só sócio) ou `non_member` (só não sócio).
 - `type_ids`: tipos em que vale (`null` = todos). Mostre a prévia só nos tipos da lista.
+- **[v11]** `per_account`: compras por conta (CPF de quem compra); `tickets_per_order`:
+  ingressos com desconto por compra (os primeiros do pedido; os outros pagam cheio). `null` =
+  sem limite.
 - Recusas: `coupon_invalid` (inexistente, desativado ou fora do prazo), `coupon_not_applicable`
   (não vale para esse público em nenhum tipo), `coupon_exhausted` (409).
 
@@ -400,6 +406,7 @@ mostrado como está.
 | `coupon_invalid` | 422 | **[v2]** Cupom inexistente, desativado ou fora do prazo | Marcar o campo do cupom; permitir seguir sem ele |
 | `coupon_not_applicable` | 422 | **[v2]** O cupom não vale para nenhum ingresso do pedido (tipo ou público) | Idem |
 | `coupon_exhausted` | 409 | **[v2]** Usos acabaram ou não cobrem o pedido (`context.remaining`) | "Cupom esgotado" (ou "vale para mais N ingresso(s)") |
+| `coupon_account_limit` | 409 | **[v11]** A conta (CPF de quem compra) já usou o cupom o tanto permitido (`context.per_account`) | "Você já usou este cupom"; permitir seguir sem ele |
 
 Erros de validação de formato (campo faltando, e-mail inválido) vêm no padrão do Laravel:
 **422** `{ message, errors: { campo: [..] } }`.
@@ -1256,3 +1263,79 @@ Não precisa ser tudo de uma vez: os itens 1, 3 e 4 são os que mais encurtam a 
    Venda a mesma mesa por outra aba antes de pagar: o `quote` passa a responder `seat_taken`.
 
 ### Fim da atualização v10
+
+---
+
+## Prompt de atualização — v11 (limites do cupom)
+
+> Para o agente do site, depois da v10. Copie de "Início da atualização v11" até "Fim da
+> atualização v11" (o mesmo texto está em
+> [docs/prompts/NextJS/ingressos-cupom-limites-prompt.md](../prompts/NextJS/ingressos-cupom-limites-prompt.md)).
+> Regras no Lara: [ingressos.md](ingressos.md), decisão 27. (04/12/2026.)
+
+### Início da atualização v11
+
+O cupom de desconto dos ingressos ganhou dois limites. Tudo é **aditivo**: nenhuma rota
+mudou, nenhum campo saiu. **Quem calcula o desconto continua sendo O Lara**: o site só precisa
+mostrar o que vem no `quote`/pedido e explicar a recusa nova.
+
+## 1. Os dois limites
+
+- **Compras por conta**: quantas compras a mesma conta pode fazer com o cupom. "Conta" = o
+  **CPF de quem compra** (o sócio logado, ou o CPF do comprador não sócio). Conta como uso a
+  compra paga ou ainda dentro do prazo de pagamento; compra que venceu sem pagar devolve o
+  uso. Os cupons novos vêm com **1**.
+- **Ingressos com desconto por compra**: quantos ingressos de uma compra levam o desconto.
+  Ex.: cupom de 50% com limite 1 e uma compra de 2 ingressos → um sai pela metade e o outro
+  pelo preço cheio. Os primeiros ingressos do pedido (na ordem do array `tickets` que o site
+  manda) são os que levam o desconto. **Isso não é recusa**: o pedido é criado normalmente.
+
+## 2. `coupon-check` mostra os limites
+
+`POST /api/tickets/events/{id}/coupon-check` ganhou dois campos (nulo = sem limite):
+
+```json
+{ "code": "METADE", "description": "Metade do preço", "kind": "percent", "value": 50,
+  "label": "50%", "audience": "all", "type_ids": null, "ends_at": null,
+  "per_account": 1, "tickets_per_order": 1 }
+```
+
+Mostre junto do cupom aplicado, por exemplo: "50% em 1 ingresso por compra · 1 uso por
+pessoa". O `coupon-check` **não** sabe quem compra: ele não diz se a conta já usou o cupom.
+Isso aparece no `quote` e no pedido.
+
+## 3. Desconto só em parte dos ingressos
+
+No `quote` (`POST /events/{id}/quote` e `/guest-quote`) e no pedido, cada item já traz
+`list_price`, `discount_amount` e `amount`. Com o limite por compra, alguns itens vêm com
+`discount_amount: 0`. Mostre o desconto **por linha** ("de R$ 80,00 por R$ 40,00" só na linha
+que teve desconto), e não "50% em tudo". Se a pessoa aumentar a quantidade, o total ao vivo
+deixa claro que o ingresso a mais sai pelo preço cheio.
+
+## 4. Recusa nova: `coupon_account_limit`
+
+| `reason` | Status | Quando | Mostre |
+|---|---|---|---|
+| `coupon_account_limit` | 409 | A conta (CPF de quem compra) já usou o cupom o número de vezes permitido (`context.per_account`). | No campo do cupom: "Você já usou este cupom" (ou "…as N vezes que ele permite") e deixe seguir **sem o cupom**. |
+
+Vem no `quote` e na criação do pedido (`orders` / `guest-orders`), como as outras recusas do
+cupom (`coupon_invalid`, `coupon_not_applicable`, `coupon_exhausted`). Inclua na tabela de
+mensagens do checkout.
+
+## O que não muda
+
+- Rotas, autenticação, corpo do pedido, pagamento, "meus ingressos".
+- `coupon_exhausted` continua sendo o limite total do cupom (somando todas as compras).
+
+## Como testar (homologação)
+
+1. No Lara (Ingressos › evento › Cupons), crie `METADE`: 50%, 1 compra por conta, 1 ingresso
+   com desconto por compra.
+2. No site, como não sócio, coloque 2 ingressos com `METADE`: o `quote` traz um item com
+   desconto e outro sem; o total é 1,5 × o preço. O `coupon-check` mostra `per_account: 1` e
+   `tickets_per_order: 1`.
+3. Crie o pedido e pague (ou deixe pendente, dentro do prazo). Comece outra compra com o
+   **mesmo CPF** e o mesmo cupom: `coupon_account_limit`. Com outro CPF, funciona.
+4. Deixe um pedido vencer sem pagar: o mesmo CPF volta a poder usar o cupom.
+
+### Fim da atualização v11

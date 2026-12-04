@@ -8,6 +8,9 @@
  *     matrícula de quem compra é o servidor (`seat_captive`).
  *   TicketSeatMap.editor(root, layout)     — desenha o mapa: lugares (clicar,
  *     arrastar, grade) e áreas de orientação (palco, piscina, banheiros).
+ *     Desde 04/12/2026: desfazer/refazer (Ctrl+Z / Ctrl+Y), guias que grudam
+ *     o lugar na linha/coluna de outro ao arrastar, alinhar pelas bordas,
+ *     espaço fixo entre lugares, encaixe ajustável e linhas de grade.
  *
  * SVG puro, sem biblioteca. As posições são nas unidades do mapa
  * (`width` × `height`); o lugar guarda o centro (x, y) e o tamanho (w, h); a
@@ -246,11 +249,73 @@
         let selection = { kind: null, uids: new Set() };
         let drag = null;
         let dirty = false;
+        let step = 5; // encaixe (unidades do mapa)
+        let showGrid = false;
 
         zoomControls(root, svg);
 
         const clamp = (v, min, max) => Math.max(min, Math.min(max, Math.round(v)));
-        const snap = (v) => Math.round(v / 5) * 5;
+        const snap = (v) => Math.round(v / step) * step;
+
+        /*
+         * Desfazer / refazer (Ctrl+Z, Ctrl+Y ou Ctrl+Shift+Z). Cada mudança
+         * guarda antes uma foto do desenho (`checkpoint`). Mudanças seguidas da
+         * mesma coisa (setas, digitar no mesmo campo) viram um passo só.
+         */
+        const HISTORY_LIMIT = 100;
+        const COALESCE_MS = 1200;
+        const undoStack = [];
+        const redoStack = [];
+        let lastCheckpoint = null;
+        const snapshot = () => JSON.stringify({ seats, areas });
+        const saved = { state: null };
+
+        function checkpoint(key) {
+            const now = Date.now();
+            if (key && lastCheckpoint && lastCheckpoint.key === key && now - lastCheckpoint.at < COALESCE_MS) {
+                lastCheckpoint.at = now;
+                return;
+            }
+            undoStack.push(snapshot());
+            if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+            redoStack.length = 0;
+            lastCheckpoint = key ? { key, at: now } : null;
+        }
+
+        function travel(from, to) {
+            if (!from.length) return;
+            to.push(snapshot());
+            const state = JSON.parse(from.pop());
+            seats.splice(0, seats.length, ...state.seats);
+            areas.splice(0, areas.length, ...state.areas);
+            const pool = selection.kind === 'area' ? areas : seats;
+            const uids = new Set([...selection.uids].filter((id) => pool.some((it) => it.uid === id)));
+            selection = uids.size ? { kind: selection.kind, uids } : { kind: null, uids: new Set() };
+            lastCheckpoint = null;
+            drag = null;
+            dirty = snapshot() !== saved.state;
+            render();
+        }
+        const undo = () => travel(undoStack, redoStack);
+        const redo = () => travel(redoStack, undoStack);
+
+        /*
+         * Guias de alinhamento: perto (GUIDE_RANGE) do centro de outro lugar,
+         * o lugar gruda na mesma linha/coluna e a guia aparece tracejada.
+         * Alt segurado desliga.
+         */
+        const GUIDE_RANGE = 8;
+        function guideFor(x, y, ignore) {
+            let best = { x: null, y: null, dx: GUIDE_RANGE + 1, dy: GUIDE_RANGE + 1 };
+            seats.forEach((s) => {
+                if (ignore.has(s.uid)) return;
+                const dx = Math.abs(s.x - x);
+                const dy = Math.abs(s.y - y);
+                if (dx <= GUIDE_RANGE && dx < best.dx) best = { ...best, x: s.x, dx };
+                if (dy <= GUIDE_RANGE && dy < best.dy) best = { ...best, y: s.y, dy };
+            });
+            return { x: best.x, y: best.y };
+        }
         const point = (e) => {
             const pt = svg.createSVGPoint();
             pt.x = e.clientX;
@@ -288,8 +353,8 @@
             root.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === name)));
             svg.style.cursor = name === 'select' ? 'default' : 'crosshair';
             q('[data-tool-help]').textContent = {
-                select: 'Clique para selecionar (Shift soma), arraste para mover, arraste no vazio para selecionar vários. Setas movem; Delete apaga.',
-                seat: 'Clique no mapa para pôr um lugar com o próximo rótulo. Continua na ferramenta até trocar.',
+                select: 'Clique para selecionar (Shift soma), arraste para mover, arraste no vazio para selecionar vários (Ctrl+A: todos). Perto de outro lugar ele gruda na mesma linha ou coluna (Alt solta). Setas movem; Delete apaga; Ctrl+Z desfaz.',
+                seat: 'Clique no mapa para pôr um lugar com o próximo rótulo; perto de outro, ele entra na mesma linha ou coluna. Continua na ferramenta até trocar.',
                 area: 'Arraste no mapa para desenhar a área (palco, piscina, banheiros). Depois dê o nome ao lado.',
                 grid: 'Clique no mapa onde fica o primeiro lugar da grade (canto superior esquerdo).',
             }[name];
@@ -315,6 +380,20 @@
                 },
                 seatTitle: (seat) => [seatDescription(seat), seat.active ? null : 'desativado', seat.locked ? 'já teve ingresso: rótulo e categoria travados' : null, seat.captive_title ? `mesa cativa da matrícula ${seat.captive_title}` : null].filter(Boolean).join(' · '),
             });
+            if (showGrid) {
+                // Linhas de grade atrás das áreas e dos lugares.
+                const gap = step >= 10 ? step : 50;
+                const first = svg.querySelector('[data-area], [data-seat]');
+                const g = node('g', { 'aria-hidden': 'true' }, { pointerEvents: 'none' });
+                for (let x = gap; x < W; x += gap) g.appendChild(node('line', { x1: x, y1: 0, x2: x, y2: H }, { stroke: tone('line-strong', x % (gap * 5) === 0 ? 0.9 : 0.45), strokeWidth: 1 }));
+                for (let y = gap; y < H; y += gap) g.appendChild(node('line', { x1: 0, y1: y, x2: W, y2: y }, { stroke: tone('line-strong', y % (gap * 5) === 0 ? 0.9 : 0.45), strokeWidth: 1 }));
+                svg.insertBefore(g, first);
+            }
+            if (drag && drag.guides) {
+                const style = { stroke: tone('grena'), strokeWidth: 1.5, strokeDasharray: '6 4', pointerEvents: 'none' };
+                if (drag.guides.x !== null) svg.appendChild(node('line', { x1: drag.guides.x, y1: 0, x2: drag.guides.x, y2: H }, style));
+                if (drag.guides.y !== null) svg.appendChild(node('line', { x1: 0, y1: drag.guides.y, x2: W, y2: drag.guides.y }, style));
+            }
             if (drag && drag.band) {
                 const b = drag.band;
                 svg.appendChild(node('rect', { x: Math.min(b.x0, b.x1), y: Math.min(b.y0, b.y1), width: Math.abs(b.x1 - b.x0), height: Math.abs(b.y1 - b.y0) },
@@ -329,6 +408,9 @@
             const active = seats.filter((s) => s.active).length;
             info.textContent = `${seats.length} lugar(es) (${active} ativo(s)) · ${areas.length} área(s)` + (dirty ? ' · alterações não salvas' : '');
             info.classList.toggle('text-warn', dirty);
+            root.querySelectorAll('[data-history]').forEach((b) => {
+                b.disabled = (b.dataset.history === 'undo' ? undoStack : redoStack).length === 0;
+            });
         }
 
         /* Painel de propriedades da seleção. */
@@ -368,7 +450,7 @@
             act.checked = list.every((s) => s.active);
             act.indeterminate = !act.checked && list.some((s) => s.active);
             panel.querySelector('[data-locked-note]').style.display = locked ? '' : 'none';
-            panel.querySelectorAll('[data-align]').forEach((b) => { b.disabled = list.length < 2; });
+            panel.querySelectorAll('[data-align], [data-distribute]').forEach((b) => { b.disabled = list.length < 2; });
         }
 
         function setField(name, value, disabled) {
@@ -380,6 +462,7 @@
         panel.addEventListener('input', (e) => {
             const prop = e.target.dataset.prop;
             if (!prop) return;
+            checkpoint(`prop:${prop}:${[...selection.uids].join(',')}`);
             const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
             const area = selectedArea();
             if (area && prop.startsWith('area-')) {
@@ -406,24 +489,61 @@
             if (!btn) return;
             if (btn.dataset.remove !== undefined) removeSelection();
             if (btn.dataset.align) {
-                const list = selectedSeats();
-                const key = btn.dataset.align === 'row' ? 'y' : 'x';
-                const avg = list.reduce((sum, s) => sum + s[key], 0) / list.length;
-                list.forEach((s) => { s[key] = Math.round(avg); });
+                checkpoint();
+                align(selectedSeats(), btn.dataset.align);
                 touch();
             }
             if (btn.dataset.distribute) {
-                const list = selectedSeats();
-                const key = btn.dataset.distribute === 'row' ? 'x' : 'y';
-                const sorted = [...list].sort((a, b) => a[key] - b[key]);
-                const first = sorted[0][key];
-                const step = (sorted[sorted.length - 1][key] - first) / Math.max(1, sorted.length - 1);
-                sorted.forEach((s, i) => { s[key] = Math.round(first + step * i); });
+                checkpoint();
+                distribute(selectedSeats(), btn.dataset.distribute === 'row' ? 'x' : 'y');
                 touch();
             }
         });
 
+        /*
+         * Alinhar pelas bordas da seleção (o lugar guarda o centro, então a
+         * borda é centro ± metade do tamanho): esquerda, centro, direita na
+         * coluna; topo, meio, base na fileira.
+         */
+        function align(list, how) {
+            const [key, size] = ['left', 'center-x', 'right'].includes(how) ? ['x', 'w'] : ['y', 'h'];
+            const max = key === 'x' ? W : H;
+            const lo = Math.min(...list.map((s) => s[key] - s[size] / 2));
+            const hi = Math.max(...list.map((s) => s[key] + s[size] / 2));
+            list.forEach((s) => {
+                const target = { left: lo + s.w / 2, right: hi - s.w / 2, top: lo + s.h / 2, bottom: hi - s.h / 2 }[how] ?? (lo + hi) / 2;
+                s[key] = clamp(target, 0, max);
+            });
+        }
+
+        /*
+         * Espaçar na fileira (x) ou na coluna (y). Com "Espaço entre lugares"
+         * preenchido, cada lugar fica a essa distância (de borda a borda) do
+         * anterior, a partir do primeiro; vazio, os centros ficam a distâncias
+         * iguais entre o primeiro e o último.
+         */
+        function distribute(list, key) {
+            const size = key === 'x' ? 'w' : 'h';
+            const max = key === 'x' ? W : H;
+            const sorted = [...list].sort((a, b) => a[key] - b[key]);
+            const raw = q('[data-gap]')?.value;
+            if (raw !== undefined && raw !== '') {
+                const gap = Math.max(0, Number(raw) || 0);
+                let edge = sorted[0][key] + sorted[0][size] / 2;
+                sorted.slice(1).forEach((s) => {
+                    s[key] = clamp(edge + gap + s[size] / 2, 0, max);
+                    edge = s[key] + s[size] / 2;
+                });
+                return;
+            }
+            const first = sorted[0][key];
+            const span = (sorted[sorted.length - 1][key] - first) / Math.max(1, sorted.length - 1);
+            sorted.forEach((s, i) => { s[key] = Math.round(first + span * i); });
+        }
+
         function removeSelection() {
+            if (!selection.kind) return;
+            checkpoint();
             if (selection.kind === 'area') {
                 const keep = areas.filter((a) => !selection.uids.has(a.uid));
                 areas.splice(0, areas.length, ...keep);
@@ -449,7 +569,10 @@
 
             if (tool === 'seat') {
                 const d = defaults();
-                const seat = addSeat(snap(p.x), snap(p.y), d, `${d.prefix}${nextNumber(d.prefix)}`);
+                checkpoint();
+                // Perto de outro lugar, entra na mesma linha/coluna.
+                const g = e.altKey ? { x: null, y: null } : guideFor(snap(p.x), snap(p.y), new Set());
+                const seat = addSeat(g.x ?? snap(p.x), g.y ?? snap(p.y), d, `${d.prefix}${nextNumber(d.prefix)}`);
                 selection = { kind: 'seat', uids: new Set([seat.uid]) };
                 return touch();
             }
@@ -462,6 +585,7 @@
                 const gy = clamp(Number(q('[data-grid="gap-y"]').value) || 20, 0, 500) + d.h;
                 let n = nextNumber(d.prefix);
                 const added = [];
+                checkpoint();
                 for (let r = 0; r < rows; r++) {
                     for (let c = 0; c < cols; c++) {
                         const x = snap(p.x) + d.w / 2 + c * gx;
@@ -491,7 +615,9 @@
                     selection.uids.delete(id);
                 }
                 const items = kind === 'seat' ? selectedSeats() : areas.filter((a) => selection.uids.has(a.uid));
-                drag = { move: true, x: p.x, y: p.y, start: items.map((it) => [it, it.x, it.y]), moved: false };
+                // O lugar clicado é a referência das guias de alinhamento.
+                const anchor = kind === 'seat' ? items.find((it) => it.uid === id) : null;
+                drag = { move: true, x: p.x, y: p.y, start: items.map((it) => [it, it.x, it.y]), moved: false, anchor: anchor ? [anchor.x, anchor.y] : null, ignore: new Set(items.map((it) => it.uid)) };
                 return render();
             }
 
@@ -504,10 +630,18 @@
             if (!drag) return;
             const p = point(e);
             if (drag.move) {
-                const dx = snap(p.x - drag.x);
-                const dy = snap(p.y - drag.y);
+                let dx = snap(p.x - drag.x);
+                let dy = snap(p.y - drag.y);
                 if (dx === 0 && dy === 0 && !drag.moved) return;
+                if (!drag.moved) checkpoint();
                 drag.moved = true;
+                drag.guides = null;
+                if (drag.anchor && !e.altKey) {
+                    const g = guideFor(drag.anchor[0] + dx, drag.anchor[1] + dy, drag.ignore);
+                    if (g.x !== null) dx = g.x - drag.anchor[0];
+                    if (g.y !== null) dy = g.y - drag.anchor[1];
+                    drag.guides = g;
+                }
                 drag.start.forEach(([it, x0, y0]) => {
                     it.x = clamp(x0 + dx, 0, W);
                     it.y = clamp(y0 + dy, 0, H);
@@ -537,6 +671,7 @@
                 let [x, y, w, h] = [Math.min(a.x0, a.x1), Math.min(a.y0, a.y1), Math.abs(a.x1 - a.x0), Math.abs(a.y1 - a.y0)];
                 if (w < 10 || h < 10) { w = 160; h = 80; }
                 const area = { uid: ++uid, label: '', shape: 'rect', x: clamp(x, 0, W), y: clamp(y, 0, H), w: clamp(w, 10, W), h: clamp(h, 10, H), color: 'service' };
+                checkpoint();
                 areas.push(area);
                 selection = { kind: 'area', uids: new Set([area.uid]) };
                 setTool('select');
@@ -553,19 +688,38 @@
         svg.addEventListener('pointercancel', finish);
 
         document.addEventListener('keydown', (e) => {
-            if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+            // Digitando num campo, as teclas são do campo (Ctrl+Z desfaz o texto).
+            const typing = document.activeElement;
+            if (typing && (['SELECT', 'TEXTAREA'].includes(typing.tagName) || (typing.tagName === 'INPUT' && !['checkbox', 'radio', 'button'].includes(typing.type)))) return;
+            // Só com o foco no editor (ou em lugar nenhum): Ctrl+A/Z no resto da página seguem normais.
+            const focus = document.activeElement;
+            if (focus && focus !== document.body && !root.contains(focus)) return;
+            const mod = e.ctrlKey || e.metaKey;
+            const key = e.key.toLowerCase();
+            if (mod && key === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
+            if (mod && key === 'y') { e.preventDefault(); return redo(); }
+            if (mod && key === 'a') {
+                e.preventDefault();
+                selection = { kind: 'seat', uids: new Set(seats.map((s) => s.uid)) };
+                return render();
+            }
+            if (e.key === 'Escape' && selection.kind) { selection = { kind: null, uids: new Set() }; return render(); }
             if (!selection.kind) return;
             if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return removeSelection(); }
-            const step = e.shiftKey ? 10 : 1;
-            const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+            const nudge = e.shiftKey ? 10 : 1;
+            const delta = { ArrowLeft: [-nudge, 0], ArrowRight: [nudge, 0], ArrowUp: [0, -nudge], ArrowDown: [0, nudge] }[e.key];
             if (!delta) return;
             e.preventDefault();
+            checkpoint('arrows');
             const items = selection.kind === 'seat' ? selectedSeats() : [selectedArea()];
             items.forEach((it) => { it.x = clamp(it.x + delta[0], 0, W); it.y = clamp(it.y + delta[1], 0, H); });
             touch();
         });
 
         root.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
+        root.querySelectorAll('[data-history]').forEach((b) => b.addEventListener('click', () => (b.dataset.history === 'undo' ? undo() : redo())));
+        q('[data-snap]')?.addEventListener('change', (e) => { step = Math.max(1, Number(e.target.value) || 5); render(); });
+        q('[data-show-grid]')?.addEventListener('change', (e) => { showGrid = e.target.checked; render(); });
 
         form.addEventListener('submit', () => {
             field.value = JSON.stringify({
@@ -573,9 +727,11 @@
                 areas: areas.map(({ label, shape, x, y, w, h, color }) => ({ label, shape, x, y, w, h, color })),
             });
             dirty = false;
+            saved.state = snapshot();
         });
         window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+        saved.state = snapshot();
         setTool('select');
         render();
     }

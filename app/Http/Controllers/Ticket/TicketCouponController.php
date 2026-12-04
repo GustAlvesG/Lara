@@ -69,6 +69,8 @@ class TicketCouponController extends Controller
             'ticket_type_ids' => 'nullable|array',
             'ticket_type_ids.*' => ['integer', Rule::in($event->types()->pluck('id')->all())],
             'max_uses' => 'nullable|integer|min:1|max:1000000',
+            'max_uses_per_account' => 'nullable|integer|min:1|max:1000',
+            'max_tickets_per_order' => 'nullable|integer|min:1|max:1000',
             'starts_at' => 'nullable|date',
             'ends_at' => 'nullable|date|after:starts_at',
         ], [
@@ -81,6 +83,8 @@ class TicketCouponController extends Controller
             'value' => 'valor',
             'audience' => 'público',
             'max_uses' => 'limite de usos',
+            'max_uses_per_account' => 'compras por conta',
+            'max_tickets_per_order' => 'ingressos com desconto por compra',
         ]);
 
         if ($data['kind'] === TicketCoupon::KIND_PERCENT && (float) $data['value'] > 100) {
@@ -89,6 +93,9 @@ class TicketCouponController extends Controller
 
         $data['ticket_type_ids'] = array_values(array_map('intval', $data['ticket_type_ids'] ?? [])) ?: null;
         $data['max_uses'] = $data['max_uses'] ?? null;
+        // Vazio = sem limite (o cupom novo vem com 1 por conta no formulário).
+        $data['max_uses_per_account'] = $data['max_uses_per_account'] ?? null;
+        $data['max_tickets_per_order'] = $data['max_tickets_per_order'] ?? null;
 
         return $data;
     }

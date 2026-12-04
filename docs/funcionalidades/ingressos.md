@@ -61,6 +61,7 @@ Evento ─┬─ Tipo de ingresso (Pista, Mesa, Infantil…)
 | 24 | **QR permanente "de quem é esta mesa?"** (03/12/2026): **um QR só, para todos os eventos** (nada de reimprimir 60 QR a cada evento). Leu o QR → o site mostra os eventos **de hoje** → a pessoa escolhe o evento, o **tipo** (Mesa, Bistrô… os que o evento tiver) e digita o **número**. O Lara diz se o lugar está livre, reservado ou vendido e, vendido, para quem: **nome abreviado** ("Maria S.") e **final do código** ("CT-•••91"). Sem CPF nem nome inteiro: a tela é pública. |
 | 25 | **Resumo financeiro do evento** (03/12/2026): site × balcão, quem recebeu no balcão, por dia, cortesias com o valor de face, pendentes; em tela e em **PDF** para arquivar. Sem e-mail automático (por ora). |
 | 26 | **Venda simplificada** (03/12/2026): tela **Vender** do balcão (quantidade por tipo, o CPF decide se é sócio, total ao vivo, troco, impressão automática) e o **cálculo do total antes de pagar** para o site (`quote`). Na venda do balcão ao não sócio o **e-mail é opcional** (a térmica entrega); o CPF de cada titular continua obrigatório (ingresso nominal). |
+| 27 | **Limites do cupom** (04/12/2026): **compras por conta** (`max_uses_per_account`; conta = CPF de quem compra; o cupom novo vem com **1** no formulário, vazio = sem limite; os cupons de antes ficaram sem limite) e **ingressos com desconto por compra** (`max_tickets_per_order`; só os primeiros ingressos do pedido a que o cupom se aplica levam o desconto, na ordem do pedido; os outros pagam o preço do lote, sem recusa). No site, conta que já usou → `coupon_account_limit`; no balcão, aviso. Prompt do site v11. |
 
 Decorrências fixadas na implementação:
 
@@ -249,10 +250,20 @@ próximas vendas.
   sócios, só sócios ou só não sócios.
 - **Prazo** opcional (início e fim) e **limite de usos** opcional, contado em **ingressos com
   desconto** que ocupam lugar (pagos ou pendentes no prazo). Pendente vencido devolve o uso.
+- **Compras por conta** (`max_uses_per_account`, desde 04/12/2026): quantos pedidos a mesma
+  conta — o **CPF de quem compra** (`buyer_cpf`) — faz com o cupom. Conta como uso o pedido
+  com ao menos um ingresso com desconto que ocupa lugar; pendente vencido devolve. O cupom
+  novo nasce com 1 pelo formulário; vazio = sem limite. Comprador sem CPF (cortesia anônima)
+  não é contado. O pagamento tardio reconfere (`lockPayable`).
+- **Ingressos com desconto por compra** (`max_tickets_per_order`, desde 04/12/2026): só os N
+  primeiros ingressos do pedido a que o cupom se aplica levam o desconto (na ordem do pedido);
+  os outros pagam o preço do lote. Ex.: 50% com limite 1 e dois ingressos = um pela metade e
+  um inteiro. Não é recusa. O `max_uses` conta só os que levaram o desconto.
 - No site, cupom inexistente, desativado ou fora do prazo → `coupon_invalid`; que não vale
   para nenhum ingresso do pedido → `coupon_not_applicable`; sem uso que cubra o pedido →
-  `coupon_exhausted` (`context.remaining`). No Lara, desativado, fora do prazo ou sem uso
-  viram aviso; inexistente e "não se aplica" recusam.
+  `coupon_exhausted` (`context.remaining`); conta que já usou o tanto permitido →
+  `coupon_account_limit` (409, `context.per_account`). No Lara, desativado, fora do prazo, sem
+  uso ou já usado pela conta viram aviso; inexistente e "não se aplica" recusam.
 - O pedido guarda `ticket_coupon_id`, `coupon_code` (cópia) e `discount_total`.
 - Cupom usado em pedido não é apagado: é desativado.
 
@@ -439,7 +450,7 @@ CPF nulo na cortesia), idempotentes, FKs com nome curto; models em `app/Models/T
 | `ticket_event_days` | Dias do evento de vários dias: evento, `name` (opcional), `starts_at`/`ends_at`. |
 | `ticket_types` | Evento, `ticket_event_day_id` (diária; nulo = passaporte no evento com dias, ou o ingresso do evento sem dias), `name`, `description`, `sort_order`, `active`. |
 | `ticket_lots` | Tipo, `name`, `sequence`, `quantity` (nulo = sem limite), `starts_at`/`ends_at` (nulos = janela do evento), `price_member`, `price_non_member` (nulo = só sócios), `active`. |
-| `ticket_coupons` | Evento, `code` (único no evento), `description`, `kind` (`percent`/`fixed`), `value`, `audience` (`all`/`member`/`non_member`), `ticket_type_ids` (JSON; nulo = todos), `max_uses`, `starts_at`/`ends_at`, `active`, `created_by`. |
+| `ticket_coupons` | Evento, `code` (único no evento), `description`, `kind` (`percent`/`fixed`), `value`, `audience` (`all`/`member`/`non_member`), `ticket_type_ids` (JSON; nulo = todos), `max_uses`, `max_uses_per_account` e `max_tickets_per_order` (nulos = sem limite, desde 04/12/2026), `starts_at`/`ends_at`, `active`, `created_by`. |
 | `ticket_orders` | Evento, `buyer_kind` (`member`/`guest`), `member_id`, cópia de CPF/nome/e-mail/telefone/matrícula de quem compra, `total`, `ticket_coupon_id`/`coupon_code`/`discount_total`, `status`, `hold_until`, `access_token` (cifrado, só não sócio), `origin` (`site`/`secretaria`), `courtesy`, `created_by`, carimbos de pago/expirado/desistência/cancelamento. |
 | `ticket_payments` | Um por pedido: eRede (tid em `payment_integration_id`) ou baixa manual (`is_manual`, `recorded_by`, `manual_notes`, fora do fillable), estorno. |
 | `tickets` | Pedido, evento, tipo, lote, `price_kind`, `list_price`, `discount_amount`, `amount`, `holder_name`, `holder_cpf` (só dígitos), `code` (único; `YY-NNNNN` desde 23/11/2026, antes `ING-XXXXXXXX`), `status`, check-in (`checked_in_at`, `checked_in_by`, `checkin_source`), `refunded_amount`, cancelamento. |
@@ -533,7 +544,14 @@ O relatório financeiro e o Caixa mudaram em 13/11/2026 para o módulo **Finance
   apaga), Lugar (clique põe um lugar com o próximo rótulo do prefixo), Área de orientação
   (arrastar desenha) e Grade de lugares (fileiras × colunas); painel com rótulo, categoria,
   forma, tamanho, lugares, ativo, alinhar e espaçar; zoom. O desenho vai inteiro em "Salvar
-  desenho" (`public/js/tickets/seat-map.js`, SVG sem biblioteca).
+  desenho" (`public/js/tickets/seat-map.js`, SVG sem biblioteca). Desde 04/12/2026:
+  **desfazer/refazer** (Ctrl+Z, Ctrl+Y ou Ctrl+Shift+Z, botões; foto do desenho antes de cada
+  mudança, até 100 passos, setas e digitação no mesmo campo viram um passo; só no navegador,
+  some ao recarregar), **guias** (a 8 unidades do centro de outro lugar, o lugar arrastado ou
+  posto gruda na mesma linha/coluna, com linha tracejada; Alt desliga), **alinhar pelas bordas**
+  (Topo, Meio, Base; Esquerda, Centro, Direita), **espaçar** igual ou com **espaço fixo** entre
+  bordas, **encaixe** (livre, 5, 10, 25, 50) e **linhas de grade**; Ctrl+A seleciona todos, Esc
+  limpa.
 - **Ocupação** (`/ingressos/{id}/mapas/{mapa}/ocupacao?dia=`, `vendas`): o mapa com a
   situação de cada lugar, o responsável ao passar o mouse e o pedido ao clicar; atualiza
   sozinho. Na tela do evento, o tipo de lugar mostra os lugares livres e o link.
@@ -747,7 +765,8 @@ Reasons: `event_not_found` (404), `sales_closed`, `session_closed` (409, `contex
 (`context.index`), `member_not_found`,
 `order_not_found` (404), `invalid_status` (409), `hold_expired` (409, `context.detail`),
 `payment_mismatch` (`context.expected`), `paid_contact_organizer`, `coupon_invalid`,
-`coupon_not_applicable`, `coupon_exhausted` (409, `context.remaining`), `access_code_invalid`
+`coupon_not_applicable`, `coupon_exhausted` (409, `context.remaining`), `coupon_account_limit`
+(409, `context.per_account`, desde 04/12/2026), `access_code_invalid`
 (`context.attempts_left`), `access_code_expired`, `access_expired` (401), `ticket_not_found`,
 `already_used`, `ticket_not_valid`, `outside_window`, `other_event`; lugar marcado:
 `map_not_found` (404), `day_required`, `seat_required` (`context.index`, `context.type_id`),
@@ -845,6 +864,7 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 | F17 | Mesa cativa (matrícula, liberação N dias antes por evento, tela, cópia com aviso, `seat_captive`; prompt do site v8, nota no prompt da portaria) | feita (28/10/2026) |
 | F18 | Listagem dos compradores (nome, CPF e ingresso por dia e tipo; PDF e CSV; `ingressos.listagem`) | feita (20/11/2026) |
 | F20 | Fechamento em completude (03/12/2026): permissão `ingressos.vender` (só vender), tela **Vender** com total ao vivo (`quote`) e impressão automática, fechamento do dia na térmica, QR permanente "de quem é esta mesa?" (`/api/tickets/seat-lookup`), resumo financeiro do evento (site × balcão, quem recebeu, por dia; PDF), `quote` na API do site; prompt do site v10 | feita (03/12/2026) |
+| F21 | Limites do cupom: compras por conta (padrão 1 no formulário) e ingressos com desconto por compra; `coupon_account_limit`; prompt do site v11 | feita (04/12/2026) |
 | F19 | Correções do primeiro evento: sessões no mesmo dia, diária vende até o fim da sessão (`session_closed`), código `YY-NNNNN` (digitado com ou sem letras, só os números), `ticket_not_found` no histórico da portaria, dashboard do evento (`ingressos.dashboard`); prompt do site v9 e prompt da portaria | feita (23/11/2026) |
 
 ## Depois do deploy
@@ -864,7 +884,9 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
    do site e a nota "cortesia sem CPF" da portaria; sessões, fim da venda e código novo: a v9
    do site e [ingressos-codigo-portaria-prompt.md](../prompts/LaraExternos/ingressos-codigo-portaria-prompt.md);
    QR das mesas e total antes de pagar: a v10 do site,
-   [ingressos-mesas-quote-prompt.md](../prompts/NextJS/ingressos-mesas-quote-prompt.md)).
+   [ingressos-mesas-quote-prompt.md](../prompts/NextJS/ingressos-mesas-quote-prompt.md);
+   limites do cupom: a v11,
+   [ingressos-cupom-limites-prompt.md](../prompts/NextJS/ingressos-cupom-limites-prompt.md)).
 6. Em homologação, `php artisan ingressos:dados-teste` para testar o site e a portaria.
 7. No computador da impressora térmica: driver, impressora padrão, papel 80 mm e, se quiser
    imprimir sem a janela, o atalho do Chrome com `--kiosk-printing` (ver *Ingresso físico*).

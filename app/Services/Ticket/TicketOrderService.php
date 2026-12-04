@@ -292,7 +292,7 @@ class TicketOrderService
             }
 
             $coupon = $couponCode !== null
-                ? $this->applyCoupon($event, $couponCode, $allocations, $priceKind, $site, $warnings)
+                ? $this->applyCoupon($event, $couponCode, $allocations, $priceKind, $site, $warnings, $buyer->cpf)
                 : null;
 
             $people = array_filter($allocations, fn (array $a) => $a['seat'] === null);
@@ -581,13 +581,16 @@ class TicketOrderService
 
     /**
      * Confere e aplica o cupom nos ingressos em montagem (por referência).
-     * No balcão, cupom inativo, fora das datas ou sem uso sobrando vira aviso;
-     * cupom inexistente ou que não vale para nenhum ingresso recusa sempre.
+     * No balcão, cupom inativo, fora das datas, sem uso sobrando ou já usado
+     * pela conta vira aviso; cupom inexistente ou que não vale para nenhum
+     * ingresso recusa sempre. Com `max_tickets_per_order`, só os primeiros
+     * ingressos do pedido a que o cupom se aplica levam o desconto; os outros
+     * pagam o preço do lote (não é recusa).
      *
      * @param  list<array<string, mixed>>  $allocations
      * @param  list<string>  $warnings
      */
-    private function applyCoupon(TicketEvent $event, string $code, array &$allocations, string $priceKind, bool $site, array &$warnings): TicketCoupon
+    private function applyCoupon(TicketEvent $event, string $code, array &$allocations, string $priceKind, bool $site, array &$warnings, ?string $buyerCpf = null): TicketCoupon
     {
         $coupon = TicketCoupon::where('ticket_event_id', $event->id)->where('code', $code)->first();
 
@@ -606,6 +609,20 @@ class TicketOrderService
 
         if ($applicable === []) {
             throw new TicketException(TicketException::COUPON_NOT_APPLICABLE, "O cupom {$coupon->code} não vale para estes ingressos.", 422, ['code' => $code]);
+        }
+
+        if (! $coupon->accountHasUse($buyerCpf)) {
+            $message = $coupon->max_uses_per_account === 1
+                ? "O cupom {$coupon->code} vale uma compra por conta, e esta conta já usou."
+                : "O cupom {$coupon->code} vale {$coupon->max_uses_per_account} compras por conta, e esta conta já usou todas.";
+            if ($site) {
+                throw new TicketException(TicketException::COUPON_ACCOUNT_LIMIT, $message, 409, ['code' => $code, 'per_account' => $coupon->max_uses_per_account]);
+            }
+            $warnings[] = $message;
+        }
+
+        if ($coupon->max_tickets_per_order !== null) {
+            $applicable = array_slice($applicable, 0, $coupon->max_tickets_per_order);
         }
 
         if ($coupon->max_uses !== null) {
@@ -1180,6 +1197,9 @@ class TicketOrderService
         $discounted = $tickets->where('discount_amount', '>', 0)->count();
         if ($coupon && $coupon->max_uses !== null && $discounted > 0 && $coupon->usedCount($order->id) + $discounted > $coupon->max_uses) {
             $problems[] = "O cupom {$coupon->code} esgotou depois que o prazo do pedido venceu.";
+        }
+        if ($coupon && $discounted > 0 && ! $coupon->accountHasUse($order->buyer_cpf, $order->id)) {
+            $problems[] = "O cupom {$coupon->code} já foi usado por esta conta em outra compra depois que o prazo do pedido venceu.";
         }
 
         if ($force === null && $problems !== []) {

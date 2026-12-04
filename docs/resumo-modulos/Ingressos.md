@@ -26,6 +26,7 @@ F1–F17 feitas em 27–28/10/2026, F18 (listagem dos compradores) em 20/11/2026
 F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cativa. F20 (03/12/2026):
 permissão `ingressos.vender` (atendente), tela **Vender** do balcão, fechamento do dia na térmica,
 QR permanente "De quem é esta mesa?", resumo financeiro com PDF e `quote` (total antes de pagar).
+F21 (04/12/2026): limites do cupom — compras por conta e ingressos com desconto por compra.
 
 ## Peças
 
@@ -39,7 +40,7 @@ QR permanente "De quem é esta mesa?", resumo financeiro com PDF e `quote` (tota
 | `app/Models/Ticket/TicketMap.php`, `TicketSeat.php`, `TicketSeatClaim.php` | Mapa (áreas em JSON), lugar (`soldBy(type)`), reserva do lugar por dia. `TicketType::isSeated()`/`kind()`/`dayKey()`/`sellableSeats()`, `Ticket::isSeat()`/`typeLabel()`/`scopePeople`. |
 | `app/Services/Ticket/TicketSeatService.php` | `claim` (prende o lugar; reserva morta sai; `seat_taken`), `release`, `changeSeat`, `layout` (situação de cada lugar num dia), `taken`. |
 | `app/Services/Ticket/TicketMapService.php` | Criar/copiar/apagar mapa, `saveLayout` (lugares e áreas, trava o lugar com ingresso). |
-| `app/Http/Controllers/Ticket/TicketMapController.php`, `resources/views/tickets/maps/*`, `public/js/tickets/seat-map.js` | Mapas no painel: lista, editor (SVG), ocupação, JSON do mapa para a emissão, troca de lugar. JS sem build (`asset()`). |
+| `app/Http/Controllers/Ticket/TicketMapController.php`, `resources/views/tickets/maps/*`, `public/js/tickets/seat-map.js` | Mapas no painel: lista, editor (SVG; desde 04/12/2026 com desfazer/refazer por fotos do desenho — toda mudança nova no editor chama `checkpoint()` antes —, guias de alinhamento, alinhar pelas bordas, espaço fixo, encaixe e grade), ocupação, JSON do mapa para a emissão, troca de lugar. JS sem build (`asset()`). |
 | `database/migrations/2026_10_28_140000_add_ticket_logs_print_captive.php` | `ticket_order_logs`, `tickets.print_count`/`printed_at`, `ticket_seats.captive_title`/`captive_name`, `ticket_events.captive_release_days`, `holder_cpf`/`buyer_cpf` nulos. |
 | `app/Models/Ticket/TicketOrderLog.php` | Histórico do pedido: `record()`, `label()`, `summary()`. `TicketOrder::logs()`. |
 | `app/Services/Finance/CashReport.php`, `app/Http/Controllers/Finance/FinanceCashController.php`, `resources/views/finance/cash/*` (módulo [Financeiro](Financeiro.md) desde 13/11/2026; era `TicketCashService`) | Relatório de caixa, agora com as baixas de Reservas e Torneios também: vendas (baixa manual, por `recorded_by`), cortesias (`created_by`), cancelamentos, site à parte; tela, PDF, CSV e, desde 03/12/2026, o **fechamento na térmica** (`thermal`, com `ticketBreakdown()`: ingressos por evento e tipo/lote, cortesias). |
@@ -121,7 +122,11 @@ QR permanente "De quem é esta mesa?", resumo financeiro com PDF e `quote` (tota
   por e-mail). Comparação com `hash_equals`. O pedido do código responde sempre igual — não
   revele se o CPF comprou.
 - **Cupom** é aplicado ingresso a ingresso depois de escolher o lote (`applyCoupon`, por
-  referência nas alocações); cortesia ignora o cupom. O `discount_amount` fica no ingresso e o
+  referência nas alocações); cortesia ignora o cupom. Limites (04/12/2026):
+  `max_uses_per_account` conta **pedidos** do mesmo `buyer_cpf` com ingresso com desconto que
+  ocupa lugar (`TicketCoupon::usedByAccount`/`accountHasUse`; site `coupon_account_limit`,
+  balcão aviso, `lockPayable` reconfere); `max_tickets_per_order` corta a lista de ingressos
+  que levam o desconto nos primeiros N do pedido (não recusa). `max_uses` conta ingressos. O `discount_amount` fica no ingresso e o
   `discount_total` no pedido.
 - `issueAtCounter` faz `create` + `recordManual` com `notify: false` numa transação e manda um
   e-mail só. Não chame `create` com `$counter` sem tratar `ConfirmationRequired`.
@@ -186,7 +191,7 @@ QR permanente "De quem é esta mesa?", resumo financeiro com PDF e `quote` (tota
 
 `tests/Feature/Tickets/*`: `TicketOrderFlowTest` (regras do pedido, lotes, estoque,
 pagamento, expiração, estorno), `TicketApiTest` (site, sócio e não sócio),
-`TicketPanelTest` (eventos, tipos, lotes), `TicketCouponAndCounterTest` (cupom, emissão,
+`TicketPanelTest` (eventos, tipos, lotes), `TicketCouponAndCounterTest` (cupom e seus limites por conta e por compra, emissão,
 cortesia, cancelamento em lote, troca de titular), `TicketOrdersPanelTest` (cupons, pedidos,
 emissão e permissões), `TicketCheckinTest` (Lara e Monitor de Acesso), `TicketMultiDayTest`
 (dias, diária, passaporte, lotação e entrada por dia), `TicketLotTurnTest` (lote sem limite,
@@ -201,9 +206,9 @@ antes de rodar.
 ## O que não pode ser esquecido
 
 - O módulo conversa com o **Next.js**: toda mudança na API atualiza
-  `ingressos-site-prompt.md` e gera um prompt para o agente do site (última: v10, QR das mesas
-  e total antes de pagar; prompt em `docs/prompts/NextJS/ingressos-mesas-quote-prompt.md`; antes,
-  v9 em `ingressos-sessoes-codigo-prompt.md`).
+  `ingressos-site-prompt.md` e gera um prompt para o agente do site (última: v11, limites do
+  cupom; prompt em `docs/prompts/NextJS/ingressos-cupom-limites-prompt.md`; antes, v10 em
+  `ingressos-mesas-quote-prompt.md` e v9 em `ingressos-sessoes-codigo-prompt.md`).
 - Mapas e lugar marcado também estão na API do site (`/events/{id}/maps/{mapId}`, `seat_id` no
   pedido, `kind`/`seat` no ingresso): prompt v7 no mesmo arquivo. Mesa cativa (`captive`,
   `/maps/{mapId}/member`, `seat_captive`): prompt v8.

@@ -18,6 +18,12 @@ use Illuminate\Support\Str;
  * `audience` (`all`, `member`, `non_member`). `max_uses` conta ingressos com
  * desconto que ocupam lugar (pagos ou pendentes no prazo); nulo = sem limite.
  * O código é guardado em maiúsculas e conferido sem diferença de caixa.
+ *
+ * Desde 04/12/2026: `max_uses_per_account` = quantas compras a mesma conta
+ * (CPF de quem compra) faz com o cupom (nulo = sem limite; o cupom novo
+ * nasce com 1 pelo formulário) e `max_tickets_per_order` = quantos ingressos
+ * de uma compra levam o desconto, na ordem do pedido (nulo = todos). Os dois
+ * contam só o que ocupa lugar, como o `max_uses`.
  */
 class TicketCoupon extends Model
 {
@@ -48,6 +54,8 @@ class TicketCoupon extends Model
         'audience',
         'ticket_type_ids',
         'max_uses',
+        'max_uses_per_account',
+        'max_tickets_per_order',
         'starts_at',
         'ends_at',
         'active',
@@ -59,6 +67,8 @@ class TicketCoupon extends Model
         'value' => 'decimal:2',
         'ticket_type_ids' => 'array',
         'max_uses' => 'integer',
+        'max_uses_per_account' => 'integer',
+        'max_tickets_per_order' => 'integer',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'active' => 'boolean',
@@ -129,6 +139,38 @@ class TicketCoupon extends Model
             ->whereHas('order', fn ($q) => $q->where('ticket_coupon_id', $this->id)
                 ->when($exceptOrderId, fn ($o) => $o->where('id', '!=', $exceptOrderId)))
             ->count();
+    }
+
+    /**
+     * Compras (pedidos) desta conta com o cupom que ainda ocupam lugar: pagas
+     * ou pendentes no prazo, com ao menos um ingresso com desconto.
+     */
+    public function usedByAccount(?string $cpf, ?int $exceptOrderId = null): int
+    {
+        if ($cpf === null || $cpf === '') {
+            return 0;
+        }
+
+        return TicketOrder::where('ticket_coupon_id', $this->id)
+            ->where('buyer_cpf', $cpf)
+            ->when($exceptOrderId, fn ($q) => $q->where('id', '!=', $exceptOrderId))
+            ->whereHas('tickets', fn ($t) => $t->occupying()->where('discount_amount', '>', 0))
+            ->count();
+    }
+
+    /** A conta ainda pode usar o cupom? */
+    public function accountHasUse(?string $cpf, ?int $exceptOrderId = null): bool
+    {
+        return $this->max_uses_per_account === null || $this->usedByAccount($cpf, $exceptOrderId) < $this->max_uses_per_account;
+    }
+
+    /** "Até 1 por conta · 1 ingresso por compra" (vazio sem limites). */
+    public function limitsLabel(): string
+    {
+        return collect([
+            $this->max_uses_per_account ? 'Até ' . $this->max_uses_per_account . ' compra(s) por conta' : null,
+            $this->max_tickets_per_order ? $this->max_tickets_per_order . ' ingresso(s) com desconto por compra' : null,
+        ])->filter()->implode(' · ');
     }
 
     /** "10%" ou "R$ 20,00". */

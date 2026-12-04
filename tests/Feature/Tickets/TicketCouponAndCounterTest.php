@@ -144,6 +144,51 @@ class TicketCouponAndCounterTest extends TestCase
         $this->assertSame(16.0, (float) $order->discount_total);
     }
 
+    public function test_limite_por_conta_recusa_a_segunda_compra_do_mesmo_cpf_no_site(): void
+    {
+        $this->coupon(['code' => 'UMAVEZ', 'max_uses_per_account' => 1]);
+        $this->orders->create($this->event, $this->guest(), [$this->holder($this->pista->id, 0)], couponCode: 'UMAVEZ');
+
+        $e = $this->refused(fn () => $this->orders->create($this->event->fresh(), $this->guest(), [$this->holder($this->pista->id, 1)], couponCode: 'UMAVEZ'), TicketException::COUPON_ACCOUNT_LIMIT);
+        $this->assertSame(1, $e->context['per_account']);
+
+        // Outra conta usa normalmente.
+        $other = TicketBuyer::guest(self::GUEST_CPFS[1], 'Bruno Visitante', 'bruno@visita.local', null);
+        $this->assertSame(8.0, (float) $this->orders->create($this->event->fresh(), $other, [$this->holder($this->pista->id, 1)], couponCode: 'UMAVEZ')->discount_total);
+
+        // O pendente vencido devolve o uso da conta.
+        $this->travel(30)->minutes();
+        $this->assertSame(8.0, (float) $this->orders->create($this->event->fresh(), $this->guest(), [$this->holder($this->pista->id, 2)], couponCode: 'UMAVEZ')->discount_total);
+    }
+
+    public function test_limite_por_conta_no_balcao_vira_aviso(): void
+    {
+        $this->coupon(['code' => 'UMAVEZ', 'max_uses_per_account' => 1]);
+        $this->orders->create($this->event, $this->guest(), [$this->holder($this->pista->id, 0)], couponCode: 'UMAVEZ');
+
+        try {
+            $this->orders->create($this->event->fresh(), $this->guest(), [$this->holder($this->pista->id, 1)], $this->staff, couponCode: 'UMAVEZ');
+            $this->fail('Esperava o aviso do limite por conta.');
+        } catch (ConfirmationRequired $e) {
+            $this->assertStringContainsString('uma compra por conta', implode(' ', $e->warnings));
+        }
+
+        $order = $this->orders->create($this->event->fresh(), $this->guest(), [$this->holder($this->pista->id, 1)], $this->staff, true, couponCode: 'UMAVEZ');
+        $this->assertSame(8.0, (float) $order->discount_total);
+    }
+
+    public function test_limite_de_ingressos_por_compra_da_desconto_so_aos_primeiros(): void
+    {
+        $this->coupon(['code' => 'METADE', 'value' => 50, 'max_tickets_per_order' => 1]);
+
+        $order = $this->orders->create($this->event, $this->guest(), [$this->holder($this->pista->id, 0), $this->holder($this->pista->id, 1)], couponCode: 'METADE');
+
+        $this->assertSame([40.0, 80.0], $order->tickets->sortBy('id')->map(fn (Ticket $t) => (float) $t->amount)->values()->all());
+        $this->assertSame(40.0, (float) $order->discount_total);
+        $this->assertSame(120.0, (float) $order->total);
+        $this->assertSame('1 ingresso(s) com desconto por compra', $order->coupon->limitsLabel());
+    }
+
     public function test_conferencia_do_cupom_pelo_site(): void
     {
         $this->coupon(['code' => 'SOCIO', 'audience' => 'member']);
