@@ -440,6 +440,36 @@ class TicketTraceCashCaptiveTest extends TestCase
         $this->assertSame(2, TicketSeatHold::count());
     }
 
+    public function test_vendida_por_fora_lista_so_mesas_livres(): void
+    {
+        $holds = app(\App\Services\Ticket\TicketSeatHoldService::class);
+        foreach (['M4', 'M5'] as $i => $label) {
+            $this->seats[$label] = $this->map->seats()->create(['label' => $label, 'x' => 400 + $i * 60, 'y' => 200, 'places' => 4]);
+        }
+        $this->assertSame([0 => ['M1', 'M2', 'M3', 'M4', 'M5']], $holds->availableLabels($this->event, $this->map));
+
+        // Vendida no Lara, vendida por fora, bloqueada (total ou só local) e desativada saem da lista.
+        $this->orders->issueAtCounter($this->event, $this->guest(0), [$this->holder($this->mesa->id, 0) + ['seat_id' => $this->seats['M1']->id]], $this->staff, TicketOrderService::ISSUE_COURTESY);
+        $this->actingAs($this->staff)->post(route('tickets.maps.holds.store', [$this->event, $this->map]), ['seats' => 'M2', 'holder_name' => 'Fulano', 'member' => '0'])->assertSessionHasNoErrors();
+        $this->seats['M3']->update(['block_mode' => TicketSeat::BLOCK_TOTAL]);
+        $this->seats['M4']->update(['active' => false]);
+        $this->assertSame([0 => ['M5']], $holds->availableLabels($this->event, $this->map));
+
+        // Bloqueada só no site continua (o Lara vende); a de só local, não.
+        $this->seats['M3']->update(['block_mode' => TicketSeat::BLOCK_ONLINE]);
+        $this->seats['M5']->update(['block_mode' => TicketSeat::BLOCK_LOCAL]);
+        $this->assertSame([0 => ['M3']], $holds->availableLabels($this->event, $this->map));
+
+        // Digitada mesmo assim, o servidor recusa a bloqueada e a desativada.
+        $post = fn (string $seat) => $this->actingAs($this->staff)->post(route('tickets.maps.holds.store', [$this->event, $this->map]), ['seats' => $seat, 'holder_name' => 'Fulano', 'member' => '0']);
+        $post('M5')->assertSessionHasErrors('seats');
+        $this->assertStringContainsString('bloqueada', session('errors')->first('seats'));
+        $post('M4')->assertSessionHasErrors('seats');
+
+        $this->actingAs($this->staff)->get(route('tickets.maps.holds.index', [$this->event, $this->map]))->assertOk()
+            ->assertSee('<option value="M3">', false)->assertDontSee('<option value="M1">', false)->assertDontSee('<option value="M5">', false);
+    }
+
     public function test_cativa_libera_n_dias_antes_e_pode_ser_tirada(): void
     {
         $this->seats['M2']->update(['captive_title' => '1001', 'captive_name' => 'Ana Souza']);

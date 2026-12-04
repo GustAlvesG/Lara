@@ -32,10 +32,15 @@
                 <div class="sm:col-span-2">
                     <x-input-label for="hold-seats" value="Lugares" />
                     <x-text-input id="hold-seats" name="seats" class="mt-1 w-full" required maxlength="2000" :value="old('seats')" placeholder="M12, M13" list="hold-seat-labels" autocomplete="off" />
+                    {{-- Só os lugares livres no dia escolhido (o script refaz a lista ao trocar o dia). --}}
                     <datalist id="hold-seat-labels">
-                        @php $captiveOwner = $captives->pluck('owner', 'label'); @endphp
-                        @foreach ($labels as $label)<option value="{{ $label }}">{{ isset($captiveOwner[$label]) ? 'cativa de ' . $captiveOwner[$label] : '' }}</option>@endforeach
+                        @php
+                            $captiveOwner = $captives->pluck('owner', 'label');
+                            $firstDay = $event->days->isNotEmpty() ? (old('day') ?: TicketSeatHoldService::ALL_DAYS) : 0;
+                        @endphp
+                        @foreach ($available[$firstDay] ?? [] as $label)<option value="{{ $label }}">{{ isset($captiveOwner[$label]) ? 'cativa de ' . $captiveOwner[$label] : '' }}</option>@endforeach
                     </datalist>
+                    <p class="mt-1 text-xs text-ink-3" id="hold-free-count"></p>
                 </div>
                 <div class="sm:col-span-2"><x-input-label for="hold-name" value="Nome de quem ficou com a mesa" /><x-text-input id="hold-name" name="holder_name" class="mt-1 w-full" required maxlength="120" :value="old('holder_name')" autocomplete="off" /></div>
                 {{-- Mesas cativas (04/12/2026): as do nome digitado, para usar com um clique, e o aviso do lugar digitado que é cativa. --}}
@@ -101,7 +106,7 @@
     </x-page>
 
     <script src="{{ asset('js/tickets/seat-map.js') }}?v={{ filemtime(public_path('js/tickets/seat-map.js')) }}"></script>
-    <script type="application/json" id="hold-data">{!! json_encode(['labels' => $labels->values(), 'captives' => $captives], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
+    <script type="application/json" id="hold-data">{!! json_encode(['labels' => $labels->values(), 'captives' => $captives, 'available' => $available], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
     <script>
         (function () {
             const data = JSON.parse(document.getElementById('hold-data').textContent);
@@ -140,7 +145,9 @@
                 show(warn, hit.length > 0 || !!lines.dataset.server);
 
                 // As cativas do nome digitado.
-                const mine = tools.ownedBy(data.captives, { title: null, name: nameField.value });
+                // Só as cativas ainda livres no dia escolhido.
+                const freeNow = data.available[document.getElementById('hold-day')?.value ?? '0'] || [];
+                const mine = tools.ownedBy(data.captives, { title: null, name: nameField.value }).filter((c) => freeNow.includes(c.label));
                 const missing = mine.filter((c) => !chosen.includes(c.label));
                 show(ownerBox, mine.length > 0);
                 ownerBox.innerHTML = mine.length ? `<p class="font-semibold">Mesas cativas com esse nome</p>
@@ -159,6 +166,19 @@
                 confirmBox.checked = true;
                 refresh();
             });
+
+            // A lista de sugestões: só os lugares livres no dia escolhido.
+            const dayField = document.getElementById('hold-day');
+            const datalist = document.getElementById('hold-seat-labels');
+            const freeCount = document.getElementById('hold-free-count');
+            const owners = Object.fromEntries(data.captives.map((c) => [c.label, c.owner]));
+            const fillList = () => {
+                const free = data.available[dayField ? dayField.value : '0'] || [];
+                datalist.innerHTML = free.map((l) => `<option value="${esc(l)}">${owners[l] ? 'cativa de ' + esc(owners[l]) : ''}</option>`).join('');
+                freeCount.textContent = free.length ? `${free.length} lugar(es) livre(s)${dayField ? ' neste dia' : ''}. Vendidos, já guardados, desativados e bloqueados não aparecem.` : 'Nenhum lugar livre para guardar.';
+            };
+            dayField?.addEventListener('change', () => { fillList(); refresh(); });
+            fillList();
 
             if (lines.textContent.trim()) lines.dataset.server = '1';
             seatsField.addEventListener('input', () => { delete lines.dataset.server; refresh(); });

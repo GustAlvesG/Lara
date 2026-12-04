@@ -32,6 +32,8 @@ class TicketSeatHoldController extends Controller
             'map' => $map,
             'holds' => $this->holds->forMap($map),
             'labels' => TicketSeat::sortByLabel($map->seats()->pluck('label')),
+            // A lista de sugestões: só os lugares que ainda podem ser guardados, por dia.
+            'available' => $this->holds->availableLabels($event, $map),
             // Cativas ainda guardadas: aviso ao digitar o lugar e busca pelo dono (04/12/2026).
             'captives' => TicketSeat::sortByLabel($map->seats()->captive()->get())
                 ->filter(fn (TicketSeat $s) => $s->captiveHeld($event))

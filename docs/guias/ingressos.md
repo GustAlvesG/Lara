@@ -123,6 +123,7 @@ A lista embaixo mostra cada mesa (em ordem: M1, M2… M10), o nome, quem guardou
 - A mesa aparece **vendida** no site, na tela **Vender**, no **Emitir** e na **Ocupação** (passe o mouse para ver o nome). No QR "De quem é esta mesa?" aparece o nome abreviado.
 - **Não gera ingresso**: não tem código nem QR e não entra no financeiro, nas cortesias, no dashboard nem na listagem. Se a pessoa precisa entrar no evento, ela precisa do ingresso de entrada (emita em **Emitir**, se ainda não tem).
 - Mesa que já tem ingresso no Lara não pode ser guardada (o Lara avisa de quem é).
+- A lista que aparece ao digitar em **Lugares** mostra só as mesas **livres no dia escolhido**. Ficam de fora as vendidas no Lara, as já guardadas por fora, as desativadas e as bloqueadas (bloqueio total ou só no balcão). A mesa bloqueada só no site aparece, porque o Lara ainda pode vendê-la. Digitada mesmo assim, a mesa bloqueada ou desativada é recusada: para guardá-la, tire o bloqueio no desenho do mapa.
 - Mesa cativa pode ser guardada, mas o Lara mostra de quem é a cativa e pede para marcar **Guardar mesmo sendo mesa cativa**. Digitando o nome da pessoa, as cativas dela aparecem para usar com um clique.
 
 **Mesa bloqueada**: para segurar uma mesa sem dono — reservar para a diretoria, vender só no balcão, deixar só para o site ou tirar da venda por um tempo — use o **Bloqueio** no desenho do mapa (veja acima, em **Desenhar**). No canal bloqueado a mesa aparece indisponível e o Lara recusa a venda; para vender, tire o bloqueio e clique em **Salvar desenho**.

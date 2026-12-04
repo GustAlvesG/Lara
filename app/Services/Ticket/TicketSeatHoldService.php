@@ -121,11 +121,56 @@ class TicketSeatHoldService
             ->values();
     }
 
+    /**
+     * Os lugares que ainda podem ser guardados (04/12/2026), para a lista da
+     * tela: por dia (`day_key`, 0 no evento sem dias) e, no evento de vários
+     * dias, em ALL_DAYS os livres em todos os dias. Fora: lugar com ingresso,
+     * já vendido por fora, desativado ou bloqueado no Lara (total ou só
+     * local). Na ordem das mesas. A cativa entra (guarda com confirmação).
+     *
+     * @return array<int|string, list<string>>
+     */
+    public function availableLabels(TicketEvent $event, TicketMap $map): array
+    {
+        $event->loadMissing('days');
+        $seats = TicketSeat::sortByLabel($map->seats()->get())
+            ->filter(fn (TicketSeat $s) => $s->active && ! $s->blockedFor(site: false));
+        $ids = $map->seats()->pluck('id');
+
+        $taken = [];
+        TicketSeatClaim::whereIn('ticket_seat_id', $ids)
+            ->whereIn('ticket_id', Ticket::occupying()->select('tickets.id'))
+            ->get(['ticket_seat_id', 'day_key'])
+            ->each(function (TicketSeatClaim $c) use (&$taken) { $taken[$c->day_key][$c->ticket_seat_id] = true; });
+        TicketSeatHold::whereIn('ticket_seat_id', $ids)->get(['ticket_seat_id', 'day_key'])
+            ->each(function (TicketSeatHold $h) use (&$taken) { $taken[$h->day_key][$h->ticket_seat_id] = true; });
+
+        $dayKeys = $event->hasDays() ? $event->days->pluck('id')->map(fn ($id) => (int) $id)->all() : [0];
+        $free = fn (int $dayKey) => $seats->reject(fn (TicketSeat $s) => isset($taken[$dayKey][$s->id]))->pluck('label')->values()->all();
+
+        $result = [];
+        foreach ($dayKeys as $dayKey) {
+            $result[$dayKey] = $free($dayKey);
+        }
+        if ($event->hasDays()) {
+            $result[self::ALL_DAYS] = $seats->filter(fn (TicketSeat $s) => collect($dayKeys)->every(fn (int $k) => ! isset($taken[$k][$s->id])))->pluck('label')->values()->all();
+        }
+
+        return $result;
+    }
+
     /** Por que o lugar não pode ser guardado no dia (null = pode). */
     private function problem(TicketSeat $seat, int $dayKey, TicketEvent $event): ?string
     {
         $day = $dayKey !== 0 ? $event->days->firstWhere('id', $dayKey)?->label() : null;
         $where = $seat->label . ($day ? " ({$day})" : '');
+
+        if (! $seat->active) {
+            return "{$seat->label} está desativada no mapa.";
+        }
+        if ($seat->blockedFor(site: false)) {
+            return "{$seat->label} está bloqueada ({$seat->blockLabel()}). Para guardá-la, tire o bloqueio no desenho do mapa.";
+        }
 
         $hold = TicketSeatHold::where('ticket_seat_id', $seat->id)->where('day_key', $dayKey)->first();
         if ($hold) {

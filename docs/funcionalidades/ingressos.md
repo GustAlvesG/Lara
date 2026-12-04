@@ -256,7 +256,11 @@ evento estar no Lara, ou por outro canal, de que só se sabe o **nome** e **se �
   aquele número), nome, sócio/não sócio, observação e, no evento de vários dias, o **dia** ou
   **todos os dias**. Lista com quem guardou e quando; **Tirar** devolve o lugar à venda.
 - Grava com o evento travado (`lockForUpdate`) e o índice único `(ticket_seat_id, day_key)`.
-  Recusa lugar que já tem ingresso que ocupa (`Ticket::occupying`) e o já guardado.
+  Recusa lugar que já tem ingresso que ocupa (`Ticket::occupying`) e o já guardado; desde
+  04/12/2026, também o desativado e o bloqueado no Lara (`blockedFor(site: false)`: total ou
+  só local; o bloqueado só no site pode). A lista de sugestões da tela mostra só os lugares
+  que ainda podem ser guardados no dia escolhido (`TicketSeatHoldService::availableLabels`,
+  por `day_key` e, no evento de vários dias, `all` = livres em todos os dias).
 - **Ocupa como um ingresso**: `TicketInventory::seatHolds()` entra no `seats_free`; o mapa
   (`TicketSeatService::layout`) mostra `sold`; `pickSeat` recusa — o site recebe o
   `seat_taken` de sempre, O Lara recebe o nome ("vendido por fora para João Silva (sócio)");
