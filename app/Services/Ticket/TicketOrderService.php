@@ -58,7 +58,8 @@ use InvalidArgumentException;
  *     responsável. Lugar ocupado recusa sempre, também no balcão;
  *   - mesa cativa (`ticket_seats.captive_title`): até a liberação do evento,
  *     só um sócio daquela matrícula compra o lugar — recusa sempre
- *     (`seat_captive`), também no balcão.
+ *     (`seat_captive`), também no balcão. A cativa de não sócio (só o nome,
+ *     04/12/2026) o site não vende; o balcão vende com confirmação.
  *
  * Toda ação grava uma linha em `ticket_order_logs` (TicketOrderLog): quem
  * emitiu, cobrou, trocou, cancelou. Usuário nulo = site ou rotina.
@@ -418,16 +419,22 @@ class TicketOrderService
                 422, ['index' => $index, 'seat_id' => $seatId]);
         }
 
-        // Mesa cativa: só a matrícula dela compra, até o evento liberar. Recusa
-        // sempre — no balcão, para vender a outra pessoa, tira-se a cativa antes.
-        $captive = $seat->captiveFor($event);
-        if ($captive !== null && ! ($buyer->isMember() && TicketSeat::sameTitle($buyer->title, $captive))) {
+        // Mesa cativa: até o evento liberar, só o dono compra. De sócio: a
+        // matrícula, recusa sempre (no balcão, para vender a outra pessoa,
+        // tira-se a cativa antes). De não sócio (04/12/2026, só o nome, sem
+        // documento): o site nunca vende; no balcão é um aviso — quem vende
+        // confirma que é a pessoa. No site a palavra é "mesa reservada".
+        if ($seat->captiveHeld($event) && ! $seat->captiveBelongsTo($buyer->isMember() ? $buyer->title : null)) {
             $release = $event->captiveReleaseAt();
             $until = $release ? ' até ' . $release->format('d/m/Y') : '';
-            throw new TicketException(TicketException::SEAT_CAPTIVE, $site
-                ? "O lugar {$seat->label} é uma mesa cativa, reservada para outro sócio{$until}. Escolha outro no mapa."
-                : "O lugar {$seat->label} é mesa cativa da matrícula {$captive}" . ($seat->captive_name ? " ({$seat->captive_name})" : '') . "{$until}: só um sócio desse título compra. Para vender a outra pessoa, tire a cativa em Mapas › Mesas cativas.",
-                422, ['index' => $index, 'seat_id' => $seat->id, 'released_at' => $release?->toIso8601String()]);
+            if ($seat->isGuestCaptive() && ! $site) {
+                $warnings[] = "O lugar {$seat->label} é mesa cativa de {$seat->captiveOwnerLabel()}{$until}: confirme que quem compra é essa pessoa.";
+            } else {
+                throw new TicketException(TicketException::SEAT_CAPTIVE, $site
+                    ? "O lugar {$seat->label} é uma mesa reservada{$until}. Escolha outro no mapa."
+                    : "O lugar {$seat->label} é mesa cativa de {$seat->captiveOwnerLabel()}{$until}: só um sócio desse título compra. Para vender a outra pessoa, tire a cativa em Mapas › Mesas cativas.",
+                    422, ['index' => $index, 'seat_id' => $seat->id, 'released_at' => $release?->toIso8601String()]);
+            }
         }
 
         $key = $seat->id . '|' . $type->dayKey();

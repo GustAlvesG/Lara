@@ -254,9 +254,11 @@ class TicketTestData extends Command
         $this->order($event, [[$bistroType, $bistroLot, $bistro[0]]], ['paid' => 'erede']);
         $this->order($event, [[$mesa, $mesaLot, TicketSeat::where('ticket_map_id', $mesas->id)->where('label', 'M5')->first()]], ['expired' => true]);
 
-        // Mesas cativas: V3 e V4 guardadas para matrículas de teste (até 10 dias antes).
+        // Mesas cativas: V3 e V4 guardadas para matrículas de teste, V5 para um não sócio pelo nome (até 10 dias antes).
         $vip[2]->update(['captive_title' => '900001', 'captive_name' => 'Titular Cativa Teste']);
         $vip[3]->update(['captive_title' => '900002', 'captive_name' => 'Outro Titular Cativa']);
+        // V5: cativa de não sócio, só o nome ("mesa reservada" no site; vende no balcão).
+        $vip[4]->update(['captive_name' => 'Convidado Cativa Teste']);
 
         // 20 cortesias sem nome nem CPF, para um patrocinador (entram pelo código).
         $this->order($event, array_fill(0, 20, [$pista, $pistaLot]), ['paid' => 'courtesy', 'counter' => true, 'anonymous' => 'Patrocinador Teste']);

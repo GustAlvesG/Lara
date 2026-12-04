@@ -1,6 +1,8 @@
 {{-- Mesas cativas de um mapa: o lugar guardado para uma matrícula (só um
-     sócio desse título compra) até a liberação do evento, N dias antes do
-     início. Cadastrar, tirar (uma ou todas) e o prazo do evento. --}}
+     sócio desse título compra) ou, desde 04/12/2026, para um não sócio (só o
+     nome: o site não vende, o balcão vende confirmando que é a pessoa), até a
+     liberação do evento, N dias antes do início. Cadastrar, tirar (uma ou todas) e o prazo do evento. No
+     site ela aparece como "mesa reservada". --}}
 @php
     use App\Services\Ticket\TicketCaptiveService;
 
@@ -17,7 +19,7 @@
 <x-app-layout :bootstrap-grid="false">
     <x-page>
         <x-page-title :title="'Mesas cativas — ' . $map->name" :back="route('tickets.maps.index', $event)">
-            {{ $event->title }}. A mesa cativa fica guardada para uma matrícula: só um sócio desse título compra o lugar (no site, logado; no balcão, emitindo para ele), em todos os dias do evento. Depois do prazo de liberação, quem não comprou perde a cativa e o lugar vai para a venda geral.
+            {{ $event->title }}. A mesa cativa fica guardada para uma matrícula (só um sócio desse título compra: no site, logado; no balcão, emitindo para ele) ou para um não sócio pelo nome (só o balcão vende, confirmando que quem compra é a pessoa), em todos os dias do evento. No site ela aparece como "mesa reservada". Depois do prazo de liberação, quem não comprou perde a cativa e o lugar vai para a venda geral.
             <x-slot:actions>
                 <x-secondary-button-a href="{{ route('tickets.maps.edit', [$event, $map]) }}"><x-icon name="pencil" /> Desenho</x-secondary-button-a>
             </x-slot:actions>
@@ -47,12 +49,17 @@
         </section>
 
         <section class="rounded-card bg-surface p-5 shadow-card">
-            <h2 class="mb-4 text-sm font-black uppercase tracking-widest text-ink-3">Guardar lugar para uma matrícula</h2>
+            <h2 class="mb-4 text-sm font-black uppercase tracking-widest text-ink-3">Guardar lugar</h2>
             @if ($free->isEmpty())
                 <p class="text-sm text-ink-3">Todos os lugares do mapa já são cativos.</p>
             @else
-                <form method="POST" action="{{ route('tickets.maps.captives.store', [$event, $map]) }}" class="grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end">
+                <form method="POST" action="{{ route('tickets.maps.captives.store', [$event, $map]) }}" class="grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end" x-data="{ kind: @js(old('kind', 'member')) }">
                     @csrf
+                    <fieldset class="flex flex-wrap gap-4 text-sm sm:col-span-4">
+                        <legend class="mb-1 text-xs font-semibold text-ink-2">Para quem</legend>
+                        <label class="inline-flex items-center gap-2"><input type="radio" name="kind" value="member" x-model="kind"> Sócio (matrícula)</label>
+                        <label class="inline-flex items-center gap-2"><input type="radio" name="kind" value="guest" x-model="kind"> Não sócio (só o nome)</label>
+                    </fieldset>
                     <div>
                         <x-input-label for="captive-seat" value="Lugar" />
                         <select id="captive-seat" name="seat_id" class="{{ $select }}" required>
@@ -61,10 +68,11 @@
                             @endforeach
                         </select>
                     </div>
-                    <div><x-input-label for="captive-title" value="Matrícula" /><x-text-input id="captive-title" name="captive_title" class="mt-1" required maxlength="20" :value="old('captive_title')" /></div>
-                    <div><x-input-label for="captive-name" value="Nome (se o cadastro do clube estiver fora do ar)" /><x-text-input id="captive-name" name="captive_name" class="mt-1" maxlength="255" :value="old('captive_name')" /></div>
+                    <div x-show="kind === 'member'"><x-input-label for="captive-title" value="Matrícula" /><x-text-input id="captive-title" name="captive_title" class="mt-1" maxlength="20" :value="old('captive_title')" x-bind:required="kind === 'member'" x-bind:disabled="kind !== 'member'" /></div>
+                    <div><x-input-label for="captive-name" x-text="kind === 'guest' ? 'Nome' : 'Nome (se o cadastro do clube estiver fora do ar)'" value="Nome (se o cadastro do clube estiver fora do ar)" /><x-text-input id="captive-name" name="captive_name" class="mt-1" maxlength="255" :value="old('captive_name')" x-bind:required="kind === 'guest'" /></div>
                     <div class="sm:text-right"><x-primary-button>Guardar</x-primary-button></div>
-                    <p class="text-xs text-ink-3 sm:col-span-4">O nome do titular vem do cadastro do clube (MultiClubes). Para trocar a matrícula de uma cativa, tire a cativa e guarde de novo.</p>
+                    <p class="text-xs text-ink-3 sm:col-span-4" x-show="kind === 'member'">O nome do titular vem do cadastro do clube (MultiClubes). Para trocar o dono de uma cativa, tire a cativa e guarde de novo.</p>
+                    <p class="text-xs text-ink-3 sm:col-span-4" x-show="kind === 'guest'" style="display: none;">O site não vende esta mesa (lá ela aparece como "mesa reservada"): a pessoa compra no balcão, e quem vende confirma que é ela.</p>
                 </form>
             @endif
         </section>
@@ -84,12 +92,12 @@
             @else
                 <div class="overflow-x-auto rounded-card bg-surface shadow-card">
                     <table class="w-full text-sm">
-                        <thead><tr class="border-b border-line bg-subtle"><th class="{{ $th }}">Lugar</th><th class="{{ $th }}">Matrícula</th><th class="{{ $th }}">Titular</th><th class="{{ $th }}">Situação</th><th class="{{ $th }}"></th></tr></thead>
+                        <thead><tr class="border-b border-line bg-subtle"><th class="{{ $th }}">Lugar</th><th class="{{ $th }}">Matrícula</th><th class="{{ $th }}">Nome</th><th class="{{ $th }}">Situação</th><th class="{{ $th }}"></th></tr></thead>
                         <tbody class="divide-y divide-line">
                             @foreach ($rows as $row)
                                 <tr>
                                     <td class="px-4 py-3 font-semibold text-ink">{{ $row['seat']->label }}@if ($row['seat']->category) <span class="text-xs font-normal text-ink-3">· {{ $row['seat']->category }}</span>@endif</td>
-                                    <td class="px-4 py-3 font-mono">{{ $row['seat']->captive_title }}</td>
+                                    <td class="px-4 py-3 font-mono">@if ($row['seat']->captive_title){{ $row['seat']->captive_title }}@else<span class="font-sans text-xs text-ink-3">não sócio (só no balcão)</span>@endif</td>
                                     <td class="px-4 py-3 text-ink-2">{{ $row['seat']->captive_name ?? '—' }}</td>
                                     <td class="px-4 py-3">
                                         <x-pill :kind="$stateKind($row['state'])">{{ TicketCaptiveService::STATE_LABELS[$row['state']] }}</x-pill>

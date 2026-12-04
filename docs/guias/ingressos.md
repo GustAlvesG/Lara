@@ -1,13 +1,13 @@
 ---
 modulo: Ingressos
-palavras: ingresso, ingressos, vender, venda, vender no balcão, atendente, troco, fechamento do dia, de quem é a mesa, qr das mesas, mesa duplicada, resumo financeiro, dashboard, painel do evento, sessão, sessões, horário, código do ingresso, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, vendida por fora, mesa bloqueada, bloquear mesa, bloqueio, só no site, só no balcão, cupom, desconto, limite do cupom, cupom por conta, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
+palavras: ingresso, ingressos, vender, venda, vender no balcão, atendente, troco, fechamento do dia, de quem é a mesa, qr das mesas, mesa duplicada, resumo financeiro, dashboard, painel do evento, sessão, sessões, horário, código do ingresso, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, cativa de não sócio, mesa reservada, vendida por fora, mesa bloqueada, bloquear mesa, bloqueio, só no site, só no balcão, cupom, desconto, limite do cupom, cupom por conta, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
 ---
 
 # Ingressos — guia de uso
 
 O módulo Ingressos vende entradas para os eventos do clube. A venda acontece no site do clube (sócio com o login dele, não sócio sem cadastro), e O Lara é onde a equipe monta o evento, acompanha os pedidos, emite ingressos no balcão, faz a entrada no dia e fecha o caixa.
 
-Cada evento tem **tipos de ingresso** (Pista, Mesa, Infantil…) e cada tipo tem **lotes** com preço de sócio e de não sócio. Mesas, bistrôs e camarotes podem ser vendidos com lugar marcado, num mapa desenhado no Lara. Há cupons de desconto, cortesias e mesas cativas para sócios.
+Cada evento tem **tipos de ingresso** (Pista, Mesa, Infantil…) e cada tipo tem **lotes** com preço de sócio e de não sócio. Mesas, bistrôs e camarotes podem ser vendidos com lugar marcado, num mapa desenhado no Lara. Há cupons de desconto, cortesias e mesas cativas (de sócios, pela matrícula, ou de não sócios, pelo nome).
 
 Cada ingresso tem um código e um QR Code, e entra uma vez no evento — pelo check-in do Lara ou pela portaria do clube. O código são as **iniciais do evento e cinco números** (CT-48291 para a "Clínica de Tênis"), fácil de digitar na portaria; os ingressos antigos, que começam com ING-, continuam valendo.
 
@@ -126,19 +126,31 @@ A lista embaixo mostra cada mesa, o nome, quem guardou e quando. **Tirar** devol
 
 **Mesa bloqueada**: para segurar uma mesa sem dono — reservar para a diretoria, vender só no balcão, deixar só para o site ou tirar da venda por um tempo — use o **Bloqueio** no desenho do mapa (veja acima, em **Desenhar**). No canal bloqueado a mesa aparece indisponível e o Lara recusa a venda; para vender, tire o bloqueio e clique em **Salvar desenho**.
 
-## Guardar mesa cativa para um sócio
+## Guardar mesa cativa (sócio ou não sócio)
 <!-- telas: tickets.index -->
 
-A **mesa cativa** é a mesa guardada para uma **matrícula**: só o titular ou um dependente daquele título consegue comprá-la. Se ninguém comprar até o prazo, ela vai para a venda geral.
+A **mesa cativa** é a mesa guardada para alguém comprar. Pode ser de um **sócio**, guardada para a **matrícula** (só o titular ou um dependente daquele título consegue comprá-la), ou de um **não sócio**, guardada **só pelo nome** (só o balcão vende). Se ninguém comprar até o prazo, ela vai para a venda geral.
 
 Na tela do evento (**Ingressos › Eventos**), clique em **Mapas** e, no mapa, em **Mesas cativas**.
 
 1. **Liberação**: informe quantos **dias antes do evento** as cativas não compradas viram mesa comum (ex.: 7 = à meia-noite, 7 dias antes do início) e clique em **Salvar prazo**. Vale para todas as cativas do evento. Em branco, a cativa só sai quando alguém tirar.
-2. **Guardar lugar para uma matrícula**: escolha a mesa, digite a matrícula e clique em **Guardar**. O nome do titular vem do cadastro do clube.
-3. A lista mostra cada cativa: aguardando a compra, comprada pela matrícula, liberada (prazo passou) ou vendida a outra pessoa.
+2. **Guardar lugar**: em **Para quem**, escolha:
+   - **Sócio (matrícula)**: escolha a mesa, digite a matrícula e clique em **Guardar**. O nome do titular vem do cadastro do clube.
+   - **Não sócio (só o nome)**: escolha a mesa, digite o nome da pessoa e clique em **Guardar**.
+3. A lista mostra cada cativa: aguardando a compra, comprada pelo dono, liberada (prazo passou) ou vendida a outra pessoa. A cativa de não sócio aparece como "não sócio (só no balcão)" na coluna Matrícula.
 4. **Tirar cativa** solta uma mesa na hora; **Tirar todas** solta todas do mapa.
 
-A cativa vale para todos os dias do evento. No site, ela aparece **reservada** para todo mundo e **livre** só para o sócio daquela matrícula, logado. No balcão, só é emitida para um sócio da matrícula; para vender a outra pessoa antes do prazo, tire a cativa primeiro. No desenho, a cativa tem uma ★.
+A cativa vale para todos os dias do evento. **No site, ela se chama "mesa reservada"** (a palavra "cativa" não aparece lá):
+
+- a mesa de **sócio** aparece livre só para o sócio daquela matrícula, logado; para os outros, reservada;
+- a mesa de **não sócio** aparece reservada para todo mundo: **o site não a vende**.
+
+No **balcão**:
+
+- a cativa de sócio só é emitida para um sócio da matrícula; para vender a outra pessoa antes do prazo, tire a cativa primeiro;
+- a cativa de não sócio pode ser vendida: o Lara avisa "mesa cativa de não sócio José Lima: confirme que quem compra é essa pessoa". Confira o nome e clique em **Confirmar mesmo assim**.
+
+No desenho e no mapa da venda, a cativa tem uma ★ e, ao passar o mouse, mostra de quem é.
 
 Ao copiar o mapa de outro evento, as cativas vêm junto: confira a lista e o prazo do evento novo.
 

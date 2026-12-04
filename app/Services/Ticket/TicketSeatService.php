@@ -53,7 +53,7 @@ class TicketSeatService
         self::STATUS_HELD => 'Reservado (aguardando pagamento)',
         self::STATUS_SOLD => 'Vendido',
         self::STATUS_UNAVAILABLE => 'Indisponível',
-        self::STATUS_CAPTIVE => 'Mesa cativa (reservada para um sócio)',
+        self::STATUS_CAPTIVE => 'Mesa cativa (guardada para outra pessoa)',
     ];
 
     /** De quantos em quantos segundos o site recarrega o mapa enquanto a pessoa escolhe. */
@@ -145,10 +145,10 @@ class TicketSeatService
         DB::transaction(function () use ($ticket, $seat, $user) {
             $event = TicketEvent::whereKey($ticket->ticket_event_id)->lockForUpdate()->firstOrFail();
 
-            // Mesa cativa de outra matrícula: nem trocando de lugar.
-            $captive = $seat->captiveFor($event);
-            if ($captive !== null && ! TicketSeat::sameTitle($ticket->order->buyer_title, $captive)) {
-                throw new TicketException(TicketException::SEAT_CAPTIVE, "O lugar {$seat->label} é mesa cativa da matrícula {$captive}: só um sócio desse título fica com ele. Tire a cativa em Mapas › Mesas cativas, se for o caso.");
+            // Mesa cativa de outra matrícula: nem trocando de lugar. A de não
+            // sócio (só nome) a equipe decide: a troca é sempre no Lara.
+            if ($seat->captiveHeld($event) && ! $seat->isGuestCaptive() && ! $seat->captiveBelongsTo($ticket->order->buyer_title)) {
+                throw new TicketException(TicketException::SEAT_CAPTIVE, "O lugar {$seat->label} é mesa cativa de {$seat->captiveOwnerLabel()}: só essa pessoa fica com ele. Tire a cativa em Mapas › Mesas cativas, se for o caso.");
             }
 
             $from = $ticket->seat?->label;
@@ -170,12 +170,13 @@ class TicketSeatService
      * Lugar indisponível: desativado, nenhum tipo ativo o vende no dia ou o
      * tipo não tem lote à venda agora. Mesa cativa ainda não liberada e não
      * ocupada: `captive`, salvo para quem é da matrícula (`$title`), que a vê
-     * livre; `$panel` traz a matrícula e o nome em `captive`.
+     * livre (`captive_mine`). A de não sócio (só nome) é `captive` para todos.
+     * `captive` na linha = a cativa ainda guarda o lugar.
      *
      * Vendida por fora: `sold`, com a reserva em `hold`. Bloqueado para o canal
      * (`$site`: o site; senão O Lara): `unavailable` enquanto livre.
      *
-     * @return array{types: list<array{type: TicketType, lot: ?\App\Models\Ticket\TicketLot, remaining: ?int}>, seats: list<array{seat: TicketSeat, status: string, type: ?TicketType, ticket: ?Ticket, captive: ?string, hold: ?TicketSeatHold}>}
+     * @return array{types: list<array{type: TicketType, lot: ?\App\Models\Ticket\TicketLot, remaining: ?int}>, seats: list<array{seat: TicketSeat, status: string, type: ?TicketType, ticket: ?Ticket, captive: bool, captive_mine: bool, hold: ?TicketSeatHold}>}
      */
     public function layout(TicketMap $map, ?TicketEventDay $day = null, bool $includeInactiveTypes = false, ?string $title = null, bool $site = false): array
     {
@@ -195,18 +196,19 @@ class TicketSeatService
             $type = $types->first(fn (TicketType $t) => $seat->soldBy($t));
             $ticket = $occupants[$seat->id] ?? null;
             $hold = $holds[$seat->id] ?? null;
-            $captive = $seat->captiveFor($event);
+            $captive = $seat->captiveHeld($event);
+            $mine = $captive && $seat->captiveBelongsTo($title);
 
             $status = match (true) {
                 $ticket !== null => in_array($ticket->status, Ticket::SOLD, true) ? self::STATUS_SOLD : self::STATUS_HELD,
                 $hold !== null => self::STATUS_SOLD,
                 ! $seat->active, $type === null, ! $type->active, ($summary[$type->id]['lot'] ?? null) === null => self::STATUS_UNAVAILABLE,
                 $seat->blockedFor($site) => self::STATUS_UNAVAILABLE,
-                $captive !== null && ! TicketSeat::sameTitle($title, $captive) => self::STATUS_CAPTIVE,
+                $captive && ! $mine => self::STATUS_CAPTIVE,
                 default => self::STATUS_FREE,
             };
 
-            return ['seat' => $seat, 'status' => $status, 'type' => $type, 'ticket' => $ticket, 'captive' => $captive, 'hold' => $hold];
+            return ['seat' => $seat, 'status' => $status, 'type' => $type, 'ticket' => $ticket, 'captive' => $captive, 'captive_mine' => $mine, 'hold' => $hold];
         })->values()->all();
 
         return [

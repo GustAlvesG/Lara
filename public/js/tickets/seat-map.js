@@ -181,7 +181,7 @@
                     if (seat.holder_name) parts.push(`${seat.holder_name} (pedido #${seat.order_id})`);
                     if (seat.external) parts.push(`vendida por fora: ${seat.external.name} (${seat.external.member ? 'sócio' : 'não sócio'})${seat.external.note ? ` — ${seat.external.note}` : ''}`);
                     if (seat.block) parts.push(seat.block);
-                    if (seat.captive_title) parts.push(`cativa da matrícula ${seat.captive_title}${seat.captive_name ? ` (${seat.captive_name})` : ''}`);
+                    if (seat.captive_owner) parts.push(`cativa de ${seat.captive_owner}`);
                     if (seat.active === false) parts.push('desativado');
                     return parts.filter(Boolean).join(' · ');
                 },
@@ -384,10 +384,10 @@
                         dash: seat.active ? '' : '4 3',
                         strokeWidth: sel ? 3 : 2,
                         cursor: tool === 'select' ? 'move' : 'crosshair',
-                        badge: [seat.locked ? '🔒' : '', seat.captive_title ? '★' : '', seat.block_mode ? '⛔' : ''].join('') || null,
+                        badge: [seat.locked ? '🔒' : '', seat.captive_owner ? '★' : '', seat.block_mode ? '⛔' : ''].join('') || null,
                     };
                 },
-                seatTitle: (seat) => [seatDescription(seat), seat.active ? null : 'desativado', seat.locked ? 'já teve ingresso: rótulo e categoria travados' : null, seat.captive_title ? `mesa cativa da matrícula ${seat.captive_title}` : null, seat.block_mode ? blockText(seat) : null].filter(Boolean).join(' · '),
+                seatTitle: (seat) => [seatDescription(seat), seat.active ? null : 'desativado', seat.locked ? 'já teve ingresso: rótulo e categoria travados' : null, seat.captive_owner ? `mesa cativa de ${seat.captive_owner}` : null, seat.block_mode ? blockText(seat) : null].filter(Boolean).join(' · '),
             });
             if (showGrid) {
                 // Linhas de grade atrás das áreas e dos lugares.

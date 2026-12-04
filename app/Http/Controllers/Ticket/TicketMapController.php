@@ -58,7 +58,7 @@ class TicketMapController extends Controller
         $map = $this->maps->saveMap($event, $data, copyFrom: $copyFrom);
 
         // As mesas cativas vêm junto na cópia: o aviso leva para a tela delas.
-        $captives = $copyFrom ? $map->seats()->whereNotNull('captive_title')->count() : 0;
+        $captives = $copyFrom ? $map->seats()->captive()->count() : 0;
 
         return redirect()->route('tickets.maps.edit', [$event, $map])
             ->with('success', $copyFrom
@@ -87,6 +87,8 @@ class TicketMapController extends Controller
                     'block_until' => $s->block_until?->format('Y-m-d\TH:i'),
                     // Já teve ingresso: rótulo e categoria travados, não apaga.
                     'locked' => $s->tickets_count > 0,
+                    // ★ da cativa: "matrícula 1001 (Ana)" ou "não sócio José (CPF …)".
+                    'captive_owner' => $s->captiveOwnerLabel(),
                 ])->values(),
             ],
         ]);

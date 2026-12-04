@@ -19,6 +19,11 @@ use Illuminate\Validation\ValidationException;
  * TicketOrderService (`seat_captive`); aqui, o cadastro.
  *
  * Vale para todos os dias do evento. Copiar o mapa leva as cativas junto.
+ *
+ * Não sócio (04/12/2026): a cativa guarda o lugar só com o nome
+ * (`assignGuest`; não há CPF dessas pessoas). O site não a vende (aparece
+ * como "mesa reservada"); o balcão vende com confirmação de que quem compra
+ * é a pessoa.
  */
 class TicketCaptiveService
 {
@@ -29,7 +34,7 @@ class TicketCaptiveService
 
     /** @var array<string, string> */
     public const STATE_LABELS = [
-        self::STATE_BOUGHT => 'Comprada pela matrícula',
+        self::STATE_BOUGHT => 'Comprada pelo dono',
         self::STATE_WAITING => 'Aguardando a compra',
         self::STATE_RELEASED => 'Liberada para a venda geral',
         self::STATE_OTHER => 'Vendida a outra pessoa',
@@ -70,6 +75,19 @@ class TicketCaptiveService
         return $seat;
     }
 
+    /** Guarda o lugar para um não sócio, só pelo nome. Vende só no balcão. */
+    public function assignGuest(TicketSeat $seat, string $name): TicketSeat
+    {
+        $name = trim(preg_replace('/\s+/', ' ', $name));
+        if ($name === '') {
+            throw ValidationException::withMessages(['captive_name' => 'Informe o nome de quem fica com a mesa.']);
+        }
+
+        $seat->update(['captive_title' => null, 'captive_name' => mb_substr($name, 0, 255)]);
+
+        return $seat;
+    }
+
     public function clear(TicketSeat $seat): void
     {
         $seat->update(['captive_title' => null, 'captive_name' => null]);
@@ -78,7 +96,7 @@ class TicketCaptiveService
     /** @return int quantas cativas saíram */
     public function clearAll(TicketMap $map): int
     {
-        return $map->seats()->whereNotNull('captive_title')->update(['captive_title' => null, 'captive_name' => null]);
+        return $map->seats()->captive()->update(['captive_title' => null, 'captive_name' => null]);
     }
 
     /** Dias antes do início em que as cativas viram lugar comum (null = só tirando a cativa). */
@@ -104,17 +122,18 @@ class TicketCaptiveService
     {
         $map->loadMissing('event');
         $released = $map->event->captivesReleased();
+        $releaseAt = $map->event->captiveReleaseAt();
 
-        $seats = $map->seats()->whereNotNull('captive_title')->orderBy('label')->get();
+        $seats = $map->seats()->captive()->orderBy('label')->get();
         $tickets = Ticket::occupying()->with('order')
             ->whereIn('ticket_seat_id', $seats->pluck('id'))
             ->get()
             ->groupBy('ticket_seat_id');
 
-        return $seats->map(function (TicketSeat $seat) use ($tickets, $released) {
+        return $seats->map(function (TicketSeat $seat) use ($tickets, $released, $releaseAt) {
             $mine = ($tickets[$seat->id] ?? collect());
             $state = match (true) {
-                $mine->contains(fn (Ticket $t) => TicketSeat::sameTitle($t->order->buyer_title, $seat->captive_title)) => self::STATE_BOUGHT,
+                $mine->contains(fn (Ticket $t) => $this->boughtByOwner($seat, $t, $releaseAt)) => self::STATE_BOUGHT,
                 $mine->isNotEmpty() => self::STATE_OTHER,
                 $released => self::STATE_RELEASED,
                 default => self::STATE_WAITING,
@@ -122,5 +141,19 @@ class TicketCaptiveService
 
             return ['seat' => $seat, 'state' => $state, 'tickets' => $mine];
         })->all();
+    }
+
+    /**
+     * De sócio: o pedido é da matrícula. De não sócio (só nome): vendida no
+     * balcão antes da liberação — o site não a vende e o balcão confirmou
+     * que era a pessoa.
+     */
+    private function boughtByOwner(TicketSeat $seat, Ticket $ticket, ?\Illuminate\Support\Carbon $releaseAt): bool
+    {
+        if (! $seat->isGuestCaptive()) {
+            return $seat->captiveBelongsTo($ticket->order->buyer_title);
+        }
+
+        return $ticket->order->created_by !== null && ($releaseAt === null || $ticket->order->created_at->lt($releaseAt));
     }
 }

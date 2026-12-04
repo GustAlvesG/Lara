@@ -13,8 +13,10 @@ use Illuminate\View\View;
 
 /**
  * Mesas cativas de um mapa (`ingressos.gerenciar`): guardar um lugar para a
- * matrícula, tirar a cativa (de um lugar ou de todos) e o prazo de liberação
- * do evento ("N dias antes").
+ * matrícula (sócio) ou só para o nome (não sócio, desde 04/12/2026: vende
+ * só no balcão),
+ * tirar a cativa (de um lugar ou de todos) e o prazo de liberação do evento
+ * ("N dias antes").
  */
 class TicketCaptiveController extends Controller
 {
@@ -28,24 +30,30 @@ class TicketCaptiveController extends Controller
             'event' => $event,
             'map' => $map,
             'rows' => $this->captives->rows($map),
-            'free' => $map->seats()->whereNull('captive_title')->orderBy('label')->get(['id', 'label', 'category']),
+            'free' => $map->seats()->whereNull('captive_title')->whereNull('captive_name')->orderBy('label')->get(['id', 'label', 'category']),
         ]);
     }
 
-    /** Guarda um lugar (`seat_id`) para a matrícula, ou troca a matrícula dele. */
+    /**
+     * Guarda um lugar (`seat_id`): `kind` = `member` (matrícula; o nome vem do
+     * MultiClubes) ou `guest` (não sócio: só o nome).
+     */
     public function store(Request $request, TicketEvent $event, TicketMap $map): RedirectResponse
     {
         $data = $request->validate([
             'seat_id' => 'required|integer',
-            'captive_title' => 'required|string|max:20',
-            'captive_name' => 'nullable|string|max:255',
+            'kind' => 'nullable|in:member,guest',
+            'captive_title' => 'exclude_if:kind,guest|required|string|max:20',
+            'captive_name' => 'required_if:kind,guest|nullable|string|max:255',
         ], [], ['seat_id' => 'lugar', 'captive_title' => 'matrícula', 'captive_name' => 'nome']);
 
         $seat = $map->seats()->findOrFail($data['seat_id']);
-        $seat = $this->captives->assign($seat, $data['captive_title'], $data['captive_name'] ?? null);
+        $seat = ($data['kind'] ?? 'member') === 'guest'
+            ? $this->captives->assignGuest($seat, (string) $data['captive_name'])
+            : $this->captives->assign($seat, $data['captive_title'], $data['captive_name'] ?? null);
 
         return redirect()->route('tickets.maps.captives.index', [$event, $map])
-            ->with('success', "{$seat->label} é mesa cativa da matrícula {$seat->captive_title}" . ($seat->captive_name ? " ({$seat->captive_name})" : '') . '.');
+            ->with('success', "{$seat->label} é mesa cativa de {$seat->captiveOwnerLabel()}.");
     }
 
     public function destroy(TicketEvent $event, TicketMap $map, TicketSeat $seat): RedirectResponse

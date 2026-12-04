@@ -49,7 +49,7 @@ Evento ─┬─ Tipo de ingresso (Pista, Mesa, Infantil…)
 | 12 | **Lugar marcado** (28/10/2026): mesas, bistrôs e camarotes escolhidos **num mapa**, sem venda dupla, no site e no Lara. A mesa é **só a mesa** (cada pessoa compra a entrada à parte); **lugar por dia**; mapas por evento e por tipo (mesas, bistrôs, camarotes) com **áreas de orientação** desenhadas (palco, piscina, banheiros); preço diferente no mesmo mapa por **categoria**; a compra da mesa **não exige** ter entrada. |
 | 13 | **Ingresso físico** (28/10/2026) na impressora térmica USB de **80 mm**, pelo navegador (driver do Windows), sem programa instalado. |
 | 14 | **Rastreio** (28/10/2026): quem emitiu, cobrou, trocou, cancelou e imprimiu cada pedido. "Pela web" = a venda no Lara, pela equipe; a do site aparece como "Site". |
-| 15 | **Mesa cativa** (28/10/2026): o lugar guardado para uma **matrícula**; só um sócio desse título compra; **liberada para a venda geral N dias antes** do evento (N **por evento**); vale para **todos os dias**; copiar o mapa **leva as cativas junto, com aviso**; dá para tirar a cativa pela tela. |
+| 15 | **Mesa cativa** (28/10/2026): o lugar guardado para uma **matrícula**; só um sócio desse título compra; **liberada para a venda geral N dias antes** do evento (N **por evento**); vale para **todos os dias**; copiar o mapa **leva as cativas junto, com aviso**; dá para tirar a cativa pela tela. **Desde 04/12/2026 também de não sócio, só pelo nome** (não temos o CPF dessas pessoas): o site não vende, o balcão vende com confirmação. **No site o nome é "mesa reservada"**: a palavra "cativa" não aparece lá. |
 | 16 | **Relatório de caixa** (28/10/2026): as vendas do balcão por dia, por pessoa e por forma de pagamento, para o fechamento do financeiro. **Só o relatório** (sem "fechar caixa"). Cada funcionário vê **o próprio**; o financeiro vê **o de todos**. |
 | 17 | **Cortesia sem CPF e em quantidade** (28/10/2026): a cortesia não precisa de CPF e sai em grande quantidade de uma vez ("Emitir 30 cortesias"); sem CPF, o PDF é baixado ou o ingresso vai para a térmica. |
 | 18 | **Sessões** (23/11/2026, depois da Clínica de Tênis de 20–21/11): evento com vários horários no mesmo dia. Cada horário é um "dia" (`TicketEventDay`) com a mesma data; o Lara agrupa por data e põe o horário no rótulo. A mesma pessoa **pode** comprar mais de uma sessão do mesmo dia. |
@@ -196,6 +196,26 @@ camarote exato.
   vendida a outra pessoa) e **Tirar cativa** (uma ou todas).
 - **Cópia do mapa**: as cativas vêm junto; a tela avisa quantas vieram, para conferir.
 - O ★ no editor marca a cativa.
+- **Cativa de não sócio (desde 04/12/2026)**: só o nome, em `captive_name`, **sem matrícula**
+  (`captive_title` nulo). Não há CPF dessas pessoas, então o Lara não reconhece o dono
+  sozinho:
+  - **site**: nunca vende (`status: captive` para todos, inclusive para sócio logado;
+    pedido recusa `seat_captive`);
+  - **balcão**: vira **aviso** ("mesa cativa de não sócio José Lima: confirme que quem compra
+    é essa pessoa"); quem vende confirma ("Confirmar mesmo assim") e a venda sai. A cativa de
+    sócio continua recusando sempre no balcão;
+  - **troca de lugar** (no Lara): permitida para a cativa de não sócio.
+  - Na lista da tela, "Comprada pelo dono" = vendida no balcão (`created_by` preenchido)
+    antes da liberação; depois disso, "Vendida a outra pessoa".
+  - Sem migration: cativa de não sócio = `captive_name` preenchido e `captive_title` nulo.
+    Regra única: `TicketSeat::isCaptive()`, `isGuestCaptive()`, `captiveHeld($event)`,
+    `captiveBelongsTo($title)` e o escopo `captive()`; `captiveFor()` continua devolvendo só a
+    matrícula.
+- **No site, "mesa reservada"**: nenhuma mensagem do canal site diz "cativa". O `seat_captive`
+  no site diz "O lugar M12 é uma mesa reservada até 20/12/2026. Escolha outro no mapa." (sem
+  dizer de quem é).
+- No Lara (painel, balcão, editor) a cativa aparece com o dono: "matrícula 1001 (Ana)" ou
+  "não sócio José Lima" (`TicketSeat::captiveOwnerLabel()`, `captive_owner` no painel).
 
 ### Mesa vendida por fora e bloqueio de lugar (desde 04/12/2026)
 
@@ -604,7 +624,8 @@ O relatório financeiro e o Caixa mudaram em 13/11/2026 para o módulo **Finance
 - Na **Emissão**, o tipo de lugar ganha o botão "Escolher no mapa"; no **Pedido**, o lugar
   aparece no ingresso e há **Trocar lugar** (mapa).
 - **Mesas cativas** (`/ingressos/{id}/mapas/{mapa}/cativas`, `gerenciar`): prazo de
-  liberação, guardar lugar para matrícula, lista com a situação, tirar cativa (uma ou todas).
+  liberação, guardar lugar para matrícula (sócio) ou só para o nome (não sócio, desde
+  04/12/2026), lista com a situação, tirar cativa (uma ou todas).
 - **Caixa** (`/financeiro/caixa?de=&ate=&pessoa=`, `ver-caixa-financeiro`; era `/ingressos/caixa`):
   ver *Relatório de caixa*; PDF e CSV.
 - No **Pedido**: **Imprimir (térmica)** e **Histórico**; nos **Pedidos**, filtro **Vendido
@@ -883,7 +904,7 @@ cupons, pedidos e ingressos dos eventos `[TESTE]`).
 | Baile de Verão (vendas abertas) | Pista com o 1º lote quase esgotado (vira para o 2º), Mesa só para sócios, Infantil grátis; cupons `TESTE10` (10%), `MESA30` (R$ 30, só sócios, só Mesa) e `ESGOTADO` (uso gasto); pedidos pagos (eRede, com cupom, Pix no balcão, cortesia, grátis), pendente, expirado e um cancelado em parte com estorno |
 | Show de Hoje (check-in) | Entrada aberta agora; 3 ingressos válidos (códigos e CPFs impressos no fim) e 1 já usado — para testar o check-in no Lara e no Monitor de Acesso |
 | Festival de Dois Dias | Evento de vários dias: entrada do Dia 1 aberta agora, Dia 2 amanhã; diária de cada dia e passaporte (lotação 300 por dia); um passaporte pago (código impresso no fim — entra hoje e de novo amanhã) e uma diária de cada dia |
-| Réveillon (lugar marcado) | Mapas Mesas (Vip V1–V12 e Comum M1–M21, preços diferentes no mesmo mapa; palco, pista, piscina, bar, banheiros), Bistrôs (B1–B18) e Camarotes (C1–C6); V1 e V2 vendidas, V7 reservada (pendente por 60 min), B1 vendido, M5 com pedido expirado (livre); V3 e V4 mesas cativas das matrículas 900001 e 900002 (liberam 10 dias antes); 20 cortesias sem CPF para "Patrocinador Teste" |
+| Réveillon (lugar marcado) | Mapas Mesas (Vip V1–V12 e Comum M1–M21, preços diferentes no mesmo mapa; palco, pista, piscina, bar, banheiros), Bistrôs (B1–B18) e Camarotes (C1–C6); V1 e V2 vendidas, V7 reservada (pendente por 60 min), B1 vendido, M5 com pedido expirado (livre); V3 e V4 mesas cativas das matrículas 900001 e 900002 e V5 do não sócio "Convidado Cativa Teste" (liberam 10 dias antes); 20 cortesias sem CPF para "Patrocinador Teste" |
 | Rascunho, Encerrado, Cancelado | Um de cada (o encerrado com ingressos usados) |
 
 `--socio=<CPF de uma conta do site>` dá a essa pessoa um pedido pendente (prazo de 60 min)
@@ -913,6 +934,7 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 | F18 | Listagem dos compradores (nome, CPF e ingresso por dia e tipo; PDF e CSV; `ingressos.listagem`) | feita (20/11/2026) |
 | F20 | Fechamento em completude (03/12/2026): permissão `ingressos.vender` (só vender), tela **Vender** com total ao vivo (`quote`) e impressão automática, fechamento do dia na térmica, QR permanente "de quem é esta mesa?" (`/api/tickets/seat-lookup`), resumo financeiro do evento (site × balcão, quem recebeu, por dia; PDF), `quote` na API do site; prompt do site v10 | feita (03/12/2026) |
 | F21 | Limites do cupom: compras por conta (padrão 1 no formulário) e ingressos com desconto por compra; `coupon_account_limit`; prompt do site v11 | feita (04/12/2026) |
+| F23 | Mesa cativa de não sócio (só o nome; site não vende, balcão vende com confirmação); no site, "mesa reservada" em vez de "mesa cativa"; prompt do site v13 | feita (04/12/2026) |
 | F22 | Mesa vendida por fora (nome + sócio, sem ingresso; tela Vendidas por fora) e bloqueio do lugar (total, online, local, por período) no desenho; prompt do site v12 | feita (04/12/2026) |
 | F19 | Correções do primeiro evento: sessões no mesmo dia, diária vende até o fim da sessão (`session_closed`), código `YY-NNNNN` (digitado com ou sem letras, só os números), `ticket_not_found` no histórico da portaria, dashboard do evento (`ingressos.dashboard`); prompt do site v9 e prompt da portaria | feita (23/11/2026) |
 
@@ -937,7 +959,9 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
    limites do cupom: a v11,
    [ingressos-cupom-limites-prompt.md](../prompts/NextJS/ingressos-cupom-limites-prompt.md);
    vendida por fora e bloqueio do lugar: a v12,
-   [ingressos-mesa-bloqueio-prompt.md](../prompts/NextJS/ingressos-mesa-bloqueio-prompt.md)).
+   [ingressos-mesa-bloqueio-prompt.md](../prompts/NextJS/ingressos-mesa-bloqueio-prompt.md);
+   "mesa reservada" no lugar de "mesa cativa": a v13,
+   [ingressos-mesa-reservada-prompt.md](../prompts/NextJS/ingressos-mesa-reservada-prompt.md)).
 6. Em homologação, `php artisan ingressos:dados-teste` para testar o site e a portaria.
 7. No computador da impressora térmica: driver, impressora padrão, papel 80 mm e, se quiser
    imprimir sem a janela, o atalho do Chrome com `--kiosk-printing` (ver *Ingresso físico*).

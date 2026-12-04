@@ -126,7 +126,7 @@ class TicketPresenter
                 'available' => $row['lot'] !== null,
                 'lot' => $row['lot'] ? $this->lot($row['lot']) + ['remaining' => $row['remaining']] : null,
             ], $layout['types']),
-            'seats' => array_map(function (array $row) use ($panel, $title, $site) {
+            'seats' => array_map(function (array $row) use ($panel, $site) {
                 $seat = $row['seat'];
                 $data = [
                     'id' => $seat->id,
@@ -140,9 +140,10 @@ class TicketPresenter
                     'places' => $seat->places,
                     'status' => $row['status'],
                     'type_id' => $row['type']?->id,
-                    // Cativa ainda guardada; `captive_mine` = da matrícula de quem pergunta.
-                    'captive' => $row['captive'] !== null,
-                    'captive_mine' => $row['captive'] !== null && TicketSeat::sameTitle($title, $row['captive']),
+                    // Cativa ainda guardada ("mesa reservada" no site); `captive_mine` =
+                    // da matrícula de quem pergunta. A de não sócio: sempre de outro.
+                    'captive' => $row['captive'],
+                    'captive_mine' => $row['captive_mine'],
                 ];
 
                 if (! $site) {
@@ -161,8 +162,9 @@ class TicketPresenter
                         'holder_name' => $ticket?->holder_name,
                         'order_id' => $ticket?->ticket_order_id,
                         'ticket_id' => $ticket?->id,
-                        'captive_title' => $row['captive'],
-                        'captive_name' => $row['captive'] !== null ? $seat->captive_name : null,
+                        'captive_title' => $row['captive'] ? $seat->captive_title : null,
+                        'captive_name' => $row['captive'] ? $seat->captive_name : null,
+                        'captive_owner' => $row['captive'] ? $seat->captiveOwnerLabel() : null,
                     ];
                 }
 

@@ -13,7 +13,7 @@ sócio) e cupons; o sócio (titular ou dependente) compra com o login para as pe
 dele, o não sócio compra sem conta para várias pessoas; evento de vários dias com diária
 (tipo preso a um dia) e, se cadastrado, passaporte (tipo sem dia); **lugar marcado** (mesa,
 bistrô, camarote escolhidos num mapa, sem venda dupla; o ingresso do lugar não é entrada);
-**mesa cativa** (guardada para uma matrícula até N dias antes); pagamento eRede; o Lara
+**mesa cativa** (guardada para uma matrícula ou, desde 04/12/2026, só pelo nome para um não sócio, que só o balcão vende; até N dias antes; no site, "mesa reservada"); pagamento eRede; o Lara
 também emite pago por fora e cortesia (até sem CPF, em quantidade), imprime o ingresso
 físico na térmica de 80 mm, guarda o histórico de quem fez o quê, faz o relatório de caixa,
 o check-in (tela própria e Monitor de Acesso), o financeiro e o dashboard do evento. Ingresso
@@ -27,6 +27,7 @@ F14 = histórico; F15 = caixa; F16 = térmica e cortesia sem CPF; F17 = mesa cat
 permissão `ingressos.vender` (atendente), tela **Vender** do balcão, fechamento do dia na térmica,
 QR permanente "De quem é esta mesa?", resumo financeiro com PDF e `quote` (total antes de pagar).
 F21 (04/12/2026): limites do cupom — compras por conta e ingressos com desconto por compra.
+F23 (04/12/2026): mesa cativa de não sócio (só nome, balcão com confirmação) e "mesa reservada" no site (prompt v13).
 
 ## Peças
 
@@ -172,8 +173,13 @@ F21 (04/12/2026): limites do cupom — compras por conta e ingressos com descont
   (liberação calculada na hora por `captive_release_days`, sem rotina). A recusa
   `seat_captive` é **sempre** (balcão também), no `pickSeat` e no `changeSeat`. Compare
   matrícula com `TicketSeat::sameTitle` (sem zeros à esquerda). `layout(..., title:)` deixa a
-  cativa da matrícula livre; o painel recebe `captive_title`/`captive_name`. Cópia de mapa
-  leva as cativas.
+  cativa da matrícula livre; o painel recebe `captive_title`/`captive_name`/`captive_owner`.
+  Cópia de mapa leva as cativas. **Não sócio (04/12/2026)**: `captive_name` preenchido e
+  `captive_title` nulo (sem migration, sem CPF). Site recusa sempre; balcão vira **aviso**
+  (`$warnings`, confirmar); troca de lugar permitida. Use `isCaptive()`, `isGuestCaptive()`,
+  `captiveHeld($event)`, `captiveBelongsTo($title)` e o escopo `captive()` — não
+  `whereNotNull('captive_title')` nem `captiveFor` (só veem matrícula). No site o termo é
+  **"mesa reservada"**: nenhuma mensagem do canal site diz "cativa".
 - **Vendida por fora** (04/12/2026, `TicketSeatHold`, `TicketSeatHoldService`, tela
   `tickets.maps.holds.*`, `ingressos.vendas`): lugar ocupado sem ingresso (nome + sócio).
   Toda conta de lugar ocupado soma `TicketInventory::seatHolds()` ao `seatOccupants()`
@@ -220,7 +226,8 @@ antes de rodar.
   `ingressos-mesas-quote-prompt.md` e v9 em `ingressos-sessoes-codigo-prompt.md`).
 - Mapas e lugar marcado também estão na API do site (`/events/{id}/maps/{mapId}`, `seat_id` no
   pedido, `kind`/`seat` no ingresso): prompt v7 no mesmo arquivo. Mesa cativa (`captive`,
-  `/maps/{mapId}/member`, `seat_captive`): prompt v8.
+  `/maps/{mapId}/member`, `seat_captive`): prompt v8; texto "mesa reservada": prompt v13
+  (`docs/prompts/NextJS/ingressos-mesa-reservada-prompt.md`).
 - O check-in mexe no **Monitor de Acesso** (`CompanyService`, API usada pelo app Python da
   guarita): mudou a resposta, gere o prompt para o agente da guarita em
   `docs/prompts/LaraExternos/` (o `docs/ingressos-prompt-portaria.md` antigo não existe mais).

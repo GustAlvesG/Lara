@@ -18,7 +18,10 @@ use Illuminate\Support\Carbon;
  *
  * Mesa cativa (`captive_title`): só quem é daquela matrícula compra o lugar,
  * até o evento liberar as cativas (`TicketEvent::captivesReleased`); depois,
- * é um lugar comum. Ver `captiveFor()`.
+ * é um lugar comum. Ver `captiveHeld()` e `captiveBelongsTo()`. Desde
+ * 04/12/2026 também de não sócio: só o nome (`captive_name`, sem matrícula);
+ * o site não a vende e o balcão vende pedindo confirmação. No site ela se
+ * chama "mesa reservada" — o termo "cativa" não aparece lá.
  *
  * Lugar que já teve ingresso não é apagado nem muda de rótulo ou categoria
  * (o rótulo está nos ingressos impressos): é desativado.
@@ -160,6 +163,52 @@ class TicketSeat extends Model
     public function captiveFor(TicketEvent $event, ?\Illuminate\Support\Carbon $at = null): ?string
     {
         return $this->captive_title !== null && ! $event->captivesReleased($at) ? $this->captive_title : null;
+    }
+
+    /**
+     * Tem cativa cadastrada: de sócio (matrícula em `captive_title`) ou, desde
+     * 04/12/2026, de não sócio (só o nome em `captive_name`, sem matrícula).
+     */
+    public function isCaptive(): bool
+    {
+        return $this->captive_title !== null || filled($this->captive_name);
+    }
+
+    /** Cativa de não sócio: só o nome, sem matrícula. Vende só no balcão, com confirmação. */
+    public function isGuestCaptive(): bool
+    {
+        return $this->captive_title === null && filled($this->captive_name);
+    }
+
+    /** A cativa ainda guarda o lugar (cadastrada e o evento não liberou). */
+    public function captiveHeld(TicketEvent $event, ?\Illuminate\Support\Carbon $at = null): bool
+    {
+        return $this->isCaptive() && ! $event->captivesReleased($at);
+    }
+
+    /**
+     * A cativa é desta matrícula. A de não sócio nunca "é" de ninguém
+     * automaticamente: sem documento, quem confirma é a equipe no balcão.
+     */
+    public function captiveBelongsTo(?string $title): bool
+    {
+        return $this->captive_title !== null && self::sameTitle($title, $this->captive_title);
+    }
+
+    /** "matrícula 1001 (Ana Souza)" ou "não sócio José Lima" — só no Lara. */
+    public function captiveOwnerLabel(): ?string
+    {
+        if ($this->captive_title !== null) {
+            return "matrícula {$this->captive_title}" . ($this->captive_name ? " ({$this->captive_name})" : '');
+        }
+
+        return filled($this->captive_name) ? "não sócio {$this->captive_name}" : null;
+    }
+
+    /** Lugares com cativa (de sócio ou de não sócio). */
+    public function scopeCaptive($query)
+    {
+        return $query->where(fn ($q) => $q->whereNotNull('captive_title')->orWhereNotNull('captive_name'));
     }
 
     /** A mesma matrícula, sem zeros à esquerda nem espaços ("0123" = "123"). */
