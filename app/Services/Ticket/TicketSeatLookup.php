@@ -25,6 +25,9 @@ use Illuminate\Support\Collection;
  *
  * "Hoje" = o evento (ou o dia/sessão do evento de vários dias) que começa
  * hoje ou que está acontecendo agora (o baile que passa da meia-noite).
+ *
+ * Mesa vendida por fora (04/12/2026): `sold`, com o nome abreviado e sem
+ * código (`code_hint` e `sold_on` nulos) — ela não tem ingresso.
  */
 class TicketSeatLookup
 {
@@ -96,7 +99,11 @@ class TicketSeatLookup
         /** @var Ticket|null $ticket */
         $ticket = $match['ticket'];
         $status = $match['status'];
+        /** @var \App\Models\Ticket\TicketSeatHold|null $hold */
+        $hold = $match['hold'] ?? null;
         $sold = $status === TicketSeatService::STATUS_SOLD && $ticket !== null;
+        // Vendida por fora: sem ingresso, então sem código.
+        $external = $status === TicketSeatService::STATUS_SOLD && $ticket === null && $hold !== null;
         $where = $found->label . ' · ' . $type->name . ($type->day ? ' · ' . $type->day->label() : '');
 
         return [
@@ -106,12 +113,16 @@ class TicketSeatLookup
             'map' => ['id' => $type->map->id, 'name' => $type->map->name],
             'seat' => ['label' => $found->label, 'category' => $found->category, 'places' => $found->places],
             'status' => $status,
-            'owner' => $sold ? [
-                'name' => self::shortName((string) $ticket->holder_name),
-                'code_hint' => self::codeHint((string) $ticket->code),
-                'sold_on' => $ticket->order?->paid_at?->toDateString(),
-            ] : null,
-            'message' => match ($status) {
+            'owner' => match (true) {
+                $sold => [
+                    'name' => self::shortName((string) $ticket->holder_name),
+                    'code_hint' => self::codeHint((string) $ticket->code),
+                    'sold_on' => $ticket->order?->paid_at?->toDateString(),
+                ],
+                $external => ['name' => self::shortName($hold->holder_name), 'code_hint' => null, 'sold_on' => null],
+                default => null,
+            },
+            'message' => $external ? rtrim("{$where}: vendido para " . self::shortName($hold->holder_name), '.') . '.' : match ($status) {
                 TicketSeatService::STATUS_SOLD => "{$where}: vendido para " . self::shortName((string) $ticket?->holder_name) . ' (ingresso ' . self::codeHint((string) $ticket?->code) . ').',
                 TicketSeatService::STATUS_HELD => "{$where}: reservado, com o pagamento em andamento.",
                 TicketSeatService::STATUS_FREE, TicketSeatService::STATUS_CAPTIVE => "{$where}: ninguém comprou este lugar.",

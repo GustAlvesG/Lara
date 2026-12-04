@@ -228,6 +228,7 @@ class TicketOrderService
             $allocations = [];
             $seats = $event->maps->flatMap->seats->keyBy('id');
             $occupants = $seatedTypes !== [] ? $this->inventory->seatOccupants($event) : [];
+            $holds = $seatedTypes !== [] ? $this->inventory->seatHolds($event) : [];
             $chosen = [];
             $taken = [];
 
@@ -249,7 +250,7 @@ class TicketOrderService
                 }
 
                 $seat = $type->isSeated()
-                    ? $this->pickSeat($event, $buyer, $type, $item, $index, $seats, $occupants, $chosen, $taken, $site, $warnings)
+                    ? $this->pickSeat($event, $buyer, $type, $item, $index, $seats, $occupants, $holds, $chosen, $taken, $site, $warnings)
                     : null;
 
                 $lot = $this->inventory->currentLot($type, $occupied);
@@ -380,11 +381,12 @@ class TicketOrderService
      *
      * @param  Collection<int, TicketSeat>  $seats  lugares do evento, por id
      * @param  array<int, array<int, Ticket>>  $occupants  day_key => [seat_id => ingresso]
+     * @param  array<int, array<int, \App\Models\Ticket\TicketSeatHold>>  $holds  day_key => [seat_id => vendida por fora]
      * @param  array<string, bool>  $chosen  "lugar|dia" já no pedido
      * @param  list<int>  $taken
      * @param  list<string>  $warnings
      */
-    private function pickSeat(TicketEvent $event, TicketBuyer $buyer, TicketType $type, array $item, int $index, Collection $seats, array $occupants, array &$chosen, array &$taken, bool $site, array &$warnings): TicketSeat
+    private function pickSeat(TicketEvent $event, TicketBuyer $buyer, TicketType $type, array $item, int $index, Collection $seats, array $occupants, array $holds, array &$chosen, array &$taken, bool $site, array &$warnings): TicketSeat
     {
         $seatId = (int) ($item['seat_id'] ?? 0);
 
@@ -407,6 +409,14 @@ class TicketOrderService
             }
             $warnings[] = "O lugar {$seat->label} está desativado no mapa.";
         }
+        // Bloqueio do lugar (04/12/2026): total, só no site ou só no Lara,
+        // sempre ou num período. Recusa sempre no canal bloqueado.
+        if ($seat->blockedFor($site)) {
+            throw new TicketException(TicketException::SEAT_NOT_FOUND, $site
+                ? "O lugar {$seat->label} não está à venda."
+                : "O lugar {$seat->label} está bloqueado ({$seat->blockLabel()}). Para vendê-lo, tire o bloqueio no desenho do mapa.",
+                422, ['index' => $index, 'seat_id' => $seatId]);
+        }
 
         // Mesa cativa: só a matrícula dela compra, até o evento liberar. Recusa
         // sempre — no balcão, para vender a outra pessoa, tira-se a cativa antes.
@@ -428,6 +438,17 @@ class TicketOrderService
 
         if (isset($occupants[$type->dayKey()][$seat->id])) {
             $taken[] = $seat->id;
+        }
+
+        // Vendida por fora: ocupada como um ingresso. O site recebe o seat_taken
+        // de sempre; no Lara, a recusa diz de quem é e como soltar.
+        $hold = $holds[$type->dayKey()][$seat->id] ?? null;
+        if ($hold !== null) {
+            if ($site) {
+                $taken[] = $seat->id;
+            } else {
+                throw new TicketException(TicketException::SEAT_TAKEN, "O lugar {$seat->label} foi vendido por fora para {$hold->ownerLabel()}. Para vendê-lo a outra pessoa, tire a reserva em Mapas › Vendidas por fora.", 409, ['index' => $index, 'seat_ids' => [$seat->id]]);
+            }
         }
 
         return $seat;

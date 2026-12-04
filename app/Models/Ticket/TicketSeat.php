@@ -5,6 +5,7 @@ namespace App\Models\Ticket;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Um lugar do mapa: mesa, bistrô, camarote. Vendido como um ingresso do tipo
@@ -21,9 +22,26 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * Lugar que já teve ingresso não é apagado nem muda de rótulo ou categoria
  * (o rótulo está nos ingressos impressos): é desativado.
+ *
+ * Bloqueio (`block_mode`, 04/12/2026): `total` — ninguém vende; `online` — o
+ * site não vende (O Lara vende); `local` — O Lara não vende (o site vende).
+ * Com `block_from`/`block_until`, só vale nesse período (cada ponta
+ * opcional); sem eles, até alguém tirar. Ver `blockedFor()`. Quem já comprou
+ * continua com o lugar. Vendida por fora: `TicketSeatHold`.
  */
 class TicketSeat extends Model
 {
+    public const BLOCK_TOTAL = 'total';
+    public const BLOCK_ONLINE = 'online';
+    public const BLOCK_LOCAL = 'local';
+
+    /** @var array<string, string> */
+    public const BLOCKS = [
+        self::BLOCK_TOTAL => 'Bloqueado (ninguém vende)',
+        self::BLOCK_ONLINE => 'Bloqueado no site (só O Lara vende)',
+        self::BLOCK_LOCAL => 'Bloqueado no Lara (só o site vende)',
+    ];
+
     public const SHAPE_CIRCLE = 'circle';
     public const SHAPE_SQUARE = 'square';
     public const SHAPE_RECT = 'rect';
@@ -46,6 +64,9 @@ class TicketSeat extends Model
         'h',
         'places',
         'active',
+        'block_mode',
+        'block_from',
+        'block_until',
         'captive_title',
         'captive_name',
     ];
@@ -58,6 +79,8 @@ class TicketSeat extends Model
         'h' => 'integer',
         'places' => 'integer',
         'active' => 'boolean',
+        'block_from' => 'datetime',
+        'block_until' => 'datetime',
     ];
 
     protected $attributes = [
@@ -82,11 +105,55 @@ class TicketSeat extends Model
         return $this->hasMany(TicketSeatClaim::class);
     }
 
+    public function holds(): HasMany
+    {
+        return $this->hasMany(TicketSeatHold::class);
+    }
+
     /** O tipo vende este lugar? Mesmo mapa e, se o tipo tem categoria, a mesma. */
     public function soldBy(TicketType $type): bool
     {
         return $type->ticket_map_id === $this->ticket_map_id
             && ($type->seat_category === null || $type->seat_category === $this->category);
+    }
+
+    /** O lugar está bloqueado para o canal agora? `$site`: true = site, false = O Lara. */
+    public function blockedFor(bool $site, ?Carbon $at = null): bool
+    {
+        if (! $this->blockActive($at)) {
+            return false;
+        }
+
+        return match ($this->block_mode) {
+            self::BLOCK_TOTAL => true,
+            self::BLOCK_ONLINE => $site,
+            self::BLOCK_LOCAL => ! $site,
+            default => false,
+        };
+    }
+
+    /** Há bloqueio valendo agora (dentro do período, se houver)? */
+    public function blockActive(?Carbon $at = null): bool
+    {
+        if (! array_key_exists((string) $this->block_mode, self::BLOCKS)) {
+            return false;
+        }
+        $at ??= Carbon::now();
+
+        return ($this->block_from === null || $at->greaterThanOrEqualTo($this->block_from))
+            && ($this->block_until === null || $at->lessThan($this->block_until));
+    }
+
+    /** "Bloqueado no site até 20/12 18:00" (null = sem bloqueio cadastrado). */
+    public function blockLabel(): ?string
+    {
+        if (! array_key_exists((string) $this->block_mode, self::BLOCKS)) {
+            return null;
+        }
+
+        return self::BLOCKS[$this->block_mode]
+            . ($this->block_from ? ' de ' . $this->block_from->format('d/m/Y H:i') : '')
+            . ($this->block_until ? ' até ' . $this->block_until->format('d/m/Y H:i') : '');
     }
 
     /** A matrícula para quem o lugar está guardado agora (null = livre para todos). */

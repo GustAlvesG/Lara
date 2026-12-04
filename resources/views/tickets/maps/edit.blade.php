@@ -135,6 +135,19 @@
                             <div><x-input-label value="Largura" /><input type="number" min="10" max="1000" data-prop="seat-w" class="{{ $input }}"></div>
                             <div><x-input-label value="Altura" /><input type="number" min="10" max="1000" data-prop="seat-h" class="{{ $input }}"></div>
                             <label class="col-span-2 flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" data-prop="seat-active"> Ativo (à venda)</label>
+                            {{-- Bloqueio (04/12/2026): quem não vende o lugar, sempre ou num período. --}}
+                            <div class="col-span-2">
+                                <x-input-label value="Bloqueio ⛔" />
+                                <select data-prop="seat-block_mode" class="{{ $select }}">
+                                    <option value="">Sem bloqueio</option>
+                                    <option value="{{ TicketSeat::BLOCK_TOTAL }}">Total — ninguém vende</option>
+                                    <option value="{{ TicketSeat::BLOCK_ONLINE }}">Online — o site não vende (só O Lara)</option>
+                                    <option value="{{ TicketSeat::BLOCK_LOCAL }}">Local — O Lara não vende (só o site)</option>
+                                </select>
+                            </div>
+                            <div data-block-period><x-input-label value="Bloqueado de" /><input type="datetime-local" data-prop="seat-block_from" class="{{ $input }}"></div>
+                            <div data-block-period><x-input-label value="até" /><input type="datetime-local" data-prop="seat-block_until" class="{{ $input }}"></div>
+                            <p class="col-span-2 text-xs text-ink-3" data-block-period>Período opcional: em branco, o bloqueio vale até ser tirado. Quem já comprou continua com o lugar.</p>
                         </div>
                         <p class="text-xs text-warn" data-locked-note style="display: none;">Lugar com ingresso (cadeado): rótulo e categoria travados; não apaga — desative.</p>
                         {{-- Alinhar e espaçar (2 ou mais selecionados; Ctrl+Z desfaz). --}}

@@ -1,6 +1,6 @@
 ---
 modulo: Ingressos
-palavras: ingresso, ingressos, vender, venda, vender no balcão, atendente, troco, fechamento do dia, de quem é a mesa, qr das mesas, mesa duplicada, resumo financeiro, dashboard, painel do evento, sessão, sessões, horário, código do ingresso, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, cupom, desconto, limite do cupom, cupom por conta, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
+palavras: ingresso, ingressos, vender, venda, vender no balcão, atendente, troco, fechamento do dia, de quem é a mesa, qr das mesas, mesa duplicada, resumo financeiro, dashboard, painel do evento, sessão, sessões, horário, código do ingresso, listagem, lista de compradores, lista de nomes, evento, festa, show, baile, lote, tipo de ingresso, mesa, bistrô, camarote, mapa de mesas, mesa cativa, vendida por fora, mesa bloqueada, bloquear mesa, bloqueio, só no site, só no balcão, cupom, desconto, limite do cupom, cupom por conta, cortesia, emitir, balcão, check-in, entrada, portaria, QR code, pedido, estorno, baixa manual, caixa, fechamento, térmica, passaporte, diária
 ---
 
 # Ingressos — guia de uso
@@ -99,12 +99,32 @@ Quando quem compra precisa escolher **a mesa certa**, use um mapa. A mesa é **s
    - **Alinhar várias de uma vez:** selecione as mesas e, no painel, use **Alinhar na fileira** (Topo, Meio, Base) ou **Alinhar na coluna** (Esquerda, Centro, Direita).
    - **Espaçar igual:** selecione e clique em **Espaçar › Na fileira** ou **Na coluna**. Vazio, o espaço fica igual entre a primeira e a última; com **Espaço entre lugares** preenchido (ex.: 20), cada mesa fica a essa distância da anterior.
    - **Encaixe** (na barra de cima) faz a mesa pular de 5 em 5, 10 em 10… (ou "livre"); **Linhas de grade** desenha uma grade no fundo para conferir de olho.
+   - **Bloqueio** (no painel do lugar; vale para vários selecionados): **Total** — ninguém vende; **Online** — o site não vende, só O Lara (Vender e Emitir); **Local** — O Lara não vende, só o site. Preencha **Bloqueado de / até** para bloquear só num período (em branco, vale até você tirar). O lugar bloqueado aparece com ⛔.
    - Clique em **Salvar desenho**. Sem salvar, nada muda no site (e Desfazer não desfaz o que já foi salvo).
 3. Na tela do evento, crie o tipo (ex.: "Mesa") e, em **Lugar marcado (mesa, bistrô…)**, escolha o mapa. Cadastre os lotes normalmente.
 
 **Preço diferente no mesmo mapa:** dê aos lugares a **Categoria** (Vip, Comum) e crie um tipo para cada categoria, no mesmo mapa. Em evento de vários dias, o lugar é **por dia**: crie uma "Mesa" para cada dia (não existe passaporte de mesa).
 
 O Lara nunca vende o mesmo lugar duas vezes no mesmo dia. Mesa já vendida (cadeado) pode ser movida, mas não muda de rótulo nem de categoria nem é apagada — desative. Para ver o mapa com cada lugar livre, reservado ou vendido, use **Ocupação** (ou **Ver ocupação** no tipo).
+
+## Mesas vendidas por fora e mesas bloqueadas
+<!-- telas: tickets.index -->
+
+**Mesa vendida por fora** é a que já foi vendida fora do Lara (antes de o evento estar no sistema, numa lista, por telefone) e de que você só tem **o nome e se a pessoa é sócia**. Guardá-la tira a mesa da venda no site e no balcão e mostra de quem ela é.
+
+1. Na tela do evento, clique em **Mapas** e, no mapa, em **Vendidas por fora** (também há o botão na tela **Ocupação**).
+2. Em **Lugares**, digite as mesas separadas por vírgula: **M12, M13** (ou só **12**, se só uma mesa tem esse número).
+3. Preencha o **Nome de quem ficou com a mesa** e escolha **Sócio** ou **Não sócio**. A **Observação** é opcional (ex.: "pago na secretaria em 20/11").
+4. No evento de vários dias, escolha o **Dia** ou **Todos os dias**.
+5. Clique em **Guardar**.
+
+A lista embaixo mostra cada mesa, o nome, quem guardou e quando. **Tirar** devolve a mesa à venda.
+
+- A mesa aparece **vendida** no site, na tela **Vender**, no **Emitir** e na **Ocupação** (passe o mouse para ver o nome). No QR "De quem é esta mesa?" aparece o nome abreviado.
+- **Não gera ingresso**: não tem código nem QR e não entra no financeiro, nas cortesias, no dashboard nem na listagem. Se a pessoa precisa entrar no evento, ela precisa do ingresso de entrada (emita em **Emitir**, se ainda não tem).
+- Mesa que já tem ingresso no Lara não pode ser guardada (o Lara avisa de quem é).
+
+**Mesa bloqueada**: para segurar uma mesa sem dono — reservar para a diretoria, vender só no balcão, deixar só para o site ou tirar da venda por um tempo — use o **Bloqueio** no desenho do mapa (veja acima, em **Desenhar**). No canal bloqueado a mesa aparece indisponível e o Lara recusa a venda; para vender, tire o bloqueio e clique em **Salvar desenho**.
 
 ## Guardar mesa cativa para um sócio
 <!-- telas: tickets.index -->
@@ -403,6 +423,14 @@ Sim, com **Trocar titular** na tela do pedido: informe nome e CPF da nova pessoa
 <!-- telas: tickets.index -->
 
 Emitir pede a permissão "Pedidos e ingressos" e também "Baixa manual de pedido" ou "Emitir cortesia". Se faltar uma delas, fale com o coordenador do seu setor: ele coloca você num setor que já tem a permissão (tela **Meu setor**) ou pede à TI ou à Gerência que a liberem (tela **Setores**).
+
+### A mesa aparece vendida, mas não acho o pedido
+
+Ela foi guardada em **Vendidas por fora** (passe o mouse na **Ocupação**: aparece "vendida por fora" e o nome). Não há pedido nem ingresso. Para vendê-la a outra pessoa, tire a reserva em **Mapas › Vendidas por fora**.
+
+### O Lara diz que a mesa está bloqueada
+
+Alguém marcou **Bloqueio** no desenho do mapa: **Local** (O Lara não vende) ou **Total** (ninguém vende), talvez só num período. Quem tem a permissão do desenho tira o bloqueio em **Mapas › Desenhar** (clique na mesa, **Bloqueio › Sem bloqueio**, **Salvar desenho**).
 
 ### Ao guardar a mesa cativa, deu que a matrícula não tem título ativo
 <!-- telas: tickets.index -->

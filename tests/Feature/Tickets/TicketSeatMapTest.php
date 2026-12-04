@@ -10,6 +10,7 @@ use App\Models\Ticket\TicketEvent;
 use App\Models\Ticket\TicketMap;
 use App\Models\Ticket\TicketSeat;
 use App\Models\Ticket\TicketSeatClaim;
+use App\Models\Ticket\TicketSeatHold;
 use App\Models\Ticket\TicketType;
 use App\Models\User;
 use App\Providers\Services\JwtService;
@@ -502,5 +503,152 @@ class TicketSeatMapTest extends TestCase
 
         $order = $this->orders->issueAtCounter($this->event, $this->guest(0), [$this->seatItem($this->mesa, $this->seats['M2'])], $this->staff, TicketOrderService::ISSUE_COURTESY, force: true);
         $this->assertSame($this->seats['M2']->id, $order->tickets->sole()->ticket_seat_id);
+    }
+
+    /* ------------------------------------- vendida por fora / só no balcão */
+
+    public function test_vendida_por_fora_tira_o_lugar_da_venda_e_diz_de_quem_e(): void
+    {
+        $this->actingAs($this->staff)->post(route('tickets.maps.holds.store', [$this->event, $this->map]), [
+            'seats' => 'm1', 'holder_name' => '  João   Silva ', 'member' => '1', 'note' => 'pago na secretaria',
+        ])->assertRedirect(route('tickets.maps.holds.index', [$this->event, $this->map]))->assertSessionHas('success');
+
+        $hold = TicketSeatHold::sole();
+        $this->assertSame([$this->seats['M1']->id, 0, 'João Silva', true], [$hold->ticket_seat_id, $hold->day_key, $hold->holder_name, $hold->member]);
+        $this->assertSame($this->staff->name, $hold->created_by_name);
+
+        // Site: vendida, sem dizer de quem; o tipo tem um lugar livre a menos.
+        $site = collect($this->withHeaders($this->appHeaders())->getJson("/api/tickets/events/{$this->event->id}/maps/{$this->map->id}")->assertOk()->json('seats'))->keyBy('label');
+        $this->assertSame('sold', $site['M1']['status']);
+        $this->assertArrayNotHasKey('external', $site['M1']);
+        $this->withHeaders($this->appHeaders())->getJson("/api/tickets/events/{$this->event->id}")->assertJsonPath('types.1.seats_free', 1);
+
+        // Ninguém vende: o site recebe o seat_taken de sempre; o Lara diz de quem é.
+        try {
+            $this->orders->create($this->event, $this->guest(0), [$this->seatItem($this->mesa, $this->seats['M1'])]);
+            $this->fail('Esperava seat_taken.');
+        } catch (TicketException $e) {
+            $this->assertSame(TicketException::SEAT_TAKEN, $e->reason);
+        }
+        try {
+            $this->orders->issueAtCounter($this->event, $this->guest(0), [$this->seatItem($this->mesa, $this->seats['M1'])], $this->staff, TicketOrderService::ISSUE_COURTESY, force: true);
+            $this->fail('Esperava seat_taken.');
+        } catch (TicketException $e) {
+            $this->assertSame(TicketException::SEAT_TAKEN, $e->reason);
+            $this->assertStringContainsString('João Silva (sócio)', $e->getMessage());
+        }
+
+        // Painel: o nome na ocupação e na tela da lista.
+        $state = collect($this->actingAs($this->staff)->getJson(route('tickets.maps.state', [$this->event, $this->map]))->assertOk()->json('seats'))->keyBy('label');
+        $this->assertSame('sold', $state['M1']['status']);
+        $this->assertSame(['name' => 'João Silva', 'member' => true, 'note' => 'pago na secretaria'], $state['M1']['external']);
+        $this->actingAs($this->staff)->get(route('tickets.maps.holds.index', [$this->event, $this->map]))->assertOk()
+            ->assertSee('João Silva')->assertSee('pago na secretaria')->assertSee('Vendidas por fora neste mapa (1)');
+
+        // Não guarda duas vezes, nem lugar que já tem ingresso, nem rótulo que não existe.
+        $order = $this->orders->create($this->event, $this->guest(1), [$this->seatItem($this->mesa, $this->seats['M2'], 1)]);
+        foreach (['M1' => 'já está vendida por fora', 'M2' => 'já tem ingresso', 'X9' => 'Não achei no mapa: X9'] as $label => $message) {
+            $this->actingAs($this->staff)->post(route('tickets.maps.holds.store', [$this->event, $this->map]), ['seats' => $label, 'holder_name' => 'Outra', 'member' => '0'])
+                ->assertInvalid(['seats' => $message]);
+        }
+        $this->assertSame(1, TicketSeatHold::count());
+
+        // Nem trocando de lugar, nem apagando do desenho.
+        $this->actingAs($this->staff)->put(route('tickets.orders.seat', $order->tickets->sole()), ['seat_id' => $this->seats['M1']->id])->assertInvalid('seat_id');
+        $layout = ['seats' => [
+            ['id' => $this->seats['M2']->id, 'label' => 'M2', 'category' => 'Comum', 'x' => 100, 'y' => 100],
+            ['id' => $this->seats['V1']->id, 'label' => 'V1', 'category' => 'Vip', 'x' => 200, 'y' => 100],
+        ], 'areas' => []];
+        $this->actingAs($this->staff)->put(route('tickets.maps.layout', [$this->event, $this->map]), ['layout' => json_encode($layout)])->assertInvalid(['layout' => 'vendidos por fora']);
+        $this->assertNotNull($this->seats['M1']->fresh());
+
+        // Tirar a reserva: o lugar volta à venda.
+        $this->actingAs($this->staff)->delete(route('tickets.maps.holds.destroy', [$this->event, $this->map, $hold]))->assertRedirect();
+        $this->assertSame(0, TicketSeatHold::count());
+        $this->orders->create($this->event, $this->guest(2), [$this->seatItem($this->mesa, $this->seats['M1'], 2)]);
+    }
+
+    public function test_vendida_por_fora_por_dia_e_em_todos_os_dias(): void
+    {
+        $d1 = $this->event->days()->create(['starts_at' => $this->event->starts_at, 'ends_at' => $this->event->starts_at->copy()->addHours(5)]);
+        $d2 = $this->event->days()->create(['starts_at' => $this->event->starts_at->copy()->addDay(), 'ends_at' => $this->event->starts_at->copy()->addDay()->addHours(5)]);
+        $this->mesa->update(['ticket_event_day_id' => $d1->id]);
+        $mesa2 = $this->ticketType($this->event, 'Mesa dia 2', ['ticket_map_id' => $this->map->id, 'seat_category' => 'Comum', 'ticket_event_day_id' => $d2->id]);
+        $this->ticketLot($mesa2);
+
+        $store = fn (array $data) => $this->actingAs($this->staff)->post(route('tickets.maps.holds.store', [$this->event, $this->map]), $data + ['holder_name' => 'Ana', 'member' => '0']);
+
+        $store(['seats' => 'M1'])->assertInvalid('day');
+        $store(['seats' => 'M1', 'day' => (string) $d1->id])->assertValid();
+        $store(['seats' => 'M2', 'day' => 'all'])->assertValid();
+
+        $this->assertEqualsCanonicalizing([
+            [$this->seats['M1']->id, $d1->id], [$this->seats['M2']->id, $d1->id], [$this->seats['M2']->id, $d2->id],
+        ], TicketSeatHold::get()->map(fn ($h) => [$h->ticket_seat_id, $h->day_key])->all());
+
+        // M1 só está fora no dia 1: no dia 2 vende.
+        $this->orders->create($this->event, $this->guest(0), [$this->seatItem($mesa2, $this->seats['M1'])]);
+        $this->expectException(TicketException::class);
+        $this->orders->create($this->event, $this->guest(1), [$this->seatItem($this->mesa, $this->seats['M1'], 1)]);
+    }
+
+    public function test_bloqueio_total_online_local_e_por_periodo(): void
+    {
+        $now = now()->startOfMinute();
+        // Gravado pelo desenho: M1 online, M2 local, V1 total só a partir de amanhã.
+        $blocks = ['M1' => ['online', null, null], 'M2' => ['local', null, null], 'V1' => ['total', $now->copy()->addDay()->format('Y-m-d\TH:i'), null]];
+        $save = fn (array $blocks) => $this->actingAs($this->staff)->put(route('tickets.maps.layout', [$this->event, $this->map]), ['layout' => json_encode(['seats' => collect($this->seats)->map(fn (TicketSeat $s) => [
+            'id' => $s->id, 'label' => $s->label, 'category' => $s->category, 'x' => $s->x, 'y' => $s->y,
+            'block_mode' => $blocks[$s->label][0] ?? null, 'block_from' => $blocks[$s->label][1] ?? null, 'block_until' => $blocks[$s->label][2] ?? null,
+        ])->values()->all(), 'areas' => []])]);
+
+        $save($blocks)->assertValid();
+        $this->assertSame(['online', 'local', 'total'], [$this->seats['M1']->fresh()->block_mode, $this->seats['M2']->fresh()->block_mode, $this->seats['V1']->fresh()->block_mode]);
+        $this->actingAs($this->staff)->get(route('tickets.maps.edit', [$this->event, $this->map]))->assertOk()->assertSee('"block_mode":"online"', false)->assertSee('Bloqueio');
+
+        // Fim antes do início: recusa.
+        $save(['M1' => ['total', '2026-12-20T10:00', '2026-12-20T09:00']])->assertInvalid(['layout' => 'termina antes de começar']);
+
+        $siteMap = fn () => collect($this->withHeaders($this->appHeaders())->getJson("/api/tickets/events/{$this->event->id}/maps/{$this->map->id}")->json('seats'))->keyBy('label');
+        $laraMap = fn () => collect(app(\App\Services\Ticket\TicketPresenter::class)->seatMap($this->map->fresh()->load('seats'))['seats'])->keyBy('label');
+        $refused = function (bool $site, TicketSeat $seat, int $guest = 0) {
+            try {
+                $site
+                    ? $this->orders->create($this->event, $this->guest($guest), [$this->seatItem($this->mesa, $seat, $guest)])
+                    : $this->orders->issueAtCounter($this->event, $this->guest($guest), [$this->seatItem($this->mesa, $seat, $guest)], $this->staff, TicketOrderService::ISSUE_COURTESY, force: true);
+                return false;
+            } catch (TicketException $e) {
+                return $e->reason === TicketException::SEAT_NOT_FOUND;
+            }
+        };
+
+        // Online: o site não vende; O Lara vende. Local: o contrário.
+        $this->assertSame('unavailable', $siteMap()['M1']['status']);
+        $this->assertSame('free', $siteMap()['M2']['status']);
+        $this->assertArrayNotHasKey('block', $siteMap()['M1']);
+        $this->assertSame('free', $laraMap()['M1']['status']);
+        $this->assertSame('unavailable', $laraMap()['M2']['status']);
+        $this->assertSame('Bloqueado no Lara (só o site vende)', $laraMap()['M2']['block']);
+        $this->assertTrue($refused(true, $this->seats['M1']));
+        $this->assertTrue($refused(false, $this->seats['M2']));
+        $this->assertFalse($refused(true, $this->seats['M2'], 1));
+        $this->assertFalse($refused(false, $this->seats['M1'], 2));
+
+        // Período: V1 (Vip, fora da Mesa) ainda não está bloqueado; amanhã, ninguém vende.
+        $vip = $this->ticketType($this->event, 'Mesa Vip', ['ticket_map_id' => $this->map->id, 'seat_category' => 'Vip']);
+        $this->ticketLot($vip);
+        $v1 = $this->seats['V1']->fresh();
+        $this->assertFalse($v1->blockedFor(true) || $v1->blockedFor(false));
+        $this->travelTo($now->copy()->addDay()->addMinute());
+        $this->assertTrue($v1->blockedFor(true) && $v1->blockedFor(false));
+        $this->assertSame('unavailable', $siteMap()['V1']['status']);
+        $this->assertSame('unavailable', $laraMap()['V1']['status']);
+        $this->withHeaders($this->appHeaders())->getJson("/api/tickets/events/{$this->event->id}")->assertJsonPath('types.2.seats_free', 0);
+        $this->travelBack();
+
+        // A cópia do mapa leva o bloqueio sem período; o com período, não (as datas são deste evento).
+        $this->actingAs($this->staff)->post(route('tickets.maps.store', $this->event), ['name' => 'Cópia', 'copy_from' => $this->map->id])->assertRedirect();
+        $copy = TicketMap::where('name', 'Cópia')->sole()->seats()->get()->keyBy('label');
+        $this->assertSame(['online', 'local', null], [$copy['M1']->block_mode, $copy['M2']->block_mode, $copy['V1']->block_mode]);
     }
 }

@@ -108,7 +108,7 @@ class TicketApiController extends Controller
             }
         }
 
-        return response()->json($this->presenter->seatMap($map, $day, title: $title));
+        return response()->json($this->presenter->seatMap($map, $day, title: $title, site: true));
     }
 
     /**

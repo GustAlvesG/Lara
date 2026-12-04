@@ -62,6 +62,7 @@ Evento ─┬─ Tipo de ingresso (Pista, Mesa, Infantil…)
 | 25 | **Resumo financeiro do evento** (03/12/2026): site × balcão, quem recebeu no balcão, por dia, cortesias com o valor de face, pendentes; em tela e em **PDF** para arquivar. Sem e-mail automático (por ora). |
 | 26 | **Venda simplificada** (03/12/2026): tela **Vender** do balcão (quantidade por tipo, o CPF decide se é sócio, total ao vivo, troco, impressão automática) e o **cálculo do total antes de pagar** para o site (`quote`). Na venda do balcão ao não sócio o **e-mail é opcional** (a térmica entrega); o CPF de cada titular continua obrigatório (ingresso nominal). |
 | 27 | **Limites do cupom** (04/12/2026): **compras por conta** (`max_uses_per_account`; conta = CPF de quem compra; o cupom novo vem com **1** no formulário, vazio = sem limite; os cupons de antes ficaram sem limite) e **ingressos com desconto por compra** (`max_tickets_per_order`; só os primeiros ingressos do pedido a que o cupom se aplica levam o desconto, na ordem do pedido; os outros pagam o preço do lote, sem recusa). No site, conta que já usou → `coupon_account_limit`; no balcão, aviso. Prompt do site v11. |
+| 28 | **Mesa vendida por fora e bloqueio de lugar** (04/12/2026). O primeiro evento começou a ser vendido antes de estar no Lara: a mesa vendida fora é guardada com **só o nome e se é sócio** (`ticket_seat_holds`) — sai da venda no site e no Lara e aparece com o nome na ocupação e no "De quem é esta mesa?", **sem gerar ingresso** (não entra no financeiro, nas cortesias nem no check-in; a entrada da pessoa é outro ingresso). E cada lugar pode ser **bloqueado**: **total** (ninguém vende), **online** (o site não vende; O Lara vende), **local** (O Lara não vende; o site vende), sempre ou **por período** (de/até, cada ponta opcional). Prompt do site v12. |
 
 Decorrências fixadas na implementação:
 
@@ -195,6 +196,47 @@ camarote exato.
   vendida a outra pessoa) e **Tirar cativa** (uma ou todas).
 - **Cópia do mapa**: as cativas vêm junto; a tela avisa quantas vieram, para conferir.
 - O ★ no editor marca a cativa.
+
+### Mesa vendida por fora e bloqueio de lugar (desde 04/12/2026)
+
+**Vendida por fora** (`TicketSeatHold`, `TicketSeatHoldService`): a mesa vendida antes de o
+evento estar no Lara, ou por outro canal, de que só se sabe o **nome** e **se é sócio**.
+
+- Tela **Vendidas por fora** (por mapa, `ingressos.vendas`; atalhos em Mapas e na Ocupação):
+  lugares por rótulo separados por vírgula ("M12, M13", ou só o número quando um lugar só tem
+  aquele número), nome, sócio/não sócio, observação e, no evento de vários dias, o **dia** ou
+  **todos os dias**. Lista com quem guardou e quando; **Tirar** devolve o lugar à venda.
+- Grava com o evento travado (`lockForUpdate`) e o índice único `(ticket_seat_id, day_key)`.
+  Recusa lugar que já tem ingresso que ocupa (`Ticket::occupying`) e o já guardado.
+- **Ocupa como um ingresso**: `TicketInventory::seatHolds()` entra no `seats_free`; o mapa
+  (`TicketSeatService::layout`) mostra `sold`; `pickSeat` recusa — o site recebe o
+  `seat_taken` de sempre, O Lara recebe o nome ("vendido por fora para João Silva (sócio)");
+  `claim()` recusa também (troca de lugar, pagamento tardio). No painel, o JSON do mapa traz
+  `external` (`name`, `member`, `note`); o do site, não.
+- "De quem é esta mesa?": `sold` com `owner.name` abreviado e `code_hint`/`sold_on` **nulos**
+  (não há ingresso).
+- **Não é ingresso**: sem código, sem QR, fora do financeiro, do dashboard, da listagem e do
+  check-in. O lugar guardado não é apagado no desenho nem o mapa é apagado (tire a reserva
+  antes). A cópia do mapa **não** leva as reservas (são do evento).
+
+**Bloqueio do lugar** (`ticket_seats.block_mode`, `block_from`, `block_until`): no painel do
+lugar, no desenho do mapa (campo **Bloqueio**, ⛔ no editor).
+
+| Modo | Site | O Lara (Vender, Emitir, troca de lugar) |
+|---|---|---|
+| `total` | não vende | não vende |
+| `online` | não vende | vende |
+| `local` | vende | não vende |
+
+- **Período** opcional (de/até, cada ponta opcional; fim antes do início é recusado). Fora do
+  período o lugar é comum. Calculado na hora (`TicketSeat::blockedFor($site)`), sem rotina.
+- No canal bloqueado o mapa mostra `unavailable` e `pickSeat` recusa `seat_not_found` (422) —
+  no site "não está à venda"; no Lara, com o bloqueio e onde tirá-lo. É recusa, não aviso: para
+  vender, tira-se o bloqueio. Quem já comprou continua com o lugar.
+- O bloqueio **total** tira o lugar do `seats_free`; o de um canal só, não (o outro ainda vende).
+- O JSON do mapa no Lara traz `block` (o texto, só enquanto vale); o do site não diz por quê.
+- Cópia do mapa: o bloqueio **sem período** vem junto; o com período, não (as datas eram do
+  outro evento).
 
 ### Lote vigente
 
@@ -442,7 +484,9 @@ Migrations `2026_10_27_100000_create_ticket_tables` (as 7 tabelas),
 `2026_10_28_110000_create_ticket_guest_access_codes` (códigos de "meus ingressos") e
 `2026_10_28_120000_create_ticket_maps` (lugar marcado) e
 `2026_10_28_140000_add_ticket_logs_print_captive` (histórico, vias impressas, mesa cativa,
-CPF nulo na cortesia), idempotentes, FKs com nome curto; models em `app/Models/Ticket/`.
+CPF nulo na cortesia) e `2026_12_04_110000_add_account_and_order_limits_to_ticket_coupons`
+(limites do cupom) e `2026_12_04_120000_add_ticket_seat_holds_and_blocks` (vendida por fora,
+bloqueio do lugar), idempotentes, FKs com nome curto; models em `app/Models/Ticket/`.
 
 | Tabela | Papel |
 |---|---|
@@ -467,6 +511,8 @@ CPF nulo na cortesia), idempotentes, FKs com nome curto; models em `app/Models/T
 | `ticket_seats.captive_title` / `captive_name` | Mesa cativa: a matrícula e o nome do titular. |
 | `ticket_events.captive_release_days` | Dias antes do início em que as cativas liberam (nulo = não liberam sozinhas). |
 | `tickets.holder_cpf` / `ticket_orders.buyer_cpf` | Nulos só na cortesia de não sócio sem CPF. |
+| `ticket_seat_holds` | Mesa vendida por fora: evento, `ticket_seat_id`, `day_key` (dia ou 0), `holder_name`, `member`, `note`, `created_by`/`created_by_name`. Único `(ticket_seat_id, day_key)`. Desde 04/12/2026. |
+| `ticket_seats.block_mode` / `block_from` / `block_until` | Bloqueio do lugar: `total`, `online`, `local` (nulo = sem bloqueio) e o período opcional. Desde 04/12/2026. |
 
 O **código** do ingresso tem 8 caracteres de um alfabeto sem 0/O e 1/I/L (é digitado na
 portaria); `Ticket::normalizeCode()` aceita minúsculas, espaço, hífen e sem o `ING`.
@@ -614,6 +660,8 @@ não se reimprime a cada evento. A página para imprimir (cartaz + seis cartões
 3. Vendido: `owner.name` = primeiro nome + inicial do último sobrenome (`TicketSeatLookup::shortName`,
    "Maria S."), `owner.code_hint` = prefixo + `•••` + os 2 últimos (`codeHint`, "CT-•••91") e
    `owner.sold_on`. **Nunca** CPF, e-mail, telefone ou o nome inteiro: a tela é pública.
+   Mesa **vendida por fora** (04/12/2026): `sold`, com o nome abreviado e `code_hint`/`sold_on`
+   nulos. Lugar bloqueado para o site sai `unavailable`.
 
 Recusas: `event_not_found` (404, evento que não é de hoje), `type_not_found` (404),
 `seat_not_found` (404, `context.labels` = os rótulos do tipo). 60/min a lista, 30/min a consulta.
@@ -865,6 +913,7 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 | F18 | Listagem dos compradores (nome, CPF e ingresso por dia e tipo; PDF e CSV; `ingressos.listagem`) | feita (20/11/2026) |
 | F20 | Fechamento em completude (03/12/2026): permissão `ingressos.vender` (só vender), tela **Vender** com total ao vivo (`quote`) e impressão automática, fechamento do dia na térmica, QR permanente "de quem é esta mesa?" (`/api/tickets/seat-lookup`), resumo financeiro do evento (site × balcão, quem recebeu, por dia; PDF), `quote` na API do site; prompt do site v10 | feita (03/12/2026) |
 | F21 | Limites do cupom: compras por conta (padrão 1 no formulário) e ingressos com desconto por compra; `coupon_account_limit`; prompt do site v11 | feita (04/12/2026) |
+| F22 | Mesa vendida por fora (nome + sócio, sem ingresso; tela Vendidas por fora) e bloqueio do lugar (total, online, local, por período) no desenho; prompt do site v12 | feita (04/12/2026) |
 | F19 | Correções do primeiro evento: sessões no mesmo dia, diária vende até o fim da sessão (`session_closed`), código `YY-NNNNN` (digitado com ou sem letras, só os números), `ticket_not_found` no histórico da portaria, dashboard do evento (`ingressos.dashboard`); prompt do site v9 e prompt da portaria | feita (23/11/2026) |
 
 ## Depois do deploy
@@ -886,7 +935,9 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
    QR das mesas e total antes de pagar: a v10 do site,
    [ingressos-mesas-quote-prompt.md](../prompts/NextJS/ingressos-mesas-quote-prompt.md);
    limites do cupom: a v11,
-   [ingressos-cupom-limites-prompt.md](../prompts/NextJS/ingressos-cupom-limites-prompt.md)).
+   [ingressos-cupom-limites-prompt.md](../prompts/NextJS/ingressos-cupom-limites-prompt.md);
+   vendida por fora e bloqueio do lugar: a v12,
+   [ingressos-mesa-bloqueio-prompt.md](../prompts/NextJS/ingressos-mesa-bloqueio-prompt.md)).
 6. Em homologação, `php artisan ingressos:dados-teste` para testar o site e a portaria.
 7. No computador da impressora térmica: driver, impressora padrão, papel 80 mm e, se quiser
    imprimir sem a janela, o atalho do Chrome com `--kiosk-printing` (ver *Ingresso físico*).

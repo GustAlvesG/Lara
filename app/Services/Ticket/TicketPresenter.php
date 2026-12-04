@@ -99,9 +99,11 @@ class TicketPresenter
      * `$panel` (só o Lara): também os tipos inativos, o lugar desativado, e
      * de quem é cada lugar ocupado. O site nunca recebe quem comprou.
      */
-    public function seatMap(TicketMap $map, ?TicketEventDay $day = null, bool $panel = false, ?string $title = null): array
+    public function seatMap(TicketMap $map, ?TicketEventDay $day = null, bool $panel = false, ?string $title = null, bool $site = false): array
     {
-        $layout = $this->seats->layout($map, $day, includeInactiveTypes: $panel, title: $title);
+        // `$site`: o mapa do site (o bloqueio vale para o site e a mesa vendida
+        // por fora não diz de quem é). Balcão e painel: false.
+        $layout = $this->seats->layout($map, $day, includeInactiveTypes: $panel, title: $title, site: $site);
         $releaseAt = $map->event->captiveReleaseAt();
 
         return [
@@ -124,7 +126,7 @@ class TicketPresenter
                 'available' => $row['lot'] !== null,
                 'lot' => $row['lot'] ? $this->lot($row['lot']) + ['remaining' => $row['remaining']] : null,
             ], $layout['types']),
-            'seats' => array_map(function (array $row) use ($panel, $title) {
+            'seats' => array_map(function (array $row) use ($panel, $title, $site) {
                 $seat = $row['seat'];
                 $data = [
                     'id' => $seat->id,
@@ -142,6 +144,15 @@ class TicketPresenter
                     'captive' => $row['captive'] !== null,
                     'captive_mine' => $row['captive'] !== null && TicketSeat::sameTitle($title, $row['captive']),
                 ];
+
+                if (! $site) {
+                    // No Lara (balcão e painel): bloqueio e vendida por fora (04/12/2026).
+                    $hold = $row['hold'];
+                    $data += [
+                        'block' => $seat->blockActive() ? $seat->blockLabel() : null,
+                        'external' => $hold ? ['name' => $hold->holder_name, 'member' => $hold->member, 'note' => $hold->note] : null,
+                    ];
+                }
 
                 if ($panel) {
                     $ticket = $row['ticket'];

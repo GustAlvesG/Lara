@@ -37,7 +37,7 @@ F21 (04/12/2026): limites do cupom — compras por conta e ingressos com descont
 | `database/migrations/2026_10_27_120000_add_ticket_event_days.php` | `ticket_event_days`, `ticket_types.ticket_event_day_id`, `ticket_checkins` (entrada por dia). |
 | `database/migrations/2026_10_28_100000_make_ticket_lot_quantity_nullable.php` | `ticket_lots.quantity` nulo = lote sem limite. |
 | `database/migrations/2026_10_28_120000_create_ticket_maps.php` | Lugar marcado: `ticket_maps`, `ticket_seats`, `ticket_seat_claims` (único lugar + dia), `ticket_types.ticket_map_id`/`seat_category`, `tickets.ticket_seat_id`. |
-| `app/Models/Ticket/TicketMap.php`, `TicketSeat.php`, `TicketSeatClaim.php` | Mapa (áreas em JSON), lugar (`soldBy(type)`), reserva do lugar por dia. `TicketType::isSeated()`/`kind()`/`dayKey()`/`sellableSeats()`, `Ticket::isSeat()`/`typeLabel()`/`scopePeople`. |
+| `app/Models/Ticket/TicketMap.php`, `TicketSeat.php`, `TicketSeatClaim.php`, `TicketSeatHold.php` | Mapa (áreas em JSON), lugar (`soldBy(type)`, `blockedFor($site)`), reserva do lugar por dia, mesa vendida por fora. `TicketType::isSeated()`/`kind()`/`dayKey()`/`sellableSeats()`, `Ticket::isSeat()`/`typeLabel()`/`scopePeople`. |
 | `app/Services/Ticket/TicketSeatService.php` | `claim` (prende o lugar; reserva morta sai; `seat_taken`), `release`, `changeSeat`, `layout` (situação de cada lugar num dia), `taken`. |
 | `app/Services/Ticket/TicketMapService.php` | Criar/copiar/apagar mapa, `saveLayout` (lugares e áreas, trava o lugar com ingresso). |
 | `app/Http/Controllers/Ticket/TicketMapController.php`, `resources/views/tickets/maps/*`, `public/js/tickets/seat-map.js` | Mapas no painel: lista, editor (SVG; desde 04/12/2026 com desfazer/refazer por fotos do desenho — toda mudança nova no editor chama `checkpoint()` antes —, guias de alinhamento, alinhar pelas bordas, espaço fixo, encaixe e grade), ocupação, JSON do mapa para a emissão, troca de lugar. JS sem build (`asset()`). |
@@ -174,6 +174,15 @@ F21 (04/12/2026): limites do cupom — compras por conta e ingressos com descont
   matrícula com `TicketSeat::sameTitle` (sem zeros à esquerda). `layout(..., title:)` deixa a
   cativa da matrícula livre; o painel recebe `captive_title`/`captive_name`. Cópia de mapa
   leva as cativas.
+- **Vendida por fora** (04/12/2026, `TicketSeatHold`, `TicketSeatHoldService`, tela
+  `tickets.maps.holds.*`, `ingressos.vendas`): lugar ocupado sem ingresso (nome + sócio).
+  Toda conta de lugar ocupado soma `TicketInventory::seatHolds()` ao `seatOccupants()`
+  (`seats_free`, `layout` → `sold`, `pickSeat`, `claim`). Ponto novo que decida "o lugar está
+  livre?" tem de olhar os dois. O site nunca recebe o nome (`external` só com `$site` falso).
+- **Bloqueio do lugar** (04/12/2026, `ticket_seats.block_mode` total/online/local +
+  `block_from`/`block_until`): `TicketSeat::blockedFor($site)`. `$site` = true só na API do
+  site (`TicketPresenter::seatMap(..., site: true)` e `create()` do site); Vender, Emitir e o
+  painel passam false. Recusa `seat_not_found` no canal bloqueado (também no `changeSeat`).
 - **`quote`** roda o `create()` de verdade numa transação que sempre leva `rollBack` (avisos do
   balcão viram `warnings`; titular incompleto entra por `lenientHolders`). Não grave nada fora
   do banco ali dentro (e-mail, eRede, arquivo): o rollback não desfaz. O site recebe o quote sem

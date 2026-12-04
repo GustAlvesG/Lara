@@ -39,6 +39,9 @@ trait CreatesTicketSchema
     /** Limites do cupom: compras por conta e ingressos com desconto por compra (04/12/2026). */
     protected const TICKET_COUPON_LIMITS_MIGRATION = '2026_12_04_110000_add_account_and_order_limits_to_ticket_coupons.php';
 
+    /** Mesas vendidas por fora e bloqueio de lugar (04/12/2026). */
+    protected const TICKET_SEAT_HOLDS_MIGRATION = '2026_12_04_120000_add_ticket_seat_holds_and_blocks.php';
+
     protected function createTicketSchema(): void
     {
         $this->migrateAccessSchema();
@@ -71,6 +74,7 @@ trait CreatesTicketSchema
         (require database_path('migrations/' . self::TICKET_MAPS_MIGRATION))->up();
         (require database_path('migrations/' . self::TICKET_LOGS_PRINT_CAPTIVE_MIGRATION))->up();
         (require database_path('migrations/' . self::TICKET_COUPON_LIMITS_MIGRATION))->up();
+        (require database_path('migrations/' . self::TICKET_SEAT_HOLDS_MIGRATION))->up();
 
         $this->shareSqliteWithUserConnection();
     }

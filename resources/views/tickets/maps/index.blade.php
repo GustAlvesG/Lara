@@ -37,6 +37,7 @@
                     <x-secondary-button-a href="{{ route('tickets.maps.captives.index', [$event, $map]) }}"><x-icon name="star" /> Mesas cativas</x-secondary-button-a>
                     @can(\App\Authorization\Permissions::INGRESSOS_VENDAS)
                         <x-secondary-button-a href="{{ route('tickets.maps.occupancy', [$event, $map]) }}"><x-icon name="eye" /> Ocupação</x-secondary-button-a>
+                        <x-secondary-button-a href="{{ route('tickets.maps.holds.index', [$event, $map]) }}"><x-icon name="ticket" /> Vendidas por fora</x-secondary-button-a>
                     @endcan
                     @if ($map->types->isEmpty())
                         <form method="POST" action="{{ route('tickets.maps.destroy', [$event, $map]) }}" onsubmit="return confirm('Apagar o mapa {{ addslashes($map->name) }} com os lugares dele?')">

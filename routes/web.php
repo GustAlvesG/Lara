@@ -16,6 +16,7 @@ use App\Http\Controllers\Company\CompanyWorkerController as WorkerController;
 use App\Http\Controllers\Company\CompanyAccessRulesController as CompanyRulesController;
 use App\Http\Controllers\Company\OneOffAccessController;
 use App\Http\Controllers\Ticket\TicketCaptiveController;
+use App\Http\Controllers\Ticket\TicketSeatHoldController;
 use App\Http\Controllers\Finance\FinanceCashController;
 use App\Http\Controllers\Finance\FinanceOverviewController;
 use App\Http\Controllers\Finance\FinanceReceiptController;
@@ -1159,6 +1160,10 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::scopeBindings()->prefix('/{event}/mapas/{map}')->whereNumber(['event', 'map'])->as('maps.')->group(function () {
                 Route::get('/ocupacao', [TicketMapController::class, 'occupancy'])->name('occupancy');
                 Route::get('/situacao', [TicketMapController::class, 'state'])->middleware('throttle:120,1')->name('state');
+                // Mesas vendidas por fora (04/12/2026): o lugar sai da venda, com o nome de quem ficou com ele.
+                Route::get('/vendidas-por-fora', [TicketSeatHoldController::class, 'index'])->name('holds.index');
+                Route::post('/vendidas-por-fora', [TicketSeatHoldController::class, 'store'])->name('holds.store');
+                Route::delete('/vendidas-por-fora/{hold}', [TicketSeatHoldController::class, 'destroy'])->withoutScopedBindings()->whereNumber('hold')->name('holds.destroy');
             });
         });
 

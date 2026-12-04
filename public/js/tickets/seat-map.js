@@ -129,6 +129,13 @@
         });
     }
 
+    // "bloqueado no site até 20/12/2026 18:00" (o período vem como no campo datetime-local).
+    const BLOCK_TEXT = { total: 'bloqueado (ninguém vende)', online: 'bloqueado no site (só O Lara vende)', local: 'bloqueado no Lara (só o site vende)' };
+    function blockText(seat) {
+        const when = (v) => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : null);
+        return [BLOCK_TEXT[seat.block_mode] || 'bloqueado', seat.block_from ? `de ${when(seat.block_from)}` : null, seat.block_until ? `até ${when(seat.block_until)}` : null].filter(Boolean).join(' ');
+    }
+
     function seatDescription(seat) {
         return [seat.label, seat.places ? `${seat.places} lugar${seat.places > 1 ? 'es' : ''}` : null, seat.category].filter(Boolean).join(' · ');
     }
@@ -172,6 +179,8 @@
                 seatTitle: (seat) => {
                     const parts = [seatDescription(seat), seat.type_id ? typeNames[seat.type_id] : null, STATUS_LABELS[seat.status]];
                     if (seat.holder_name) parts.push(`${seat.holder_name} (pedido #${seat.order_id})`);
+                    if (seat.external) parts.push(`vendida por fora: ${seat.external.name} (${seat.external.member ? 'sócio' : 'não sócio'})${seat.external.note ? ` — ${seat.external.note}` : ''}`);
+                    if (seat.block) parts.push(seat.block);
                     if (seat.captive_title) parts.push(`cativa da matrícula ${seat.captive_title}${seat.captive_name ? ` (${seat.captive_name})` : ''}`);
                     if (seat.active === false) parts.push('desativado');
                     return parts.filter(Boolean).join(' · ');
@@ -375,10 +384,10 @@
                         dash: seat.active ? '' : '4 3',
                         strokeWidth: sel ? 3 : 2,
                         cursor: tool === 'select' ? 'move' : 'crosshair',
-                        badge: [seat.locked ? '🔒' : '', seat.captive_title ? '★' : ''].join('') || null,
+                        badge: [seat.locked ? '🔒' : '', seat.captive_title ? '★' : '', seat.block_mode ? '⛔' : ''].join('') || null,
                     };
                 },
-                seatTitle: (seat) => [seatDescription(seat), seat.active ? null : 'desativado', seat.locked ? 'já teve ingresso: rótulo e categoria travados' : null, seat.captive_title ? `mesa cativa da matrícula ${seat.captive_title}` : null].filter(Boolean).join(' · '),
+                seatTitle: (seat) => [seatDescription(seat), seat.active ? null : 'desativado', seat.locked ? 'já teve ingresso: rótulo e categoria travados' : null, seat.captive_title ? `mesa cativa da matrícula ${seat.captive_title}` : null, seat.block_mode ? blockText(seat) : null].filter(Boolean).join(' · '),
             });
             if (showGrid) {
                 // Linhas de grade atrás das áreas e dos lugares.
@@ -449,6 +458,11 @@
             const act = panel.querySelector('[data-prop="seat-active"]');
             act.checked = list.every((s) => s.active);
             act.indeterminate = !act.checked && list.some((s) => s.active);
+            setField('seat-block_mode', same('block_mode') || '');
+            setField('seat-block_from', same('block_from') || '');
+            setField('seat-block_until', same('block_until') || '');
+            const blocked = list.some((s) => s.block_mode);
+            panel.querySelectorAll('[data-block-period]').forEach((el) => { el.style.display = blocked ? '' : 'none'; });
             panel.querySelector('[data-locked-note]').style.display = locked ? '' : 'none';
             panel.querySelectorAll('[data-align], [data-distribute]').forEach((b) => { b.disabled = list.length < 2; });
         }
@@ -723,7 +737,7 @@
 
         form.addEventListener('submit', () => {
             field.value = JSON.stringify({
-                seats: seats.map(({ id, label, category, shape, x, y, w, h, places, active }) => ({ id, label, category, shape, x, y, w, h, places, active })),
+                seats: seats.map(({ id, label, category, shape, x, y, w, h, places, active, block_mode, block_from, block_until }) => ({ id, label, category, shape, x, y, w, h, places, active, block_mode: block_mode || null, block_from: block_mode && block_from ? block_from : null, block_until: block_mode && block_until ? block_until : null })),
                 areas: areas.map(({ label, shape, x, y, w, h, color }) => ({ label, shape, x, y, w, h, color })),
             });
             dirty = false;

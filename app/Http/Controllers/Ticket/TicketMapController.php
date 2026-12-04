@@ -81,7 +81,10 @@ class TicketMapController extends Controller
                 'height' => $map->height,
                 'background_url' => $map->backgroundUrl(),
                 'areas' => array_values($map->areas ?? []),
-                'seats' => $map->seats->map(fn (TicketSeat $s) => $s->only(['id', 'label', 'category', 'shape', 'x', 'y', 'w', 'h', 'places', 'active', 'captive_title']) + [
+                'seats' => $map->seats->map(fn (TicketSeat $s) => $s->only(['id', 'label', 'category', 'shape', 'x', 'y', 'w', 'h', 'places', 'active', 'block_mode', 'captive_title']) + [
+                    // Bloqueio: o período no formato do campo datetime-local.
+                    'block_from' => $s->block_from?->format('Y-m-d\TH:i'),
+                    'block_until' => $s->block_until?->format('Y-m-d\TH:i'),
                     // Já teve ingresso: rótulo e categoria travados, não apaga.
                     'locked' => $s->tickets_count > 0,
                 ])->values(),

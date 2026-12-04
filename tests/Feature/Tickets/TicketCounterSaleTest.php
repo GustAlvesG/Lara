@@ -299,6 +299,12 @@ class TicketCounterSaleTest extends TestCase
             ->assertNotFound()->assertJsonPath('reason', 'seat_not_found');
         $this->getJson("/api/tickets/seat-lookup/{$later->id}?type_id={$this->mesa->id}&seat=12", $this->api())
             ->assertNotFound()->assertJsonPath('reason', 'event_not_found');
+        // Vendida por fora (04/12/2026): o nome abreviado, sem código.
+        app(\App\Services\Ticket\TicketSeatHoldService::class)->hold($this->event, $this->seats['M2']->map, 'M2', null, 'José Carlos Pereira', true, null, $clerk);
+        $this->getJson("/api/tickets/seat-lookup/{$this->event->id}?type_id={$this->mesa->id}&seat=m 2", $this->api())
+            ->assertOk()->assertJsonPath('status', 'sold')->assertJsonPath('owner.name', 'José P.')->assertJsonPath('owner.code_hint', null)
+            ->assertJsonPath('message', 'M2 · Mesa: vendido para José P.');
+
         // Sem o token do site, não.
         $this->getJson('/api/tickets/seat-lookup', ['Accept' => 'application/json'])->assertUnauthorized();
     }

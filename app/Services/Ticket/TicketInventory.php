@@ -6,6 +6,7 @@ use App\Models\Ticket\Ticket;
 use App\Models\Ticket\TicketEvent;
 use App\Models\Ticket\TicketEventDay;
 use App\Models\Ticket\TicketLot;
+use App\Models\Ticket\TicketSeatHold;
 use App\Models\Ticket\TicketType;
 use Illuminate\Support\Carbon;
 
@@ -25,6 +26,8 @@ use Illuminate\Support\Carbon;
  * Lugar marcado (mesa, bistrô, camarote): o ingresso do lugar não conta na
  * lotação (não é pessoa). O tipo de lugar esgota quando os lugares que ele
  * vende acabam no dia, além da quantidade do lote (`seats_free` no resumo).
+ * A mesa vendida por fora (`TicketSeatHold`, 04/12/2026) ocupa o lugar no dia
+ * como um ingresso.
  *
  * Só conta; quem trava as linhas para a conta valer na gravação é o
  * TicketOrderService.
@@ -187,15 +190,38 @@ class TicketInventory
     }
 
     /**
+     * As mesas vendidas por fora do evento, por dia.
+     *
+     * @return array<int, array<int, TicketSeatHold>> day_key => [seat_id => reserva]
+     */
+    public function seatHolds(TicketEvent $event): array
+    {
+        $holds = [];
+
+        TicketSeatHold::where('ticket_event_id', $event->id)->get()
+            ->each(function (TicketSeatHold $hold) use (&$holds) {
+                $holds[$hold->day_key][$hold->ticket_seat_id] = $hold;
+            });
+
+        return $holds;
+    }
+
+    /**
      * Quantos lugares o tipo de lugar marcado ainda tem livres no dia dele.
      *
      * @param  array<int, array<int, Ticket>>  $occupants  de seatOccupants()
+     * @param  array<int, array<int, TicketSeatHold>>  $holds  de seatHolds()
      */
-    public function seatsFree(TicketType $type, iterable $seats, array $occupants): int
+    public function seatsFree(TicketType $type, iterable $seats, array $occupants, array $holds = []): int
     {
         $taken = $occupants[$type->dayKey()] ?? [];
+        $held = $holds[$type->dayKey()] ?? [];
 
-        return $type->sellableSeats($seats)->reject(fn ($seat) => isset($taken[$seat->id]))->count();
+        // Bloqueio total (ninguém vende) também tira o lugar da conta; o de um
+        // canal só, não (o outro canal ainda vende).
+        return $type->sellableSeats($seats)
+            ->reject(fn ($seat) => isset($taken[$seat->id]) || isset($held[$seat->id]) || ($seat->blockedFor(true) && $seat->blockedFor(false)))
+            ->count();
     }
 
     /**
@@ -215,14 +241,16 @@ class TicketInventory
         $event->loadMissing('types.lots', 'types.day', 'maps.seats');
         $occupied = $this->occupiedByLot($event->types->flatMap->lots->pluck('id'));
         $seats = $event->maps->flatMap->seats;
-        $occupants = $event->types->contains(fn (TicketType $t) => $t->isSeated()) ? $this->seatOccupants($event) : [];
+        $seated = $event->types->contains(fn (TicketType $t) => $t->isSeated());
+        $occupants = $seated ? $this->seatOccupants($event) : [];
+        $holds = $seated ? $this->seatHolds($event) : [];
 
-        return $event->types->map(function (TicketType $type) use ($occupied, $at, $seats, $occupants) {
+        return $event->types->map(function (TicketType $type) use ($occupied, $at, $seats, $occupants, $holds) {
             // Diária de sessão que já terminou: sem lote à venda e sem "próximo lote".
             $closed = $type->sessionOver($at);
             $lot = $type->active && ! $closed ? $this->currentLot($type, $occupied, $at) : null;
             $remaining = $lot ? $this->remaining($lot, $occupied) : null;
-            $seatsFree = $type->isSeated() ? $this->seatsFree($type, $seats, $occupants) : null;
+            $seatsFree = $type->isSeated() ? $this->seatsFree($type, $seats, $occupants, $holds) : null;
 
             if ($seatsFree !== null && $lot) {
                 $remaining = $remaining === null ? $seatsFree : min($remaining, $seatsFree);

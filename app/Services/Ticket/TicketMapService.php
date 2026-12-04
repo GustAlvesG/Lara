@@ -5,6 +5,7 @@ namespace App\Services\Ticket;
 use App\Models\Ticket\TicketEvent;
 use App\Models\Ticket\TicketMap;
 use App\Models\Ticket\TicketSeat;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -53,8 +54,11 @@ class TicketMapService
             if ($copyFrom) {
                 foreach ($copyFrom->seats as $seat) {
                     // A mesa cativa vem junto (o Réveillon do ano que vem nasce com as
-                    // cativas); a tela avisa para conferir.
-                    $map->seats()->create($seat->only(['label', 'category', 'shape', 'x', 'y', 'w', 'h', 'places', 'active', 'captive_title', 'captive_name']));
+                    // cativas); a tela avisa para conferir. O bloqueio vem só se não
+                    // tem período (as datas são do outro evento).
+                    $periodic = $seat->block_from !== null || $seat->block_until !== null;
+                    $map->seats()->create($seat->only(['label', 'category', 'shape', 'x', 'y', 'w', 'h', 'places', 'active', 'captive_title', 'captive_name'])
+                        + ['block_mode' => $periodic ? null : $seat->block_mode]);
                 }
             }
 
@@ -71,6 +75,10 @@ class TicketMapService
 
         if (TicketSeat::where('ticket_map_id', $map->id)->whereHas('tickets')->exists()) {
             throw ValidationException::withMessages(['map' => 'O mapa tem lugar com ingresso: não pode ser apagado.']);
+        }
+
+        if (TicketSeat::where('ticket_map_id', $map->id)->whereHas('holds')->exists()) {
+            throw ValidationException::withMessages(['map' => 'O mapa tem lugar vendido por fora: tire as reservas em Vendidas por fora antes de apagar.']);
         }
 
         $map->delete();
@@ -106,7 +114,7 @@ class TicketMapService
         }
 
         return DB::transaction(function () use ($map, $rows, $areas) {
-            $existing = $map->seats()->withCount('tickets')->get()->keyBy('id');
+            $existing = $map->seats()->withCount(['tickets', 'holds'])->get()->keyBy('id');
             $kept = collect($rows)->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
 
             foreach ($kept as $id) {
@@ -119,6 +127,10 @@ class TicketMapService
             $sold = $removed->filter(fn (TicketSeat $s) => $s->tickets_count > 0);
             if ($sold->isNotEmpty()) {
                 throw ValidationException::withMessages(['layout' => 'Os lugares ' . $sold->pluck('label')->implode(', ') . ' já tiveram ingresso: desative em vez de apagar.']);
+            }
+            $held = $removed->filter(fn (TicketSeat $s) => $s->holds_count > 0);
+            if ($held->isNotEmpty()) {
+                throw ValidationException::withMessages(['layout' => 'Os lugares ' . $held->pluck('label')->implode(', ') . ' estão vendidos por fora: tire a reserva em Vendidas por fora antes de apagar.']);
             }
 
             foreach ($rows as $row) {
@@ -178,7 +190,40 @@ class TicketMapService
             'h' => $this->clamp($seat['h'] ?? 40, 10, 1000),
             'places' => $places === null || $places === '' ? null : $this->clamp($places, 1, 255),
             'active' => filter_var($seat['active'] ?? true, FILTER_VALIDATE_BOOL),
-        ];
+        ] + $this->blockRow($label, $seat);
+    }
+
+    /**
+     * O bloqueio do lugar: modo (total, online, local; vazio = sem bloqueio) e
+     * o período opcional. Sem modo, o período é descartado.
+     *
+     * @return array{block_mode: ?string, block_from: ?Carbon, block_until: ?Carbon}
+     */
+    private function blockRow(string $label, array $seat): array
+    {
+        $mode = (string) ($seat['block_mode'] ?? '');
+        if (! array_key_exists($mode, TicketSeat::BLOCKS)) {
+            return ['block_mode' => null, 'block_from' => null, 'block_until' => null];
+        }
+
+        $date = function ($value) use ($label): ?Carbon {
+            if (blank($value)) {
+                return null;
+            }
+            try {
+                return Carbon::parse((string) $value);
+            } catch (\Throwable) {
+                throw ValidationException::withMessages(['layout' => "A data do bloqueio de {$label} não é válida."]);
+            }
+        };
+        $from = $date($seat['block_from'] ?? null);
+        $until = $date($seat['block_until'] ?? null);
+
+        if ($from && $until && $until->lessThanOrEqualTo($from)) {
+            throw ValidationException::withMessages(['layout' => "O bloqueio de {$label} termina antes de começar: confira o período."]);
+        }
+
+        return ['block_mode' => $mode, 'block_from' => $from, 'block_until' => $until];
     }
 
     /** @return array{label: string, shape: string, x: int, y: int, w: int, h: int, color: string} */

@@ -10,6 +10,7 @@ use App\Models\Ticket\TicketMap;
 use App\Models\Ticket\TicketOrderLog;
 use App\Models\Ticket\TicketSeat;
 use App\Models\Ticket\TicketSeatClaim;
+use App\Models\Ticket\TicketSeatHold;
 use App\Models\Ticket\TicketType;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -32,6 +33,11 @@ use Illuminate\Support\Facades\DB;
  * Mesa cativa (`TicketSeat::captiveFor`): lugar guardado para uma matrícula
  * até o evento liberar. No mapa, aparece `captive` para os outros e livre para
  * quem é da matrícula (`$title` no `layout`).
+ *
+ * Mesa vendida por fora (`TicketSeatHold`, 04/12/2026): ocupa o lugar no dia
+ * como um ingresso vendido — `claim()` recusa `seat_taken` e o mapa a mostra
+ * `sold`, com o nome no painel. Lugar bloqueado (`TicketSeat::blockedFor`):
+ * `unavailable` no canal bloqueado (site ou Lara), e a venda recusa.
  */
 class TicketSeatService
 {
@@ -61,10 +67,14 @@ class TicketSeatService
      * Prende o lugar do ingresso no dia. Chame dentro da transação, com o
      * evento travado.
      *
-     * @throws TicketException seat_taken (outro ingresso que ainda ocupa está no lugar)
+     * @throws TicketException seat_taken (outro ingresso que ainda ocupa está no lugar, ou o lugar foi vendido por fora)
      */
     public function claim(Ticket $ticket, int $dayKey): void
     {
+        if (TicketSeatHold::where('ticket_seat_id', $ticket->ticket_seat_id)->where('day_key', $dayKey)->exists()) {
+            throw $this->taken([$ticket->ticket_seat_id]);
+        }
+
         $current = TicketSeatClaim::where('ticket_seat_id', $ticket->ticket_seat_id)->where('day_key', $dayKey)->first();
 
         if ($current && $current->ticket_id === $ticket->id) {
@@ -128,6 +138,9 @@ class TicketSeatService
         if (! $seat->active) {
             throw new TicketException(TicketException::SEAT_NOT_FOUND, "O lugar {$seat->label} está desativado.");
         }
+        if ($seat->blockedFor(false)) {
+            throw new TicketException(TicketException::SEAT_NOT_FOUND, "O lugar {$seat->label} está bloqueado ({$seat->blockLabel()}).");
+        }
 
         DB::transaction(function () use ($ticket, $seat, $user) {
             $event = TicketEvent::whereKey($ticket->ticket_event_id)->lockForUpdate()->firstOrFail();
@@ -159,9 +172,12 @@ class TicketSeatService
      * ocupada: `captive`, salvo para quem é da matrícula (`$title`), que a vê
      * livre; `$panel` traz a matrícula e o nome em `captive`.
      *
-     * @return array{types: list<array{type: TicketType, lot: ?\App\Models\Ticket\TicketLot, remaining: ?int}>, seats: list<array{seat: TicketSeat, status: string, type: ?TicketType, ticket: ?Ticket, captive: ?string}>}
+     * Vendida por fora: `sold`, com a reserva em `hold`. Bloqueado para o canal
+     * (`$site`: o site; senão O Lara): `unavailable` enquanto livre.
+     *
+     * @return array{types: list<array{type: TicketType, lot: ?\App\Models\Ticket\TicketLot, remaining: ?int}>, seats: list<array{seat: TicketSeat, status: string, type: ?TicketType, ticket: ?Ticket, captive: ?string, hold: ?TicketSeatHold}>}
      */
-    public function layout(TicketMap $map, ?TicketEventDay $day = null, bool $includeInactiveTypes = false, ?string $title = null): array
+    public function layout(TicketMap $map, ?TicketEventDay $day = null, bool $includeInactiveTypes = false, ?string $title = null, bool $site = false): array
     {
         $map->loadMissing('seats', 'event.days', 'event.types.lots', 'event.types.day', 'event.maps.seats');
         $event = $map->event;
@@ -173,20 +189,24 @@ class TicketSeatService
 
         $summary = collect($this->inventory->summary($event))->keyBy(fn (array $row) => $row['type']->id);
         $occupants = $this->inventory->seatOccupants($event)[$day?->id ?? 0] ?? [];
+        $holds = $this->inventory->seatHolds($event)[$day?->id ?? 0] ?? [];
 
-        $seats = $map->seats->map(function (TicketSeat $seat) use ($types, $summary, $occupants, $event, $title) {
+        $seats = $map->seats->map(function (TicketSeat $seat) use ($types, $summary, $occupants, $holds, $event, $title, $site) {
             $type = $types->first(fn (TicketType $t) => $seat->soldBy($t));
             $ticket = $occupants[$seat->id] ?? null;
+            $hold = $holds[$seat->id] ?? null;
             $captive = $seat->captiveFor($event);
 
             $status = match (true) {
                 $ticket !== null => in_array($ticket->status, Ticket::SOLD, true) ? self::STATUS_SOLD : self::STATUS_HELD,
+                $hold !== null => self::STATUS_SOLD,
                 ! $seat->active, $type === null, ! $type->active, ($summary[$type->id]['lot'] ?? null) === null => self::STATUS_UNAVAILABLE,
+                $seat->blockedFor($site) => self::STATUS_UNAVAILABLE,
                 $captive !== null && ! TicketSeat::sameTitle($title, $captive) => self::STATUS_CAPTIVE,
                 default => self::STATUS_FREE,
             };
 
-            return ['seat' => $seat, 'status' => $status, 'type' => $type, 'ticket' => $ticket, 'captive' => $captive];
+            return ['seat' => $seat, 'status' => $status, 'type' => $type, 'ticket' => $ticket, 'captive' => $captive, 'hold' => $hold];
         })->values()->all();
 
         return [

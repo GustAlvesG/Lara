@@ -10,6 +10,9 @@
     <x-page>
         <x-page-title :title="'Ocupação — ' . $map->name" :back="route('tickets.show', $event)">
             {{ $event->title }}@if ($day) · {{ $day->label() }}@endif. Passe o mouse num lugar para ver o tipo e o responsável; clique num lugar ocupado para abrir o pedido.
+            <x-slot:actions>
+                <x-secondary-button-a href="{{ route('tickets.maps.holds.index', [$event, $map]) }}"><x-icon name="ticket" /> Vendidas por fora</x-secondary-button-a>
+            </x-slot:actions>
         </x-page-title>
 
         @if ($event->days->isNotEmpty())
