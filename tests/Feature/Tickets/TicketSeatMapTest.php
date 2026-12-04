@@ -586,6 +586,11 @@ class TicketSeatMapTest extends TestCase
             [$this->seats['M1']->id, $d1->id], [$this->seats['M2']->id, $d1->id], [$this->seats['M2']->id, $d2->id],
         ], TicketSeatHold::get()->map(fn ($h) => [$h->ticket_seat_id, $h->day_key])->all());
 
+        // A tela com várias reservas (com uma só, a ordenação não compara nada).
+        $store(['seats' => 'V1', 'day' => (string) $d2->id, 'holder_name' => 'Bruno'])->assertValid();
+        $this->actingAs($this->staff)->get(route('tickets.maps.holds.index', [$this->event, $this->map]))
+            ->assertOk()->assertSeeInOrder(['Ana', 'M1', 'Ana', 'M2', 'Ana', 'M2', 'Bruno', 'V1']);
+
         // M1 só está fora no dia 1: no dia 2 vende.
         $this->orders->create($this->event, $this->guest(0), [$this->seatItem($mesa2, $this->seats['M1'])]);
         $this->expectException(TicketException::class);

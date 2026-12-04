@@ -101,7 +101,12 @@ class TicketSeatHoldService
         return TicketSeatHold::with('seat')
             ->whereIn('ticket_seat_id', $map->seats()->pluck('id'))
             ->get()
-            ->sortBy(fn (TicketSeatHold $h) => [Str::lower($h->holder_name), $h->seat->label, $h->day_key], SORT_NATURAL)
+            // Nome, depois o lugar (M2 antes de M10), depois o dia. Comparação
+            // explícita: sortBy com array + SORT_NATURAL dá "Array to string
+            // conversion" assim que há duas reservas.
+            ->sort(fn (TicketSeatHold $a, TicketSeatHold $b) => strnatcasecmp($a->holder_name, $b->holder_name)
+                ?: strnatcasecmp($a->seat->label, $b->seat->label)
+                ?: $a->day_key <=> $b->day_key)
             ->values();
     }
 
