@@ -99,7 +99,8 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line">
-                            @foreach ($order->tickets as $ticket)
+                            {{-- Entradas primeiro; lugares marcados na ordem das mesas (M1, M2… M10). --}}
+                            @foreach ($order->tickets->sort(fn ($a, $b) => ($a->seat !== null) <=> ($b->seat !== null) ?: ($a->seat && $b->seat ? \App\Models\Ticket\TicketSeat::compareLabels($a->seat->label, $b->seat->label) : 0) ?: $a->id <=> $b->id) as $ticket)
                                 <tr>
                                     <td class="px-4 py-3"><p class="font-semibold text-ink">{{ $ticket->holder_name }}</p><p class="text-xs text-ink-3">{{ $ticket->holder_cpf ? Cpf::format($ticket->holder_cpf) : 'sem CPF (entra pelo código)' }}</p></td>
                                     <td class="px-4 py-3 text-ink-2">

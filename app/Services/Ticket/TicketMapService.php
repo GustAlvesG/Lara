@@ -33,7 +33,7 @@ class TicketMapService
         if ($map) {
             $width = (int) ($data['width'] ?? $map->width);
             $height = (int) ($data['height'] ?? $map->height);
-            $outside = $map->seats()->where(fn ($q) => $q->where('x', '>', $width)->orWhere('y', '>', $height))->orderBy('label')->pluck('label');
+            $outside = TicketSeat::sortByLabel($map->seats()->where(fn ($q) => $q->where('x', '>', $width)->orWhere('y', '>', $height))->pluck('label'));
             if ($outside->isNotEmpty()) {
                 throw ValidationException::withMessages(['width' => 'Os lugares ' . $outside->take(10)->implode(', ') . ' ficariam fora do mapa: mova-os antes de diminuir.']);
             }
@@ -126,11 +126,11 @@ class TicketMapService
             $removed = $existing->except($kept);
             $sold = $removed->filter(fn (TicketSeat $s) => $s->tickets_count > 0);
             if ($sold->isNotEmpty()) {
-                throw ValidationException::withMessages(['layout' => 'Os lugares ' . $sold->pluck('label')->implode(', ') . ' já tiveram ingresso: desative em vez de apagar.']);
+                throw ValidationException::withMessages(['layout' => 'Os lugares ' . TicketSeat::sortByLabel($sold->pluck('label'))->implode(', ') . ' já tiveram ingresso: desative em vez de apagar.']);
             }
             $held = $removed->filter(fn (TicketSeat $s) => $s->holds_count > 0);
             if ($held->isNotEmpty()) {
-                throw ValidationException::withMessages(['layout' => 'Os lugares ' . $held->pluck('label')->implode(', ') . ' estão vendidos por fora: tire a reserva em Vendidas por fora antes de apagar.']);
+                throw ValidationException::withMessages(['layout' => 'Os lugares ' . TicketSeat::sortByLabel($held->pluck('label'))->implode(', ') . ' estão vendidos por fora: tire a reserva em Vendidas por fora antes de apagar.']);
             }
 
             foreach ($rows as $row) {

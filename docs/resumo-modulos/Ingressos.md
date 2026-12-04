@@ -28,6 +28,7 @@ permissão `ingressos.vender` (atendente), tela **Vender** do balcão, fechament
 QR permanente "De quem é esta mesa?", resumo financeiro com PDF e `quote` (total antes de pagar).
 F21 (04/12/2026): limites do cupom — compras por conta e ingressos com desconto por compra.
 F23 (04/12/2026): mesa cativa de não sócio (só nome, balcão com confirmação) e "mesa reservada" no site (prompt v13).
+F24 (04/12/2026): mesas em ordem natural fora do desenho — use `TicketSeat::sortByLabel()`/`compareLabels()`, nunca `orderBy('label')`; o Lara (balcão e emissão) vende qualquer cativa com confirmação (aviso), só o site recusa.
 
 ## Peças
 
@@ -227,7 +228,8 @@ antes de rodar.
 - Mapas e lugar marcado também estão na API do site (`/events/{id}/maps/{mapId}`, `seat_id` no
   pedido, `kind`/`seat` no ingresso): prompt v7 no mesmo arquivo. Mesa cativa (`captive`,
   `/maps/{mapId}/member`, `seat_captive`): prompt v8; texto "mesa reservada": prompt v13
-  (`docs/prompts/NextJS/ingressos-mesa-reservada-prompt.md`).
+  (`docs/prompts/NextJS/ingressos-mesa-reservada-prompt.md`); ordem M1, M2… M10 do `seats`:
+  prompt v14 (`docs/prompts/NextJS/ingressos-ordem-mesas-prompt.md`).
 - O check-in mexe no **Monitor de Acesso** (`CompanyService`, API usada pelo app Python da
   guarita): mudou a resposta, gere o prompt para o agente da guarita em
   `docs/prompts/LaraExternos/` (o `docs/ingressos-prompt-portaria.md` antigo não existe mais).

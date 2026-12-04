@@ -263,7 +263,8 @@
             const box = q('[data-seat-chips]', card);
             if (!box) return;
             const typeId = Number(card.dataset.typeCard);
-            box.innerHTML = state.seats.filter((s) => s.typeId === typeId).map((s) => `
+            // Na ordem das mesas (M1, M2… M10), não na ordem do clique.
+            box.innerHTML = state.seats.filter((s) => s.typeId === typeId).sort((a, b) => String(a.label).localeCompare(String(b.label), 'pt-BR', { numeric: true, sensitivity: 'base' })).map((s) => `
                 <span class="inline-flex items-center gap-1 rounded-full bg-grena-tint px-3 py-1 text-sm font-semibold text-ink">${esc(s.label)}
                     <button type="button" class="ml-1 text-ink-3 hover:text-danger" data-remove-seat="${s.seatId}" data-type="${typeId}" aria-label="Tirar ${esc(s.label)}">×</button></span>`).join('');
         });

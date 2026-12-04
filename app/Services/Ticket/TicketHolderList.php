@@ -5,6 +5,7 @@ namespace App\Services\Ticket;
 use App\Models\Ticket\Ticket;
 use App\Models\Ticket\TicketEvent;
 use App\Models\Ticket\TicketEventDay;
+use App\Models\Ticket\TicketSeat;
 use App\Support\Cpf;
 use Illuminate\Support\Collection;
 
@@ -53,8 +54,11 @@ class TicketHolderList
                         ->sortBy(fn (Collection $g) => [$g->first()->type->sort_order ?? 0, $g->first()->type->name])
                         ->map(fn (Collection $g) => [
                             'label' => $g->first()->type->name,
+                            // Lugar marcado: na ordem das mesas (M1, M2… M10);
+                            // ingresso de entrada: por nome.
                             'rows' => $g
-                                ->sortBy(fn (Ticket $t) => mb_strtolower((string) $t->holder_name))
+                                ->sort(fn (Ticket $a, Ticket $b) => ($a->seat && $b->seat ? TicketSeat::compareLabels($a->seat->label, $b->seat->label) : 0)
+                                    ?: strcmp(mb_strtolower((string) $a->holder_name), mb_strtolower((string) $b->holder_name)))
                                 ->map(fn (Ticket $t) => $this->row($t))
                                 ->values(),
                         ])

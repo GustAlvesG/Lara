@@ -118,7 +118,7 @@ O Lara nunca vende o mesmo lugar duas vezes no mesmo dia. Mesa já vendida (cade
 4. No evento de vários dias, escolha o **Dia** ou **Todos os dias**.
 5. Clique em **Guardar**.
 
-A lista embaixo mostra cada mesa, o nome, quem guardou e quando. **Tirar** devolve a mesa à venda.
+A lista embaixo mostra cada mesa (em ordem: M1, M2… M10), o nome, quem guardou e quando. **Tirar** devolve a mesa à venda.
 
 - A mesa aparece **vendida** no site, na tela **Vender**, no **Emitir** e na **Ocupação** (passe o mouse para ver o nome). No QR "De quem é esta mesa?" aparece o nome abreviado.
 - **Não gera ingresso**: não tem código nem QR e não entra no financeiro, nas cortesias, no dashboard nem na listagem. Se a pessoa precisa entrar no evento, ela precisa do ingresso de entrada (emita em **Emitir**, se ainda não tem).
@@ -147,12 +147,16 @@ A cativa vale para todos os dias do evento. **No site, ela se chama "mesa reserv
 
 No **balcão**:
 
-- a cativa de sócio só é emitida para um sócio da matrícula; para vender a outra pessoa antes do prazo, tire a cativa primeiro;
-- a cativa de não sócio pode ser vendida: o Lara avisa "mesa cativa de não sócio José Lima: confirme que quem compra é essa pessoa". Confira o nome e clique em **Confirmar mesmo assim**.
+- qualquer cativa pode ser escolhida no mapa, de sócio ou de não sócio. Se quem compra não é o dono, o Lara avisa antes de vender;
+- cativa de não sócio: o aviso é "mesa cativa de não sócio José Lima: confirme que quem compra é essa pessoa". Confira o nome e clique em **Vender mesmo assim** (em **Emitir**, **Confirmar mesmo assim**);
+- cativa de sócio vendida a outra pessoa: o aviso é "mesa cativa de matrícula 1001 (Ana Souza) e quem compra não é desse título: confirme a venda para outra pessoa". Confirmando, a venda sai e a cativa fica "Vendida a outra pessoa" na lista. Para o sócio da matrícula não há aviso;
+- a **troca de lugar** de um ingresso não vai para a cativa de sócio de outra matrícula: para isso, tire a cativa primeiro.
 
 No desenho e no mapa da venda, a cativa tem uma ★ e, ao passar o mouse, mostra de quem é.
 
 Ao copiar o mapa de outro evento, as cativas vêm junto: confira a lista e o prazo do evento novo.
+
+**Ordem das mesas:** em todas as listas, tabelas, escolhas e avisos, as mesas aparecem em ordem: M1, M2, M3… M10. Só o mapa segue o desenho.
 
 ## Criar cupons de desconto
 <!-- telas: tickets.index -->
@@ -345,7 +349,7 @@ Para ter no papel (ou numa planilha) quem comprou ingresso para o evento — por
 1. Em **Ingressos › Eventos**, abra o evento.
 2. No topo, clique em **Listagem (PDF)** para baixar a lista pronta para imprimir, ou em **Listagem (CSV)** para abrir no Excel.
 
-A lista traz o **nome**, o **CPF** e o **ingresso** (o código, como CT-48291; na mesa, bistrô ou camarote, também o lugar) de cada pessoa, **separada por dia** e, dentro do dia, **por tipo de ingresso**, com os nomes em ordem alfabética. No evento de vários dias, cada dia tem a sua lista e o passaporte vem por último; no evento de um dia só, é uma lista só.
+A lista traz o **nome**, o **CPF** e o **ingresso** (o código, como CT-48291; na mesa, bistrô ou camarote, também o lugar) de cada pessoa, **separada por dia** e, dentro do dia, **por tipo de ingresso**, com os nomes em ordem alfabética (na mesa, bistrô ou camarote, na ordem das mesas: M1, M2… M10). No evento de vários dias, cada dia tem a sua lista e o passaporte vem por último; no evento de um dia só, é uma lista só.
 
 Entram só os ingressos **pagos** (cortesias também). Pedido aguardando pagamento, expirado ou ingresso cancelado não aparecem. O nome e o CPF são os de quem vai usar o ingresso, não os de quem pagou.
 

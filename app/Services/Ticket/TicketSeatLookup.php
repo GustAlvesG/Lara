@@ -90,7 +90,7 @@ class TicketSeatLookup
 
         if (! $match) {
             throw new TicketException(TicketException::SEAT_NOT_FOUND, "Não achamos o lugar \"{$seat}\" em {$type->name}. Confira o número na mesa.", 404, [
-                'labels' => $candidates->map(fn (array $s) => $s['seat']->label)->sort(SORT_NATURAL)->values()->all(),
+                'labels' => TicketSeat::sortByLabel($candidates->map(fn (array $s) => $s['seat']->label))->all(),
             ]);
         }
 

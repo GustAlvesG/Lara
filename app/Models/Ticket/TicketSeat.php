@@ -219,6 +219,34 @@ class TicketSeat extends Model
         return filled($a) && filled($b) && $norm($a) === $norm($b);
     }
 
+    /**
+     * Ordem das mesas fora do desenho (04/12/2026): M1, M2, M3… M10, sem
+     * diferença de maiúscula. Lista, tabela, menu, busca e mensagem usam esta
+     * ordem; só o mapa segue o desenho. O `orderBy('label')` do banco dá M1,
+     * M10, M2: não use.
+     */
+    public static function compareLabels(?string $a, ?string $b): int
+    {
+        return strnatcasecmp((string) $a, (string) $b);
+    }
+
+    /**
+     * Ordena por rótulo do lugar (compareLabels). `$label` tira o rótulo do
+     * item; sem ele, o item é o próprio TicketSeat ou o rótulo.
+     *
+     * @template T
+     *
+     * @param  \Illuminate\Support\Collection<array-key, T>  $items
+     * @param  (callable(T): ?string)|null  $label
+     * @return \Illuminate\Support\Collection<int, T>
+     */
+    public static function sortByLabel(\Illuminate\Support\Collection $items, ?callable $label = null): \Illuminate\Support\Collection
+    {
+        $label ??= fn ($item) => $item instanceof self ? $item->label : (string) $item;
+
+        return $items->sort(fn ($a, $b) => self::compareLabels($label($a), $label($b)))->values();
+    }
+
     /** "Mesa 12 (4 lugares)". */
     public function fullLabel(): string
     {

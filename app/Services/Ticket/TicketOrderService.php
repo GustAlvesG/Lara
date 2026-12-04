@@ -57,9 +57,10 @@ use InvalidArgumentException;
  *     entrada: fica fora do "um por CPF" e da lotação, e o titular é o
  *     responsável. Lugar ocupado recusa sempre, também no balcão;
  *   - mesa cativa (`ticket_seats.captive_title`): até a liberação do evento,
- *     só um sócio daquela matrícula compra o lugar — recusa sempre
- *     (`seat_captive`), também no balcão. A cativa de não sócio (só o nome,
- *     04/12/2026) o site não vende; o balcão vende com confirmação.
+ *     no site só um sócio daquela matrícula compra o lugar (`seat_captive`,
+ *     "mesa reservada"); a cativa de não sócio (só o nome, 04/12/2026) o site
+ *     não vende. No Lara (balcão e emissão), desde 04/12/2026, qualquer cativa
+ *     se vende com confirmação (aviso).
  *
  * Toda ação grava uma linha em `ticket_order_logs` (TicketOrderLog): quem
  * emitiu, cobrou, trocou, cancelou. Usuário nulo = site ou rotina.
@@ -419,22 +420,21 @@ class TicketOrderService
                 422, ['index' => $index, 'seat_id' => $seatId]);
         }
 
-        // Mesa cativa: até o evento liberar, só o dono compra. De sócio: a
-        // matrícula, recusa sempre (no balcão, para vender a outra pessoa,
-        // tira-se a cativa antes). De não sócio (04/12/2026, só o nome, sem
-        // documento): o site nunca vende; no balcão é um aviso — quem vende
-        // confirma que é a pessoa. No site a palavra é "mesa reservada".
+        // Mesa cativa: até o evento liberar, o site só vende ao dono (o sócio
+        // da matrícula) e, lá, a palavra é "mesa reservada". A de não sócio
+        // (só o nome, sem documento) o site nunca vende. No Lara — balcão e
+        // emissão — qualquer cativa se escolhe (04/12/2026): é um aviso, e
+        // quem vende confirma ("Vender mesmo assim").
         if ($seat->captiveHeld($event) && ! $seat->captiveBelongsTo($buyer->isMember() ? $buyer->title : null)) {
             $release = $event->captiveReleaseAt();
             $until = $release ? ' até ' . $release->format('d/m/Y') : '';
-            if ($seat->isGuestCaptive() && ! $site) {
-                $warnings[] = "O lugar {$seat->label} é mesa cativa de {$seat->captiveOwnerLabel()}{$until}: confirme que quem compra é essa pessoa.";
-            } else {
-                throw new TicketException(TicketException::SEAT_CAPTIVE, $site
-                    ? "O lugar {$seat->label} é uma mesa reservada{$until}. Escolha outro no mapa."
-                    : "O lugar {$seat->label} é mesa cativa de {$seat->captiveOwnerLabel()}{$until}: só um sócio desse título compra. Para vender a outra pessoa, tire a cativa em Mapas › Mesas cativas.",
+            if ($site) {
+                throw new TicketException(TicketException::SEAT_CAPTIVE, "O lugar {$seat->label} é uma mesa reservada{$until}. Escolha outro no mapa.",
                     422, ['index' => $index, 'seat_id' => $seat->id, 'released_at' => $release?->toIso8601String()]);
             }
+            $warnings[] = $seat->isGuestCaptive()
+                ? "O lugar {$seat->label} é mesa cativa de {$seat->captiveOwnerLabel()}{$until}: confirme que quem compra é essa pessoa."
+                : "O lugar {$seat->label} é mesa cativa de {$seat->captiveOwnerLabel()}{$until} e quem compra não é desse título: confirme a venda para outra pessoa.";
         }
 
         $key = $seat->id . '|' . $type->dayKey();

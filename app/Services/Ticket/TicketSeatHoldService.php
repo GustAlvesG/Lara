@@ -92,7 +92,8 @@ class TicketSeatHoldService
     }
 
     /**
-     * As reservas por fora do mapa, na ordem dos lugares e dos dias.
+     * As reservas por fora do mapa, na ordem dos lugares (M1, M2… M10) e,
+     * no mesmo lugar, dos dias.
      *
      * @return Collection<int, TicketSeatHold>
      */
@@ -101,11 +102,9 @@ class TicketSeatHoldService
         return TicketSeatHold::with('seat')
             ->whereIn('ticket_seat_id', $map->seats()->pluck('id'))
             ->get()
-            // Nome, depois o lugar (M2 antes de M10), depois o dia. Comparação
-            // explícita: sortBy com array + SORT_NATURAL dá "Array to string
-            // conversion" assim que há duas reservas.
-            ->sort(fn (TicketSeatHold $a, TicketSeatHold $b) => strnatcasecmp($a->holder_name, $b->holder_name)
-                ?: strnatcasecmp($a->seat->label, $b->seat->label)
+            // Comparação explícita: sortBy com array + SORT_NATURAL dá "Array
+            // to string conversion" assim que há duas reservas.
+            ->sort(fn (TicketSeatHold $a, TicketSeatHold $b) => TicketSeat::compareLabels($a->seat->label, $b->seat->label)
                 ?: $a->day_key <=> $b->day_key)
             ->values();
     }

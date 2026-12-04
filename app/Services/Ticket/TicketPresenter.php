@@ -169,7 +169,8 @@ class TicketPresenter
                 }
 
                 return $data;
-            }, $layout['seats']),
+            // Na ordem das mesas (M1, M2… M10) para quem lista; o desenho usa x/y.
+            }, TicketSeat::sortByLabel(collect($layout['seats']), fn (array $row) => $row['seat']->label)->all()),
         ];
     }
 

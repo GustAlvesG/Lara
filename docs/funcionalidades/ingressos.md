@@ -49,7 +49,7 @@ Evento ─┬─ Tipo de ingresso (Pista, Mesa, Infantil…)
 | 12 | **Lugar marcado** (28/10/2026): mesas, bistrôs e camarotes escolhidos **num mapa**, sem venda dupla, no site e no Lara. A mesa é **só a mesa** (cada pessoa compra a entrada à parte); **lugar por dia**; mapas por evento e por tipo (mesas, bistrôs, camarotes) com **áreas de orientação** desenhadas (palco, piscina, banheiros); preço diferente no mesmo mapa por **categoria**; a compra da mesa **não exige** ter entrada. |
 | 13 | **Ingresso físico** (28/10/2026) na impressora térmica USB de **80 mm**, pelo navegador (driver do Windows), sem programa instalado. |
 | 14 | **Rastreio** (28/10/2026): quem emitiu, cobrou, trocou, cancelou e imprimiu cada pedido. "Pela web" = a venda no Lara, pela equipe; a do site aparece como "Site". |
-| 15 | **Mesa cativa** (28/10/2026): o lugar guardado para uma **matrícula**; só um sócio desse título compra; **liberada para a venda geral N dias antes** do evento (N **por evento**); vale para **todos os dias**; copiar o mapa **leva as cativas junto, com aviso**; dá para tirar a cativa pela tela. **Desde 04/12/2026 também de não sócio, só pelo nome** (não temos o CPF dessas pessoas): o site não vende, o balcão vende com confirmação. **No site o nome é "mesa reservada"**: a palavra "cativa" não aparece lá. |
+| 15 | **Mesa cativa** (28/10/2026): o lugar guardado para uma **matrícula**; só um sócio desse título compra; **liberada para a venda geral N dias antes** do evento (N **por evento**); vale para **todos os dias**; copiar o mapa **leva as cativas junto, com aviso**; dá para tirar a cativa pela tela. **Desde 04/12/2026 também de não sócio, só pelo nome** (não temos o CPF dessas pessoas): o site não vende, o balcão vende com confirmação. **No site o nome é "mesa reservada"**: a palavra "cativa" não aparece lá. **Desde 04/12/2026 (F24) o Lara vende qualquer cativa** (de sócio também) no balcão e na emissão, com confirmação; só o site recusa. |
 | 16 | **Relatório de caixa** (28/10/2026): as vendas do balcão por dia, por pessoa e por forma de pagamento, para o fechamento do financeiro. **Só o relatório** (sem "fechar caixa"). Cada funcionário vê **o próprio**; o financeiro vê **o de todos**. |
 | 17 | **Cortesia sem CPF e em quantidade** (28/10/2026): a cortesia não precisa de CPF e sai em grande quantidade de uma vez ("Emitir 30 cortesias"); sem CPF, o PDF é baixado ou o ingresso vai para a térmica. |
 | 18 | **Sessões** (23/11/2026, depois da Clínica de Tênis de 20–21/11): evento com vários horários no mesmo dia. Cada horário é um "dia" (`TicketEventDay`) com a mesma data; o Lara agrupa por data e põe o horário no rótulo. A mesma pessoa **pode** comprar mais de uma sessão do mesmo dia. |
@@ -181,11 +181,14 @@ camarote exato.
   comum à **0h do dia, N dias antes de `starts_at`** (`TicketEvent::captiveReleaseAt()`).
   Nulo = não liberam sozinhas (só tirando a cativa). Calculado na hora, sem rotina agendada:
   `TicketSeat::captiveFor($event)` devolve a matrícula enquanto vale, `null` depois.
-- **Venda**: `pickSeat` recusa **sempre** (`seat_captive`, 422, `context.seat_id`,
-  `context.released_at`) quem não é da matrícula — site e balcão, até com "Confirmar mesmo
-  assim". Para vender a outra pessoa antes do prazo, tira-se a cativa. A troca de lugar
-  também recusa a cativa de outra matrícula. A matrícula compara sem zeros à esquerda
-  (`TicketSeat::sameTitle`). Não sócio nunca compra cativa antes da liberação.
+- **Venda**: no **site**, `pickSeat` recusa (`seat_captive`, 422, `context.seat_id`,
+  `context.released_at`) quem não é da matrícula; não sócio nunca compra cativa pelo site
+  antes da liberação. No **Lara** (balcão e emissão), desde 04/12/2026 (F24), qualquer cativa
+  se escolhe: quem compra não sendo o dono, vira **aviso** ("mesa cativa de matrícula 1001
+  (Ana Souza) e quem compra não é desse título: confirme a venda para outra pessoa") e quem
+  vende confirma ("Vender mesmo assim"). Na tela Mesas cativas a cativa fica "Vendida a outra
+  pessoa". A troca de lugar continua recusando a cativa de outra matrícula (não tem
+  confirmação). A matrícula compara sem zeros à esquerda (`TicketSeat::sameTitle`).
 - **No mapa**: a situação `captive` aparece para todo mundo, menos para quem é da matrícula
   (`GET /api/tickets/events/{id}/maps/{mapId}/member`, com o JWT), que a vê `free` com
   `captive_mine: true`. O painel mostra a matrícula e o nome; no balcão a equipe pode
@@ -202,8 +205,8 @@ camarote exato.
   - **site**: nunca vende (`status: captive` para todos, inclusive para sócio logado;
     pedido recusa `seat_captive`);
   - **balcão**: vira **aviso** ("mesa cativa de não sócio José Lima: confirme que quem compra
-    é essa pessoa"); quem vende confirma ("Confirmar mesmo assim") e a venda sai. A cativa de
-    sócio continua recusando sempre no balcão;
+    é essa pessoa"); quem vende confirma ("Confirmar mesmo assim") e a venda sai. Desde a F24
+    a cativa de sócio também (aviso próprio, acima);
   - **troca de lugar** (no Lara): permitida para a cativa de não sócio.
   - Na lista da tela, "Comprada pelo dono" = vendida no balcão (`created_by` preenchido)
     antes da liberação; depois disso, "Vendida a outra pessoa".
@@ -216,6 +219,18 @@ camarote exato.
   dizer de quem é).
 - No Lara (painel, balcão, editor) a cativa aparece com o dono: "matrícula 1001 (Ana)" ou
   "não sócio José Lima" (`TicketSeat::captiveOwnerLabel()`, `captive_owner` no painel).
+
+### Ordem das mesas fora do desenho (desde 04/12/2026)
+
+Fora do mapa, as mesas aparecem em **ordem natural**: M1, M2, M3… M10 (não M1, M10, M2), sem
+diferença de maiúscula. Regra única: `TicketSeat::compareLabels()` / `TicketSeat::sortByLabel()`
+(`strnatcasecmp`); **não use `orderBy('label')`** do banco. Usam essa ordem: a escolha de lugar
+e a lista de Mesas cativas, a lista e as sugestões de Vendidas por fora (por mesa, depois o
+dia), a listagem de nomes (no tipo com lugar, pela mesa; na entrada, pelo nome), os ingressos
+na tela do pedido (entradas primeiro, depois as mesas), os lugares escolhidos na tela Vender,
+as mensagens que listam lugares e o `seats` do JSON do mapa (painel e site; o desenho usa
+x/y, então nada muda nele). Só o mapa segue o desenho. No JavaScript, a mesma ordem é
+`localeCompare(…, 'pt-BR', { numeric: true, sensitivity: 'base' })`.
 
 ### Mesa vendida por fora e bloqueio de lugar (desde 04/12/2026)
 
@@ -935,6 +950,7 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
 | F20 | Fechamento em completude (03/12/2026): permissão `ingressos.vender` (só vender), tela **Vender** com total ao vivo (`quote`) e impressão automática, fechamento do dia na térmica, QR permanente "de quem é esta mesa?" (`/api/tickets/seat-lookup`), resumo financeiro do evento (site × balcão, quem recebeu, por dia; PDF), `quote` na API do site; prompt do site v10 | feita (03/12/2026) |
 | F21 | Limites do cupom: compras por conta (padrão 1 no formulário) e ingressos com desconto por compra; `coupon_account_limit`; prompt do site v11 | feita (04/12/2026) |
 | F23 | Mesa cativa de não sócio (só o nome; site não vende, balcão vende com confirmação); no site, "mesa reservada" em vez de "mesa cativa"; prompt do site v13 | feita (04/12/2026) |
+| F24 | Mesas em ordem natural (M1, M2… M10) em toda lista, tabela, menu e mensagem, fora do desenho; o Lara (balcão e emissão) vende qualquer cativa com confirmação, inclusive a de sócio; prompt do site v14 | feita (04/12/2026) |
 | F22 | Mesa vendida por fora (nome + sócio, sem ingresso; tela Vendidas por fora) e bloqueio do lugar (total, online, local, por período) no desenho; prompt do site v12 | feita (04/12/2026) |
 | F19 | Correções do primeiro evento: sessões no mesmo dia, diária vende até o fim da sessão (`session_closed`), código `YY-NNNNN` (digitado com ou sem letras, só os números), `ticket_not_found` no histórico da portaria, dashboard do evento (`ingressos.dashboard`); prompt do site v9 e prompt da portaria | feita (23/11/2026) |
 
@@ -961,7 +977,9 @@ para pagar pelo site; `--usuario=<id>` escolhe quem aparece nas emissões e baix
    vendida por fora e bloqueio do lugar: a v12,
    [ingressos-mesa-bloqueio-prompt.md](../prompts/NextJS/ingressos-mesa-bloqueio-prompt.md);
    "mesa reservada" no lugar de "mesa cativa": a v13,
-   [ingressos-mesa-reservada-prompt.md](../prompts/NextJS/ingressos-mesa-reservada-prompt.md)).
+   [ingressos-mesa-reservada-prompt.md](../prompts/NextJS/ingressos-mesa-reservada-prompt.md);
+   mesas em ordem M1, M2… M10 nas listas: a v14,
+   [ingressos-ordem-mesas-prompt.md](../prompts/NextJS/ingressos-ordem-mesas-prompt.md)).
 6. Em homologação, `php artisan ingressos:dados-teste` para testar o site e a portaria.
 7. No computador da impressora térmica: driver, impressora padrão, papel 80 mm e, se quiser
    imprimir sem a janela, o atalho do Chrome com `--kiosk-printing` (ver *Ingresso físico*).

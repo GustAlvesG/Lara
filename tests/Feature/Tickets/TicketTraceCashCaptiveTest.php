@@ -289,15 +289,14 @@ class TicketTraceCashCaptiveTest extends TestCase
         $this->assertSame('free', $m1['status']);
         $this->assertTrue($m1['captive_mine']);
 
-        // Outra matrícula e não sócio: recusa (site e balcão).
+        // Outra matrícula no site: recusa. No balcão: aviso que pede confirmação.
         $this->withHeaders($this->memberHeaders(self::CPF_BIA))->postJson("/api/tickets/events/{$this->event->id}/orders", ['tickets' => [['type_id' => $this->mesa->id, 'seat_id' => $seat->id]]])
             ->assertStatus(422)->assertJsonPath('reason', TicketException::SEAT_CAPTIVE);
         try {
-            $this->orders->issueAtCounter($this->event, $this->guest(0), [$this->holder($this->mesa->id, 0) + ['seat_id' => $seat->id]], $this->staff, TicketOrderService::ISSUE_COURTESY, force: true);
-            $this->fail('Esperava seat_captive no balcão.');
-        } catch (TicketException $e) {
-            $this->assertSame(TicketException::SEAT_CAPTIVE, $e->reason);
-            $this->assertStringContainsString('1001', $e->getMessage());
+            $this->orders->issueAtCounter($this->event, $this->guest(0), [$this->holder($this->mesa->id, 0) + ['seat_id' => $seat->id]], $this->staff, TicketOrderService::ISSUE_COURTESY);
+            $this->fail('Esperava a confirmação no balcão.');
+        } catch (\App\Exceptions\ConfirmationRequired $e) {
+            $this->assertStringContainsString('matrícula 1001', implode(' ', $e->warnings));
         }
 
         // A matrícula compra.
@@ -347,7 +346,7 @@ class TicketTraceCashCaptiveTest extends TestCase
             ->assertSee('José Lima')->assertSee('não sócio (só no balcão)')->assertSee('Comprada pelo dono');
     }
 
-    public function test_cativa_de_socio_continua_recusando_no_balcao_e_site_nao_diz_cativa(): void
+    public function test_cativa_de_socio_vende_no_balcao_com_confirmacao_e_site_nao_diz_cativa(): void
     {
         $this->seats['M1']->update(['captive_title' => '1001', 'captive_name' => 'Ana Souza']);
         $this->assertFalse($this->seats['M1']->fresh()->isGuestCaptive());
@@ -359,9 +358,37 @@ class TicketTraceCashCaptiveTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('cativa', $refused->json('message'));
         $this->assertStringNotContainsString('Ana', $refused->json('message'));
 
-        // No balcão, cativa de sócio não vira aviso: recusa mesmo com "confirmar".
-        $this->expectException(TicketException::class);
-        $this->orders->issueAtCounter($this->event, $this->guest(0), [$this->holder($this->mesa->id, 0) + ['seat_id' => $this->seats['M1']->id]], $this->staff, TicketOrderService::ISSUE_COURTESY, force: true);
+        // No balcão (04/12/2026): aviso com o dono; confirmado, vende a outra pessoa.
+        $sell = fn (bool $force) => $this->orders->issueAtCounter($this->event, $this->guest(0), [$this->holder($this->mesa->id, 0) + ['seat_id' => $this->seats['M1']->id]], $this->staff, TicketOrderService::ISSUE_COURTESY, force: $force);
+        try {
+            $sell(false);
+            $this->fail('Esperava a confirmação no balcão.');
+        } catch (\App\Exceptions\ConfirmationRequired $e) {
+            $this->assertStringContainsString('matrícula 1001 (Ana Souza)', implode(' ', $e->warnings));
+            $this->assertStringContainsString('confirme a venda para outra pessoa', implode(' ', $e->warnings));
+        }
+        $this->assertSame($this->seats['M1']->id, $sell(true)->tickets->sole()->ticket_seat_id);
+
+        $this->actingAs($this->staff)->get(route('tickets.maps.captives.index', [$this->event, $this->map]))->assertOk()
+            ->assertSee('Vendida a outra pessoa');
+    }
+
+    public function test_mesas_fora_do_desenho_saem_em_ordem_natural(): void
+    {
+        $this->assertSame(['M1', 'm2', 'M3', 'M10', 'M12'], \App\Models\Ticket\TicketSeat::sortByLabel(collect(['M12', 'M10', 'M3', 'm2', 'M1']))->all());
+
+        foreach (['M10', 'M2', 'M11'] as $label) {
+            $this->seats[$label] ??= $this->map->seats()->create(['label' => $label, 'x' => 400, 'y' => 300, 'places' => 4]);
+        }
+        foreach (['M10', 'M2', 'M11', 'M1'] as $label) {
+            $this->seats[$label]->update(['captive_name' => 'Pessoa ' . $label]);
+        }
+
+        $html = $this->actingAs($this->staff)->get(route('tickets.maps.captives.index', [$this->event, $this->map]))->assertOk()->getContent();
+        $this->assertTrue(strpos($html, 'Pessoa M1<') < strpos($html, 'Pessoa M2<') && strpos($html, 'Pessoa M2<') < strpos($html, 'Pessoa M10<') && strpos($html, 'Pessoa M10<') < strpos($html, 'Pessoa M11<'), 'Cativas fora da ordem M1, M2, M10, M11.');
+
+        $labels = collect($this->getJson("/api/tickets/events/{$this->event->id}/maps/{$this->map->id}", ['Authorization' => 'Bearer ' . $this->token])->assertOk()->json('seats'))->pluck('label')->all();
+        $this->assertSame(\App\Models\Ticket\TicketSeat::sortByLabel(collect($labels))->all(), $labels);
     }
 
     public function test_cativa_libera_n_dias_antes_e_pode_ser_tirada(): void

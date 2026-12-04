@@ -4,8 +4,8 @@
  *   TicketSeatMap.viewer(container, opts)  — mostra o mapa com a situação dos
  *     lugares (emissão: escolher um lugar livre; ocupação: ver quem está em
  *     cada um). Busca o JSON em `opts.url` e recarrega a cada `refresh_after`.
- *     A mesa cativa (`captive`) também se escolhe no painel: quem confere a
- *     matrícula de quem compra é o servidor (`seat_captive`).
+ *     A mesa cativa (`captive`) também se escolhe no painel: o servidor
+ *     avisa se quem compra não é o dono e quem vende confirma.
  *   TicketSeatMap.editor(root, layout)     — desenha o mapa: lugares (clicar,
  *     arrastar, grade) e áreas de orientação (palco, piscina, banheiros).
  *     Desde 04/12/2026: desfazer/refazer (Ctrl+Z / Ctrl+Y), guias que grudam

@@ -124,7 +124,7 @@ class TicketCaptiveService
         $released = $map->event->captivesReleased();
         $releaseAt = $map->event->captiveReleaseAt();
 
-        $seats = $map->seats()->captive()->orderBy('label')->get();
+        $seats = TicketSeat::sortByLabel($map->seats()->captive()->get());
         $tickets = Ticket::occupying()->with('order')
             ->whereIn('ticket_seat_id', $seats->pluck('id'))
             ->get()

@@ -30,7 +30,7 @@ class TicketCaptiveController extends Controller
             'event' => $event,
             'map' => $map,
             'rows' => $this->captives->rows($map),
-            'free' => $map->seats()->whereNull('captive_title')->whereNull('captive_name')->orderBy('label')->get(['id', 'label', 'category']),
+            'free' => TicketSeat::sortByLabel($map->seats()->whereNull('captive_title')->whereNull('captive_name')->get(['id', 'label', 'category'])),
         ]);
     }
 

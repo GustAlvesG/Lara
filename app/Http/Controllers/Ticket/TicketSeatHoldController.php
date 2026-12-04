@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Ticket;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket\TicketEvent;
 use App\Models\Ticket\TicketMap;
+use App\Models\Ticket\TicketSeat;
 use App\Models\Ticket\TicketSeatHold;
 use App\Services\Ticket\TicketSeatHoldService;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +31,7 @@ class TicketSeatHoldController extends Controller
             'event' => $event,
             'map' => $map,
             'holds' => $this->holds->forMap($map),
-            'labels' => $map->seats()->orderBy('label')->pluck('label')->sort(SORT_NATURAL)->values(),
+            'labels' => TicketSeat::sortByLabel($map->seats()->pluck('label')),
         ]);
     }
 
@@ -46,7 +47,7 @@ class TicketSeatHoldController extends Controller
 
         $created = $this->holds->hold($event, $map, $data['seats'], $data['day'] ?? null, $data['holder_name'], (bool) $data['member'], $data['note'] ?? null, $request->user());
 
-        $labels = $created->map(fn (TicketSeatHold $h) => $h->seat->label)->unique()->sort(SORT_NATURAL)->implode(', ');
+        $labels = TicketSeat::sortByLabel($created->map(fn (TicketSeatHold $h) => $h->seat->label)->unique())->implode(', ');
 
         return redirect()->route('tickets.maps.holds.index', [$event, $map])
             ->with('success', "Vendida(s) por fora para {$created->first()->ownerLabel()}: {$labels}. Saiu da venda no site e no balcão.");

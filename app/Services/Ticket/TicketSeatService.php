@@ -224,7 +224,7 @@ class TicketSeatService
     /** Os lugares no texto da recusa: "M12, M13". */
     public function taken(array $seatIds): TicketException
     {
-        $labels = TicketSeat::whereIn('id', $seatIds)->orderBy('label')->pluck('label')->implode(', ');
+        $labels = TicketSeat::sortByLabel(TicketSeat::whereIn('id', $seatIds)->pluck('label'))->implode(', ');
 
         return new TicketException(
             TicketException::SEAT_TAKEN,
