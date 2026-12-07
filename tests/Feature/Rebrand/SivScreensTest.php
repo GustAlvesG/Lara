@@ -303,4 +303,114 @@ class SivScreensTest extends TestCase
         $this->assertStringContainsString('name="reason"', $com);
         $this->assertMatchesRegularExpression('#fleet[\\\\/]+trips[\\\\/]+5[\\\\/]+odometer#', $com);
     }
+
+    // ---- Busca por pessoa e por horário (07/12/2026) ----------------------
+
+    public function test_busca_tem_abas_de_placa_pessoa_e_horario(): void
+    {
+        $html = $this->tela($this->portaria(), 'parking.search', [], 'parking.search', [
+            'todayParkingCount' => 40, 'todayParkingNoPlate' => 4,
+        ]);
+
+        $this->assertStringContainsString('role="tablist"', $html);
+        $this->assertStringContainsString('action="' . route('parking.person') . '" method="POST"', $html);
+        $this->assertStringContainsString('action="' . route('parking.period') . '" method="GET"', $html);
+        $this->assertStringContainsString('name="term"', $html);
+        $this->assertStringContainsString('type="datetime-local"', $html);
+        $this->assertStringContainsString("x-data=\"{ tab: 'placa' }\"", $html);
+
+        // Volta da validação com ?busca=horario: abre na aba do horário.
+        $html = $this->tela($this->portaria(), 'parking.search', [], 'parking.search', [
+            'todayParkingCount' => 0, 'todayParkingNoPlate' => 0,
+        ], ['busca' => 'horario']);
+        $this->assertStringContainsString("x-data=\"{ tab: 'horario' }\"", $html);
+    }
+
+    public function test_busca_por_pessoa_lista_candidatos_para_escolher(): void
+    {
+        $html = $this->tela($this->portaria(), 'parking.search', [], 'parking.person', [
+            'searchMode' => 'pessoa', 'personTerm' => 'marina', 'personFrom' => '2026-10-01', 'personTo' => '2026-10-07',
+            'membersUnavailable' => true, 'person' => null, 'result' => null,
+            'people' => [
+                ['key' => 'socio:10', 'kind' => 'socio', 'label' => 'Sócio', 'name' => 'Marina Costa', 'ident' => 'Mat. 12345', 'detail' => 'Titular · CPF 529.***.**7-25', 'telephone' => null],
+                ['key' => 'terceirizado:3', 'kind' => 'terceirizado', 'label' => 'Terceirizado', 'name' => 'Marina Terceira', 'ident' => 'Acme', 'detail' => null, 'telephone' => null],
+            ],
+        ]);
+
+        $this->assertStringContainsString('2 pessoas encontradas', $html);
+        $this->assertStringContainsString('01/10/2026 a 07/10/2026', $html);
+        $this->assertStringContainsString('name="person" value="socio:10"', $html);
+        $this->assertStringContainsString('name="person" value="terceirizado:3"', $html);
+        $this->assertStringContainsString('Titular · CPF 529.***.**7-25', $html);
+        $this->assertStringContainsString('O MultiClubes não respondeu', $html);
+        $this->assertStringNotContainsString('Placas mais prováveis', $html);
+    }
+
+    public function test_busca_por_pessoa_mostra_entradas_e_placas(): void
+    {
+        $leitura = ['id' => 1, 'plate' => 'RKT4F21', 'color' => 'prata', 'gate' => 'A', 'file' => null, 'at' => Carbon::parse('2026-10-01 10:00:00'), 'offset' => -10];
+        $semPlaca = ['id' => 2, 'plate' => 'Sem placa', 'color' => null, 'gate' => 'A', 'file' => null, 'at' => Carbon::parse('2026-10-01 10:00:12'), 'offset' => 2];
+        $entries = [
+            ['at' => Carbon::parse('2026-10-03 09:00:00'), 'gate' => 'B', 'allowed' => true, 'detail' => null, 'readings' => []],
+            ['at' => Carbon::parse('2026-10-01 10:00:10'), 'gate' => 'A', 'allowed' => true, 'detail' => null, 'readings' => [$semPlaca, $leitura]],
+        ];
+
+        $html = $this->tela($this->portaria(), 'parking.search', [], 'parking.person', [
+            'searchMode' => 'pessoa', 'personTerm' => 'marina', 'personFrom' => '2026-10-01', 'personTo' => '2026-10-07',
+            'membersUnavailable' => false, 'people' => [],
+            'person' => ['key' => 'socio:10', 'kind' => 'socio', 'label' => 'Sócio', 'name' => 'Marina Costa', 'ident' => 'Mat. 12345', 'detail' => 'Titular', 'telephone' => '(21) 99999-0000'],
+            'result' => ['entries' => $entries, 'plates' => \App\Services\Parking\PersonSearch::rankPlates($entries), 'total' => 2, 'truncated' => false],
+        ]);
+
+        $this->assertStringContainsString('Marina Costa', $html);
+        $this->assertStringContainsString('Sócio · Mat. 12345 · Titular', $html);
+        $this->assertStringContainsString('aria-label="Placas mais prováveis"', $html);
+        $this->assertStringContainsString('100,0%', $html);
+        $this->assertStringContainsString('Em 1 de 1', $html);
+        $this->assertStringContainsString('(−10 s)', $html);
+        $this->assertStringContainsString('(+2 s)', $html);
+        $this->assertStringContainsString('Sem placa lida', $html);
+        $this->assertStringContainsString('a pessoa pode ter entrado a pé', $html);
+        $this->assertStringContainsString('Portaria B', $html);
+        // "Ver placa" abre a busca de placa (POST) numa aba nova.
+        $this->assertStringContainsString('id="siv-plate-open" action="' . route('parking.show') . '" method="POST" target="_blank"', $html);
+        $this->assertSame(1, substr_count($html, 'id="siv-plate-open"'));
+        $this->assertStringContainsString("sivOpenPlate('RKT4F21', '2026-10-01')", $html);
+        // A tela fica na aba Busca do SIV.
+        $this->assertMatchesRegularExpression('#href="' . preg_quote(route('parking.search'), '#') . '"\s+aria-current="page"#', $html);
+    }
+
+    public function test_busca_por_horario_lista_passagens_com_pessoas(): void
+    {
+        $pessoa = fn (array $a) => array_merge([
+            'key' => 'associado:10', 'kind' => 'associado', 'label' => 'Associado', 'ident' => 'Mat. 12345',
+            'name' => 'Marina Costa', 'detail' => null, 'telephone' => '(21) 99999-0000', 'time' => '10:00:10', 'allowed' => true,
+        ], $a);
+
+        $html = $this->tela($this->portaria(), 'parking.search', [], 'parking.period', [
+            'searchMode' => 'horario', 'periodFrom' => '2026-10-01T09:00', 'periodTo' => '2026-10-01T11:00',
+            'from' => Carbon::parse('2026-10-01 09:00'), 'to' => Carbon::parse('2026-10-01 11:00:59'),
+            'result' => [
+                'total' => 2, 'truncated' => true, 'with_people' => 1, 'members_unavailable' => false,
+                'readings' => [
+                    ['id' => 1, 'at' => Carbon::parse('2026-10-01 10:00:00'), 'plate' => 'RKT4F21', 'color' => 'prata', 'gate' => 'A', 'file' => null, 'people' => [
+                        $pessoa([]),
+                        $pessoa(['key' => 'terceirizado:3', 'kind' => 'terceirizado', 'label' => 'Terceirizado', 'name' => 'Nádia Negada', 'ident' => 'Acme', 'allowed' => false]),
+                    ]],
+                    ['id' => 2, 'at' => Carbon::parse('2026-10-01 10:30:00'), 'plate' => 'Sem placa', 'color' => null, 'gate' => 'B', 'file' => null, 'people' => []],
+                ],
+            ],
+        ]);
+
+        $this->assertStringContainsString('01/10/2026 09:00 a 11:00', $html);
+        $this->assertStringContainsString('RKT4F21', $html);
+        $this->assertStringContainsString('PRATA · Portaria A', $html);
+        $this->assertStringContainsString('Marina Costa', $html);
+        $this->assertStringContainsString('Nádia Negada', $html);
+        $this->assertStringContainsString('Negado', $html);
+        $this->assertStringContainsString('Ninguém ligado a esta passagem.', $html);
+        $this->assertStringContainsString('mais de ' . \App\Services\Parking\PeriodSearch::MAX_READINGS . ' leituras', $html);
+        $this->assertStringContainsString('laraSearch(', $html);
+        $this->assertSame(1, substr_count($html, "sivOpenPlate('"), 'Leitura sem placa não tem atalho.');
+    }
 }

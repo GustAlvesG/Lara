@@ -364,6 +364,27 @@ câmera aos externos registrados na portaria e aos pedidos de carro de aplicativ
 | `appCarRequests` | `appCarRequests(string $plate, $startOfDay, $endOfDay): Collection` | Pedidos de `uber_access_requests` da placa (normalizada) feitos ou liberados no dia. |
 | `appCarsByEntry` | `appCarsByEntry(array $entryDates, Collection $requests): array` | Distribui os pedidos liberados entre as leituras do dia: cada um vai para a mais próxima, a até `APP_CAR_WINDOW_SECONDS` (30 min). |
 | `appCarRow` | `appCarRow(UberAccessRequest $request): array` | Linha do pedido no formato da tabela de pessoas do acesso. |
+| `externalsBetween` | `externalsBetween(Carbon $from, Carbon $to, ?string $kind = null, ?int $personId = null): array` | (07/12/2026) Todos os registros de externos na faixa, um por registro, com o instante em `at`. Com `$kind` (`terceirizado`/`freelancer`) e `$personId`, só os daquela pessoa. Base de `externalsAround` e das buscas por pessoa e por horário. |
+| `dedupeExternals` | `static dedupeExternals(array $rows): array` | Uma linha por pessoa (a liberada vence a negada), por horário, sem `at`. |
+| `appCarRequestsForPlates` | `appCarRequestsForPlates(array $plates, Carbon $from, Carbon $to): Collection` | (07/12/2026) Pedidos liberados para qualquer das placas na faixa ± 30 min — busca por horário. |
+
+---
+
+## Parking\RatchetAccessRepository · PersonSearch · PeriodSearch · PlateReadings
+
+`app/Services/Parking/` — SIV, buscas por pessoa e por horário (07/12/2026). Guia:
+[Placas de Carro](funcionalidades/estacionamento-placas.md#busca-por-pessoa).
+
+| Classe / método | Descrição |
+|--------|-----------|
+| `RatchetAccessRepository::between(Carbon, Carbon)` | Entradas liberadas (Mode 0, Result 1) nas Portarias A e B do MultiClubes numa faixa, uma consulta só. `member_id`: sócio da catraca ou da autorização; pela tag do carro, o titular; convite = `null`. |
+| `RatchetAccessRepository::ofMember(int, Carbon, Carbon)` | As mesmas entradas, só de um sócio. |
+| `RatchetAccessRepository::findMembers(string)` / `member(int)` | Sócios por CPF (11 dígitos, `DocumentUnmasked`), matrícula (outros números, `Titles.Code`, todo o título) ou parte do nome (3+ letras, até 30). |
+| `PlateReadings::between(Carbon, Carbon, ?int $limit)` | Leituras de `parkings` por faixa de horário (índice `parkings_entry_date_idx`). |
+| `PersonSearch::candidates(string)` | Sócios, terceirizados (inclusive removidos) e freelancers que casam com o texto; CPF mascarado. MultiClubes fora → `members_unavailable`. |
+| `PersonSearch::entries(array $person, Carbon, Carbon)` | Entradas da pessoa (mais recente primeiro, até `MAX_ENTRIES` = 300; registros a até 30 s na mesma portaria viram um), cada uma com as leituras da câmera na janela (sócio ±15 s na mesma portaria; externo ±60 s), e `plates` (`rankPlates`). |
+| `PersonSearch::rankPlates(array $entries)` | Placas por número de entradas em que apareceram; `share` = entradas com a placa ÷ entradas com alguma placa lida. "Sem placa" não conta. |
+| `PeriodSearch::run(Carbon, Carbon)` | Leituras do período (até `MAX_READINGS` = 1000) com as pessoas de cada uma: uma consulta por fonte para o período inteiro e cruzamento em memória, indexado por segundo. |
 
 ---
 

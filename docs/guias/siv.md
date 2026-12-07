@@ -1,13 +1,13 @@
 ---
 modulo: SIV
-palavras: placa, carro, veículo, câmera, estacionamento, quem estava no carro, condutor, foto do carro, cancela, diretoria, abrir cancela, frota, carro da empresa, viagem, quilometragem, km, hodômetro, saída, retorno, motorista, Celta, caminhão, identificação de veículos, corrigir km, km errada, quilometragem errada
+palavras: placa, carro, veículo, câmera, estacionamento, quem estava no carro, buscar pessoa, buscar sócio, buscar terceirizado, buscar freelancer, por onde entrou, que horas entrou, com qual carro, placa da pessoa, busca por horário, quem entrou, quem passou, período, entradas do dia, condutor, foto do carro, cancela, diretoria, abrir cancela, frota, carro da empresa, viagem, quilometragem, km, hodômetro, saída, retorno, motorista, Celta, caminhão, identificação de veículos, corrigir km, km errada, quilometragem errada
 ---
 
 # SIV — guia de uso
 
 O **SIV** (Sistema de Identificação de Veículos) reúne o que o Lara sabe sobre os carros que entram no clube e sobre os veículos da própria empresa.
 
-A **Busca** mostra, a partir de uma placa e de uma data, todas as passagens do carro pelas câmeras de leitura de placas, a foto de cada passagem e **quem provavelmente estava no carro** — sócios que passaram na catraca no mesmo instante, terceirizados e freelancers registrados na portaria e pedidos de carro de aplicativo feitos para aquela placa.
+A **Busca** mostra, a partir de uma placa e de uma data, todas as passagens do carro pelas câmeras de leitura de placas, a foto de cada passagem e **quem provavelmente estava no carro** — sócios que passaram na catraca no mesmo instante, terceirizados e freelancers registrados na portaria e pedidos de carro de aplicativo feitos para aquela placa. A mesma tela também busca **por pessoa** (quando um sócio, terceirizado ou freelancer entrou e com quais placas) e **por horário** (todos os carros de um período e quem estava em cada um).
 
 As **Placas Diretoria** são a lista de placas que abrem a cancela da diretoria sozinhas. A **Frota**, as **Viagens** e os **Veículos** controlam os carros da empresa: quem saiu, para onde, com qual quilometragem e quando voltou. A portaria normalmente registra saída e retorno pelo sistema da guarita; as telas do Lara servem para acompanhar e, se a guarita estiver fora, para registrar.
 
@@ -18,6 +18,7 @@ Na guarita, o porteiro digita **só os 3 últimos números** da quilometragem do
 | Para | Permissão (como aparece na tela Setores) |
 |---|---|
 | Buscar uma placa e ver quem estava no carro (**SIV › Busca**) | SIV › Busca de placas |
+| Buscar as entradas de uma pessoa ou os carros de um período (abas **Pessoa** e **Horário** de **SIV › Busca**) | SIV › Busca de placas (a mesma) |
 | Cadastrar placas liberadas na cancela da diretoria e abrir a cancela pela tela (**SIV › Placas Diretoria**) | SIV › Placas da diretoria |
 | Ver a situação da frota e registrar saída e retorno (**SIV › Frota**) | SIV › Frota (saída e retorno) |
 | Ver o histórico de viagens e cancelar uma saída registrada por engano (**SIV › Viagens**) | SIV › Viagens |
@@ -28,7 +29,9 @@ Quem libera é a TI ou a Gerência, na tela **Setores** (ou só para uma pessoa,
 ## Descobrir quem estava num carro pela placa
 <!-- telas: parking.search -->
 
-Na tela **SIV › Busca** ("Identificação de veículos"), a faixa escura traz a pergunta **Qual placa você procura?** e, ao lado, o quadro **Hoje na cancela**: os veículos registrados pelas câmeras hoje, as **Placas identificadas** (com o percentual e uma barra) e as **Sem placa identificada**.
+Na tela **SIV › Busca** ("Identificação de veículos"), a faixa escura traz três abas — **Placa**, **Pessoa** e **Horário** — e, ao lado, o quadro **Hoje na cancela**: os veículos registrados pelas câmeras hoje, as **Placas identificadas** (com o percentual e uma barra) e as **Sem placa identificada**.
+
+Na aba **Placa** (a que abre), a pergunta é **Qual placa você procura?**:
 
 1. Digite a placa **dentro da placa desenhada** (a tela coloca em maiúsculas e tira hífen e espaço).
 2. Em **Data do acesso**, escolha o dia (vem com hoje).
@@ -51,6 +54,51 @@ Use o filtro do histórico para procurar por horário, nome, matrícula, empresa
 - **Carro de aplicativo**: pela placa informada no pedido, na passagem mais próxima da liberação (até 30 minutos).
 
 Como a ligação é pelo horário, uma pessoa que passou a pé no mesmo minuto pode aparecer junto. O quadro de condutores mais prováveis, que soma dez acessos, ajuda a separar coincidência de padrão.
+
+## Descobrir quando uma pessoa entrou e com qual carro
+<!-- telas: parking.search -->
+
+Na tela **SIV › Busca**, clique na aba **Pessoa** ("Quem você procura?").
+
+1. Em **Nome, CPF ou matrícula**, digite:
+   - parte do **nome** (pelo menos 3 letras) — procura sócios, terceirizados e freelancers;
+   - o **CPF** (com ou sem pontos) — também nos três;
+   - a **matrícula** — só sócios; aparecem todas as pessoas do título (titular e dependentes).
+2. Em **De** e **Até**, escolha o período (vem com os últimos 7 dias; no máximo 31 dias).
+3. Clique em **Buscar**.
+
+Se mais de uma pessoa combinar com o que você digitou, a tela **Busca por pessoa** lista todas, com o tipo (**Sócio**, **Terceirizado** ou **Freelancer**), a matrícula ou a empresa e o CPF com parte escondida. Clique em **Ver entradas** na pessoa certa. Se só uma combinar, a tela já abre nela.
+
+A tela da pessoa mostra:
+
+- No alto, o **nome**, o tipo, a matrícula ou a empresa e o telefone, com os números **Entradas** (no período), **Com placa** (entradas em que a câmera leu algum carro) e **Placas** (quantas placas diferentes).
+- **Placas mais prováveis**: as placas que a câmera leu no instante das entradas, da mais frequente para a menos. O percentual é em quantas das entradas com placa cada uma apareceu ("Em 3 de 4"), com a cor e a última vez em que foi vista.
+- **Entradas**: cada entrada, da mais recente para a mais antiga, com data, hora, portaria e as placas lidas naquele instante. Ao lado do horário da placa, a diferença para a entrada: **(−10 s)** quer dizer que a câmera leu o carro 10 segundos antes de a pessoa passar. "Nenhuma leitura da câmera nesse instante" quer dizer que a pessoa provavelmente entrou a pé. Terceirizado ou freelancer barrado aparece com o selo **Negado**.
+
+Use o filtro da lista para procurar por data, horário, placa ou cor. **Ver placa** abre a busca daquela placa no dia, com as fotos, **numa aba nova** — o resultado da pessoa continua aberto.
+
+### Como o Lara liga a placa à pessoa
+
+É a mesma regra da busca por placa, no outro sentido:
+
+- **Sócio**: as entradas são as da catraca das **Portarias A e B** (as das câmeras), inclusive a entrada pela tag do carro, que conta para o titular. Entrada de convidado não conta para o sócio que convidou. As placas são as lidas na **mesma portaria** até 15 segundos antes ou depois.
+- **Terceirizado e freelancer**: as entradas são os registros do Monitor de Acesso. As placas são as lidas até 60 segundos antes ou depois, em qualquer portaria.
+
+Por ser pelo horário, um carro que passou no mesmo instante sem a pessoa pode aparecer. As **Placas mais prováveis** somam o período inteiro e ajudam a separar coincidência de padrão.
+
+## Ver todos os carros que entraram num período e quem estava neles
+<!-- telas: parking.search -->
+
+Na tela **SIV › Busca**, clique na aba **Horário** ("Quem passou e quando?").
+
+1. Em **De** e **Até**, escolha o dia e a hora do começo e do fim (no máximo 12 horas). Vem preenchido com a última hora.
+2. Clique em **Buscar passagens**.
+
+A tela **Busca por horário** mostra no alto o período e os números **Leituras** (carros lidos pela câmera), **Com pessoa** (leituras com alguém ligado) e **Sem placa** (leituras em que a câmera não conseguiu ler a placa). Abaixo, **Passagens**: cada leitura, da mais antiga para a mais recente, com o horário, a placa, a cor, a portaria e as pessoas ligadas a ela — Associado (com a matrícula), Terceirizado (com a empresa), Freelancer, Liberação pontual ou Carro de aplicativo, com telefone e o horário da catraca ou do registro. A regra para ligar a pessoa ao carro é a mesma da busca por placa.
+
+Use o filtro para procurar por horário, placa, cor, nome, matrícula ou empresa. **Ver placa** abre a busca daquela placa no dia, com as fotos, numa aba nova. Como o período fica no endereço da página, dá para recarregar ou mandar o link para alguém que também tenha a permissão.
+
+Um dia de movimento tem cerca de 2 mil leituras: se o período passar de 1.000, a tela mostra as primeiras 1.000 e pede um período menor.
 
 ## Liberar uma placa na cancela da diretoria
 <!-- telas: parking-authorizations.index -->
@@ -175,6 +223,21 @@ As câmeras guardam as fotos por pouco tempo. O Lara copia a foto na primeira ve
 <!-- telas: parking.search -->
 
 A tela mostra "Nenhum acesso encontrado para a placa ... em ...". Confira a **Data do acesso** (vem com hoje) e a placa — a câmera pode ter lido um caractere errado. Os pedidos de carro de aplicativo para a placa aparecem mesmo sem leitura da câmera.
+
+### A busca por pessoa não encontra ninguém
+<!-- telas: parking.search -->
+
+Confira a grafia, ou busque pelo CPF ou pela matrícula. Matrícula só encontra sócio: terceirizado e freelancer são por nome ou CPF. Se aparecer o aviso "O MultiClubes não respondeu", a lista veio sem sócios — tente de novo em alguns minutos.
+
+### A pessoa entrou, mas nenhuma placa aparece
+<!-- telas: parking.search -->
+
+"Nenhuma leitura da câmera nesse instante" quer dizer que a câmera não leu nenhum carro perto do horário da entrada: normalmente a pessoa entrou a pé. Para sócio, só contam as entradas pelas Portarias A e B, que são as que têm câmera.
+
+### "O período pode ter no máximo 12 horas" (ou 31 dias)
+<!-- telas: parking.search -->
+
+A busca por horário aceita até 12 horas e a busca por pessoa até 31 dias. Divida o período em partes menores.
 
 ### Por que aparece "Visitante" no lugar do nome do sócio?
 <!-- telas: parking.search -->

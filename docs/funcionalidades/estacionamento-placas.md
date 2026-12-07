@@ -11,6 +11,18 @@ placa. Cruza a leitura da câmera (banco local) com três fontes de "quem estava
 - **Externos** — terceirizados, freelancers e liberações pontuais registrados na portaria;
 - **Carros de aplicativo** — pedidos feitos pelo WhatsApp para aquela placa.
 
+Desde 07/12/2026 a Busca tem mais duas buscas, nas abas **Pessoa** e **Horário** da mesma faixa:
+
+- **[Busca por pessoa](#busca-por-pessoa)** — a partir de um sócio, terceirizado ou freelancer
+  (nome, CPF ou matrícula), as entradas dele pela portaria num período e as placas lidas pela
+  câmera no mesmo instante;
+- **[Busca por horário](#busca-por-horário)** — todas as leituras da câmera num período e quem
+  foi ligado a cada uma.
+
+As duas usam as mesmas janelas da busca de placa (ver
+[correlação](#como-funciona-a-correlação-com-os-acessos)): o que a busca de placa liga, elas
+também ligam, no outro sentido.
+
 ## Para quem
 
 Operadores autorizados (portaria/segurança). Exige a **permissão `siv.busca` (Busca de placas)** além de
@@ -121,6 +133,70 @@ próxima do `accessed_at`, desde que a até 30 minutos. Pedido sem liberação (
 expirado), ou liberado longe de qualquer leitura, não entra em nenhum acesso, mas continua na
 seção de pedidos. O registro manual de motorista de aplicativo (`app_drivers`) não entra.
 
+## Busca por pessoa
+
+`POST /parking/person` (`ParkingController@person`, `App\Services\Parking\PersonSearch`). POST de
+propósito, como a busca de placa: nome e CPF não ficam na URL nem no histórico do navegador.
+
+**Etapa 1 — quem é a pessoa.** O campo `term` aceita:
+
+| Digitado | Procura em |
+|---|---|
+| 11 dígitos (com ou sem pontuação) | CPF: sócio (`Members.DocumentUnmasked`), terceirizado (`company_workers.document`, com ou sem máscara) e freelancer (`freelancers.cpf`). |
+| Outros números | Matrícula: **só sócio** (`Titles.Code`) — todas as pessoas do título. |
+| Texto (3+ letras) | Parte do nome, nas três fontes (até 30 de cada). |
+
+Terceirizado excluído do cadastro aparece com "(removido)". O CPF sai mascarado
+(`Cpf::mask`). Com uma pessoa só, a tela já mostra o resultado; com várias, a lista para escolher
+(cada uma é reenviada com `person` = `socio:ID`, `terceirizado:ID` ou `freelancer:ID`). Se o
+MultiClubes não responde, a lista traz só terceirizados e freelancers, com aviso.
+
+**Etapa 2 — entradas e placas.** Período `from`/`to` (datas, **até 31 dias**, padrão: últimos 7).
+
+| Pessoa | Entradas | Placas ligadas |
+|---|---|---|
+| Sócio | Catraca do MultiClubes, só **Portarias A e B** (as das câmeras), entrada liberada (`Mode 0`, `Result 1`). Conta a passagem pela catraca, pela autorização e — para o titular — pela **tag do carro** do título. Convite **não** conta, mesmo com o sócio na autorização. | Leituras a **±15 s** na **mesma portaria**. |
+| Terceirizado / freelancer | `company_access_logs` da pessoa, **inclusive negados** (selo "Negado"). Não há portaria. | Leituras a **±60 s**, qualquer portaria. |
+
+- Entradas da mais recente para a mais antiga, **até 300** (acima disso a tela avisa e pede
+  período menor). Dois registros a até 30 s na mesma portaria viram uma entrada só (catraca que
+  registra duas vezes).
+- Cada leitura mostra a placa, a cor, a portaria e a diferença para a entrada (`−10 s` = a câmera
+  leu 10 segundos antes). A mais perto vem primeiro. Entrada sem leitura: "a pessoa pode ter
+  entrado a pé".
+- **Placas mais prováveis:** cada placa conta uma vez por entrada; percentual = entradas com a
+  placa ÷ entradas com alguma placa lida. "Sem placa" não entra. Ordem: mais entradas, depois a
+  vista mais recentemente.
+- **Ver placa** abre a busca de placa daquele dia **numa aba nova** (formulário POST escondido,
+  `parking/partials/plateLink`), sem perder o resultado.
+- Sem foto aqui: a foto vem do FTP, uma por leitura, e só a busca de placa a traz.
+
+## Busca por horário
+
+`GET /parking/period?from=…&to=…` (`ParkingController@period`, `App\Services\Parking\PeriodSearch`).
+GET: só o período vai na URL, e o resultado pode ser recarregado ou enviado.
+
+- Período `from`/`to` em `datetime-local`, **até 12 horas**; o minuto final entra inteiro
+  ("até 15:00" inclui 15:00:59). Padrão do formulário: da hora cheia anterior até agora.
+- Lista todas as leituras de `parkings` do período (da mais antiga para a mais recente),
+  **até 1000** — acima disso, aviso e pedido de período menor. Um dia tem ~2 mil leituras.
+- Para cada leitura, as mesmas pessoas que a busca de placa mostraria: sócio (catraca da mesma
+  portaria a ±15 s), terceirizado / freelancer / liberação pontual (±60 s, com o negado) e carro de
+  aplicativo (pedido para a placa, leitura mais próxima da liberação, até 30 min).
+- **Uma consulta por fonte para o período inteiro** (catracas, `company_access_logs`,
+  `uber_access_requests`) e o cruzamento em memória, indexado por segundo. A busca de placa faz
+  uma consulta ao MultiClubes por leitura; aqui seriam 2 mil.
+- MultiClubes fora: a lista sai sem sócios, com aviso.
+- Filtro na própria página (horário, placa, cor, nome, matrícula, empresa). **Ver placa** abre a
+  busca de placa numa aba nova.
+
+## Índice em `parkings` (07/12/2026)
+
+A tabela passava de 1,2 milhão de linhas sem índice além do `id`. A migration
+`2026_12_07_100000_add_entry_date_index_to_parkings` (idempotente) cria `parkings_entry_date_idx`
+(`entry_date`) e `parkings_plate_entry_idx` (`plate`, `entry_date`). Medido no `lara_hml`: um
+mês de entradas de um sócio passou de 85 s para menos de 1 s. A busca de placa também usa.
+
 ## Foto do acesso (FTP das câmeras)
 
 As câmeras gravam a foto num servidor FTP, numa pasta por placa. O registro da entrada
@@ -198,20 +274,32 @@ Depois de mudar o `.env` em produção: `php artisan config:cache`.
   carro de aplicativo da placa aparecem assim mesmo.
 - **Quem vê:** a busca mostra os externos e os pedidos a quem tem `siv.busca`, sem exigir as
   permissões da área de Externos. Só o atalho para a tela de pedidos depende da permissão de lá.
+- **Buscas por pessoa e por horário:** mesma permissão `siv.busca` (decisão de 07/12/2026: são
+  abas da Busca, que já mostra quem estava em cada carro). Não há permissão nova.
 
 ## Mensagens e validações
 
 - A placa é obrigatória; a data é opcional.
+- Pessoa: "Informe o nome, o CPF ou a matrícula.", "Digite pelo menos 3 letras do nome.",
+  "O período pode ter no máximo 31 dias.", "A data final não pode ser antes da inicial.",
+  "Pessoa não encontrada. Faça a busca de novo.", "O MultiClubes não respondeu. Tente de novo em
+  alguns minutos." O erro volta para a aba Pessoa (`?busca=pessoa`).
+- Horário: "Informe o início do período.", "O fim do período precisa ser depois do início.",
+  "O período pode ter no máximo 12 horas." O erro volta para a aba Horário (`?busca=horario`).
 - Acesso negado (HTTP 403) se o usuário não tiver a permissão `siv.busca` (Busca de placas).
 
 ## Referência técnica
 
 - Controllers: [`ParkingController`](../controllers.md#parkingcontroller), [`AccessController`](../controllers.md#accesscontroller), [`FtpController`](../controllers.md#ftpcontroller-ftpcontrollerphp)
 - Service: [`ParkingAccessCorrelationService`](../services.md#parkingaccesscorrelationservice);
-  `App\Services\Parking\LikelyDrivers` (condutores mais prováveis)
+  `App\Services\Parking\LikelyDrivers` (condutores mais prováveis);
+  `App\Services\Parking\PersonSearch`, `PeriodSearch`, `RatchetAccessRepository`, `PlateReadings`
+  (buscas por pessoa e por horário)
 - Testes: `tests/Feature/ParkingCarImageTest.php` (foto), `tests/Feature/ParkingAccessCorrelationTest.php`
   (externos e carros de aplicativo), `tests/Unit/ParkingLikelyDriversTest.php` (percentual dos
-  condutores), `tests/Feature/Rebrand/SivScreensTest.php` (tela)
+  condutores), `tests/Feature/Rebrand/SivScreensTest.php` (telas),
+  `tests/Feature/ParkingPersonPeriodSearchTest.php` (buscas por pessoa e por horário),
+  `tests/Feature/ParkingSearchValidationTest.php` (validação delas)
 - Integração FTP: [Integrações](../integracoes.md#119-ftp-flysystem)
 - Models: [`Parking`, `Access`](../models.md#status-acesso-e-estacionamento)
 - Integração SQL Server: [Integrações](../integracoes.md#114-sql-server--multiclubes)

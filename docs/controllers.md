@@ -422,6 +422,9 @@ Depende de `CompanyService`.
 |--------|-----------|-----------|------|
 | `search` | `search()` | Tela de busca com a contagem do dia. → View `parking.search` | `GET /parking/search` (perm. `siv.busca`) |
 | `show` | `show(Request $request)` | Busca por placa/dia e exibe as leituras com quem estava no carro: associados (catracas), externos e pedidos de carro de aplicativo (`ParkingAccessCorrelationService`), e os condutores prováveis das 10 últimas leituras (`Parking\LikelyDrivers`, todas as pessoas, % somando 100). → View `parking.show` | `POST /parking/find` (perm. `siv.busca`) |
+| `person` | `person(Request $request, PersonSearch $search)` | Busca por pessoa (07/12/2026): `term` (nome, CPF ou matrícula) ou `person` (chave `socio:ID`, `terceirizado:ID`, `freelancer:ID`) + `from`/`to` (datas, até 31 dias). Sem `person`, lista os candidatos (um só → já mostra o resultado); com a pessoa, as entradas e as placas lidas em volta. Erro de validação volta para `parking.search?busca=pessoa`, bolsa de erros `person`. → View `parking.person` | `POST /parking/person` (perm. `siv.busca`) |
+| `personForm` | `personForm()` | GET em `/parking/person` (voltar do navegador) redireciona para a aba Pessoa da Busca. | `GET /parking/person` |
+| `period` | `period(Request $request, PeriodSearch $search)` | Busca por horário (07/12/2026): `from`/`to` (`Y-m-d\TH:i`, até 12 h; o minuto final entra inteiro). Todas as leituras da câmera no período com as pessoas ligadas. Erro volta para `parking.search?busca=horario`, bolsa `period`. → View `parking.period` | `GET /parking/period` (perm. `siv.busca`) |
 | `create`/`store`/`edit`/`update`/`destroy` | — | _stub_. | — |
 
 ---

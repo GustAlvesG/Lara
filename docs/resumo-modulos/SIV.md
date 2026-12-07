@@ -45,6 +45,8 @@ Tudo para com "reduzir movimento".
 | Aba | Rota | Permissão | Controller |
 |---|---|---|---|
 | Busca | `parking.search` / `parking.show` (`POST /parking/find`) | `siv.busca` | `ParkingController` |
+| Busca › Pessoa | `parking.person` (`POST /parking/person`) | `siv.busca` | `ParkingController@person` |
+| Busca › Horário | `parking.period` (`GET /parking/period`) | `siv.busca` | `ParkingController@period` |
 | Placas Diretoria | `parking-authorizations.*` (resource) | `siv.placas-diretoria` | `ParkingAuthorizationController` |
 | Frota | `fleet.index`, `fleet.departure`, `fleet.return` | `siv.frota` | `Fleet\FleetController` |
 | Viagens | `fleet.trips`, `fleet.trips.cancel` | `siv.viagens` | `Fleet\FleetController` |
@@ -65,6 +67,27 @@ aparições, soma 100, uma por leitura) e o histórico do dia. A ligação leitu
 | Carro de aplicativo | `uber_access_requests` | **placa** normalizada + leitura mais próxima da liberação | até 30 min |
 
 Os dois últimos estão em `App\Services\ParkingAccessCorrelationService`.
+
+## Busca por pessoa e por horário (07/12/2026)
+
+Abas **Pessoa** e **Horário** na mesma faixa da Busca (`parking/partials/form`, Alpine `tab`;
+`?busca=pessoa|horario` abre a aba — é para lá que a validação volta, com as bolsas de erro
+`person` e `period`, porque os dois formulários têm `from`/`to`). Mesma permissão `siv.busca`.
+
+- **Pessoa** (`App\Services\Parking\PersonSearch`, POST): sócio (MultiClubes por CPF, matrícula
+  ou nome), terceirizado e freelancer (CPF ou nome) → entradas no período (até 31 dias) e as
+  leituras na janela de cada uma — **as mesmas janelas da busca de placa, no outro sentido**.
+  Sócio: só Portarias A/B, mesma portaria, ±15 s; tag do carro conta para o titular, convite não
+  conta para quem convidou. Externo: ±60 s, negado incluso.
+- **Horário** (`App\Services\Parking\PeriodSearch`, GET): leituras do período (até 12 h, 1000
+  linhas) com as pessoas de cada uma. **Uma consulta por fonte** e cruzamento em memória — não
+  troque por `findAccessByTime` por leitura (2 mil consultas ao MultiClubes num dia).
+- Catracas por faixa: `App\Services\Parking\RatchetAccessRepository` (parametrizado; não use
+  `AccessController::queryAccess`, que monta SQL por concatenação). Leituras: `PlateReadings`.
+- Índice `parkings_entry_date_idx` + `parkings_plate_entry_idx` (migration de 07/12/2026): sem
+  ele, cada entrada da busca por pessoa varre 1,2 milhão de linhas.
+- "Ver placa" (`parking/partials/plateLink`) abre a busca de placa (POST) numa aba nova.
+- Mudou uma janela de correlação? Mude nas três buscas.
 
 **Foto:** `FtpController::getImage()` procura a cópia em `public/storage/img_car/PLACA/…`
 (disco `img_car`), depois o lugar antigo (`storage/app/public/img_car`), depois baixa do FTP
@@ -119,6 +142,7 @@ gravado só com dígitos desde 20/10/2026.
 | `app/Http/Controllers/ParkingController.php`, `AccessController.php`, `FtpController.php` | Busca, catracas, foto. |
 | `app/Services/ParkingAccessCorrelationService.php` | Externos e carros de aplicativo por leitura. |
 | `app/Services/Parking/LikelyDrivers.php` | Percentual dos condutores prováveis. |
+| `app/Services/Parking/PersonSearch.php`, `PeriodSearch.php`, `RatchetAccessRepository.php`, `PlateReadings.php` | Buscas por pessoa e por horário. |
 | `app/Services/ParkingAuthorizationService.php` | Lista da diretoria + frota na cancela. |
 | `app/Services/FleetService.php`, `app/Models/Fleet/*` | Viagens e veículos. |
 | `config/fleet.php`, `config/filesystems.php` (`ftp`, `img_car`) | Limites da frota e FTP das câmeras. |
@@ -129,7 +153,8 @@ gravado só com dígitos desde 20/10/2026.
 `tests/Feature/ParkingCarImageTest.php`, `ParkingAccessCorrelationTest.php`,
 `tests/Unit/ParkingLikelyDriversTest.php`,
 `ParkingFleetAccessTest.php`, `FleetMileageTest.php`, `FleetApiEndpointsTest.php`,
-`tests/Feature/Rebrand/SivScreensTest.php`. Confira o isolamento SQLite do `phpunit.xml` antes
+`tests/Feature/Rebrand/SivScreensTest.php`, `ParkingPersonPeriodSearchTest.php`,
+`ParkingSearchValidationTest.php`. Confira o isolamento SQLite do `phpunit.xml` antes
 de rodar e rode só esses arquivos.
 
 Prompts para o app da guarita (Lara Externos): [km com 3 dígitos](../prompts/LaraExternos/frota-km-3-digitos-prompt.md).

@@ -461,6 +461,10 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
     Route::group(['prefix' => 'parking', 'middleware' => 'can:' . P::SIV_BUSCA], function () {
         Route::get('/search', [ParkingController::class, 'search'])->name('parking.search');
         Route::post('/find', [ParkingController::class, 'show'])->name('parking.show');
+        // Busca por pessoa (POST: o CPF não fica na URL) e por horário (07/12/2026).
+        Route::post('/person', [ParkingController::class, 'person'])->name('parking.person');
+        Route::get('/person', [ParkingController::class, 'personForm']);
+        Route::get('/period', [ParkingController::class, 'period'])->name('parking.period');
     });
 
     // Consulta de sócios e de acessos: fora do menu e sem tela que as chame.

@@ -63,28 +63,70 @@ class ParkingAccessCorrelationService
             return [];
         }
 
-        $logs = CompanyAccessLog::query()
+        return self::dedupeExternals($this->externalsBetween(
+            $at->copy()->subSeconds(self::EXTERNAL_WINDOW_SECONDS),
+            $at->copy()->addSeconds(self::EXTERNAL_WINDOW_SECONDS),
+        ));
+    }
+
+    /**
+     * Todos os externos registrados na portaria entre dois instantes, um por
+     * registro, com o instante exato em `at` (Carbon). Base da busca por
+     * horário do SIV (07/12/2026), que cruza o período inteiro de uma vez.
+     *
+     * Com `$kind` (terceirizado ou freelancer) e `$personId`, só os registros
+     * daquela pessoa — a busca por pessoa.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function externalsBetween(Carbon $from, Carbon $to, ?string $kind = null, ?int $personId = null): array
+    {
+        $query = CompanyAccessLog::query()
             ->with(['worker' => fn ($q) => $q->withTrashed(), 'company', 'freelancer', 'oneOffAccess'])
-            ->whereBetween('created_at', [
-                $at->copy()->subSeconds(self::EXTERNAL_WINDOW_SECONDS),
-                $at->copy()->addSeconds(self::EXTERNAL_WINDOW_SECONDS),
-            ])
-            ->where(function ($q) {
+            ->whereBetween('created_at', [$from, $to])
+            ->orderBy('created_at');
+
+        if ($kind === self::KIND_WORKER) {
+            $query->where('company_worker_id', $personId);
+        } elseif ($kind === self::KIND_FREELANCER) {
+            $query->where('freelancer_id', $personId);
+        } else {
+            $query->where(function ($q) {
                 $q->whereNotNull('company_worker_id')
                     ->orWhereNotNull('freelancer_id')
                     ->orWhereNotNull('one_off_access_id');
-            })
-            ->orderBy('created_at')
-            ->get();
+            });
+        }
 
-        return $logs
-            ->map(fn (CompanyAccessLog $log) => $this->externalRow($log))
+        return $query->get()
+            ->map(function (CompanyAccessLog $log) {
+                $row = $this->externalRow($log);
+
+                return $row === null ? null : $row + ['at' => $log->created_at->copy()];
+            })
             ->filter()
-            // A mesma pessoa registrada duas vezes na janela aparece uma vez,
-            // e a liberada vence a negada.
+            ->values()
+            ->all();
+    }
+
+    /**
+     * A mesma pessoa registrada duas vezes na janela aparece uma vez, e a
+     * liberada vence a negada. Ordena pelo horário.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<int, array<string, mixed>>
+     */
+    public static function dedupeExternals(array $rows): array
+    {
+        return collect($rows)
             ->sortByDesc('allowed')
             ->unique('key')
             ->sortBy('time')
+            ->map(function (array $row) {
+                unset($row['at']);
+
+                return $row;
+            })
             ->values()
             ->all();
     }
@@ -155,6 +197,32 @@ class ParkingAccessCorrelationService
     }
 
     /** Linha da tabela de pessoas do acesso, para um pedido de carro de aplicativo. */
+    /**
+     * Pedidos de carro de aplicativo liberados entre dois instantes para
+     * qualquer das placas — a busca por horário distribui depois com
+     * appCarsByEntry, placa a placa.
+     *
+     * @param  string[]  $plates
+     * @return Collection<int, UberAccessRequest>
+     */
+    public function appCarRequestsForPlates(array $plates, Carbon $from, Carbon $to): Collection
+    {
+        $plates = array_values(array_unique(array_filter(array_map(fn ($p) => $this->normalizePlate((string) $p), $plates))));
+
+        if ($plates === []) {
+            return collect();
+        }
+
+        return UberAccessRequest::query()
+            ->whereIn('vehicle_plate', $plates)
+            ->whereBetween('accessed_at', [
+                $from->copy()->subSeconds(self::APP_CAR_WINDOW_SECONDS),
+                $to->copy()->addSeconds(self::APP_CAR_WINDOW_SECONDS),
+            ])
+            ->orderBy('accessed_at')
+            ->get();
+    }
+
     public function appCarRow(UberAccessRequest $request): array
     {
         return [
@@ -227,7 +295,7 @@ class ParkingAccessCorrelationService
      * `parkings.entry_date` já foi gravado com a hora separada por hífen
      * ("2024-05-17 14-52-02"); AccessController::findAccessByTime trata igual.
      */
-    private function parseEntryDate($entryDate): ?Carbon
+    public function parseEntryDate($entryDate): ?Carbon
     {
         if ($entryDate instanceof \DateTimeInterface) {
             return Carbon::instance($entryDate);
@@ -247,7 +315,7 @@ class ParkingAccessCorrelationService
     }
 
     /** Mesma normalização do pedido de Uber: maiúsculas, só letras e números. */
-    private function normalizePlate(string $plate): string
+    public function normalizePlate(string $plate): string
     {
         return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $plate));
     }

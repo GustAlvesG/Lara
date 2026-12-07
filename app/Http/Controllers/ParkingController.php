@@ -11,7 +11,11 @@ use App\Http\Controllers\FtpController;
 use App\Http\Controllers\AccessController;
 use App\Services\ParkingAccessCorrelationService;
 use App\Services\Parking\LikelyDrivers;
+use App\Services\Parking\PeriodSearch;
+use App\Services\Parking\PersonSearch;
 use DateTime;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
 
 class ParkingController extends Controller
 {
@@ -135,6 +139,145 @@ class ParkingController extends Controller
 
         // Retorna a view 'parking.show' com os dados da resposta e do carro
         return view('parking.show')->with('data', array_reverse($response))->with('plate', $plate)->with('datetime', $datetime)->with('car', $car)->with('likelyDrivers', $likelyDrivers)->with('appCarRequests', $appCarRequests);
+    }
+
+    /**
+     * Busca por pessoa (07/12/2026): sócio, terceirizado ou freelancer por
+     * nome, CPF ou matrícula; depois, as entradas dela no período e as placas
+     * lidas em volta de cada uma. Sem `person`, lista quem casou com o texto
+     * (com um só, já mostra o resultado). Regras em PersonSearch.
+     */
+    public function person(Request $request, PersonSearch $search)
+    {
+        $validator = Validator::make($request->all(), [
+            'term' => ['required_without:person', 'nullable', 'string', 'max:100'],
+            'person' => ['nullable', 'string', 'max:40'],
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ], [
+            'term.required_without' => 'Informe o nome, o CPF ou a matrícula.',
+            'from.required' => 'Informe a data inicial.',
+            'to.required' => 'Informe a data final.',
+            'to.after_or_equal' => 'A data final não pode ser antes da inicial.',
+        ]);
+
+        $validator->after(function ($validator) use ($request) {
+            $term = trim((string) $request->input('term'));
+            if (! $request->filled('person') && $term !== '' && ! preg_match('/^[\d.\-\/\s]+$/', $term) && mb_strlen($term) < 3) {
+                $validator->errors()->add('term', 'Digite pelo menos 3 letras do nome.');
+            }
+            if (! $validator->errors()->hasAny(['from', 'to'])
+                && Carbon::parse($request->input('from'))->addDays(PersonSearch::MAX_DAYS)->lte(Carbon::parse($request->input('to')))) {
+                $validator->errors()->add('to', 'O período pode ter no máximo ' . PersonSearch::MAX_DAYS . ' dias.');
+            }
+        });
+
+        if ($validator->fails()) {
+            return redirect()->route('parking.search', ['busca' => 'pessoa'])
+                ->withErrors($validator, 'person')->withInput();
+        }
+
+        $data = $validator->validated();
+        $from = Carbon::parse($data['from'])->startOfDay();
+        $to = Carbon::parse($data['to'])->endOfDay();
+        $term = trim((string) ($data['term'] ?? ''));
+
+        $people = [];
+        $membersUnavailable = false;
+        $person = null;
+
+        if (! empty($data['person'])) {
+            try {
+                $person = $search->resolve($data['person']);
+            } catch (\Throwable $e) {
+                report($e);
+
+                return redirect()->route('parking.search', ['busca' => 'pessoa'])->withInput()
+                    ->withErrors(['term' => 'O MultiClubes não respondeu. Tente de novo em alguns minutos.'], 'person');
+            }
+
+            if ($person === null) {
+                return redirect()->route('parking.search', ['busca' => 'pessoa'])->withInput()
+                    ->withErrors(['term' => 'Pessoa não encontrada. Faça a busca de novo.'], 'person');
+            }
+        } else {
+            ['people' => $people, 'members_unavailable' => $membersUnavailable] = $search->candidates($term);
+
+            if (count($people) === 1) {
+                $person = $people[0];
+            }
+        }
+
+        $result = null;
+        if ($person !== null) {
+            try {
+                $result = $search->entries($person, $from, $to);
+            } catch (\Throwable $e) {
+                report($e);
+
+                return redirect()->route('parking.search', ['busca' => 'pessoa'])->withInput()
+                    ->withErrors(['term' => 'O MultiClubes não respondeu. Tente de novo em alguns minutos.'], 'person');
+            }
+        }
+
+        return view('parking.person', [
+            'searchMode' => 'pessoa',
+            'personTerm' => $term,
+            'personFrom' => $from->toDateString(),
+            'personTo' => $to->toDateString(),
+            'people' => $people,
+            'membersUnavailable' => $membersUnavailable,
+            'person' => $person,
+            'result' => $result,
+        ]);
+    }
+
+    /** GET em /parking/person (voltar do navegador, link salvo): leva ao formulário. */
+    public function personForm()
+    {
+        return redirect()->route('parking.search', ['busca' => 'pessoa']);
+    }
+
+    /**
+     * Busca por horário (07/12/2026): todas as leituras da câmera no período
+     * e quem foi ligado a cada uma. GET: o período pode ir na URL. Regras em
+     * PeriodSearch.
+     */
+    public function period(Request $request, PeriodSearch $search)
+    {
+        $validator = Validator::make($request->all(), [
+            'from' => ['required', 'date_format:Y-m-d\TH:i'],
+            'to' => ['required', 'date_format:Y-m-d\TH:i', 'after:from'],
+        ], [
+            'from.required' => 'Informe o início do período.',
+            'to.required' => 'Informe o fim do período.',
+            'to.after' => 'O fim do período precisa ser depois do início.',
+        ]);
+
+        $validator->after(function ($validator) use ($request) {
+            if (! $validator->errors()->hasAny(['from', 'to'])
+                && Carbon::parse($request->input('from'))->addHours(PeriodSearch::MAX_HOURS)->lt(Carbon::parse($request->input('to')))) {
+                $validator->errors()->add('to', 'O período pode ter no máximo ' . PeriodSearch::MAX_HOURS . ' horas.');
+            }
+        });
+
+        if ($validator->fails()) {
+            return redirect()->route('parking.search', ['busca' => 'horario'])
+                ->withErrors($validator, 'period')->withInput();
+        }
+
+        $from = Carbon::parse($request->input('from'))->startOfMinute();
+        // O minuto final entra inteiro: "até 15:00" inclui 15:00:59.
+        $to = Carbon::parse($request->input('to'))->endOfMinute();
+
+        return view('parking.period', [
+            'searchMode' => 'horario',
+            'periodFrom' => $from->format('Y-m-d\TH:i'),
+            'periodTo' => $to->format('Y-m-d\TH:i'),
+            'from' => $from,
+            'to' => $to,
+            'result' => $search->run($from, $to),
+        ]);
     }
 
     /**

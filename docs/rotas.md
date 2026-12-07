@@ -48,6 +48,9 @@ Todas, salvo `/`, `/members` e `/dashboard`, estão sob o middleware `auth`.
 | GET | `/information/{id}/history` | InformationController@history | information.history | auth, permission:view information |
 | GET | `/parking/search` | ParkingController@search | parking.search | auth, permission:search parking |
 | POST | `/parking/find` | ParkingController@show | parking.show | auth, permission:search parking |
+| POST | `/parking/person` | ParkingController@person | parking.person | auth, `can:siv.busca` |
+| GET | `/parking/person` | ParkingController@personForm | — | auth, `can:siv.busca` (redireciona para a Busca) |
+| GET | `/parking/period` | ParkingController@period | parking.period | auth, `can:siv.busca` |
 | GET | `/company` | CompanyController@index | company.index | auth |
 | GET | `/company/create` | CompanyController@create | company.create | auth |
 | POST | `/company` | CompanyController@store | company.store | auth |
