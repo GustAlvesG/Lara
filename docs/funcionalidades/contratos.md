@@ -14,6 +14,80 @@ Guia do usuário: [docs/guias/contratos.md](../guias/contratos.md) (a seção 13
 `resources/views/signature/guide/content.blade.php`, segue com o passo a passo).
 Resumo para agentes: [docs/resumo-modulos/Contratos.md](../resumo-modulos/Contratos.md).
 
+## Ajustes de 11/12/2026
+
+Decisões do usuário, todas na `main`:
+
+- **Número CT-e** (era CTL): ver "O número sai na aprovação" em [Fluxo](#fluxo) e a tabela de Configuração.
+  O cabeçalho do aditivo põe o texto em maiúsculas, mas mantém o número como foi dado ("CT-e", não "CT-E";
+  `ContractRenderer::headingText`).
+- **Cancelados fora da aba Todos**: ver [Acesso](#acesso)/lista — `ContractController::index`.
+- **Nome do contrato importado = nome do arquivo** (`ContractImporter::titleFromFileName`: sem `.docx`, `_`
+  vira espaço, até 200). Vale no automático e no "eu marco"; o título que o Word tinha no alto não é mais usado
+  como nome (continua fora do texto, como antes).
+- **Excluir contrato cancelado** (`ContractService::delete`, policy `delete` = cancelado + `manage`, rota
+  `DELETE contratos/{id}` `contracts.destroy`, cartão "Excluir ou arquivar" na tela do contrato). Apaga, um a um
+  (não só pela cascata), comentários, revisões do Claude, anexos (e os arquivos), eventos, versões e a
+  importação do Word (e o .docx); depois o contrato. Os avisos do sino do contrato saem
+  (`ContractNotifier::forget`). **O documento de assinatura cancelado fica** em Assinaturas (trilha de
+  auditoria); o vínculo some com o contrato. Fica uma linha no log (`Contrato cancelado excluído.`, com número,
+  título e quem). Sem permissão nova.
+- **Texto-base da qualificação editável** (`ContractQualification`): `content.qualification {intro, club}` e
+  `parties[].text`, texto simples com campos `{nome}`, `{endereço}`, `{documento}`/`{cnpj}`/`{cpf}`,
+  `{representante}`, `{cpf do representante}`, `{detalhes}`, `{inscrição estadual}`, `{presidente}` (acento e
+  maiúscula não importam). `''` = o padrão (`INTRO`, `CLUB`, `PJ`, `PF_M`, `PF_F`, que reproduzem o texto de
+  antes palavra por palavra); texto igual ao padrão é gravado como `''` (`ContractContent::qualificationText`).
+  O termo ("CONTRATADA:") segue fixo na frente; `{nome}` sai em negrito; `{detalhes}`/`{inscrição estadual}`
+  trazem a vírgula e somem vazios. Campo desconhecido sai escrito e vira aviso na Conferência
+  (`partyProblems`). Entra no modelo do setor (`modelOnly`), no aditivo (`inheritedContent`) e na comparação de
+  versões ("Texto da qualificação das partes alterado"). Editor: aba Partes, `qualBox()` com botões de campo e
+  "Voltar ao texto padrão" (`C.qualification` = `ContractQualification::forEditor()`). O editor em passos
+  (`?classico=1`) e o editor de modelos da Biblioteca não editam esses textos, mas os levam em campos ocultos
+  (`partials/party` → `parties[k][text]`; `qualification[intro|club]` em `edit` e `model-edit`): salvar por eles
+  mantém o texto (`test_editor_de_modelos_nao_apaga_o_texto_da_qualificacao`).
+- **Considerandos na lateral**: "Considerandos" sempre na Navegação (mesmo sem nenhum) e aba própria nas
+  ferramentas (`panelConsiderations`): caixa por considerando (`[data-cons-side]`, Enter não quebra, cola texto
+  simples), ↑ ↓, Tirar, + Considerando; página e aba se acompanham.
+- **Juntar itens**: clicar no número do item seleciona (`[data-num]`, `S.sel`; Shift = faixa; só uma cláusula);
+  a barra `.ce-selbar` oferece "Juntar em 1.2" (`joinSelected`): o HTML de cada item vira parágrafos do
+  primeiro (pulo de linha), itens vazios saem, o nível é o do primeiro, `[[ref:uid]]` dos que somem passa ao
+  que ficou. Esc/Cancelar limpa; Ctrl+Z desfaz. Só no editor em tela cheia.
+- **Salvar na biblioteca pelo editor** (`clauseToLibrary`, janela no lugar do `prompt()`): título, categoria
+  (`datalist` com as categorias dos setores do usuário) e setor (os do usuário; marcado o do documento, se for
+  dele) — `C.library` = `ContractEditorOptions::library()`. `POST contract-library.store` em JSON confere o
+  título no setor (`ContractEditorOptions::titleKey`: sem acento, caixa e espaço sobrando) e, se já existe,
+  devolve **409** `{duplicate: {id, title, category, by, at}}` sem gravar; a janela oferece "Substituir a da
+  biblioteca" (`PUT contract-library.update`, que agora responde JSON) ou "Salvar como outra" (`as_new=1`). A
+  tela da biblioteca (formulário) não confere. Remissão para fora da cláusula (`[[ref:uid]]` de item que não é
+  dela, ou da própria cláusula) é avisada; marcado, vira o número de hoje em texto fixo. Erro 422/403/419 mostra
+  a mensagem do servidor.
+- **Modelo no editor em tela cheia** (`contract-library.models.edit` → `model-editor.blade.php`,
+  `ContractLibraryController::modelEditorConfig`, `CT_EDITOR.mode = 'model'`; o editor em passos fica em
+  `?classico=1`, e o formulário dele volta para lá). O JS (`MODEL`) esconde o que é só do contrato: dados de
+  pessoa e busca nos Prestadores, preenchimento das variáveis, data fixa da vigência, nome/CPF/contato de quem
+  assina, envio à Gerência, Word, Claude, observações e importação. **Sem salvar automático** (decisão de
+  06/11): botão "Salvar modelo"/Ctrl+S faz `PUT models.update` em JSON (`{name, ...conteúdo}`; 422 mostra a
+  mensagem), e o `beforeunload` avisa alteração não salva. A prévia é `models.preview`, que passou a devolver
+  `frame` (`editorFrame`). As opções comuns aos dois editores (tipos de variável, CNPJs, diretores, papéis,
+  texto-base) saíram do `ContractController::editorData` para `ContractEditorOptions::shared()`.
+- **Substituir modelo** (`ContractController::saveModel` com `replace_id`, `ContractService::replaceModelFrom`):
+  só modelo do setor do contrato (outro → 404); o conteúdo vem do contrato pela mesma régua do `modelOnly`, mas
+  **quem assina e a vigência continuam os do modelo**; nome em branco mantém o do modelo. Modelo novo com nome
+  igual (sem acento/caixa) a um do setor volta com aviso, sem criar. A tela do contrato recebe `sectorModels`.
+- **Variável que não está no texto não trava nem avisa** (`ContractRenderer::variableProblems` só confere as
+  que aparecem em considerandos e itens, pelo `variableUsage`). No editor: `missingVars()` conta só as usadas;
+  cartão tracejado "Não usada no texto"; **Remover** em todo cartão (`removeVariable`: solta sai na hora; usada
+  pergunta se fica o valor de hoje em texto fixo ou nada, e limpa o espaço só onde ela estava) e **Remover as
+  não usadas** (`removeUnusedVariables`). Desfazer/refazer agora redesenha a aba aberta.
+- **Calibri, espaçamento 1,5** no texto do contrato (`ContractRenderer::FONT`, `DOCX_LINE`): editor
+  (`.ce-page`, 14,5 px ≈ 11 pt), prévia (`.ct-paper`), Word (`DocxWriter::package(font:, line: 360)`; os outros
+  Word de Assinaturas continuam Arial) e PDF do documento de contrato (`signature/pdf/document.blade.php`,
+  só quando `isContract()`, 12 px). O servidor não tem a Calibri: o PDF usa a **Carlito** (mesmas medidas, OFL,
+  `resources/fonts/carlito` com o `OFL.txt`), registrada por `@font-face`; o dompdf guarda as medidas em
+  `storage/fonts` (font_dir), que agora existe no repositório (`.gitignore` próprio). No navegador sem Calibri,
+  a Carlito vem pelo `@font-face` do `app.css`. Os documentos de Assinaturas (que não são contrato) não mudam:
+  os campos posicionados por coordenada dependem da diagramação deles.
+
 ## Editor em tela cheia e novo contrato a partir de um Word (10/12/2026)
 
 Pedido do usuário: um editor "como o Word, com as ferramentas do Lara" (protótipo avaliado num artefato) e criar
@@ -131,7 +205,7 @@ Como foi feito (o "motor" não mudou: classes `Signature\Contract*`, tabelas `si
 | Quem redige | Qualquer usuário com `assinatura.contratos`, no **próprio setor**. Cada setor só vê os seus contratos. |
 | Quem valida | **Só a Gerência** (qualquer membro do setor Gerência), numa etapa só. Pode ajustar o texto direto ou só devolver. **Pode validar o que ela mesma redigiu.** |
 | Aviso | E-mail "contrato para validar" só ao **coordenador** da Gerência; devolução e aprovação, a quem redigiu. |
-| Número | Gerado pelo Lara, **uma sequência só para todos os setores**: `CTL - X/AA`. |
+| Número | Gerado pelo Lara, **uma sequência só para todos os setores**: `CT-e - X/AA`. |
 | Contratante | Só os dois CNPJs do clube (sede 0001-16 e PET 0005-40); representante **sempre o presidente**. |
 | Contratada | Digitada (**sem Questor**) e guardada no Lara para reaproveitar. |
 | Signatários | Fornecedor, diretoria e testemunhas, declarados por quem redige ou pela Gerência. |
@@ -147,8 +221,12 @@ Como foi feito (o "motor" não mudou: classes `Signature\Contract*`, tabelas `si
 Decisões tomadas na implementação (não perguntadas — revisar se o usuário discordar):
 
 - O número sai **na aprovação**, não na criação: a sequência não fica com buracos de contrato desistido.
-  Ano com 2 dígitos (`CTL - 12/26`), como os contratos atuais. O aditivo repete o número do contrato com
+  Ano com 2 dígitos (`CT-e - 12/26`), como os contratos atuais. O aditivo repete o número do contrato com
   `A1`, `A2`… (como o "CT-09-22 A1" do exemplo).
+- Prefixo **CT-e** desde 11/12/2026 (antes **CTL**). Os números já dados não mudam — o PDF assinado traz o
+  número antigo —; a sequência (`number_year`/`number_seq`) segue a mesma, sem recomeçar. A busca acha os
+  dois (`legacy_number_prefixes` em `config/signature.php`). O servidor que tiver
+  `SIGNATURE_CONTRACT_NUMBER_PREFIX=CTL` no `.env` precisa trocar para `CT-e` e rodar `php artisan config:cache`.
 - O **presidente** é o titular vigente da área da diretoria chamada `SIGNATURE_CONTRACT_PRESIDENT_AREA`
   (padrão "Presidência") em Assinaturas → Diretoria. Sem titular, o contrato não vai à Gerência.
 - O **cadastro de contratadas** é do Lara inteiro (não por setor): é o mesmo fornecedor para todos.
@@ -203,6 +281,10 @@ rascunho/devolvido/em validação ─marcar como aditivo de um assinado→ aditi
   Todos/Para validar/Em assinatura e nos contadores; aba `?aba=arquivados` com `scopeArchived()`. Policy
   `archive` = `manage`. Rotas `contracts.archive`, `contracts.unarchive`. Cartão "Cancelar ou arquivar" na
   tela do contrato (substituiu o link "Cancelar o contrato").
+- **Cancelados fora da aba Todos** (11/12/2026): sem `status` escolhido, `ContractController::index` tira
+  `STATUS_CANCELED` da aba Todos (a opção vazia do filtro vira "Todas, menos cancelados"); escolher
+  "Cancelado" na situação mostra só eles. Arquivados, Para validar, Em assinatura, Vencendo e os contadores
+  não mudam. Teste: `test_aba_todos_esconde_cancelados_ate_escolher_a_situacao`.
 - **Vigência** (05/11/2026, decisões do usuário): `content.validity` = `{months, until}`
   (`ContractContent::validity`; meses a partir da assinatura, ou data fixa que vale no lugar). Campo em
   Dados gerais do editor (`contentInput` aceita `validity`). Quando o documento vai para **assinado**,
@@ -238,10 +320,10 @@ Decisões do usuário entre parênteses.
 - `ContractRenderer::headingText`: **"CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS
   DA CSN E <PRESTADOR>."** — texto fixo para todo contrato (o título digitado virou só o nome interno: listas,
   busca, título do documento de assinatura). Várias contratadas: "A E B"; fiador fora.
-- Aditivo: **"1º TERMO ADITIVO AO CONTRATO CTL - 12/26 DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: …"**. A ordem
+- Aditivo: **"1º TERMO ADITIVO AO CONTRATO CT-e - 12/26 DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: …"**. A ordem
   é a prevista (próximo `addendum_seq`) até a aprovação, quando fica a definitiva.
 - O número continua logo abaixo do cabeçalho.
-- **Sem o título "CTL — título — contratada" no documento final**: `signature/pdf/document.blade.php` não imprime
+- **Sem o título "CT-e — título — contratada" no documento final**: `signature/pdf/document.blade.php` não imprime
   o `<h1>` nem o título do cabeçalho de texto quando o documento é de contrato (`isContract()`); no Word, o
   cabeçalho de texto (sem papel timbrado) fica só com o nome do Clube (`SignatureLayoutDocx::pages` com título
   vazio). Listas, tablet e e-mails seguem com o título do documento.
@@ -276,12 +358,12 @@ Decisões do usuário entre parênteses.
   `storeAddendum`; lista `addendumTargets`: principais assinados que o usuário vê). Nasce no setor do original e
   abre no passo Cláusulas.
 - **Base** = o último aditivo assinado do contrato principal ou, sem ele, o principal
-  (`ContractService::addendumBase`). Aditivo de aditivo é aditivo do principal (número "CTL - 12/26 A2").
+  (`ContractService::addendumBase`). Aditivo de aditivo é aditivo do principal (número "CT-e - 12/26 A2").
 - **Herda** (`inheritedContent`): partes (contratada e fiadores), CNPJ do clube, termo do clube e variáveis;
   dos signatários, **só quem assina pela contratada** — o presidente entra sozinho; fiador que assina e
   testemunhas, quem redige escolhe de novo.
 - **`[[original:chave]]`**: a variável da base no texto (ex.: "o valor de [[original:valor_global]] passa a
-  [[valor_global]]"). Aparece em "Inserir variável" como "Do contrato CTL - …: Valor global". Fora de aditivo,
+  [[valor_global]]"). Aparece em "Inserir variável" como "Do contrato CT-e - …: Valor global". Fora de aditivo,
   variável que a base não tem ou sem preenchimento = erro na Conferência.
 - **Retrato do original no conteúdo**: `content.addendum` = `{parent_id, parent_number, ordinal, base_number,
   variables}` (`ContractContent::addendum`), refeito a cada gravação por `ContractService::withAddendumContext`
@@ -578,7 +660,7 @@ de fora sem e-mail (não recebe o link remoto).
   termo + nome da contratada ou o cargo informado), `requires_initials` (visto), `requires_photo`,
   `identity_check` = `SIGNATURE_CONTRACT_IDENTITY_CHECK` (padrão CPF completo).
 - `SignatureDocumentService::create` em **rascunho**, com quem redigiu como `created_by` (é quem conduz a
-  assinatura). Título: "CTL - 12/26 — Título — Contratada".
+  assinatura). Título: "CT-e - 12/26 — Título — Contratada".
 - Signatários: o **presidente** primeiro (diretor, área da Presidência), depois os do clube, contratada,
   fiadores e testemunhas. Diretor passa por `DirectorAreaService::signerData`; mandato encerrado vira
   aviso e fica de fora — o `freeze` recusa até alguém ser escolhido para a parte.
@@ -665,7 +747,7 @@ Pedido do usuário: o contrato produzido sai com o cabeçalho e o rodapé do pap
   borda, a imagem fica ancorada na borda de cima/de baixo do papel, atrás do texto, e a linha do rodapé sobe para
   cima da imagem. As margens da página crescem para o texto não encostar na arte.
 - Rodapé: a linha de texto do papel timbrado (8 pt) e, embaixo, a imagem. Sem imagem e sem texto, sem rodapé.
-- Sem imagem de cabeçalho: o cabeçalho de texto padrão do PDF (nome do Clube em grená e "CTL - X/AA — Título",
+- Sem imagem de cabeçalho: o cabeçalho de texto padrão do PDF (nome do Clube em grená e "CT-e - X/AA — Título",
   com linha embaixo).
 - O documento de assinatura (PDF) já saía no papel timbrado — o que estava vigente no congelamento
   (`signature_layout_id`). Nada mudou nele.
@@ -693,7 +775,7 @@ Pedido do usuário: o contrato produzido sai com o cabeçalho e o rodapé do pap
 - **Fora da revisão interna:** documento que veio de contrato (`SignatureDocument::isContract()`, pelo
   `signature_contracts.signature_document_id`) não entra na fila e, assinado, mostra "Finalizado" direto. A
   Gerência já validou o texto. Regra em `SignatureDocument::skipsReview()`, junto com o termo de menores.
-- **Busca, nas listas de Contratos e de Documentos:** número em qualquer grafia (`ctl3/26`, `CTL-3/26`, `ctl 3`,
+- **Busca, nas listas de Contratos e de Documentos:** número em qualquer grafia (`cte3/26`, `CT-e-3/26`, `ct-e 3`, e os antigos `ctl 3`,
   com os aditivos; `SignatureContract::splitNumberSearch`), nome da contratada e do representante, CNPJ com ou
   sem pontuação. Na lista de Documentos, o filtro **Modelo** ganhou **Contratos**, e a opção **Documento enviado
   pronto (PDF)** deixou de trazer contratos, que também usam modelo de uso único.
@@ -721,7 +803,7 @@ Forma do `content`: ver o docblock de `ContractContent`.
 
 | Variável | Padrão | Uso |
 |---|---|---|
-| `SIGNATURE_CONTRACT_NUMBER_PREFIX` | `CTL` | Prefixo do número |
+| `SIGNATURE_CONTRACT_NUMBER_PREFIX` | `CT-e` | Prefixo do número (era `CTL` até 11/12/2026) |
 | `SIGNATURE_CONTRACT_PRESIDENT_AREA` | `Presidência` | Área da diretoria cujo titular representa o clube |
 | `SIGNATURE_CONTRACT_IDENTITY_CHECK` | `full` | Conferência de identidade do documento gerado |
 | `SIGNATURE_CONTRACT_CITY` | `Volta Redonda` | Cidade do fecho |
@@ -735,6 +817,14 @@ A revisão automática usa `config/claude.php` (`ANTHROPIC_API_KEY`, `CLAUDE_CON
 
 ## Deploy
 
+- Deploy de 11/12/2026 (biblioteca, modelos no editor, variáveis, Calibri): `npm run build` (editor e a
+  Carlito no `app.css`). Sem migration, sem rota nova, sem permissão nova. A pasta `storage/fonts` vem no
+  repositório e precisa ser gravável pelo PHP (o `chmod -R 775 storage` do deploy já cobre); sem ela, o PDF do
+  contrato cai na DejaVu Sans.
+- Deploy de 11/12/2026 (CT-e, excluir cancelado, qualificação, considerandos, juntar itens): `route:cache`
+  (`contracts.destroy`) e `npm run build` (editor). Sem migration, sem permissão nova. **No `.env` do servidor**,
+  se houver `SIGNATURE_CONTRACT_NUMBER_PREFIX=CTL`, troque para `CT-e` (ou apague a linha) e rode
+  `php artisan config:cache` — senão os números novos continuam saindo CTL.
 - Deploy de 10/12/2026 (editor em tela cheia e Word): migration `2026_12_10_100000`
   (`signature_contract_imports`), `route:cache` (`contracts.import.*`) e `npm run build` (entradas novas no
   `vite.config.js`: `contract-editor.css` e `contract-editor.js`). Nenhuma permissão nova, nenhuma variável de
@@ -771,6 +861,17 @@ A revisão automática usa `config/claude.php` (`ANTHROPIC_API_KEY`, `CLAUDE_CON
 
 ## Testes
 
+11/12/2026 (biblioteca e modelos): `SignatureContractTest` — `test_salvar_na_biblioteca_pelo_editor_pergunta_antes_de_repetir_o_titulo`,
+`test_editor_do_contrato_leva_os_setores_e_as_categorias_da_biblioteca`,
+`test_modelo_no_editor_em_tela_cheia_grava_pelo_botao_salvar`,
+`test_salvar_como_modelo_substitui_um_que_ja_existe_e_nao_repete_o_nome`,
+`test_variavel_que_nao_esta_no_texto_nao_trava_nem_avisa`, `test_contrato_sai_em_calibri_com_espacamento_um_e_meio`
+e `test_editar_modelo_pede_a_permissao_da_biblioteca_e_o_setor` (abre o editor novo; o clássico em `?classico=1`).
+A janela da biblioteca, o modo modelo e a remoção de variáveis foram conferidos no navegador (sem teste de JS).
+11/12/2026: `SignatureContractCancelArchiveTest` (excluir cancelado e o documento fica; aba Todos sem
+cancelados), `SignatureContractTest::test_texto_base_da_qualificacao_e_editavel_e_o_padrao_nao_muda`,
+`SignatureContractImportTest` (nome do arquivo), `SignatureDocumentSearchTest` (busca por CT-e e pelos antigos
+CTL). Juntar itens e a aba Considerandos foram conferidos no navegador (sem teste automático de JS).
 `tests/Unit/ContractWordImportTest.php` (10/12/2026): Word bagunçado (número digitado e automático, título na
 linha de baixo, alíneas, parágrafo único, frase quebrada, Shift+Enter, numeração pulando, remissões, contratada,
 testemunha), numeração automática com tabela, só CAIXA-ALTA, marcação manual, considerandos e .docx inválido.

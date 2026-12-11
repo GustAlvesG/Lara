@@ -495,8 +495,22 @@
                     <form method="POST" action="{{ route('contracts.save-model', $contract) }}" class="{{ $card }}">
                         @csrf
                         <p class="{{ $h }}">Salvar como modelo do setor</p>
-                        <p class="text-xs text-ink-3">Leva título, termos, variáveis (sem valor), considerandos e cláusulas. Não leva as partes nem os signatários.</p>
-                        <input type="text" name="name" maxlength="150" class="{{ $f }}" placeholder="Prestação de serviços — manutenção" required>
+                        <p class="text-xs text-ink-3">Leva título, termos, partes (papel, tipo e texto da qualificação), variáveis (sem valor), considerandos e cláusulas. Não leva os dados das pessoas nem quem assina.</p>
+                        {{-- Substituir (11/12/2026): o texto vai para um modelo que já existe, em vez de criar outro. --}}
+                        @if($sectorModels->isNotEmpty())
+                            <div>
+                                <label for="model_replace" class="mb-1 block text-xs font-bold text-ink-2">Salvar como</label>
+                                <select id="model_replace" name="replace_id" class="{{ $f }} pr-10"
+                                        onchange="const n=this.form.querySelector('[name=name]');n.required=!this.value;n.placeholder=this.value?'Em branco, mantém o nome':'Prestação de serviços — manutenção';this.form.querySelector('[data-replace-note]').hidden=!this.value">
+                                    <option value="">Modelo novo</option>
+                                    @foreach($sectorModels as $modeloDoSetor)
+                                        <option value="{{ $modeloDoSetor->id }}" @selected((string) old('replace_id') === (string) $modeloDoSetor->id)>Substituir: {{ $modeloDoSetor->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                        <input type="text" name="name" maxlength="150" class="{{ $f }}" value="{{ old('name') }}" placeholder="{{ old('replace_id') ? 'Em branco, mantém o nome' : 'Prestação de serviços — manutenção' }}" aria-label="Nome do modelo" @required(!old('replace_id'))>
+                        <p class="text-xs text-ink-3" data-replace-note @if(!old('replace_id')) hidden @endif>O texto do modelo escolhido é trocado pelo deste contrato. Quem assina e a vigência do modelo continuam; os contratos já feitos com ele não mudam.</p>
                         <x-secondary-button type="submit" size="sm">Salvar modelo</x-secondary-button>
                     </form>
                 @endcan
@@ -516,10 +530,30 @@
                 @php
                     $podeCancelar = auth()->user()->can('cancel', $contract);
                     $podeArquivar = auth()->user()->can('archive', $contract);
+                    $podeExcluir = auth()->user()->can('delete', $contract);
                 @endphp
-                @if($podeCancelar || $podeArquivar)
+                @if($podeCancelar || $podeArquivar || $podeExcluir)
                     <div class="{{ $card }}">
-                        <p class="{{ $h }}">Cancelar ou arquivar</p>
+                        <p class="{{ $h }}">{{ $podeExcluir ? 'Excluir ou arquivar' : 'Cancelar ou arquivar' }}</p>
+
+                        {{-- Excluir de vez (11/12/2026): só contrato cancelado. --}}
+                        @if($podeExcluir)
+                            <details class="group">
+                                <summary class="cursor-pointer text-sm font-bold text-danger">Excluir o contrato</summary>
+                                <form method="POST" action="{{ route('contracts.destroy', $contract) }}" class="mt-2 space-y-2"
+                                      onsubmit="return confirm('Excluir este contrato de vez? Some da lista com o texto, as versões, o histórico e os anexos. Não dá para desfazer.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <p class="text-xs text-ink-2">
+                                        O contrato some da lista com o texto, as versões, as observações, o histórico e os anexos. Não dá para desfazer.
+                                        @if($contract->signature_document_id)
+                                            O documento de assinatura cancelado continua em Assinaturas, como registro.
+                                        @endif
+                                    </p>
+                                    <button type="submit" class="{{ $btn }} bg-danger text-white hover:opacity-90">Excluir de vez</button>
+                                </form>
+                            </details>
+                        @endif
 
                         @if($podeCancelar)
                             <details class="group" @if(old('_acao') === 'cancelar') open @endif>

@@ -109,6 +109,15 @@ class SignatureContractPolicy
         return $contract->canBeCanceled() && $this->manage($user, $contract);
     }
 
+    /**
+     * Excluir de vez (11/12/2026): só contrato cancelado, por quem pode
+     * cancelar (o setor e a Gerência).
+     */
+    public function delete(User $user, SignatureContract $contract): bool
+    {
+        return $contract->status === SignatureContract::STATUS_CANCELED && $this->manage($user, $contract);
+    }
+
     /** Arquivar e desarquivar (05/11/2026): o setor e a Gerência, qualquer contrato. */
     public function archive(User $user, SignatureContract $contract): bool
     {

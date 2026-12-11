@@ -105,36 +105,49 @@ class SignatureDocumentSearchTest extends TestCase
 
     public function test_acha_contrato_pelo_numero_em_qualquer_grafia_e_pela_contratada(): void
     {
-        $this->documentoDeContrato('CTL - 3/26', 'Construções Alfa LTDA', '04758575000129');
-        $this->documentoDeContrato('CTL - 13/26', 'Beta Serviços', '11222333000181');
+        $this->documentoDeContrato('CT-e - 3/26', 'Construções Alfa LTDA', '04758575000129');
+        $this->documentoDeContrato('CT-e - 13/26', 'Beta Serviços', '11222333000181');
         $this->criaDocumentoDeAssinatura(['title' => 'Termo comum']);
 
-        foreach (['ctl3/26', 'CTL-3/26', 'ctl 3', 'CTL - 3/2026'] as $busca) {
-            $this->lista(['q' => $busca])->assertSee('CTL - 3/26')->assertDontSee('CTL - 13/26')->assertDontSee('Termo comum');
+        foreach (['cte3/26', 'CT-e-3/26', 'ct-e 3', 'CT-e - 3/2026', 'CTE 3'] as $busca) {
+            $this->lista(['q' => $busca])->assertSee('CT-e - 3/26')->assertDontSee('CT-e - 13/26')->assertDontSee('Termo comum');
         }
 
-        $this->lista(['q' => 'Construções'])->assertSee('CTL - 3/26')->assertDontSee('CTL - 13/26');
-        $this->lista(['q' => '04.758.575/0001-29'])->assertSee('CTL - 3/26')->assertDontSee('CTL - 13/26');
-        $this->lista(['q' => 'ctl 3 alfa'])->assertSee('CTL - 3/26');
-        $this->lista(['q' => 'ctl 3 beta'])->assertDontSee('CTL - 3/26');
+        $this->lista(['q' => 'Construções'])->assertSee('CT-e - 3/26')->assertDontSee('CT-e - 13/26');
+        $this->lista(['q' => '04.758.575/0001-29'])->assertSee('CT-e - 3/26')->assertDontSee('CT-e - 13/26');
+        $this->lista(['q' => 'cte 3 alfa'])->assertSee('CT-e - 3/26');
+        $this->lista(['q' => 'cte 3 beta'])->assertDontSee('CT-e - 3/26');
+    }
+
+    public function test_numero_antigo_ctl_continua_sendo_achado(): void
+    {
+        $this->documentoDeContrato('CTL - 3/26', 'Construções Alfa LTDA', '04758575000129');
+        $this->documentoDeContrato('CT-e - 3/27', 'Beta Serviços', '11222333000181');
+
+        foreach (['ctl3/26', 'CTL-3/26', 'ctl 3'] as $busca) {
+            $this->lista(['q' => $busca])->assertSee('CTL - 3/26')->assertDontSee('CT-e - 3/27');
+        }
+
+        $this->lista(['q' => 'cte 3'])->assertSee('CT-e - 3/27')->assertDontSee('CTL - 3/26');
     }
 
     public function test_filtro_contratos_nao_se_mistura_com_pdf_enviado_pronto(): void
     {
-        $this->documentoDeContrato('CTL - 3/26', 'Alfa', '04758575000129');
+        $this->documentoDeContrato('CT-e - 3/26', 'Alfa', '04758575000129');
         $avulso = $this->criaModeloDeAssinatura(['name' => 'PDF enviado', 'single_use' => true]);
         $this->criaDocumentoDeAssinatura(['title' => 'Arquivo pronto', 'template' => $avulso]);
 
-        $this->lista(['modelo' => 'contratos'])->assertSee('CTL - 3/26 — Serviços')->assertDontSee('Arquivo pronto');
-        $this->lista(['modelo' => 'avulso'])->assertSee('Arquivo pronto')->assertDontSee('CTL - 3/26 — Serviços');
+        $this->lista(['modelo' => 'contratos'])->assertSee('CT-e - 3/26 — Serviços')->assertDontSee('Arquivo pronto');
+        $this->lista(['modelo' => 'avulso'])->assertSee('Arquivo pronto')->assertDontSee('CT-e - 3/26 — Serviços');
     }
 
     public function test_lista_de_contratos_acha_numero_e_contratada_com_acento(): void
     {
-        SignatureContract::create(['number' => 'CTL - 3/26', 'title' => 'Primeiro', 'sector_id' => 1, 'content' => ['parties' => [['name' => 'Construções Alfa', 'document' => '04758575000129']]]]);
+        SignatureContract::create(['number' => 'CT-e - 3/26', 'title' => 'Primeiro', 'sector_id' => 1, 'content' => ['parties' => [['name' => 'Construções Alfa', 'document' => '04758575000129']]]]);
         SignatureContract::create(['number' => 'CTL - 13/26', 'title' => 'Segundo', 'sector_id' => 1, 'content' => ['parties' => [['name' => 'Beta', 'document' => '11222333000181']]]]);
 
-        $this->assertSame(['Primeiro'], SignatureContract::search('ctl3/26')->pluck('title')->all());
+        $this->assertSame(['Primeiro'], SignatureContract::search('cte3/26')->pluck('title')->all());
+        $this->assertSame(['Segundo'], SignatureContract::search('ctl 13/26')->pluck('title')->all());
         $this->assertSame(['Primeiro'], SignatureContract::search('Construções')->pluck('title')->all());
         $this->assertSame(['Primeiro'], SignatureContract::search('04.758.575/0001-29')->pluck('title')->all());
     }

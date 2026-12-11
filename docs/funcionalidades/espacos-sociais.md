@@ -244,7 +244,7 @@ gerado de um **modelo** (Assinaturas › Modelos), preenchido com os dados da re
 
 | Tema | Decisão |
 |---|---|
-| Que modelo | Modelo de **Assinaturas › Modelos** (texto com `[[campos]]`) — não a Biblioteca de Contratos: sem validação da Gerência, sem número CTL. |
+| Que modelo | Modelo de **Assinaturas › Modelos** (texto com `[[campos]]`) — não a Biblioteca de Contratos: sem validação da Gerência, sem número CT-e. |
 | Onde se escolhe | No **grupo social**, com **exceção no espaço** (o do espaço vence; vazio = o do grupo). |
 | "Contrato ok" | **Os dois caminhos**: o documento assinado por todos marca sozinho, e o botão manual continua (contrato em papel). |
 

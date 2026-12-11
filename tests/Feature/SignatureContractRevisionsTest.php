@@ -372,7 +372,7 @@ class SignatureContractRevisionsTest extends TestCase
         $contrato = $contrato->fresh();
         $this->assertSame(SignatureContract::STATUS_RETURNED, $contrato->status);
         $this->assertNull($contrato->signature_document_id);
-        $this->assertSame('CTL - 1/' . now()->format('y'), $contrato->number);
+        $this->assertSame('CT-e - 1/' . now()->format('y'), $contrato->number);
         $this->assertSame(SignatureDocument::STATUS_REFUSED, $documento->fresh()->status);
 
         $observacao = $contrato->comments()->firstOrFail();
@@ -388,7 +388,7 @@ class SignatureContractRevisionsTest extends TestCase
 
         $contrato = $contrato->fresh();
         $this->assertNotSame($documento->id, $contrato->signature_document_id);
-        $this->assertSame('CTL - 1/' . now()->format('y'), $contrato->number);
+        $this->assertSame('CT-e - 1/' . now()->format('y'), $contrato->number);
         $this->assertSame(0, $contrato->document->signers()->where('status', SignatureSigner::STATUS_SIGNED)->count());
     }
 

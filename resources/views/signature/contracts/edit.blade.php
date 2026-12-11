@@ -144,6 +144,9 @@
                         <div>
                             <label class="{{ $l }}" for="contractor_term">Termo do clube</label>
                             <input type="text" id="contractor_term" name="contractor_term" value="{{ $content['contractor_term'] ?? 'CONTRATANTE' }}" class="{{ $f }} uppercase" maxlength="40" placeholder="CONTRATANTE, LOCADOR…">
+                            {{-- Frase de abertura e texto do clube (11/12/2026): editáveis só no editor em tela cheia; aqui viajam ocultos para não se perder. --}}
+                            <input type="hidden" name="qualification[intro]" value="{{ $content['qualification']['intro'] ?? '' }}">
+                            <input type="hidden" name="qualification[club]" value="{{ $content['qualification']['club'] ?? '' }}">
                         </div>
                     </div>
                     <p class="text-xs text-ink-3">

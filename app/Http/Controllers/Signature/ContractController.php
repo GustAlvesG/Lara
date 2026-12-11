@@ -22,6 +22,7 @@ use App\Services\Signature\Contracts\ContractClub;
 use App\Services\Signature\Contracts\ContractContent;
 use App\Services\Signature\Contracts\ContractDiff;
 use App\Services\Signature\Contracts\ContractDocxExporter;
+use App\Services\Signature\Contracts\ContractEditorOptions;
 use App\Services\Signature\Contracts\ContractRenderer;
 use App\Services\Signature\Contracts\ContractService;
 use App\Services\Signature\Contracts\ContractVariables;
@@ -80,6 +81,8 @@ class ContractController extends Controller
             // Vencendo (05/11/2026): término em até 60 dias ou já vencido, o mais perto primeiro.
             ->when($aba === 'vencendo', fn($q) => $q->expiring()->reorder()->orderBy('expires_on'))
             ->when(in_array($aba, ['todos', 'arquivados'], true) && isset(SignatureContract::STATUS_LABELS[$status]), fn($q) => $q->where('status', $status))
+            // Cancelados (11/12/2026) saem da aba Todos por padrão; aparecem escolhendo "Cancelado" na situação.
+            ->when($aba === 'todos' && !isset(SignatureContract::STATUS_LABELS[$status]), fn($q) => $q->where('status', '!=', SignatureContract::STATUS_CANCELED))
             ->search($busca)
             ->orderByDesc('id')
             ->paginate(20)
@@ -196,6 +199,10 @@ class ContractController extends Controller
 
         return view('signature.contracts.show', $this->aiReviewData($request, $contrato) + [
             'contract' => $contrato,
+            // "Substituir o modelo" (11/12/2026): os modelos do setor do contrato.
+            'sectorModels' => $request->user()->can('manageLibrary', SignatureContract::class)
+                ? SignatureContractModel::where('sector_id', $contrato->sector_id)->orderBy('name')->get(['id', 'name'])
+                : collect(),
             // Marcar como aditivo (05/11/2026): os contratos assinados que ele pode completar.
             'addendumTargets' => $request->user()->can('changeKind', $contrato) && !$contrato->isAddendum()
                 ? $this->addendumTargets($request)->reject(fn($c) => $c->id === $contrato->id)
@@ -605,6 +612,22 @@ class ContractController extends Controller
         return redirect()->route('contracts.show', $signatureContract)->with('success', 'Contrato cancelado.');
     }
 
+    /** Excluir de vez um contrato cancelado (11/12/2026). */
+    public function destroy(Request $request, SignatureContract $signatureContract)
+    {
+        $this->authorize('delete', $signatureContract);
+
+        $nome = $signatureContract->number ?: $signatureContract->title;
+
+        try {
+            $this->contracts->delete($signatureContract, $request->user()->id, $request->user()->name);
+        } catch (ContractException $e) {
+            return back()->with('warning', $e->getMessage());
+        }
+
+        return redirect()->route('contracts.index')->with('success', 'Contrato "' . $nome . '" excluído.');
+    }
+
     /** Vigência de um contrato já assinado (05/11/2026): os antigos e a correção de prazo. */
     public function validity(Request $request, SignatureContract $signatureContract)
     {
@@ -715,11 +738,35 @@ class ContractController extends Controller
         $this->authorize('view', $signatureContract);
         $this->authorize('manageLibrary', SignatureContract::class);
 
-        $dados = $request->validate(['name' => ['required', 'string', 'max:150']]);
+        $dados = $request->validate([
+            'replace_id' => ['nullable', 'integer'],
+            'name' => ['required_without:replace_id', 'nullable', 'string', 'max:150'],
+        ], ['name.required_without' => 'Dê um nome ao modelo novo, ou escolha qual modelo substituir.']);
 
-        $this->contracts->saveAsModel($signatureContract, $dados['name'], $request->user()->id, $request->user()->name);
+        $doSetor = SignatureContractModel::where('sector_id', $signatureContract->sector_id);
 
-        return back()->with('success', 'Modelo "' . $dados['name'] . '" salvo para o setor ' . ($signatureContract->sector_name ?? '') . '.');
+        // Substituir (11/12/2026): só um modelo do mesmo setor do contrato.
+        if (!empty($dados['replace_id'])) {
+            $modelo = (clone $doSetor)->find((int) $dados['replace_id']);
+            abort_unless($modelo, 404);
+
+            $this->contracts->replaceModelFrom($modelo, $signatureContract, $dados['name'] ?? null, $request->user()->name);
+
+            return back()->with('success', 'Modelo "' . $modelo->name . '" substituído pelo texto deste contrato. Quem assina e a vigência do modelo continuam; os contratos já feitos com ele não mudam.');
+        }
+
+        // Nome repetido no setor não cria um segundo modelo igual: pede para escolher.
+        $nome = trim($dados['name']);
+        $igual = (clone $doSetor)->get(['id', 'name'])
+            ->first(fn(SignatureContractModel $m) => ContractEditorOptions::titleKey($m->name) === ContractEditorOptions::titleKey($nome));
+
+        if ($igual) {
+            return back()->withInput()->with('warning', 'O setor já tem o modelo "' . $igual->name . '". Para trocar o texto dele, escolha "Substituir" no cartão Salvar como modelo; para ter os dois, dê outro nome.');
+        }
+
+        $this->contracts->saveAsModel($signatureContract, $nome, $request->user()->id, $request->user()->name);
+
+        return back()->with('success', 'Modelo "' . $nome . '" salvo para o setor ' . ($signatureContract->sector_name ?? '') . '.');
     }
 
     public function resolveComment(Request $request, SignatureContract $signatureContract, SignatureContractComment $signatureContractComment)
@@ -873,6 +920,8 @@ class ContractController extends Controller
 
         $config = [
             'csrf' => csrf_token(),
+            // O mesmo editor abre o modelo do setor (11/12/2026): 'contract' ou 'model'.
+            'mode' => 'contract',
             'contract' => [
                 'id' => $contrato->id,
                 'number' => $contrato->number,
@@ -894,16 +943,8 @@ class ContractController extends Controller
             'problems' => $this->renderer->problems($conteudoComContexto),
             'tokens' => $this->renderer->availableTokens($conteudoComContexto),
             'usage' => (object) $this->renderer->variableUsage($conteudoComContexto)['usage'],
-            'types' => ContractVariables::LABELS,
-            'inputs' => ContractVariables::INPUTS,
-            'guess' => ContractVariables::GUESS,
-            'common' => ContractVariables::COMMON,
-            'establishments' => app(ContractClub::class)->establishmentOptions(),
-            'president' => app(ContractClub::class)->president()['name'] ?? null,
-            'presidentArea' => config('signature.contracts.president_area'),
-            'directors' => app(DirectorAreaService::class)->options(),
-            'partyRoles' => ContractContent::PARTY_ROLES,
-            'signerParties' => ContractContent::SIGNER_PARTIES,
+            // A janela "Salvar na biblioteca" (11/12/2026): setores, setor marcado e categorias.
+            'library' => app(ContractEditorOptions::class)->library($user, $contrato->sector_id),
             'comments' => $comentarios->map(fn(SignatureContractComment $c) => [
                 'id' => $c->id,
                 'clause' => $c->clause_uid,
@@ -923,7 +964,6 @@ class ContractController extends Controller
                 'autosave' => route('contracts.autosave', $contrato),
                 'preview' => route('contracts.preview', $contrato),
                 'library' => route('contracts.library', $contrato),
-                'libraryStore' => route('contract-library.store'),
                 'parties' => route('contracts.parties'),
                 'show' => route('contracts.show', $contrato),
                 'index' => route('contracts.index'),
@@ -933,6 +973,9 @@ class ContractController extends Controller
                 'create' => route('contracts.create'),
             ],
         ];
+
+        // Tipos de variável, CNPJs, diretores, papéis e texto-base: os mesmos do editor de modelos.
+        $config += app(ContractEditorOptions::class)->shared();
 
         return $this->aiReviewData($request, $contrato) + [
             'contract' => $contrato,
@@ -952,12 +995,12 @@ class ContractController extends Controller
             $json = json_decode((string) $request->input('content_json'), true);
 
             return is_array($json)
-                ? array_intersect_key($json, array_flip(['title', 'establishment', 'contractor_term', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']))
+                ? array_intersect_key($json, array_flip(['title', 'establishment', 'contractor_term', 'qualification', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']))
                 : [];
         }
 
         // `validity` (05/11/2026): prazo em meses a partir da assinatura ou data de término.
-        return $request->only(['title', 'establishment', 'contractor_term', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']);
+        return $request->only(['title', 'establishment', 'contractor_term', 'qualification', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']);
     }
 
     private function refused(ContractException $e, SignatureContract $contract)

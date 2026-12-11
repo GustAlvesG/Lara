@@ -31,6 +31,7 @@
             Salvar muda os próximos contratos; os já feitos com o modelo não mudam.
             <x-slot:actions>
                 <button type="button" data-preview-toggle class="hidden rounded-full bg-subtle px-4 py-2 text-sm font-bold text-ink hover:bg-line xl:inline-flex">Ocultar prévia</button>
+                <x-secondary-button-a href="{{ route('contract-library.models.edit', $model) }}">Abrir no editor em tela cheia</x-secondary-button-a>
                 <x-secondary-button-a href="{{ route('contract-library.index') }}">Voltar à biblioteca</x-secondary-button-a>
             </x-slot:actions>
         </x-page-title>
@@ -77,6 +78,9 @@
                         <div>
                             <label class="{{ $l }}" for="contractor_term">Termo do clube</label>
                             <input type="text" id="contractor_term" name="contractor_term" value="{{ $content['contractor_term'] ?? 'CONTRATANTE' }}" class="{{ $f }} uppercase" maxlength="40" placeholder="CONTRATANTE, LOCADOR…">
+                            {{-- Frase de abertura e texto do clube (11/12/2026): editáveis só no editor em tela cheia; aqui viajam ocultos para não se perder. --}}
+                            <input type="hidden" name="qualification[intro]" value="{{ $content['qualification']['intro'] ?? '' }}">
+                            <input type="hidden" name="qualification[club]" value="{{ $content['qualification']['club'] ?? '' }}">
                         </div>
                     </div>
                 </section>

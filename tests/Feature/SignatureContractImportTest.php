@@ -94,6 +94,10 @@ class SignatureContractImportTest extends TestCase
         $resposta->assertRedirect(route('contracts.edit', ['signatureContract' => $contrato, 'importacao' => 1]));
 
         $this->assertSame(SignatureContract::STATUS_DRAFT, $contrato->status);
+        // O nome do contrato é o do arquivo, sem o .docx (11/12/2026).
+        $this->assertSame('Contrato Verde Vivo', $contrato->title);
+        $this->assertSame('Contrato Verde Vivo', $contrato->content['title']);
+        $this->assertSame('Limpeza 2026', \App\Services\Signature\Contracts\Import\ContractImporter::titleFromFileName('Limpeza__2026.DOCX'));
         $this->assertSame(['Do objeto', 'Do preço', 'Do prazo', 'Do foro'], array_column($contrato->content['clauses'], 'title'));
         $this->assertSame('VERDE VIVO PAISAGISMO LTDA', $contrato->content['parties'][0]['name']);
         $this->assertSame('pet', $contrato->content['establishment']);

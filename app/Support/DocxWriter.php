@@ -206,9 +206,13 @@ final class DocxWriter
      *     margins?: array{top?: int, bottom?: int, header?: int, footer?: int},
      * }|null  $pages  cabeçalho e rodapé de toda página: `xml` = os parágrafos,
      *     `media` = as imagens por id de relação (o mesmo de `picture()`), e as margens em twips.
+     * @param  string  $font  fonte padrão do documento (o contrato usa Calibri desde 11/12/2026).
+     * @param  int  $line  espaçamento entre linhas em 240 avos (240 = simples, 360 = 1,5).
      */
-    public static function package(string $corpo, bool $headings = false, bool $bullets = false, ?array $pages = null): string
+    public static function package(string $corpo, bool $headings = false, bool $bullets = false, ?array $pages = null, string $font = 'Arial', int $line = 300): string
     {
+        $fonte = htmlspecialchars($font, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+
         $margens = ($pages['margins'] ?? []) + ['top' => 1418, 'bottom' => 1418, 'header' => 709, 'footer' => 709];
         $partes = array_filter(['header' => $pages['header'] ?? null, 'footer' => $pages['footer'] ?? null]);
 
@@ -238,8 +242,8 @@ final class DocxWriter
 
         $estilos = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<w:styles xmlns:w="' . self::W . '"><w:docDefaults><w:rPrDefault><w:rPr>'
-            . '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:lang w:val="pt-BR"/>'
-            . '</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault>'
+            . '<w:rFonts w:ascii="' . $fonte . '" w:hAnsi="' . $fonte . '" w:eastAsia="' . $fonte . '" w:cs="' . $fonte . '"/><w:sz w:val="22"/><w:lang w:val="pt-BR"/>'
+            . '</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line="' . $line . '" w:lineRule="auto"/></w:pPr></w:pPrDefault>'
             . '</w:docDefaults>'
             . ($titulos !== '' ? '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' . $titulos : '')
             . '</w:styles>';

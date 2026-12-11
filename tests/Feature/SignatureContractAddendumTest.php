@@ -22,8 +22,8 @@ use Tests\TestCase;
  * Contratos — cabeçalho fixo e aditivos (05/11/2026, decisões do usuário):
  *
  *  - cabeçalho "CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE …
- *    E <PRESTADOR>"; aditivo "1º TERMO ADITIVO AO CONTRATO CTL - …"; o PDF
- *    não repete o título "CTL — título — contratada";
+ *    E <PRESTADOR>"; aditivo "1º TERMO ADITIVO AO CONTRATO CT-e - …"; o PDF
+ *    não repete o título "CT-e — título — contratada";
  *  - aditivo só de contrato assinado, pelo botão e pelo Novo contrato;
  *  - herda partes, CNPJ e variáveis da base (último aditivo assinado ou o
  *    principal) e só quem assina pela contratada;
@@ -125,7 +125,7 @@ class SignatureContractAddendumTest extends TestCase
             'role' => 'fiador', 'term' => 'FIADOR', 'kind' => 'pf', 'name' => 'Fulano Fiador', 'document' => '529.982.247-25', 'address' => 'Rua C',
         ];
 
-        $html = app(ContractRenderer::class)->html(\App\Services\Signature\Contracts\ContractContent::normalize($conteudo), 'CTL - 1/26');
+        $html = app(ContractRenderer::class)->html(\App\Services\Signature\Contracts\ContractContent::normalize($conteudo), 'CT-e - 1/26');
 
         $this->assertStringContainsString(
             'CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E A.C.S TRADING LTDA E GUSTAVO ALVES SERVIÇOS.',
@@ -134,7 +134,7 @@ class SignatureContractAddendumTest extends TestCase
         $this->assertStringNotContainsString('CONTRATO TESTE GERAL', $html);
         $this->assertStringNotContainsString('FULANO FIADOR', $html);
         // O número continua logo abaixo.
-        $this->assertStringContainsString('<strong>CTL - 1/26</strong>', $html);
+        $this->assertStringContainsString('<strong>CT-e - 1/26</strong>', $html);
     }
 
     public function test_pdf_do_contrato_nao_repete_o_titulo(): void
@@ -150,7 +150,7 @@ class SignatureContractAddendumTest extends TestCase
         $this->assertStringNotContainsString('<div class="doc">', $html);
         $this->assertStringContainsString('QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E A.C.S TRADING LTDA.', $html);
         // O título continua sendo o nome do documento nas listas.
-        $this->assertStringStartsWith('CTL - 1/', $documento->title);
+        $this->assertStringStartsWith('CT-e - 1/', $documento->title);
     }
 
     public function test_assinaturas_so_com_nome_em_maiusculas_e_cargo(): void

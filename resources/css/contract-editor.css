@@ -20,6 +20,8 @@ body { margin: 0; background: rgb(var(--canvas)); color: rgb(var(--ink)); overfl
 .ce-back:hover { background: rgb(var(--subtle)); color: rgb(var(--ink)); }
 .ce-num { font: 600 12px 'JetBrains Mono', monospace; color: rgb(var(--ink-2)); white-space: nowrap; }
 .ce-doc-title { flex: 1 1 auto; min-width: 120px; max-width: 460px; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; font-weight: 700; font-size: 15px; background: transparent; }
+/* Modelo (11/12/2026): o nome do modelo e, menor, o nome dos contratos feitos com ele. */
+.ce-doc-title.is-sub { max-width: 300px; font-weight: 500; font-size: 13px; color: rgb(var(--ink-2)); }
 .ce-doc-title:hover { border-color: rgb(var(--line)); }
 .ce-doc-title:focus { outline: none; border-color: rgb(var(--grena)); box-shadow: 0 0 0 3px rgb(var(--grena-tint)); background: rgb(var(--surface)); }
 .ce-chip-status { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgb(var(--subtle)); color: rgb(var(--ink-2)); white-space: nowrap; }
@@ -98,7 +100,7 @@ body { margin: 0; background: rgb(var(--canvas)); color: rgb(var(--ink)); overfl
 /* ---------- Página ---------- */
 .ce-docscroll { position: relative; overflow: auto; min-height: 0; padding: 24px 14px 80px; }
 .ce-zoom { transform-origin: top center; margin: 0 auto; width: 794px; }
-.ce-page { position: relative; box-sizing: border-box; width: 794px; max-width: 100%; min-height: 1123px; margin: 0 auto; padding: 64px 72px 72px; background: #fff; color: #1f1819; box-shadow: 0 1px 3px rgb(30 18 21 / .12), 0 14px 40px -20px rgb(30 18 21 / .35); font-family: Arial, Helvetica, sans-serif; font-size: 13.5px; line-height: 1.65; }
+.ce-page { position: relative; box-sizing: border-box; width: 794px; max-width: 100%; min-height: 1123px; margin: 0 auto; padding: 64px 72px 72px; background: #fff; color: #1f1819; box-shadow: 0 1px 3px rgb(30 18 21 / .12), 0 14px 40px -20px rgb(30 18 21 / .35); font-family: Calibri, Carlito, sans-serif; font-size: 14.5px; line-height: 1.5; } /* Calibri 11 pt, espaçamento 1,5 (11/12/2026) */
 .ce-page p { margin: 0 0 9px; text-align: justify; }
 .ce-page ul { list-style: disc; margin: 0 0 9px 22px; padding: 0; }
 .ce-page ol { list-style: decimal; margin: 0 0 9px 22px; padding: 0; }
@@ -124,9 +126,9 @@ body { margin: 0; background: rgb(var(--canvas)); color: rgb(var(--ink)); overfl
 .ce-clause { position: relative; margin: 18px -14px 6px; padding: 6px 14px 4px; border-radius: 10px; scroll-margin-top: 60px; transition: box-shadow .15s, opacity .15s; }
 .ce-clause.is-focus { box-shadow: 0 0 0 2px rgb(138 21 56 / .55); background: #fffdfd; }
 .ce.focus-mode .ce-clause:not(.is-focus), .ce.focus-mode .ce-fixed, .ce.focus-mode .ce-cons-block { opacity: .35; }
-.ce-ch { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; margin: 0 0 8px; font-size: 13.5px; font-weight: 700; }
+.ce-ch { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; margin: 0 0 8px; font-size: 14.5px; font-weight: 700; }
 .ce-ch .ord { white-space: nowrap; }
-.ce-title { flex: 1 1 200px; min-width: 120px; border: 0; border-bottom: 1px dashed transparent; padding: 0; font: 700 13.5px Arial, Helvetica, sans-serif; text-transform: uppercase; color: #1f1819; background: transparent; }
+.ce-title { flex: 1 1 200px; min-width: 120px; border: 0; border-bottom: 1px dashed transparent; padding: 0; font: 700 14.5px/1.5 Calibri, Carlito, sans-serif; text-transform: uppercase; color: #1f1819; background: transparent; }
 .ce-title::placeholder { color: #b0a4a7; }
 .ce-title:hover { border-bottom-color: #d8cdd0; }
 .ce-title:focus { outline: none; border-bottom-color: rgb(var(--grena)); }
@@ -140,11 +142,24 @@ body { margin: 0; background: rgb(var(--canvas)); color: rgb(var(--ink)); overfl
 .ce-row.lvl2 { margin-left: 22px; }
 .ce-row .num { flex: 0 0 auto; font-weight: 700; white-space: nowrap; padding-top: 0; user-select: none; }
 .ce-row .num::after { content: ' -'; }
-.ce-item, .ce-cons-text { flex: 1 1 auto; min-width: 0; outline: none; border-radius: 4px; text-align: justify; min-height: 1.65em; }
+/* Juntar itens (11/12/2026): o número seleciona; a barra oferece "Juntar". */
+.ce-row .num { cursor: pointer; border-radius: 4px; }
+.ce-row .num:hover { background: rgb(var(--subtle)); }
+.ce-row.is-sel { background: rgb(var(--grena) / .08); box-shadow: -6px 0 0 rgb(var(--grena) / .08), 6px 0 0 rgb(var(--grena) / .08); border-radius: 4px; }
+.ce-row.is-sel .num { background: rgb(var(--grena)); color: #fff; padding: 0 3px; }
+.ce-selbar { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 60; display: flex; gap: 8px; align-items: center; padding: 8px 10px 8px 14px; border-radius: 12px; background: rgb(var(--surface, 255 255 255)); box-shadow: 0 8px 28px rgb(0 0 0 / .18); font: 13px Figtree, sans-serif; color: rgb(var(--ink)); }
+.ce-selbar[hidden] { display: none; }
+.ce-item, .ce-cons-text { flex: 1 1 auto; min-width: 0; outline: none; border-radius: 4px; text-align: justify; min-height: 1.5em; }
 .ce-item p, .ce-cons-text p { margin: 0 0 6px; }
 .ce-item p:last-child, .ce-cons-text p:last-child { margin-bottom: 0; }
 .ce-item:focus, .ce-cons-text:focus { background: #fffaf2; box-shadow: 0 0 0 4px #fffaf2; }
-.ce-item:empty::before, .ce-cons-text:empty::before { content: attr(data-ph); color: #b0a4a7; }
+.ce-item:empty::before, .ce-cons-text:empty::before, .ce-cons-side:empty::before { content: attr(data-ph); color: #b0a4a7; }
+/* Texto-base da qualificação e considerandos na lateral (11/12/2026). */
+.ce-qual textarea { font: 13px/1.5 Figtree, sans-serif; resize: vertical; }
+.ce-qual-fields { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.ce-qual-fields .ce-btn { font-family: ui-monospace, monospace; font-size: 11px; }
+.ce-cons-side { font: 13.5px/1.55 Figtree, sans-serif; white-space: normal; cursor: text; }
+.ce-cons-side p { margin: 0; }
 .ce-hit { background: #fff1a8; border-radius: 2px; }
 
 .ce-comment { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: rgb(var(--warn-soft)); font: 13px/1.5 Figtree, sans-serif; color: rgb(var(--ink)); }
@@ -183,6 +198,9 @@ body { margin: 0; background: rgb(var(--canvas)); color: rgb(var(--ink)); overfl
 .ce-help { margin: 0 0 10px; font-size: 12px; color: rgb(var(--ink-2)); line-height: 1.5; }
 .ce-card { border: 1px solid rgb(var(--line)); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: rgb(var(--surface)); }
 .ce-card.is-hl { border-color: rgb(var(--grena)); box-shadow: 0 0 0 3px rgb(var(--grena-tint)); }
+/* Variável que não aparece no texto (11/12/2026): não sai no documento nem trava o envio. */
+.ce-card.is-unused { border-style: dashed; }
+.ce-card.is-unused > .ce-card-head b { color: rgb(var(--ink-2)); }
 .ce-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
 .ce-card-head b { font-size: 13px; }
 .ce-field { margin: 0 0 8px; }

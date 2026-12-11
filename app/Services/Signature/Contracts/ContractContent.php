@@ -11,8 +11,10 @@ use Illuminate\Support\Str;
  * versão, o modelo do setor.
  *
  *     title, establishment, contractor_term,
+ *     qualification   {intro, club} — texto-base editado ('' = padrão; ContractQualification)
  *     parties[]       {uid, role: contratada|fiador, term, kind: pj|pf, gender: m|f,
- *                      name, document, address, details, rep_name, rep_cpf, email, phone}
+ *                      name, document, address, details, rep_name, rep_cpf, email, phone,
+ *                      text — texto-base da qualificação ('' = padrão)}
  *     variables[]     {key, label, type, value}
  *     considerations[] html
  *     clauses[]       {uid, title, items[] {uid, level: 1|2, html}}
@@ -94,6 +96,7 @@ class ContractContent
                 ? $estabelecimento
                 : ($estabelecimentos[0] ?? ''),
             'contractor_term' => self::term($input['contractor_term'] ?? '', 'CONTRATANTE'),
+            'qualification' => self::qualification($input['qualification'] ?? null),
             'parties' => self::parties($input['parties'] ?? []),
             'variables' => self::variables($input['variables'] ?? []),
             'considerations' => self::considerations($input['considerations'] ?? []),
@@ -286,10 +289,35 @@ class ContractContent
                 'rep_cpf' => Cpf::digits($parte['rep_cpf'] ?? ''),
                 'email' => mb_strtolower(self::line($parte['email'] ?? '', 150)),
                 'phone' => self::line($parte['phone'] ?? '', 30),
+                // Texto-base da qualificação (11/12/2026): '' = o padrão (ContractQualification).
+                'text' => self::qualificationText($parte['text'] ?? '', ContractQualification::partyDefault(['kind' => $tipo, 'gender' => $parte['gender'] ?? 'm'])),
             ];
         }
 
         return $saida;
+    }
+
+    /**
+     * Abertura e texto do clube na qualificação (11/12/2026). '' = o padrão.
+     *
+     * @return array{intro: string, club: string}
+     */
+    private static function qualification(mixed $valor): array
+    {
+        $valor = is_array($valor) ? $valor : [];
+
+        return [
+            'intro' => self::qualificationText($valor['intro'] ?? '', ContractQualification::INTRO),
+            'club' => self::qualificationText($valor['club'] ?? '', ContractQualification::CLUB),
+        ];
+    }
+
+    /** Texto igual ao padrão é gravado em branco: continua acompanhando o padrão. */
+    private static function qualificationText(mixed $valor, string $padrao): string
+    {
+        $texto = self::line($valor, ContractQualification::MAX);
+
+        return $texto === $padrao ? '' : $texto;
     }
 
     /**

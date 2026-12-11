@@ -11,9 +11,11 @@ use App\Mail\SignatureContractRefusedMail;
 use App\Mail\SignatureContractReviewMail;
 use App\Models\SignatureAuditEvent;
 use App\Models\SignatureContract;
+use App\Models\SignatureContractAiReview;
 use App\Models\SignatureContractAttachment;
 use App\Models\SignatureContractComment;
 use App\Models\SignatureContractEvent;
+use App\Models\SignatureContractImport;
 use App\Models\SignatureContractModel;
 use App\Models\SignatureContractParty;
 use App\Models\SignatureContractVersion;
@@ -55,7 +57,7 @@ class ContractService
     ) {
     }
 
-    /** "CTL - 3/26 — Título" ou só o título, para as notificações. */
+    /** "CT-e - 3/26 — Título" ou só o título, para as notificações. */
     private function contractName(SignatureContract $contract): string
     {
         return ($contract->number ? $contract->number . ' — ' : '') . $contract->title;
@@ -739,6 +741,50 @@ class ContractService
     }
 
     /**
+     * Excluir de vez um contrato cancelado (11/12/2026, decisão do usuário):
+     * some da lista com as versões, observações, histórico, anexos (e os
+     * arquivos), revisões do Claude e o Word importado. O documento de
+     * assinatura cancelado NÃO é apagado: é registro do módulo Assinaturas
+     * (trilha de auditoria) e continua lá, cancelado. O número dado não volta
+     * para a sequência.
+     *
+     * @throws ContractException
+     */
+    public function delete(SignatureContract $contract, ?int $userId, ?string $userName): void
+    {
+        if ($contract->status !== SignatureContract::STATUS_CANCELED) {
+            throw new ContractException('Só contrato cancelado pode ser excluído. Cancele antes, com o motivo.');
+        }
+
+        $disco = Storage::disk(config('signature.disk'));
+        $arquivos = $contract->attachments()->pluck('path')
+            ->merge(SignatureContractImport::where('signature_contract_id', $contract->id)->pluck('path'))
+            ->filter()
+            ->all();
+        $resumo = ['contrato' => $contract->id, 'numero' => $contract->number, 'titulo' => $contract->title, 'por' => $userName];
+
+        DB::transaction(function () use ($contract) {
+            // Um a um (e não só pela cascata das chaves): vale igual no MySQL e no SQLite dos testes.
+            $id = $contract->id;
+            SignatureContractComment::where('signature_contract_id', $id)->delete();
+            SignatureContractAiReview::where('signature_contract_id', $id)->delete();
+            SignatureContractAttachment::where('signature_contract_id', $id)->delete();
+            SignatureContractEvent::where('signature_contract_id', $id)->delete();
+            SignatureContractVersion::where('signature_contract_id', $id)->delete();
+            SignatureContractImport::where('signature_contract_id', $id)->delete();
+            $contract->delete();
+        });
+
+        foreach ($arquivos as $caminho) {
+            $disco->delete($caminho);
+        }
+
+        $this->notifier->forget($contract);
+
+        Log::info('Contrato cancelado excluído.', $resumo);
+    }
+
+    /**
      * Arquivar (05/11/2026, decisão do usuário): só tira das abas do dia a
      * dia — qualquer contrato, em qualquer situação, nada muda nele.
      * Motivo obrigatório (histórico).
@@ -899,7 +945,7 @@ class ContractService
      |   testemunhas, quem redige escolhe de novo).
      | - Marcar um rascunho existente SÓ COMPLETA: o que já está nele fica.
      | - O texto pode citar a base com [[original:chave]]; o cabeçalho vira
-     |   "1º TERMO ADITIVO AO CONTRATO CTL - 12/26 DE PRESTAÇÃO DE SERVIÇO…".
+     |   "1º TERMO ADITIVO AO CONTRATO CT-e - 12/26 DE PRESTAÇÃO DE SERVIÇO…".
      | - Número: o do original + A1, A2… (na aprovação).
      */
 
@@ -1092,6 +1138,7 @@ class ContractService
         return ContractContent::normalize(array_merge([
             'establishment' => $base['establishment'] ?? null,
             'contractor_term' => $base['contractor_term'] ?? null,
+            'qualification' => $base['qualification'] ?? null,
             'parties' => array_map($semUid, $base['parties'] ?? []),
             'variables' => $base['variables'] ?? [],
             'signers' => array_map($semUid, $this->contractorSigners($base)),
@@ -1193,6 +1240,31 @@ class ContractService
     }
 
     /**
+     * "Substituir o modelo" (11/12/2026), no cartão "Salvar como modelo do
+     * setor": o texto do contrato passa para um modelo que já existe, em vez
+     * de criar outro com o mesmo nome. Quem assina e a vigência continuam os
+     * do modelo — o contrato não os leva (como no saveAsModel), e eles só se
+     * definem na edição do modelo. Nome em branco mantém o do modelo.
+     */
+    public function replaceModelFrom(SignatureContractModel $model, SignatureContract $contract, ?string $name, ?string $userName): SignatureContractModel
+    {
+        $conteudo = $contract->content ?? [];
+        $atual = $model->content ?? [];
+
+        $model->update([
+            'name' => trim((string) $name) !== '' ? mb_substr(trim($name), 0, 150) : $model->name,
+            'content' => $this->modelOnly([
+                'title' => $conteudo['title'] ?? $contract->title,
+                'signers' => $atual['signers'] ?? [],
+                'validity' => $atual['validity'] ?? null,
+            ] + $conteudo),
+            'updated_by_name' => $userName !== null ? mb_substr($userName, 0, 120) : null,
+        ]);
+
+        return $model;
+    }
+
+    /**
      * Edição do modelo pela Biblioteca (06/11/2026): o mesmo editor do
      * contrato, gravando por cima do modelo. Passa pela mesma régua do
      * "Salvar como modelo" (modelOnly): nada de dados de pessoa nem de valor.
@@ -1222,11 +1294,15 @@ class ContractService
             'title' => $conteudo['title'] ?? '',
             'establishment' => $conteudo['establishment'] ?? null,
             'contractor_term' => $conteudo['contractor_term'] ?? null,
+            // O texto-base da qualificação é texto do modelo, não dado da parte (11/12/2026).
+            'qualification' => $conteudo['qualification'] ?? null,
             'parties' => array_map(fn(array $p) => [
                 'uid' => $p['uid'] ?? null,
                 'role' => $p['role'] ?? null,
                 'term' => $p['term'] ?? null,
                 'kind' => $p['kind'] ?? null,
+                'gender' => $p['gender'] ?? null,
+                'text' => $p['text'] ?? '',
             ], $conteudo['parties'] ?? []),
             'variables' => array_map(fn(array $v) => ['key' => $v['key'], 'label' => $v['label'], 'type' => $v['type'], 'value' => ''], $conteudo['variables'] ?? []),
             'considerations' => $conteudo['considerations'] ?? [],
@@ -1461,7 +1537,7 @@ class ContractService
     }
 
     /**
-     * "CTL - 12/26": uma sequência para todos os setores, por ano, travada
+     * "CT-e - 12/26": uma sequência para todos os setores, por ano, travada
      * na leitura para dois aprovando ao mesmo tempo não pegarem o mesmo
      * número. O aditivo repete o número do original com "A1", "A2"…
      */

@@ -223,6 +223,8 @@ class ContractImporter
         }
 
         $montado = $this->builder->build($import->paragraphs ?? [], $deteccao);
+        // O nome do contrato é o do arquivo (11/12/2026): "Limpeza_2026.docx" → "Limpeza 2026".
+        $montado['content']['title'] = self::titleFromFileName((string) $import->original_name) ?: $montado['content']['title'];
         $relatorio = $montado['report'];
         $relatorio['notes'] = array_values(array_unique(array_merge($import->report['notes'] ?? [], $relatorio['notes'])));
         $relatorio['ai'] = $peloClaude;
@@ -252,6 +254,15 @@ class ContractImporter
 
             return $contrato;
         });
+    }
+
+    /** O nome do arquivo sem a extensão, com "_" virando espaço. Vazio se não sobrar nada. */
+    public static function titleFromFileName(string $nome): string
+    {
+        $base = (string) preg_replace('/\.docx?$/iu', '', basename(str_replace('\\', '/', $nome)));
+        $base = trim((string) preg_replace('/[\s_]+/u', ' ', $base));
+
+        return mb_substr($base, 0, 200);
     }
 
     /**

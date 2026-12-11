@@ -35,6 +35,17 @@ class ContractRenderer
     /** O campo de data do documento de assinatura (automático, por extenso). */
     public const SIGNING_DATE_KEY = 'data_da_assinatura';
 
+    /**
+     * Tipografia do contrato (decisão do usuário, 11/12/2026): Calibri, com
+     * espaçamento 1,5 entre linhas, no editor, na prévia, no PDF e no Word.
+     * No PDF (o servidor não tem a Calibri) entra a Carlito, de mesmas
+     * medidas — resources/fonts/carlito e signature/pdf/document.blade.php.
+     */
+    public const FONT = 'Calibri';
+
+    /** 1,5 no Word: 360 avos de 240 (DocxWriter::package). */
+    public const DOCX_LINE = 360;
+
     /** Variáveis que o próprio contrato fornece. Nenhuma variável declarada pode usar estas chaves. */
     public const BUILTIN_KEYS = [
         'contratante', 'contratada', 'contratada_nome', 'contratada_documento', 'contratada_endereco',
@@ -724,8 +735,24 @@ class ContractRenderer
             $erro('Informe a contratada (a outra parte do contrato).');
         }
 
+        // Texto-base editado (11/12/2026): campo escrito errado sairia como foi digitado.
+        $q = $content['qualification'] ?? [];
+        $avisaCampos = function (string $texto, string $tipo, string $onde) use ($aviso) {
+            foreach (ContractQualification::unknownFields($texto, $tipo) as $campo) {
+                $aviso('Texto da qualificação ' . $onde . ': {' . $campo . '} não é um campo conhecido e sai como está escrito.');
+            }
+        };
+
+        if (($q['club'] ?? '') !== '') {
+            $avisaCampos($q['club'], 'club', 'do clube');
+        }
+
         foreach ($partes as $i => $parte) {
             $quem = ($parte['name'] ?: ContractContent::PARTY_ROLES[$parte['role']] . ' ' . ($i + 1));
+
+            if (($parte['text'] ?? '') !== '') {
+                $avisaCampos($parte['text'], $parte['kind'] === 'pf' ? 'pf' : 'pj', 'de ' . $quem);
+            }
 
             if ($parte['name'] === '') {
                 $erro('Falta o nome de ' . mb_strtolower(ContractContent::PARTY_ROLES[$parte['role']]) . ' (parte ' . ($i + 1) . ').');
@@ -756,9 +783,20 @@ class ContractRenderer
         }
     }
 
+    /**
+     * Variável declarada sem valor (ou com valor inválido) trava o envio — só
+     * se o texto a usa. A que não aparece em nenhum considerando nem item não
+     * sai no documento: não trava nem avisa (decisão do usuário, 11/12/2026).
+     */
     private function variableProblems(array $content, callable $erro): void
     {
+        $usadas = $this->variableUsage($content)['usage'];
+
         foreach ($content['variables'] ?? [] as $variavel) {
+            if (!isset($usadas[$variavel['key']])) {
+                continue;
+            }
+
             [$texto, $falha] = ContractVariables::format($variavel['type'], $variavel['value']);
 
             if ($falha !== null) {
@@ -825,29 +863,30 @@ class ContractRenderer
         $lacuna = $ctx['preview'] ? '<span class="ct-missing">____</span>' : '________________';
         $ou = fn(?string $valor) => filled($valor) ? e($valor) : $lacuna;
 
-        $paragrafos = ['<p>Pelo presente instrumento particular, as partes a seguir qualificadas:</p>'];
+        // O texto-base é editável na aba Partes (11/12/2026); em branco, o padrão de sempre.
+        $q = $content['qualification'] ?? [];
+        $paragrafos = ['<p>' . e(($q['intro'] ?? '') !== '' ? $q['intro'] : ContractQualification::INTRO) . '</p>'];
 
-        $paragrafos[] = '<p><strong>' . e($content['contractor_term'] ?? 'CONTRATANTE') . ':</strong> <strong>'
-            . $ou($clube['name'] ?? null) . '</strong>, pessoa jurídica de direito privado, com sede à '
-            . $ou($clube['address'] ?? null) . ', inscrito no CNPJ sob o nº '
-            . $ou($clube ? $this->formatDocument('pj', $clube['cnpj']) : null)
-            . (filled($clube['state_registration'] ?? null) ? ', Inscrição Estadual nº ' . e($clube['state_registration']) : '')
-            . ', neste ato representado por seu Presidente, ' . $ou($presidente['name'] ?? null) . ';</p>';
+        $paragrafos[] = '<p><strong>' . e($content['contractor_term'] ?? 'CONTRATANTE') . ':</strong> '
+            . ContractQualification::fill(($q['club'] ?? '') !== '' ? $q['club'] : ContractQualification::CLUB, [
+                'nome' => '<strong>' . $ou($clube['name'] ?? null) . '</strong>',
+                'endereco' => $ou($clube['address'] ?? null),
+                'documento' => $ou($clube ? $this->formatDocument('pj', $clube['cnpj']) : null),
+                'inscricao estadual' => filled($clube['state_registration'] ?? null) ? ', Inscrição Estadual nº ' . e($clube['state_registration']) : '',
+                'presidente' => $ou($presidente['name'] ?? null),
+            ]) . '</p>';
 
         foreach ($content['parties'] ?? [] as $parte) {
-            $inicio = '<p><strong>' . e($parte['term']) . ':</strong> <strong>' . $ou($parte['name']) . '</strong>';
-            $detalhes = filled($parte['details']) ? ', ' . e($parte['details']) : '';
-            $documento = $ou($this->formatDocument($parte['kind'], $parte['document']));
+            $texto = ($parte['text'] ?? '') !== '' ? $parte['text'] : ContractQualification::partyDefault($parte);
 
-            if ($parte['kind'] === 'pj') {
-                $paragrafos[] = $inicio . ', pessoa jurídica de direito privado, com sede à ' . $ou($parte['address'])
-                    . ', inscrita no CNPJ sob o nº ' . $documento . $detalhes
-                    . ', neste ato representada por ' . $ou($parte['rep_name'])
-                    . ', CPF nº ' . $ou($parte['rep_cpf'] !== '' ? Cpf::format($parte['rep_cpf']) : null) . ';</p>';
-            } else {
-                $paragrafos[] = $inicio . $detalhes . ', residente à ' . $ou($parte['address'])
-                    . ', ' . ($parte['gender'] === 'f' ? 'inscrita' : 'inscrito') . ' no CPF sob o nº ' . $documento . ';</p>';
-            }
+            $paragrafos[] = '<p><strong>' . e($parte['term']) . ':</strong> ' . ContractQualification::fill($texto, [
+                'nome' => '<strong>' . $ou($parte['name']) . '</strong>',
+                'endereco' => $ou($parte['address']),
+                'documento' => $ou($this->formatDocument($parte['kind'], $parte['document'])),
+                'detalhes' => filled($parte['details']) ? ', ' . e($parte['details']) : '',
+                'representante' => $ou($parte['rep_name']),
+                'cpf do representante' => $ou($parte['rep_cpf'] !== '' ? Cpf::format($parte['rep_cpf']) : null),
+            ]) . '</p>';
         }
 
         return $paragrafos;
@@ -871,14 +910,23 @@ class ContractRenderer
         $outra = $nomes === [] ? '…' : implode(' E ', $nomes);
 
         // Texto FIXO para todo contrato (decisão do usuário, 05/11/2026): o título digitado
-        // é só o nome interno (listas, busca). Aditivo: "1º TERMO ADITIVO AO CONTRATO CTL - 12/26 DE …".
+        // é só o nome interno (listas, busca). Aditivo: "1º TERMO ADITIVO AO CONTRATO CT-e - 12/26 DE …".
+        // O número do original sai como foi dado: "CT-e" não vira "CT-E" (11/12/2026).
         $aditivo = $content['addendum'] ?? null;
         $inicio = $aditivo
             ? trim(($aditivo['ordinal'] ? $aditivo['ordinal'] . 'º ' : '') . 'TERMO ADITIVO AO CONTRATO ' . $aditivo['parent_number'])
                 . ' DE PRESTAÇÃO DE SERVIÇO'
             : 'CONTRATO DE PRESTAÇÃO DE SERVIÇO';
+        $resto = mb_strtoupper(' QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E ' . $outra) . '.';
 
-        return mb_strtoupper($inicio . ' QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E ' . $outra) . '.';
+        $numero = (string) ($aditivo['parent_number'] ?? '');
+        $pos = $numero !== '' ? mb_strrpos($inicio, $numero) : false;
+
+        if ($pos !== false) {
+            return mb_strtoupper(mb_substr($inicio, 0, $pos)) . $numero . mb_strtoupper(mb_substr($inicio, $pos + mb_strlen($numero))) . $resto;
+        }
+
+        return mb_strtoupper($inicio) . $resto;
     }
 
     private function signaturesHtml(array $bloco, bool $documento): string

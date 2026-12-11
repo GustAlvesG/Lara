@@ -86,7 +86,7 @@
                         <div>
                             <label for="addendum_title" class="{{ $label }}">Título (nome interno)</label>
                             <input type="text" name="title" id="addendum_title" maxlength="200" value="{{ old('title') }}" class="{{ $field }}"
-                                   placeholder="Em branco = Termo aditivo ao contrato CTL - …">
+                                   placeholder="Em branco = Termo aditivo ao contrato CT-e - …">
                         </div>
                         <p class="text-xs text-ink-3">
                             Vêm do último aditivo assinado (ou do contrato, se não houver): a contratada e os fiadores, o CNPJ do clube,

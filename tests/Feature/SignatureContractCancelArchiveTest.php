@@ -189,6 +189,60 @@ class SignatureContractCancelArchiveTest extends TestCase
         $this->assertFalse($contrato->fresh()->isArchived());
     }
 
+    public function test_cancelado_pode_ser_excluido_de_vez_e_o_documento_fica(): void
+    {
+        $contrato = $this->emAssinatura();
+        $documentoId = $contrato->signature_document_id;
+        $compradora = $this->usuario([$this->compras->id]);
+
+        // Antes de cancelar, não exclui.
+        $this->actingAs($compradora)->delete(route('contracts.destroy', $contrato))->assertForbidden();
+
+        $this->actingAs($compradora)->post(route('contracts.cancel', $contrato), ['reason' => 'Desistência.'])->assertRedirect();
+        Storage::disk(config('signature.disk'))->put('signature/contracts/' . $contrato->id . '/anexos/a.pdf', '%PDF-1.4');
+        $anexo = \App\Models\SignatureContractAttachment::create([
+            'signature_contract_id' => $contrato->id, 'label' => 'Proposta', 'original_name' => 'a.pdf',
+            'path' => 'signature/contracts/' . $contrato->id . '/anexos/a.pdf', 'mime' => 'application/pdf', 'bytes' => 8, 'sha256' => str_repeat('a', 64),
+        ]);
+        $contrato = $contrato->fresh();
+        $this->assertSame(SignatureContract::STATUS_CANCELED, $contrato->status);
+
+        $this->actingAs($compradora)->get(route('contracts.show', $contrato))->assertOk()->assertSee('Excluir de vez');
+
+        // De outro setor, não.
+        $this->actingAs($this->usuario([999]))->delete(route('contracts.destroy', $contrato))->assertForbidden();
+
+        $this->actingAs($compradora)->delete(route('contracts.destroy', $contrato))
+            ->assertRedirect(route('contracts.index'));
+
+        $this->assertNull(SignatureContract::find($contrato->id));
+        $this->assertSame(0, \App\Models\SignatureContractEvent::where('signature_contract_id', $contrato->id)->count());
+        $this->assertSame(0, \App\Models\SignatureContractVersion::where('signature_contract_id', $contrato->id)->count());
+        $this->assertSame(0, \App\Models\SignatureContractAttachment::where('signature_contract_id', $contrato->id)->count());
+        Storage::disk(config('signature.disk'))->assertMissing($anexo->path);
+        // O documento de assinatura cancelado continua em Assinaturas.
+        $this->assertSame(SignatureDocument::STATUS_CANCELED, SignatureDocument::find($documentoId)->status);
+    }
+
+    public function test_aba_todos_esconde_cancelados_ate_escolher_a_situacao(): void
+    {
+        $cancelado = $this->contrato();
+        $ativo = $this->contrato();
+        $cancelado->forceFill(['status' => SignatureContract::STATUS_CANCELED])->save();
+        $compradora = $this->usuario([$this->compras->id]);
+
+        $this->actingAs($compradora)->get(route('contracts.index'))
+            ->assertOk()
+            ->assertSee('Todas, menos cancelados')
+            ->assertDontSee(route('contracts.show', $cancelado))
+            ->assertSee(route('contracts.show', $ativo));
+
+        $this->actingAs($compradora)->get(route('contracts.index', ['status' => SignatureContract::STATUS_CANCELED]))
+            ->assertOk()
+            ->assertSee(route('contracts.show', $cancelado))
+            ->assertDontSee(route('contracts.show', $ativo));
+    }
+
     public function test_arquivar_pede_motivo_e_e_do_setor(): void
     {
         $contrato = $this->contrato();

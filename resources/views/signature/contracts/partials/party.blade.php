@@ -12,6 +12,8 @@
 @endphp
 <div class="ct-row space-y-3 rounded-xl border border-line p-4" data-row="party">
     <input type="hidden" name="{{ $n('uid') }}" value="{{ $p['uid'] ?? '' }}">
+    {{-- O texto da qualificação (11/12/2026) só se edita no editor em tela cheia; aqui viaja oculto para não se perder. --}}
+    <input type="hidden" name="{{ $n('text') }}" value="{{ $p['text'] ?? '' }}">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
             <select name="{{ $n('role') }}" class="{{ $f }} !w-auto pr-10" aria-label="Papel">

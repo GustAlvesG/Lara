@@ -4,7 +4,8 @@
     impressa.
 --}}
 <style>
-    .ct-paper { background: #fff; color: #1f1819; border-radius: 14px; padding: 28px 30px; font-size: 13.5px; line-height: 1.65; }
+    /* Calibri, espaçamento 1,5 (11/12/2026): como o PDF e o Word do contrato. */
+    .ct-paper { background: #fff; color: #1f1819; border-radius: 14px; padding: 28px 30px; font-family: Calibri, Carlito, sans-serif; font-size: 14.5px; line-height: 1.5; }
     .ct-paper p { margin: 0 0 9px; text-align: justify; }
     .ct-paper h3 { font-size: 13.5px; font-weight: 700; margin: 18px 0 8px; }
     .ct-paper ul { list-style: disc; margin: 0 0 9px 22px; }

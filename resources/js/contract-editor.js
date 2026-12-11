@@ -22,6 +22,9 @@
  */
 
 const C = window.CT_EDITOR;
+// O mesmo editor abre o modelo do setor (11/12/2026): sem dados de pessoa nem
+// preenchimento, sem envio, Word e Claude, e sem salvar automático (botão Salvar).
+const MODEL = !!C && C.mode === 'model';
 
 /* ================================================================== */
 /*  Utilitários                                                        */
@@ -84,10 +87,13 @@ const S = {
     tokens: C.tokens || [],
     comments: (C.comments || []).slice(),
     focus: null,           // uid da cláusula em foco
+    sel: [],               // itens selecionados pelo número, para juntar (11/12/2026)
+    selAnchor: null,
     lastCaret: null,       // {kind: 'item'|'cons', id, offset}
     ribbon: 'inicio',
     panel: (C.import && C.import.open) ? 'importacao' : (C.refusedProblems ? 'conferencia' : 'variaveis'),
-    vars: localStorage.getItem('ce-vars') || 'both',
+    vars: MODEL ? 'name' : (localStorage.getItem('ce-vars') || 'both'),
+    modelName: MODEL ? (C.model.name || '') : '',
     focusMode: false,
     showNav: true,
     showPanel: true,
@@ -113,6 +119,9 @@ S.stable = JSON.stringify(S.doc);
 function normalizeDoc(d) {
     d.title = d.title || '';
     d.parties = Array.isArray(d.parties) ? d.parties : [];
+    d.parties.forEach((p) => { p.text = p.text || ''; });
+    // Texto-base da qualificação (11/12/2026): '' = o padrão do Lara.
+    d.qualification = Object.assign({ intro: '', club: '' }, d.qualification || {});
     d.variables = Array.isArray(d.variables) ? d.variables : [];
     d.considerations = Array.isArray(d.considerations) ? d.considerations : [];
     d.clauses = Array.isArray(d.clauses) ? d.clauses : [];
@@ -458,6 +467,7 @@ function undo() {
     S.doc = normalizeDoc(JSON.parse(passo.doc));
     settle();
     changed({ structure: true });
+    refreshPanel();
     restoreCaret(passo.caret);
 }
 
@@ -469,6 +479,7 @@ function redo() {
     S.doc = normalizeDoc(JSON.parse(passo.doc));
     settle();
     changed({ structure: true });
+    refreshPanel();
     restoreCaret(passo.caret);
 }
 
@@ -481,11 +492,12 @@ function changed(o = {}) {
     // Fora de uma digitação, o estado novo já é a base do próximo "desfazer".
     if (!S.typing) settle();
     if (o.structure) renderDoc();
+    if (o.structure && !o.panel && S.panel === 'considerandos') refreshPanel();
     renderNav();
     renderStatus();
     renderSaveState();
     if (o.panel) renderPanel();
-    scheduleSave();
+    if (!MODEL) scheduleSave();
     schedulePreview();
 }
 
@@ -498,6 +510,7 @@ function payload() {
         title: d.title,
         establishment: d.establishment,
         contractor_term: d.contractor_term,
+        qualification: d.qualification,
         parties: d.parties,
         variables: d.variables,
         considerations: d.considerations,
@@ -559,9 +572,53 @@ function save(force) {
     return salvando;
 }
 
+/** O primeiro erro de validação (422) do Laravel, para mostrar como está. */
+function firstError(j) {
+    const e = j && j.errors ? Object.values(j.errors)[0] : null;
+    return (Array.isArray(e) ? e[0] : e) || (j && j.message) || 'Confira os campos.';
+}
+
+/** Modelo: grava no botão Salvar (ou Ctrl+S), por cima do modelo. */
+function saveModel() {
+    endTyping();
+    if (S.saving) return salvando;
+    S.saving = true;
+    S.saveError = null;
+    renderSaveState();
+    const corpo = Object.assign({ name: S.modelName }, payload());
+    const enviado = JSON.stringify(corpo);
+    salvando = fetch(C.urls.save, { method: 'PUT', headers: headers(), body: enviado })
+        .then((r) => r.json().catch(() => ({})).then((j) => ({ status: r.status, j })))
+        .then(({ status, j }) => {
+            S.saving = false;
+            if (status === 200 && j.ok) {
+                // O que mudou enquanto gravava continua pendente.
+                S.dirty = JSON.stringify(Object.assign({ name: S.modelName }, payload())) !== enviado;
+                S.savedAt = j.saved_at;
+                renderSaveState();
+                toast('Modelo salvo. Os contratos já feitos com ele não mudam; os próximos saem assim.');
+                return true;
+            }
+            S.saveError = status === 422 ? firstError(j)
+                : (status === 419 ? 'A sessão expirou. Recarregue a página (copie o que digitou por último).'
+                    : (status === 403 ? 'Você não pode mais editar este modelo.' : 'Não salvou (erro ' + status + '). Tente de novo.'));
+            renderSaveState();
+            toast(S.saveError);
+            return false;
+        })
+        .catch(() => {
+            S.saving = false;
+            S.saveError = 'Sem conexão. Tente salvar de novo.';
+            renderSaveState();
+            return false;
+        });
+    return salvando;
+}
+
 /** Grava já o que estiver pendente (antes de Word, enviar, analisar). */
 async function flush() {
     endTyping();
+    if (MODEL) return S.dirty ? saveModel() : true;
     scheduleSave.cancel();
     if (S.saving && salvando) await salvando;
     if (S.dirty) return save(false);
@@ -622,12 +679,23 @@ function refreshChips() {
 
 const root = document.getElementById('ce');
 
-function renderShell() {
-    root.removeAttribute('data-loading');
-    root.innerHTML = `
-        <header class="ce-top">
+function topBar() {
+    if (MODEL) {
+        return `<header class="ce-top">
+            <a class="ce-back" href="${esc(C.urls.show)}" title="Voltar à biblioteca">← Biblioteca</a>
+            <span class="ce-num">Modelo</span>
+            <input class="ce-doc-title" data-model-name maxlength="150" aria-label="Nome do modelo" placeholder="Nome do modelo">
+            <input class="ce-doc-title is-sub" data-doc-title maxlength="200" aria-label="Nome dos contratos feitos com ele" placeholder="Nome dos contratos feitos com ele" title="Nome dos contratos feitos com este modelo (só nas listas)">
+            <span class="ce-chip-status">${esc(C.contract.statusLabel)}</span>
+            <span class="ce-save" data-save aria-live="polite"></span>
+            <div class="ce-top-actions">
+                <button class="ce-btn is-primary" data-cmd="save-model" title="Ctrl+S">Salvar modelo</button>
+            </div>
+        </header>`;
+    }
+    return `<header class="ce-top">
             <a class="ce-back" href="${esc(C.urls.show)}" title="Voltar ao contrato">← Contratos</a>
-            <span class="ce-num">${esc(C.contract.number || 'CTL - ___')}</span>
+            <span class="ce-num">${esc(C.contract.number || 'CT-e - ___')}</span>
             <input class="ce-doc-title" data-doc-title maxlength="200" aria-label="Nome interno do contrato" placeholder="Nome do contrato (só nas listas)">
             <span class="ce-chip-status ${C.contract.status === 'returned' ? 'is-returned' : (C.contract.reviewing ? 'is-review' : '')}">${esc(C.contract.statusLabel)}${C.contract.addendumOf ? ' · aditivo de ' + esc(C.contract.addendumOf) : ''}</span>
             <span class="ce-save" data-save aria-live="polite"></span>
@@ -636,7 +704,13 @@ function renderShell() {
                 <a class="ce-btn is-ghost" href="${esc(C.urls.show)}">Ver contrato</a>
                 ${C.contract.canSubmit ? '<button class="ce-btn is-primary" data-cmd="submit">Enviar à Gerência <span class="ce-badge" data-submit-badge hidden></span></button>' : ''}
             </div>
-        </header>
+        </header>`;
+}
+
+function renderShell() {
+    root.removeAttribute('data-loading');
+    root.innerHTML = `
+        ${topBar()}
         <nav class="ce-ribbon" data-ribbon></nav>
         <div class="ce-banners" data-banners></div>
         <div class="ce-main">
@@ -658,6 +732,7 @@ function renderShell() {
         <div class="ce-menu" data-menu hidden style="position:fixed"></div>
     `;
     $('[data-doc-title]').value = S.doc.title;
+    if (MODEL) $('[data-model-name]').value = S.modelName;
 }
 
 /* ---------- Faixa de edição ---------- */
@@ -674,7 +749,10 @@ const RIBBON = {
         ['Do Lara', [['menu-var', 'Variável ▾', ''], ['menu-common', 'Variável comum ▾', ''], ['menu-ref', 'Remissão ▾', '']]],
         ['Texto', [['library', 'Cláusula da biblioteca', ''], ['clause-new', '+ Cláusula em branco', ''], ['cons-new', '+ Considerando', '']]],
     ],
-    revisao: [
+    revisao: MODEL ? [
+        ['Conferir', [['tab-conferencia', 'Conferência', '']]],
+        ['Modelo', [['save-model', 'Salvar modelo', 'Ctrl+S'], ['show', 'Voltar à biblioteca', '']]],
+    ] : [
         ['Conferir', [['tab-conferencia', 'Conferência', ''], ...(C.claude ? [['tab-claude', 'Analisar com o Claude', '']] : []), ...(C.import ? [['tab-importacao', 'Importação do Word', '']] : [])]],
         ['Enviar', C.contract.canSubmit ? [['submit', 'Enviar à Gerência', '']] : [['show', 'Voltar ao contrato', '']]],
     ],
@@ -734,7 +812,8 @@ function renderNav() {
     const probs = problemsByClause();
     const bate = (c) => !f || norm(c.title).includes(f) || c.items.some((it) => norm(plain(it.html)).includes(f));
     let h = '<button class="ce-nav-item is-fixed" data-nav-go="front"><span class="n">§</span><span class="t">Partes e qualificação</span></button>';
-    if (S.doc.considerations.length) h += '<button class="ce-nav-item is-fixed" data-nav-go="cons"><span class="n">i</span><span class="t">Considerandos (' + S.doc.considerations.length + ')</span></button>';
+    // Considerandos sempre no menu (11/12/2026): abre a aba para escrever, mesmo sem nenhum ainda.
+    h += '<button class="ce-nav-item is-fixed" data-nav-go="cons"><span class="n">i</span><span class="t">Considerandos' + (S.doc.considerations.length ? ' (' + S.doc.considerations.length + ')' : '') + '</span></button>';
     h += '<p class="ce-nav-sep">Cláusulas</p>';
     S.doc.clauses.forEach((c, i) => {
         if (!bate(c)) return;
@@ -790,7 +869,7 @@ function renderDoc() {
             <h3 class="ce-ch"><span class="ord">CLÁUSULA ${esc(ordinal(ci + 1).toUpperCase())} –</span>
                 <input class="ce-title" data-uid="${c.uid}" value="${esc(c.title)}" maxlength="200" placeholder="TÍTULO DA CLÁUSULA" aria-label="Título da cláusula ${ci + 1}"></h3>
             ${(porClausula[c.uid] || []).map(commentHtml).join('')}
-            ${c.items.map((it) => `<div class="ce-row ${it.level === 2 ? 'lvl2' : ''}"><span class="num">${nums[it.uid]}</span>
+            ${c.items.map((it) => `<div class="ce-row ${it.level === 2 ? 'lvl2' : ''} ${S.sel.includes(it.uid) ? 'is-sel' : ''}"><span class="num" data-num="${it.uid}" title="Clique para selecionar o item (Shift+clique seleciona até aqui) e juntar vários num só">${nums[it.uid]}</span>
                 <div class="ce-item" contenteditable="true" spellcheck="true" data-uid="${it.uid}" data-ph="Escreva o texto do item…">${toEditable(it.html)}</div></div>`).join('')}
         </section>`;
     });
@@ -801,6 +880,81 @@ function renderDoc() {
 
     page.innerHTML = h;
     applyView();
+    renderSelBar();
+}
+
+/* ---------- Juntar itens (11/12/2026) ---------- */
+
+/** Seleção de itens pelo número: só de uma cláusula por vez. */
+function toggleSelect(uid, faixa) {
+    const achado = findItem(uid);
+    if (!achado) return;
+    const daMesma = S.sel.length && findItem(S.sel[0]) && findItem(S.sel[0]).clause.uid === achado.clause.uid;
+    if (!daMesma) S.sel = [];
+    if (faixa && S.selAnchor && daMesma) {
+        const a = findItem(S.selAnchor);
+        if (a && a.clause.uid === achado.clause.uid) {
+            const [de, ate] = [Math.min(a.ii, achado.ii), Math.max(a.ii, achado.ii)];
+            S.sel = achado.clause.items.slice(de, ate + 1).map((it) => it.uid);
+        }
+    } else {
+        S.sel = S.sel.includes(uid) ? S.sel.filter((x) => x !== uid) : S.sel.concat(uid);
+        S.selAnchor = uid;
+    }
+    $$('.ce-row').forEach((r) => { const n = $('[data-num]', r); r.classList.toggle('is-sel', !!n && S.sel.includes(n.dataset.num)); });
+    setFocus(achado.clause.uid);
+    renderSelBar();
+}
+
+function clearSelection() {
+    if (!S.sel.length) return;
+    S.sel = [];
+    $$('.ce-row.is-sel').forEach((r) => r.classList.remove('is-sel'));
+    renderSelBar();
+}
+
+function renderSelBar() {
+    let bar = $('[data-selbar]');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'ce-selbar';
+        bar.setAttribute('data-selbar', '');
+        root.appendChild(bar);
+    }
+    S.sel = S.sel.filter((uid) => findItem(uid));
+    const nums = numbering();
+    const ordem = S.sel.slice().sort((a, b) => findItem(a).ii - findItem(b).ii);
+    bar.hidden = !S.sel.length;
+    bar.innerHTML = S.sel.length
+        ? `<span>${S.sel.length === 1 ? 'Item ' + esc(nums[ordem[0]]) + ' selecionado · selecione mais um para juntar' : esc(ordem.map((u) => nums[u]).join(', ')) + ' selecionados'}</span>
+            ${S.sel.length > 1 ? `<button class="ce-btn is-small is-primary" data-cmd="items-join">Juntar em ${esc(nums[ordem[0]])}</button>` : ''}
+            <button class="ce-btn is-small is-ghost" data-cmd="items-unselect">Cancelar</button>`
+        : '';
+}
+
+/**
+ * Junta os itens selecionados no primeiro deles: o texto de cada um vira um
+ * parágrafo novo (o pulo de linha onde antes havia outro item ou subitem).
+ * Remissões aos itens que somem passam a apontar para o que ficou.
+ */
+function joinSelected() {
+    const achados = S.sel.map(findItem).filter(Boolean).sort((a, b) => a.ii - b.ii);
+    if (achados.length < 2) return;
+    checkpoint();
+    $$('.ce-item').forEach(syncFrom);
+    const clausula = achados[0].clause;
+    const alvo = achados[0].item;
+    const somem = achados.slice(1).map((a) => a.item.uid);
+    alvo.html = achados.map((a) => a.item.html).filter((h) => plain(h).trim() !== '' || /\[\[/.test(h)).join('');
+    clausula.items = clausula.items.filter((it) => !somem.includes(it.uid));
+    const troca = (h) => String(h || '').replace(/\[\[\s*ref:([a-z0-9]+)\s*\]\]/gi, (m, u) => (somem.includes(u.toLowerCase()) ? '[[ref:' + alvo.uid + ']]' : m));
+    S.doc.clauses.forEach((c) => c.items.forEach((it) => { it.html = troca(it.html); }));
+    S.doc.considerations = S.doc.considerations.map(troca);
+    const nums = numbering();
+    S.sel = [];
+    changed({ structure: true });
+    restoreCaret({ kind: 'item', id: alvo.uid, offset: 0 });
+    toast(achados.length + ' itens juntados em ' + nums[alvo.uid] + '. Ctrl+Z desfaz.', true);
 }
 
 function commentHtml(c) {
@@ -865,11 +1019,11 @@ function renderStatus() {
     let palavras = 0;
     S.doc.clauses.forEach((c) => c.items.forEach((it) => { palavras += plain(it.html).split(/\s+/).filter(Boolean).length; }));
     S.doc.considerations.forEach((h) => { palavras += plain(h).split(/\s+/).filter(Boolean).length; });
-    const faltam = S.doc.variables.filter((v) => !String(v.value || '').trim()).length;
+    const faltam = missingVars().length;
     const modos = { both: 'nome e valor', value: 'só o valor', name: 'só o nome' };
     st.innerHTML = `<span>${ci >= 0 ? 'Cláusula ' + (ci + 1) + ' de ' + S.doc.clauses.length : S.doc.clauses.length + ' cláusulas'}</span>
         <span>${palavras.toLocaleString('pt-BR')} palavras · cerca de ${Math.max(1, Math.ceil((palavras + 350) / 480))} página(s)</span>
-        <span>${faltam ? faltam + ' variável(is) a preencher' : 'Variáveis preenchidas'}</span>
+        <span>${MODEL ? S.doc.variables.length + ' variável(is) · preenchidas em cada contrato' : (faltam ? faltam + ' variável(is) a preencher' : 'Variáveis preenchidas')}</span>
         <span>Variáveis no texto: ${modos[S.vars]}</span>
         <span class="sp">Zoom <button data-cmd="zoom-out">−</button>${S.zoom}%<button data-cmd="zoom-in">+</button></span>`;
 }
@@ -878,6 +1032,10 @@ function renderSaveState() {
     const el = $('[data-save]');
     if (!el) return;
     el.classList.toggle('is-error', !!S.saveError);
+    if (MODEL) {
+        el.textContent = S.saveError || (S.saving ? 'Salvando…' : (S.dirty ? 'Alterações não salvas — clique em Salvar modelo' : (S.savedAt ? 'Salvo · ' + S.savedAt : 'Salvo')));
+        return;
+    }
     el.textContent = S.saveError
         ? S.saveError
         : (S.saving ? 'Salvando…' : (S.dirty ? 'Alterações ainda não salvas' : (S.savedAt ? 'Salvo automaticamente às ' + S.savedAt : 'Salvo')));
@@ -891,7 +1049,7 @@ function renderSaveState() {
 /* ================================================================== */
 
 function panelTabs() {
-    const t = [['variaveis', 'Variáveis'], ['biblioteca', 'Biblioteca'], ['partes', 'Partes'], ['conferencia', 'Conferência']];
+    const t = [['variaveis', 'Variáveis'], ['biblioteca', 'Biblioteca'], ['partes', 'Partes'], ['considerandos', 'Considerandos'], ['conferencia', 'Conferência']];
     if (C.claude) t.push(['claude', 'Claude']);
     if (C.import) t.push(['importacao', 'Importação']);
     return t;
@@ -900,7 +1058,7 @@ function panelTabs() {
 function renderPanelCounts() {
     const erros = S.problems.filter((p) => p.level === 'error').length;
     const avisos = S.problems.filter((p) => p.level === 'warning').length;
-    const faltam = S.doc.variables.filter((v) => !String(v.value || '').trim()).length;
+    const faltam = missingVars().length;
     const pend = C.import ? importPending() : 0;
     $('[data-ptabs]').innerHTML = panelTabs().map(([k, l]) => {
         let cnt = '';
@@ -915,7 +1073,7 @@ function renderPanelCounts() {
 function renderPanel() {
     renderPanelCounts();
     const body = $('[data-pbody]');
-    const fn = { variaveis: panelVariables, biblioteca: panelLibrary, partes: panelParties, conferencia: panelConference, claude: panelClaude, importacao: panelImport }[S.panel] || panelVariables;
+    const fn = { variaveis: panelVariables, biblioteca: panelLibrary, partes: panelParties, considerandos: panelConsiderations, conferencia: panelConference, claude: panelClaude, importacao: panelImport }[S.panel] || panelVariables;
     fn(body);
 }
 
@@ -957,9 +1115,20 @@ function outputFor(key) {
     return `<div class="ce-out" data-var-out="${esc(key)}">${val && val.text ? 'Sai assim: <b>' + esc(val.text) + '</b>' : 'Ainda sem preenchimento.'}</div>`;
 }
 
+/**
+ * Variáveis usadas no texto e sem valor. A que não aparece no texto não sai no
+ * documento: não conta como "a preencher" nem trava o envio (11/12/2026). No
+ * modelo, nenhuma: quem preenche é o contrato.
+ */
+function missingVars() {
+    if (MODEL) return [];
+    const usadas = variablesUsedInText();
+    return S.doc.variables.filter((v) => usadas.has(v.key) && !String(v.value || '').trim());
+}
+
 function updateMissing() {
     const box = $('.ce-missing');
-    const faltam = S.doc.variables.filter((v) => !String(v.value || '').trim());
+    const faltam = missingVars();
     if (!box) return;
     box.hidden = !faltam.length;
     box.innerHTML = '<b>Falta preencher:</b> ' + faltam.map((v) => `<button data-var-jump="${esc(v.key)}">${esc(v.label)}</button>`).join(', ');
@@ -975,30 +1144,33 @@ function updateVariableOutputs() {
 
 function panelVariables(body) {
     const usadas = variablesUsedInText();
-    const faltam = S.doc.variables.filter((v) => !String(v.value || '').trim());
+    const faltam = missingVars();
+    const soltas = S.doc.variables.filter((v) => !usadas.has(v.key));
     const prontas = Object.values(varIndex()).filter((v) => v.builtin && !v.key.startsWith('original:'));
     const originais = Object.values(varIndex()).filter((v) => v.key.startsWith('original:'));
     const tipos = C.types || {};
-    let h = '<h3>Variáveis</h3><p class="ce-help">O que muda de um contrato para outro. No texto, cada variável mostra o nome e o valor real ao lado. '
-        + 'Para usar: clique no texto e em <b>Inserir</b>, digite 5 letras do nome (aparece a sugestão) ou escreva <b>[[Nome]]</b>.</p>';
+    let h = '<h3>Variáveis</h3><p class="ce-help">' + (MODEL
+        ? 'O que muda de um contrato para outro. No modelo, só o nome e o tipo: o valor é preenchido em cada contrato feito com ele. '
+        : 'O que muda de um contrato para outro. No texto, cada variável mostra o nome e o valor real ao lado. ')
+        + 'Para usar: clique no texto e em <b>Inserir</b>, digite 5 letras do nome (aparece a sugestão) ou escreva <b>[[Nome]]</b>. '
+        + 'Variável que não aparece no texto não sai no documento e não trava o envio.</p>';
     h += '<div class="ce-missing" ' + (faltam.length ? '' : 'hidden') + '><b>Falta preencher:</b> ' + faltam.map((v) => `<button data-var-jump="${esc(v.key)}">${esc(v.label)}</button>`).join(', ') + '</div>';
-    h += '<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap"><button class="ce-btn is-small" data-cmd="var-new">+ Nova variável</button><button class="ce-btn is-small is-ghost" data-cmd="menu-common">Variável comum ▾</button></div>';
+    h += '<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap"><button class="ce-btn is-small" data-cmd="var-new">+ Nova variável</button><button class="ce-btn is-small is-ghost" data-cmd="menu-common">Variável comum ▾</button>'
+        + (soltas.length ? `<button class="ce-btn is-small is-ghost" data-cmd="var-remove-unused" title="Remove as variáveis que não aparecem no texto">Remover as não usadas (${soltas.length})</button>` : '') + '</div>';
     S.doc.variables.forEach((v) => {
         const usos = (S.usage[v.key] || []);
-        h += `<div class="ce-card ${S.hlVar === v.key ? 'is-hl' : ''}" data-var-card="${esc(v.key)}">
-            <div class="ce-card-head"><b>${esc(v.label)}</b><button class="ce-btn is-small" data-cmd="var-insert" data-key="${esc(v.key)}">Inserir</button></div>
-            ${inputFor(v)}
-            ${outputFor(v.key)}
-            <div class="ce-out">${usos.length ? 'Usada em: ' + esc(usos.join(', ')) : (usadas.has(v.key) ? 'Usada no texto.' : 'Ainda não usada no texto.')}</div>
-            <details style="margin-top:6px"><summary class="ce-out" style="cursor:pointer">Nome e tipo</summary>
-                <div class="ce-field" style="margin-top:6px"><label>Nome</label><input class="ce-input" data-var-label="${esc(v.key)}" value="${esc(v.label)}" maxlength="120"></div>
-                <div class="ce-field"><label>Tipo</label><select class="ce-input" data-var-type="${esc(v.key)}">${Object.entries(tipos).map(([t, l]) => `<option value="${t}" ${v.type === t ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
-                ${usadas.has(v.key) ? '<p class="ce-out">Para remover, tire a variável do texto primeiro.</p>' : `<button class="ce-btn is-small is-danger" data-cmd="var-remove" data-key="${esc(v.key)}">Remover variável</button>`}
-            </details></div>`;
+        const usada = usadas.has(v.key);
+        const nomeTipo = `<div class="ce-field" style="margin-top:6px"><label>Nome</label><input class="ce-input" data-var-label="${esc(v.key)}" value="${esc(v.label)}" maxlength="120"></div>
+                <div class="ce-field"><label>Tipo</label><select class="ce-input" data-var-type="${esc(v.key)}">${Object.entries(tipos).map(([t, l]) => `<option value="${t}" ${v.type === t ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+        h += `<div class="ce-card ${S.hlVar === v.key ? 'is-hl' : ''} ${usada ? '' : 'is-unused'}" data-var-card="${esc(v.key)}">
+            <div class="ce-card-head"><b>${esc(v.label)}</b><span style="display:flex;gap:4px"><button class="ce-btn is-small" data-cmd="var-insert" data-key="${esc(v.key)}">Inserir</button><button class="ce-btn is-small is-danger" data-cmd="var-remove" data-key="${esc(v.key)}" title="Remover a variável${usada ? ' (pergunta o que fica no texto)' : ''}">Remover</button></span></div>
+            ${MODEL ? nomeTipo : inputFor(v) + outputFor(v.key)}
+            <div class="ce-out">${usos.length ? 'Usada em: ' + esc(usos.join(', ')) : (usada ? 'Usada no texto.' : 'Não usada no texto: não sai no documento e não trava o envio.')}</div>
+            ${MODEL ? '' : '<details style="margin-top:6px"><summary class="ce-out" style="cursor:pointer">Nome e tipo</summary>' + nomeTipo + '</details>'}</div>`;
     });
     if (!S.doc.variables.length) h += '<p class="ce-help">Nenhuma variável ainda.</p>';
     h += '<details style="margin-top:12px"><summary class="ce-help" style="cursor:pointer;font-weight:700">Dados prontos do contrato (' + prontas.length + ')</summary>'
-        + prontas.map((v) => `<button class="ce-list-btn" data-cmd="var-insert" data-key="${esc(v.key)}">${esc(v.label)}<small>${esc((S.values[v.key] || {}).text || 'a preencher em Partes')}</small></button>`).join('')
+        + prontas.map((v) => `<button class="ce-list-btn" data-cmd="var-insert" data-key="${esc(v.key)}">${esc(v.label)}<small>${esc((S.values[v.key] || {}).text || (MODEL ? 'vem de cada contrato' : 'a preencher em Partes'))}</small></button>`).join('')
         + '</details>';
     if (originais.length) {
         h += '<details style="margin-top:8px"><summary class="ce-help" style="cursor:pointer;font-weight:700">Do contrato original (' + originais.length + ')</summary>'
@@ -1022,6 +1194,65 @@ function addVariable(label, type) {
         S.doc.variables.push(v);
     }
     return v.key;
+}
+
+/**
+ * Remover variável (11/12/2026). Sem uso no texto, sai na hora (Ctrl+Z desfaz).
+ * Usada, pergunta o que fica no lugar: o valor de hoje como texto fixo (se tem)
+ * ou nada — a variável não pode sumir e deixar o marcador no texto, que a
+ * recriaria na próxima prévia.
+ */
+function removeVariable(key) {
+    const v = S.doc.variables.find((x) => x.key === key);
+    if (!v) return;
+    if (!variablesUsedInText().has(key)) {
+        checkpoint();
+        S.doc.variables = S.doc.variables.filter((x) => x.key !== key);
+        changed({ panel: true });
+        toast('Variável "' + v.label + '" removida.', true);
+        return;
+    }
+    const val = S.values[key];
+    const valor = !MODEL && val && !val.error && val.text ? val.text : '';
+    const onde = (S.usage[key] || []).join(', ');
+    const d = dialog(`<h2>Remover "${esc(v.label)}"</h2>
+        <p class="ce-help">A variável aparece ${onde ? 'em ' + esc(onde) : 'no texto'}. O que fica no lugar dela?</p>
+        ${valor ? `<button class="ce-list-btn" data-rm="value"><b>O valor de hoje, como texto fixo</b><small>${esc(valor)}</small></button>` : ''}
+        <button class="ce-list-btn" data-rm="blank"><b>Nada: tirar do texto</b><small>Confira a frase depois: o resto do texto fica como está.</small></button>
+        <div class="ce-dialog-actions"><button class="ce-btn" data-dialog-close>Cancelar</button></div>`);
+    d.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-rm]');
+        if (!b) return;
+        d.remove();
+        checkpoint();
+        $$('.ce-item, .ce-cons-text').forEach(syncFrom);
+        const troca = (html) => {
+            let achou = false;
+            const novo = String(html || '').replace(/\[\[\s*([^\[\]<>]{1,80}?)\s*\]\]/g, (m, t) => {
+                if (tokenKey(t).key !== key) return m;
+                achou = true;
+                return b.dataset.rm === 'value' ? esc(valor) : '';
+            });
+            // Só onde a variável estava: o espaço que sobrou em volta dela.
+            return achou ? novo.replace(/[ \u00a0]{2,}/g, ' ').replace(/ ([.,;:])/g, '$1') : novo;
+        };
+        S.doc.considerations = S.doc.considerations.map(troca);
+        S.doc.clauses.forEach((c) => c.items.forEach((it) => { it.html = troca(it.html); }));
+        S.doc.variables = S.doc.variables.filter((x) => x.key !== key);
+        if (S.hlVar === key) S.hlVar = null;
+        changed({ structure: true, panel: true });
+        toast('Variável "' + v.label + '" removida' + (b.dataset.rm === 'value' ? ' e trocada pelo valor' : ' do texto') + '. Ctrl+Z desfaz.', true);
+    });
+}
+
+function removeUnusedVariables() {
+    const usadas = variablesUsedInText();
+    const soltas = S.doc.variables.filter((v) => !usadas.has(v.key));
+    if (!soltas.length) return;
+    checkpoint();
+    S.doc.variables = S.doc.variables.filter((v) => usadas.has(v.key));
+    changed({ panel: true });
+    toast(soltas.length === 1 ? 'Variável "' + soltas[0].label + '" removida.' : soltas.length + ' variáveis não usadas removidas. Ctrl+Z desfaz.', true);
 }
 
 /* ---------- Biblioteca ---------- */
@@ -1073,6 +1304,21 @@ function insertLibrary(id) {
 function partyCard(p, i) {
     const pj = p.kind !== 'pf';
     const f = (campo, rot, extra = '') => `<div class="ce-field"><label>${rot}</label><input class="ce-input" data-bind="parties.${i}.${campo}" value="${esc(p[campo] || '')}" ${extra}></div>`;
+    if (MODEL) {
+        // Modelo: só papel, tipo, termo e o texto da qualificação (ContractService::modelOnly).
+        return `<div class="ce-card">
+        <div class="ce-card-head"><b>${esc(p.role === 'fiador' ? 'Fiador' : 'Contratada')}</b>
+            ${S.doc.parties.length > 1 ? `<button class="ce-btn is-small is-danger" data-cmd="party-remove" data-i="${i}">Tirar</button>` : ''}</div>
+        <div class="ce-grid2">
+            <div class="ce-field"><label>Papel</label><select class="ce-input" data-bind="parties.${i}.role">${Object.entries(C.partyRoles || {}).map(([k, l]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+            <div class="ce-field"><label>Tipo</label><select class="ce-input" data-bind="parties.${i}.kind" data-rerender><option value="pj" ${pj ? 'selected' : ''}>Empresa (CNPJ)</option><option value="pf" ${pj ? '' : 'selected'}>Pessoa física (CPF)</option></select></div>
+        </div>
+        <div class="ce-grid2">${f('term', 'Termo no texto', 'maxlength="40" style="text-transform:uppercase"')}
+            ${pj ? '' : `<div class="ce-field"><label>Concordância</label><select class="ce-input" data-bind="parties.${i}.gender" data-rerender><option value="m" ${p.gender !== 'f' ? 'selected' : ''}>Masculino</option><option value="f" ${p.gender === 'f' ? 'selected' : ''}>Feminino</option></select></div>`}</div>
+        <p class="ce-out">Nome, documento, endereço e representante são preenchidos em cada contrato.</p>
+        ${qualBox('parties.' + i + '.text', p.text, partyDefault(p), pj ? 'pj' : 'pf')}
+    </div>`;
+    }
     return `<div class="ce-card">
         <div class="ce-card-head"><b>${esc(p.role === 'fiador' ? 'Fiador' : 'Contratada')}</b>
             ${S.doc.parties.length > 1 ? `<button class="ce-btn is-small is-danger" data-cmd="party-remove" data-i="${i}">Tirar</button>` : ''}</div>
@@ -1085,9 +1331,28 @@ function partyCard(p, i) {
         <div class="ce-grid2">${f('document', pj ? 'CNPJ' : 'CPF', 'maxlength="20"')}${f('term', 'Termo no texto', 'maxlength="40" style="text-transform:uppercase"')}</div>
         ${f('address', 'Endereço', 'maxlength="300"')}
         ${pj ? '<div class="ce-grid2">' + f('rep_name', 'Representante', 'maxlength="200"') + f('rep_cpf', 'CPF do representante', 'maxlength="14"') + '</div>'
-        : `<div class="ce-field"><label>Concordância</label><select class="ce-input" data-bind="parties.${i}.gender"><option value="m" ${p.gender !== 'f' ? 'selected' : ''}>Masculino</option><option value="f" ${p.gender === 'f' ? 'selected' : ''}>Feminino</option></select></div>`}
+        : `<div class="ce-field"><label>Concordância</label><select class="ce-input" data-bind="parties.${i}.gender" data-rerender><option value="m" ${p.gender !== 'f' ? 'selected' : ''}>Masculino</option><option value="f" ${p.gender === 'f' ? 'selected' : ''}>Feminino</option></select></div>`}
         <div class="ce-grid2">${f('email', 'E-mail', 'maxlength="150"')}${f('phone', 'Telefone', 'maxlength="30"')}</div>
         ${f('details', 'Qualificação complementar', 'maxlength="500"')}
+        ${qualBox('parties.' + i + '.text', p.text, partyDefault(p), pj ? 'pj' : 'pf')}
+    </div>`;
+}
+
+/* Texto-base da qualificação (11/12/2026): as palavras em volta dos dados também se editam. */
+const Q = () => C.qualification || { intro: '', club: '', pj: '', pf_m: '', pf_f: '', fields: {} };
+
+function partyDefault(p) {
+    if (p.kind !== 'pf') return Q().pj;
+    return p.gender === 'f' ? Q().pf_f : Q().pf_m;
+}
+
+function qualBox(path, atual, padrao, tipo, rotulo = 'Texto da qualificação') {
+    const editado = !!String(atual || '').trim() && atual !== padrao;
+    const campos = (Q().fields || {})[tipo] || [];
+    return `<div class="ce-field ce-qual"><label>${rotulo} ${editado ? '<small class="ce-out" style="display:inline">· editado</small>' : ''}</label>
+        <textarea class="ce-input" rows="${tipo ? 4 : 2}" maxlength="1500" data-bind="${path}" data-qual-default="${esc(padrao)}">${esc(editado ? atual : padrao)}</textarea>
+        ${campos.length ? '<div class="ce-qual-fields">' + campos.map((c) => `<button class="ce-btn is-small is-ghost" data-cmd="qual-field" data-target="${path}" data-field="${esc(c)}" title="Inserir o campo no cursor">{${esc(c)}}</button>`).join('') + '</div>' : ''}
+        <p class="ce-out">${tipo ? 'Os campos entre chaves viram os dados acima. ' : ''}${editado ? `<button class="ce-btn is-small is-ghost" data-cmd="qual-reset" data-target="${path}">Voltar ao texto padrão</button>` : 'Este é o texto padrão do Lara.'}</p>
     </div>`;
 }
 
@@ -1101,7 +1366,7 @@ function signerCard(s, i) {
             <div class="ce-field"><label>Assina como</label><select class="ce-input" data-bind="signers.${i}.party" data-rerender>${Object.entries(C.signerParties || {}).map(([k, l]) => `<option value="${k}" ${s.party === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
             <div class="ce-field"><label>Quem</label><select class="ce-input" data-bind="signers.${i}.source" data-rerender><option value="person" ${diretor ? '' : 'selected'}>Pessoa</option><option value="director" ${diretor ? 'selected' : ''}>Diretor do clube</option></select></div>
         </div>
-        ${diretor
+        ${MODEL && !diretor ? f('caption', 'Cargo (sai sob o nome)', 'maxlength="120"') + '<p class="ce-out">Nome, CPF e contato: em cada contrato.</p>' : diretor
             ? `<div class="ce-field"><label>Diretor</label><select class="ce-input" data-director="${i}"><option value="">Escolha…</option>${(C.directors || []).map((a) => a.holders.map((hd) => `<option value="${a.area_id}:${hd.user_id}" ${escolhido === a.area_id + ':' + hd.user_id ? 'selected' : ''} ${hd.blocked ? 'disabled' : ''}>${esc(a.area + ' — ' + hd.name + (hd.blocked ? ' (' + hd.blocked + ')' : ''))}</option>`).join('')).join('')}</select></div>`
             : f('name', 'Nome', 'maxlength="200"') + '<div class="ce-grid2">' + f('cpf', 'CPF', 'maxlength="14"') + f('caption', 'Cargo (sai sob o nome)', 'maxlength="120"') + '</div><div class="ce-grid2">' + f('email', 'E-mail', 'maxlength="150"') + f('phone', 'Telefone', 'maxlength="30"') + '</div>'}
     </div>`;
@@ -1111,14 +1376,16 @@ function panelParties(body) {
     const d = S.doc;
     const val = d.validity || {};
     body.innerHTML = `<h3>Partes e quem assina</h3>
-        <p class="ce-help">O Lara escreve a qualificação no alto e as assinaturas no fim com estes dados. O presidente${C.president ? ' (' + esc(C.president) + ')' : ''} assina pelo clube sem precisar ser incluído.</p>
+        <p class="ce-help">${MODEL ? 'No modelo, cada parte tem o papel, o tipo, o termo e o texto da qualificação; os dados das pessoas são preenchidos em cada contrato. ' : 'O Lara escreve a qualificação no alto e as assinaturas no fim com estes dados. '}O texto em volta dos dados também se edita, em cada cartão. O presidente${C.president ? ' (' + esc(C.president) + ')' : ''} assina pelo clube sem precisar ser incluído.</p>
         <div class="ce-card"><div class="ce-card-head"><b>Contratante</b></div>
             <div class="ce-field"><label>CNPJ do clube</label><select class="ce-input" data-bind="establishment">${Object.entries(C.establishments || {}).map(([k, l]) => `<option value="${k}" ${d.establishment === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
             <div class="ce-field"><label>Termo do clube</label><input class="ce-input" data-bind="contractor_term" value="${esc(d.contractor_term || 'CONTRATANTE')}" maxlength="40" style="text-transform:uppercase"></div>
+            ${qualBox('qualification.intro', d.qualification.intro, Q().intro, '', 'Frase de abertura')}
+            ${qualBox('qualification.club', d.qualification.club, Q().club, 'club', 'Texto da qualificação do clube')}
         </div>
         <div class="ce-card"><div class="ce-card-head"><b>Vigência</b></div>
             <div class="ce-grid2"><div class="ce-field"><label>Meses a partir da assinatura</label><input class="ce-input" type="number" min="1" max="360" data-bind="validity.months" data-number value="${esc(val.months || '')}"></div>
-            <div class="ce-field"><label>ou termina em</label><input class="ce-input" type="date" data-bind="validity.until" value="${esc(val.until || '')}"></div></div>
+            ${MODEL ? '<p class="ce-out" style="align-self:end">No modelo, só o prazo em meses: data fixa venceria.</p>' : `<div class="ce-field"><label>ou termina em</label><input class="ce-input" type="date" data-bind="validity.until" value="${esc(val.until || '')}"></div>`}</div>
             <p class="ce-out">Avisa quem redigiu e o setor a 60, 30 e 15 dias do fim. Em branco, sem vigência.</p>
         </div>
         ${d.parties.map(partyCard).join('')}
@@ -1157,14 +1424,45 @@ function searchParty(i, termo) {
     }, 350);
 }
 
+/* ---------- Considerandos (11/12/2026): editar também na lateral ---------- */
+
+function panelConsiderations(body) {
+    const lista = S.doc.considerations;
+    let h = `<h3>Considerandos</h3>
+        <p class="ce-help">O que vem antes das cláusulas. O Lara escreve "${esc(S.frame.intro_considerations || 'CONSIDERANDO QUE:')}" e numera (I), (II)… Escreva aqui ou direto na página: os dois acompanham.</p>`;
+    if (!lista.length) h += '<p class="ce-prob is-info">Nenhum considerando. Contrato sem considerandos vai direto às cláusulas.</p>';
+    lista.forEach((html, i) => {
+        h += `<div class="ce-card"><div class="ce-card-head"><b>(${roman(i + 1)})</b>
+            <span style="display:flex;gap:4px">
+                <button class="ce-btn is-small is-ghost" data-cmd="cons-up" data-i="${i}" title="Subir" ${i === 0 ? 'disabled' : ''}>↑</button>
+                <button class="ce-btn is-small is-ghost" data-cmd="cons-down" data-i="${i}" title="Descer" ${i === lista.length - 1 ? 'disabled' : ''}>↓</button>
+                <button class="ce-btn is-small is-danger" data-cmd="cons-remove" data-i="${i}">Tirar</button></span></div>
+            <div class="ce-input ce-cons-side" contenteditable="true" spellcheck="true" data-cons-side="${i}" data-ph="Escreva o considerando…" style="min-height:64px">${toEditable(html)}</div>
+        </div>`;
+    });
+    h += '<button class="ce-btn is-small" data-cmd="cons-new-side">+ Considerando</button>';
+    body.innerHTML = h;
+}
+
+function moveConsideration(i, para) {
+    const lista = S.doc.considerations;
+    if (para < 0 || para >= lista.length) return;
+    checkpoint();
+    const [c] = lista.splice(i, 1);
+    lista.splice(para, 0, c);
+    changed({ structure: true, panel: true });
+}
+
 /* ---------- Conferência ---------- */
 
 function panelConference(body) {
     const erros = S.problems.filter((p) => p.level === 'error');
     const avisos = S.problems.filter((p) => p.level !== 'error');
     const item = (p) => `<button class="ce-prob is-${p.level === 'error' ? 'error' : 'warning'}" ${p.clause ? 'data-goto="' + p.clause + '"' : ''}><small>${p.level === 'error' ? 'Trava o envio' : 'Aviso'}</small>${esc(p.message)}</button>`;
-    body.innerHTML = '<h3>Conferência</h3><p class="ce-help">A mesma conferência do envio à Gerência, atualizada enquanto você escreve. Clique para ir ao ponto.</p>'
-        + (erros.length || avisos.length ? erros.map(item).join('') + avisos.map(item).join('') : '<p class="ce-prob is-info">Nada a conferir: o contrato pode ir à Gerência.</p>');
+    body.innerHTML = '<h3>Conferência</h3><p class="ce-help">' + (MODEL
+        ? 'A conferência do modelo: título, CNPJ do clube, cláusulas, remissões e variáveis que não existem. O que só o contrato preenche é conferido no contrato.'
+        : 'A mesma conferência do envio à Gerência, atualizada enquanto você escreve.') + ' Clique para ir ao ponto.</p>'
+        + (erros.length || avisos.length ? erros.map(item).join('') + avisos.map(item).join('') : '<p class="ce-prob is-info">' + (MODEL ? 'Nada a conferir no modelo.' : 'Nada a conferir: o contrato pode ir à Gerência.') + '</p>');
 }
 
 /* ---------- Claude ---------- */
@@ -1678,6 +1976,40 @@ function run(cmd, btn) {
             changed({ structure: true });
             toast('Considerando tirado.', true);
             return;
+        case 'cons-new-side': {
+            checkpoint();
+            S.doc.considerations.push('');
+            changed({ structure: true, panel: true });
+            const novo = $('[data-cons-side="' + (S.doc.considerations.length - 1) + '"]');
+            if (novo) { novo.scrollIntoView({ block: 'nearest' }); novo.focus(); }
+            return;
+        }
+        case 'cons-up': return moveConsideration(+btn.dataset.i, +btn.dataset.i - 1);
+        case 'cons-down': return moveConsideration(+btn.dataset.i, +btn.dataset.i + 1);
+        case 'cons-remove':
+            checkpoint();
+            S.doc.considerations.splice(+btn.dataset.i, 1);
+            changed({ structure: true, panel: true });
+            toast('Considerando tirado. Ctrl+Z desfaz.', true);
+            return;
+        case 'qual-field': {
+            const ta = $('textarea[data-bind="' + btn.dataset.target + '"]');
+            if (!ta) return;
+            const campo = '{' + btn.dataset.field + '}';
+            const ini = ta.selectionStart ?? ta.value.length;
+            ta.value = ta.value.slice(0, ini) + campo + ta.value.slice(ta.selectionEnd ?? ini);
+            ta.focus();
+            ta.setSelectionRange(ini + campo.length, ini + campo.length);
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+            return;
+        }
+        case 'items-join': return joinSelected();
+        case 'items-unselect': return clearSelection();
+        case 'qual-reset':
+            checkpoint();
+            setPath(btn.dataset.target, '');
+            changed({ panel: true });
+            return;
         case 'menu-var': return menuVariables(btn);
         case 'menu-common': return menuCommon(btn);
         case 'menu-ref': return menuRefs(btn);
@@ -1716,13 +2048,9 @@ function run(cmd, btn) {
             return;
         }
         case 'var-insert': return insertToken(btn.dataset.key);
-        case 'var-remove': {
-            const k = btn.dataset.key;
-            checkpoint();
-            S.doc.variables = S.doc.variables.filter((v) => v.key !== k);
-            changed({ panel: true });
-            return;
-        }
+        case 'var-remove': return removeVariable(btn.dataset.key);
+        case 'var-remove-unused': return removeUnusedVariables();
+        case 'save-model': return saveModel();
         case 'party-add':
             S.doc.parties.push({ uid: newUid(), role: btn.dataset.role, term: btn.dataset.role === 'fiador' ? 'FIADOR' : 'CONTRATADA', kind: 'pj', name: '', document: '', address: '' });
             changed({ panel: true });
@@ -1743,19 +2071,90 @@ function run(cmd, btn) {
     }
 }
 
+/**
+ * "Salvar na biblioteca" (11/12/2026): janela com título, categoria (as do
+ * setor como sugestão) e setor (os do usuário). Título repetido no setor: o
+ * servidor devolve 409 e a janela pergunta se substitui ou salva como outra.
+ * Remissão para fora da cláusula não vai junto — a janela avisa e, marcado,
+ * escreve o número de hoje no lugar.
+ */
 function clauseToLibrary() {
     const c = S.doc.clauses.find((x) => x.uid === S.focus);
-    if (!c) return;
-    if (!c.title.trim()) { toast('Dê um título à cláusula antes de salvar na biblioteca.'); return; }
-    const categoria = prompt('Categoria na biblioteca (opcional, ex.: Pagamento, Foro):', '') ?? null;
-    if (categoria === null) return;
-    fetch(C.urls.libraryStore, {
-        method: 'POST', headers: headers(),
-        body: JSON.stringify({ sector_id: C.contract.sectorId, title: c.title, category: categoria, items: c.items }),
-    }).then((r) => {
-        toast(r.ok ? 'Cláusula salva na biblioteca do setor.' : 'Não deu para salvar na biblioteca.');
-        if (r.ok) S.library = null;
+    if (!c) { toast('Clique numa cláusula primeiro.'); return; }
+    $$('.ce-item').forEach(syncFrom);
+    const L = C.library || {};
+    const setores = L.sectors || [];
+    if (!setores.length) { toast('Você não está em nenhum setor: não há biblioteca onde salvar.'); return; }
+    const nums = numbering();
+    const dentro = new Set(c.items.map((it) => it.uid));
+    const fora = [];
+    c.items.forEach((it) => String(it.html).replace(/\[\[\s*ref:([a-z0-9]+)\s*\]\]/gi, (m, u) => { u = u.toLowerCase(); if (!dentro.has(u) && !fora.includes(u)) fora.push(u); return m; }));
+    const nomeRef = (u) => { const ci = clauseIndex(u); if (ci >= 0) return 'a cláusula ' + (ci + 1); return nums[u] ? 'o item ' + nums[u] : 'um ponto que não existe mais'; };
+    const d = dialog(`<h2>Salvar na biblioteca</h2>
+        <p class="ce-help">Uma cópia desta cláusula fica na biblioteca para usar em outros contratos. ${MODEL ? 'O modelo' : 'Este contrato'} não muda.</p>
+        <div class="ce-field"><label for="ceLibTitle">Título</label><input id="ceLibTitle" class="ce-input" maxlength="200" value="${esc(c.title)}"></div>
+        <div class="ce-grid2">
+            <div class="ce-field"><label for="ceLibCat">Categoria (opcional)</label><input id="ceLibCat" class="ce-input" maxlength="80" list="ceLibCats" placeholder="Pagamento, Foro…" autocomplete="off"><datalist id="ceLibCats">${(L.categories || []).map((k) => '<option value="' + esc(k) + '">').join('')}</datalist></div>
+            <div class="ce-field"><label for="ceLibSector">Setor</label><select id="ceLibSector" class="ce-input">${setores.map((x) => `<option value="${x.id}" ${String(x.id) === String(L.sectorId) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+        </div>
+        ${fora.length ? `<div class="ce-prob is-warning">A cláusula cita ${esc(fora.map(nomeRef).join(', '))}, que não vai junto para a biblioteca.
+            <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:600"><input type="checkbox" id="ceLibFix" checked> Escrever o número de hoje no lugar, como texto fixo</label>
+            <span class="ce-out" style="display:block;margin-top:4px">Sem isso, a remissão aparece como ?? quando a cláusula for usada em outro contrato.</span></div>` : ''}
+        <div data-lib-msg></div>
+        <div class="ce-dialog-actions"><button class="ce-btn" data-dialog-close>Cancelar</button><button class="ce-btn is-primary" data-lib-save>Salvar</button></div>`);
+    const msg = $('[data-lib-msg]', d);
+    const enviar = (comoNova, substituir) => {
+        const titulo = $('#ceLibTitle', d).value.trim();
+        if (!titulo) { msg.innerHTML = '<p class="ce-prob is-error">Dê um título à cláusula.</p>'; $('#ceLibTitle', d).focus(); return; }
+        const fixa = !!($('#ceLibFix', d) && $('#ceLibFix', d).checked);
+        const itens = c.items.map((it) => ({
+            uid: it.uid,
+            level: it.level,
+            html: fixa ? String(it.html).replace(/\[\[\s*ref:([a-z0-9]+)\s*\]\]/gi, (m, u) => (dentro.has(u.toLowerCase()) ? m : esc(nums[u.toLowerCase()] || ''))) : it.html,
+        }));
+        const setor = $('#ceLibSector', d).value;
+        const nomeSetor = (setores.find((x) => String(x.id) === String(setor)) || {}).name || '';
+        const corpo = { sector_id: +setor, title: titulo, category: $('#ceLibCat', d).value.trim(), items: itens, as_new: comoNova ? 1 : 0 };
+        const botoes = $$('button', d);
+        botoes.forEach((b) => { b.disabled = true; });
+        fetch(substituir ? L.update.replace('__ID__', substituir) : L.store, { method: substituir ? 'PUT' : 'POST', headers: headers(), body: JSON.stringify(corpo) })
+            .then((r) => r.json().catch(() => ({})).then((j) => ({ status: r.status, j })))
+            .then(({ status, j }) => {
+                botoes.forEach((b) => { b.disabled = false; });
+                if (status === 200 && j.ok) {
+                    d.remove();
+                    S.library = null;
+                    if (S.panel === 'biblioteca') renderPanel();
+                    toast('Cláusula "' + titulo + '" ' + (substituir ? 'substituída' : 'salva') + ' na biblioteca' + (nomeSetor ? ' de ' + nomeSetor : '') + '.');
+                    return;
+                }
+                if (status === 409 && j.duplicate) {
+                    const x = j.duplicate;
+                    msg.innerHTML = `<div class="ce-prob is-warning">Já existe <b>${esc(x.title)}</b> na biblioteca${nomeSetor ? ' de ' + esc(nomeSetor) : ''}${x.category ? ' (' + esc(x.category) + ')' : ''}${x.by ? ', por ' + esc(x.by) : ''}${x.at ? ' em ' + esc(x.at) : ''}.
+                        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="ce-btn is-small is-primary" data-lib-replace="${x.id}">Substituir a da biblioteca</button><button class="ce-btn is-small" data-lib-new>Salvar como outra</button></div>
+                        <span class="ce-out" style="display:block;margin-top:4px">Substituir não muda os contratos que já usaram a cláusula.</span></div>`;
+                    return;
+                }
+                const texto = status === 422 ? firstError(j)
+                    : (status === 403 ? 'Você não pode gravar na biblioteca desse setor.'
+                        : (status === 419 ? 'A sessão expirou. Recarregue a página.' : 'Não deu para salvar (erro ' + status + '). Tente de novo.'));
+                msg.innerHTML = '<p class="ce-prob is-error">' + esc(texto) + '</p>';
+            })
+            .catch(() => {
+                botoes.forEach((b) => { b.disabled = false; });
+                msg.innerHTML = '<p class="ce-prob is-error">Sem conexão. Tente de novo.</p>';
+            });
+    };
+    d.addEventListener('click', (e) => {
+        if (e.target.closest('[data-lib-save]')) { enviar(false, null); return; }
+        const rep = e.target.closest('[data-lib-replace]');
+        if (rep) { enviar(false, rep.dataset.libReplace); return; }
+        if (e.target.closest('[data-lib-new]')) enviar(true, null);
     });
+    d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('#ceLibTitle, #ceLibCat')) { e.preventDefault(); enviar(false, null); } });
+    const t = $('#ceLibTitle', d);
+    t.focus();
+    t.select();
 }
 
 function resolveComment(id) {
@@ -1808,13 +2207,17 @@ function wire() {
         const cmd = t.closest('[data-cmd]');
         if (cmd) { run(cmd.dataset.cmd, cmd); return; }
 
+        // Número do item: seleciona para juntar (Shift = até aqui).
+        const numero = t.closest('#cePage [data-num]');
+        if (numero) { toggleSelect(numero.dataset.num, e.shiftKey); return; }
+
         const nav = t.closest('[data-nav-clause]');
         if (nav) { focusClause(nav.dataset.navClause); return; }
         const go = t.closest('[data-nav-go]');
         if (go) {
             const alvo = go.dataset.navGo === 'front' ? $('[data-fixed="front"]') : (go.dataset.navGo === 'back' ? $('[data-fixed="back"]') : $('.ce-cons-block'));
             if (alvo) alvo.scrollIntoView({ block: 'start', behavior: 'smooth' });
-            if (go.dataset.navGo !== 'cons') openPanel('partes');
+            openPanel(go.dataset.navGo === 'cons' ? 'considerandos' : 'partes');
             return;
         }
         const fixo = t.closest('[data-fixed]');
@@ -1869,7 +2272,7 @@ function wire() {
     // Clicar em qualquer ponto de uma cláusula (fora do texto) leva o cursor para ela.
     root.addEventListener('mousedown', (e) => {
         const sec = e.target.closest('.ce-clause');
-        if (!sec || e.target.closest('.ce-item, .ce-title, .ce-ctools, .ce-comment')) return;
+        if (!sec || e.target.closest('.ce-item, .ce-title, .ce-ctools, .ce-comment, [data-num]')) return;
         e.preventDefault();
         setFocus(sec.dataset.clause);
         const itens = $$('.ce-item', sec);
@@ -1881,6 +2284,7 @@ function wire() {
     root.addEventListener('input', (e) => {
         const t = e.target;
         if (t.matches('[data-doc-title]')) { S.doc.title = t.value; return changed(); }
+        if (t.matches('[data-model-name]')) { S.modelName = t.value; return changed(); }
         if (t.classList.contains('ce-title')) {
             const c = S.doc.clauses.find((x) => x.uid === t.dataset.uid);
             if (c) { startTyping(); c.title = t.value; changed(); }
@@ -1890,6 +2294,11 @@ function wire() {
         if (el && el.isContentEditable) {
             startTyping();
             syncFrom(el);
+            // A aba Considerandos aberta acompanha o que se escreve na página.
+            if (el.classList.contains('ce-cons-text')) {
+                const lado = $('[data-cons-side="' + el.dataset.cons + '"]');
+                if (lado) lado.innerHTML = toEditable(S.doc.considerations[+el.dataset.cons]);
+            }
             changed();
             if (el.classList.contains('ce-item') || el.classList.contains('ce-cons-text')) checkAutocomplete(el);
             return;
@@ -1919,7 +2328,19 @@ function wire() {
         }
         if (t.matches('[data-party-search]')) { searchParty(+t.dataset.partySearch, t.value); return; }
         if (t.matches('[data-bind]') && t.nodeName !== 'SELECT') {
-            setPath(t.dataset.bind, t.hasAttribute('data-number') ? (t.value ? +t.value : null) : t.value);
+            // Texto-base igual ao padrão volta a ser "padrão" (acompanha o Lara).
+            const valor = t.hasAttribute('data-qual-default') && t.value.trim() === t.dataset.qualDefault ? '' : t.value;
+            setPath(t.dataset.bind, t.hasAttribute('data-number') ? (t.value ? +t.value : null) : valor);
+            changed();
+        }
+        // Considerando escrito na aba lateral: a página acompanha.
+        const lado = t.closest && t.closest('[data-cons-side]');
+        if (lado) {
+            const i = +lado.dataset.consSide;
+            S.doc.considerations[i] = serialize(lado);
+            const pg = $('.ce-cons-text[data-cons="' + i + '"]');
+            if (pg) pg.innerHTML = toEditable(S.doc.considerations[i]);
+            startTyping();
             changed();
         }
     });
@@ -1931,6 +2352,8 @@ function wire() {
             if (v) { v.type = t.value; S.hlVar = v.key; changed({ panel: true }); }
             return;
         }
+        // Texto-base da qualificação: ao sair do campo, mostra "editado" e "Voltar ao texto padrão".
+        if (t.matches('textarea[data-qual-default]')) { renderPanel(); return; }
         if (t.matches('[data-bind]') && t.nodeName === 'SELECT') {
             setPath(t.dataset.bind, t.value);
             changed({ panel: t.hasAttribute('data-rerender') });
@@ -1956,11 +2379,25 @@ function wire() {
         }
     });
 
-    root.addEventListener('paste', (e) => { if (editableOf(e.target)) pastePlain(e); });
+    root.addEventListener('paste', (e) => {
+        if (editableOf(e.target)) { pastePlain(e); return; }
+        // Considerando na aba lateral: cola só o texto, numa linha.
+        if (e.target.closest && e.target.closest('[data-cons-side]')) {
+            e.preventDefault();
+            const texto = ((e.clipboardData || window.clipboardData).getData('text/plain') || '').replace(/\s+/g, ' ').trim();
+            document.execCommand('insertText', false, texto);
+        }
+    });
 
     root.addEventListener('keydown', (e) => {
         const ctrl = e.ctrlKey || e.metaKey;
         const el = editableOf(e.target);
+
+        // Esc desfaz a seleção de itens para juntar.
+        if (e.key === 'Escape' && S.sel.length && !AC.open) { clearSelection(); return; }
+
+        // Considerando na aba lateral é um parágrafo só: Enter não quebra.
+        if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-cons-side]')) { e.preventDefault(); return; }
 
         // Sugestão aberta: as setas, Enter, Tab e Esc são dela.
         if (AC.open && el) {
@@ -1976,7 +2413,12 @@ function wire() {
 
         if (ctrl && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.matches('input:not(.ce-title), textarea, select')) { e.preventDefault(); undo(); return; }
         if (ctrl && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z')) && !e.target.matches('input:not(.ce-title), textarea, select')) { e.preventDefault(); redo(); return; }
-        if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); flush().then((ok) => toast(ok ? 'Salvo.' : 'Não salvou: veja o aviso no alto.')); return; }
+        if (ctrl && e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            if (MODEL) { saveModel(); return; }
+            flush().then((ok) => toast(ok ? 'Salvo.' : 'Não salvou: veja o aviso no alto.'));
+            return;
+        }
         if (ctrl && e.key === 'Enter') { e.preventDefault(); newClause('after'); return; }
 
         // Título da cláusula: Enter desce para o primeiro item.
@@ -2075,7 +2517,7 @@ function wire() {
 
     // O formulário escondido (Claude: "Salvar e analisar") salva antes de ir.
     const form = document.getElementById('ctForm');
-    form.addEventListener('submit', (e) => {
+    if (form) form.addEventListener('submit', (e) => {
         if (S.leaving) return;
         e.preventDefault();
         submitForm(form.querySelector('[data-next]').value || 'ai-review', '');

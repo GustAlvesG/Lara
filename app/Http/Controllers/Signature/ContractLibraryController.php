@@ -9,6 +9,7 @@ use App\Models\SignatureContractClause;
 use App\Models\SignatureContractModel;
 use App\Services\Signature\Contracts\ContractClub;
 use App\Services\Signature\Contracts\ContractContent;
+use App\Services\Signature\Contracts\ContractEditorOptions;
 use App\Services\Signature\Contracts\ContractRenderer;
 use App\Services\Signature\Contracts\ContractService;
 use App\Services\Signature\Contracts\ContractVariables;
@@ -93,18 +94,42 @@ class ContractLibraryController extends Controller
 
     private function modelInput(Request $request): array
     {
-        return $request->only(['title', 'establishment', 'contractor_term', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']);
+        return $request->only(['title', 'establishment', 'contractor_term', 'qualification', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']);
     }
 
     /**
      * Salva cláusula na biblioteca: pela tela da biblioteca ou pelo botão
      * "Salvar na biblioteca" do editor (JSON).
+     *
+     * Pelo editor (11/12/2026), título igual ao de uma cláusula do mesmo setor
+     * (sem diferença de acento e caixa) não grava: devolve 409 com a que já
+     * existe, e a janela pergunta se substitui (PUT nela) ou salva como outra
+     * (`as_new`). A tela da biblioteca é formulário deliberado e não pergunta.
      */
     public function store(Request $request)
     {
         $this->authorize('manageLibrary', SignatureContract::class);
 
         $dados = $this->validated($request);
+
+        if ($request->expectsJson() && !$request->boolean('as_new')) {
+            $chave = ContractEditorOptions::titleKey($dados['title']);
+            $igual = SignatureContractClause::where('sector_id', $dados['sector_id'])
+                ->get(['id', 'title', 'category', 'created_by_name', 'updated_by_name', 'updated_at'])
+                ->first(fn(SignatureContractClause $c) => ContractEditorOptions::titleKey($c->title) === $chave);
+
+            if ($igual) {
+                return response()->json([
+                    'duplicate' => [
+                        'id' => $igual->id,
+                        'title' => $igual->title,
+                        'category' => $igual->category,
+                        'by' => $igual->updated_by_name ?? $igual->created_by_name,
+                        'at' => $igual->updated_at?->format('d/m/Y'),
+                    ],
+                ], 409);
+            }
+        }
 
         $clausula = SignatureContractClause::create([
             'sector_id' => $dados['sector_id'],
@@ -139,6 +164,11 @@ class ContractLibraryController extends Controller
             'updated_by_name' => $request->user()->name,
         ]);
 
+        // "Substituir a da biblioteca", na janela do editor (11/12/2026).
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'id' => $signatureContractClause->id]);
+        }
+
         return redirect()->route('contract-library.index')->with('success', 'Cláusula atualizada. Os contratos que já a usam não mudam.');
     }
 
@@ -157,6 +187,9 @@ class ContractLibraryController extends Controller
      * variáveis, considerandos, partes e quem assina —, sem os dados de
      * pessoa nem o preenchimento das variáveis (ContractService::modelOnly).
      * Sem salvar automático: grava no botão Salvar.
+     *
+     * Desde 11/12/2026 abre no editor em tela cheia, no modo modelo (o mesmo
+     * resources/js/contract-editor.js). O editor em passos continua em ?classico=1.
      */
     public function editModel(Request $request, SignatureContractModel $signatureContractModel, ContractRenderer $renderer)
     {
@@ -164,6 +197,14 @@ class ContractLibraryController extends Controller
         $this->ensureVisible($request, $signatureContractModel->sector_id);
 
         $conteudo = ContractContent::normalize($signatureContractModel->content ?? []);
+
+        if (!$request->boolean('classico')) {
+            return view('signature.contracts.model-editor', [
+                'model' => $signatureContractModel,
+                'editorConfig' => $this->modelEditorConfig($request, $signatureContractModel, $conteudo, $renderer),
+                'flash' => session('success') ?? session('warning'),
+            ]);
+        }
 
         return view('signature.contracts.model-edit', [
             'model' => $signatureContractModel,
@@ -191,7 +232,17 @@ class ContractLibraryController extends Controller
 
         $contracts->updateModel($signatureContractModel, $dados['name'], $this->modelInput($request), $request->user()->name);
 
-        return redirect()->route('contract-library.models.edit', ['signatureContractModel' => $signatureContractModel, 'passo' => max(0, min(3, (int) $request->input('passo', 0)))])
+        // Editor em tela cheia (11/12/2026): o botão Salvar grava sem sair da tela.
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'name' => $signatureContractModel->name,
+                'saved_at' => now()->format('H:i'),
+            ]);
+        }
+
+        // Pelo formulário, só o editor em passos grava: volta para ele, no mesmo passo.
+        return redirect()->route('contract-library.models.edit', ['signatureContractModel' => $signatureContractModel, 'classico' => 1, 'passo' => max(0, min(3, (int) $request->input('passo', 0)))])
             ->with('success', 'Modelo salvo. Os contratos já feitos com ele não mudam; os novos saem assim.');
     }
 
@@ -205,6 +256,8 @@ class ContractLibraryController extends Controller
         $uso = $renderer->variableUsage($conteudo);
 
         return response()->json([
+            // Editor em tela cheia (11/12/2026): cabeçalho, qualificação e fecho, como no contrato.
+            'frame' => $renderer->editorFrame($conteudo, null),
             'html' => $renderer->html($conteudo, null),
             'problems' => $renderer->problems($conteudo, true),
             'outline' => collect($renderer->outline($conteudo))
@@ -234,6 +287,62 @@ class ContractLibraryController extends Controller
         $signatureContractModel->delete();
 
         return back()->with('success', 'Modelo removido. Os contratos feitos com ele não mudam.');
+    }
+
+    /**
+     * O que o editor em tela cheia precisa para abrir um modelo (11/12/2026).
+     * O formato é o do contrato (ContractController::editorData), com
+     * `mode` = 'model': o JS esconde o que é só do contrato (dados de pessoa,
+     * preenchimento, envio, Word, Claude) e grava no botão Salvar.
+     */
+    private function modelEditorConfig(Request $request, SignatureContractModel $modelo, array $conteudo, ContractRenderer $renderer): array
+    {
+        $opcoes = app(ContractEditorOptions::class);
+
+        return [
+            'csrf' => csrf_token(),
+            'mode' => 'model',
+            'model' => [
+                'id' => $modelo->id,
+                'name' => $modelo->name,
+                'sector' => $modelo->sector_name,
+                'by' => $modelo->updated_by_name ?? $modelo->created_by_name,
+            ],
+            // As chaves que o editor lê do contrato, no que valem para o modelo.
+            'contract' => [
+                'id' => 'modelo-' . $modelo->id,
+                'number' => null,
+                'title' => $modelo->name,
+                'status' => 'model',
+                'statusLabel' => 'Modelo do setor ' . ($modelo->sector_name ?? '—'),
+                'sector' => $modelo->sector_name,
+                'sectorId' => $modelo->sector_id,
+                'addendumOf' => null,
+                'reviewing' => false,
+                'canSubmit' => false,
+                'canLibrary' => true,
+                'savedAt' => $modelo->updated_at?->format('d/m H:i'),
+                'savedBy' => $modelo->updated_by_name ?? $modelo->created_by_name,
+            ],
+            'content' => $conteudo,
+            'revision' => 0,
+            'frame' => $renderer->editorFrame($conteudo, null),
+            'problems' => $renderer->problems($conteudo, true),
+            'tokens' => $renderer->availableTokens($conteudo),
+            'usage' => (object) $renderer->variableUsage($conteudo)['usage'],
+            'comments' => [],
+            'import' => null,
+            'claude' => false,
+            'library' => $opcoes->library($request->user(), $modelo->sector_id),
+            'urls' => [
+                'save' => route('contract-library.models.update', $modelo),
+                'preview' => route('contract-library.models.preview', $modelo),
+                'library' => route('contract-library.models.clauses', $modelo),
+                'show' => route('contract-library.index'),
+                'index' => route('contract-library.index'),
+                'classic' => route('contract-library.models.edit', ['signatureContractModel' => $modelo, 'classico' => 1]),
+            ],
+        ] + $opcoes->shared();
     }
 
     private function validated(Request $request): array

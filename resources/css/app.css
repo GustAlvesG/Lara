@@ -3,6 +3,16 @@
 @tailwind utilities;
 
 /*
+ | Texto dos contratos (11/12/2026): Calibri, espaçamento 1,5. Quem não tem a
+ | Calibri (fora do Windows) recebe a Carlito, de mesmas medidas, empacotada
+ | aqui (resources/fonts/carlito, licença OFL). O navegador só baixa se usar.
+ */
+@font-face { font-family: 'Carlito'; font-weight: 400; font-style: normal; font-display: swap; src: url('../fonts/carlito/Carlito-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Carlito'; font-weight: 400; font-style: italic; font-display: swap; src: url('../fonts/carlito/Carlito-Italic.ttf') format('truetype'); }
+@font-face { font-family: 'Carlito'; font-weight: 700; font-style: normal; font-display: swap; src: url('../fonts/carlito/Carlito-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Carlito'; font-weight: 700; font-style: italic; font-display: swap; src: url('../fonts/carlito/Carlito-BoldItalic.ttf') format('truetype'); }
+
+/*
  | Tokens da identidade visual (rebrand "Áreas", grená).
  |
  | Cada cor é guardada como canais RGB soltos ("138 21 56") para o Tailwind

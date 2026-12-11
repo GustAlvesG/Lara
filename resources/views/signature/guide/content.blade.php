@@ -1266,18 +1266,21 @@
         <li><span class="menu">Contratos → Contratos → Novo contrato</span>: escolha o setor (só o seu setor e a
             Gerência veem o contrato) e, se quiser, um modelo do setor. Já tem o contrato num Word? Escolha
             <b>A partir de um Word</b>: o Lara separa as cláusulas e os itens sozinho, ou você mesmo aponta onde começa e
-            termina cada parte.</li>
+            termina cada parte. O contrato leva o nome do arquivo.</li>
         <li>O contrato abre no <b>editor em tela cheia</b>, que funciona como um Word: a faixa de botões no alto, a
             navegação pelas cláusulas à esquerda, a página no meio (escreva direto nela) e, à direita, as ferramentas do
-            Lara — <b>Variáveis</b>, <b>Biblioteca</b>, <b>Partes</b> (CNPJ do clube, contratada, fiadores, vigência e quem
-            assina), <b>Conferência</b> e <b>Claude</b>. Ele se salva sozinho.</li>
+            Lara — <b>Variáveis</b>, <b>Biblioteca</b>, <b>Partes</b> (CNPJ do clube, contratada, fiadores, vigência, quem
+            assina e o texto da qualificação, com campos como <code>{nome}</code>), <b>Considerandos</b>,
+            <b>Conferência</b> e <b>Claude</b>. Ele se salva sozinho.</li>
+        <li>Para <b>juntar itens</b>, clique no número de um (1.2) e, com Shift, no de outro (1.4): a barra embaixo oferece
+            <b>Juntar em 1.2</b>, e cada item vira um parágrafo do 1.2.</li>
         <li><b>Enviar à Gerência</b> (no alto, à direita). O coordenador da Gerência recebe um e-mail.</li>
         <li>A Gerência lê e <b>aprova</b>, ou <b>devolve</b> com observações (gerais ou em cada cláusula). Ela também
             pode ajustar o texto direto e aprovar. Para aprovar, o gerente faz o seu <b>visto</b> (rubrica) no quadro
             <b>Seu visto</b>: ele sai no pé de todas as páginas do documento de assinatura.</li>
         <li>Devolvido: as observações aparecem em cada cláusula do editor. Ajuste, marque como "Resolvida" e envie de
             novo. A Gerência vê o que mudou desde a última devolução, sem reler tudo.</li>
-        <li>Aprovado: o contrato ganha o número (<code>CTL - 12/26</code>, uma sequência só para todos os setores) e o
+        <li>Aprovado: o contrato ganha o número (<code>CT-e - 12/26</code>, uma sequência só para todos os setores) e o
             <b>documento de assinatura é gerado em rascunho</b>, em <span class="menu">Contratos → Assinaturas</span>
             (também em <span class="menu">Assinaturas → Documentos</span>, filtro Contratos).
             Confira os signatários e os anexos e congele: daí em diante é a assinatura de sempre (balcão, link ou
@@ -1350,13 +1353,17 @@
     <h3>Reaproveitar</h3>
     <ul>
         <li><b>Contratada:</b> ao salvar, os dados dela ficam guardados. No próximo contrato, use "Buscar no cadastro".</li>
-        <li><b>Biblioteca de cláusulas:</b> o botão "Salvar na biblioteca" de cada cláusula guarda-a para o setor;
-            "Da biblioteca…" insere uma cópia. Mudar a biblioteca não mexe em contrato já feito.</li>
+        <li><b>Biblioteca de cláusulas:</b> o botão "Salvar na biblioteca" de cada cláusula abre uma janela com o título,
+            a categoria e o setor; se o setor já tem uma cláusula com o mesmo título, ela pergunta se substitui ou salva
+            como outra. "Da biblioteca…" insere uma cópia. Mudar a biblioteca não mexe em contrato já feito.</li>
         <li><b>Onde a cláusula entra:</b> "+ Cláusula" e "Da biblioteca…" aparecem no alto da lista e no fim dela
             (a cláusula entra por último). No pé de cada cláusula, "+ Cláusula abaixo" e "Da biblioteca abaixo…" põem a
             nova logo depois daquela. A numeração se ajusta sozinha.</li>
-        <li><b>Modelos:</b> na tela de um contrato pronto, "Salvar como modelo do setor" leva título, termos,
-            variáveis (sem valor), considerandos e cláusulas.</li>
+        <li><b>Modelos:</b> na tela do contrato, "Salvar como modelo do setor" leva título, termos, partes,
+            variáveis (sem valor), considerandos e cláusulas — como modelo novo ou substituindo um do setor. O modelo
+            se edita no mesmo editor em tela cheia, e só grava no botão "Salvar modelo".</li>
+        <li><b>Variáveis:</b> "Remover" no cartão tira a variável (se ela está no texto, você escolhe se fica o valor
+            como texto fixo ou nada). Variável que não aparece no texto não trava o envio.</li>
         <li><b>Aditivo:</b> de um contrato aprovado, "Criar aditivo" já vem com as partes, as variáveis e os
             signatários; o número é o do contrato com A1, A2…</li>
     </ul>

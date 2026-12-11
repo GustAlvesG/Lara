@@ -85,7 +85,7 @@
                 @if(in_array($aba, ['todos', 'arquivados'], true))
                     <label for="status" class="sr-only">Situação</label>
                     <select name="status" id="status" class="{{ $field }} w-full sm:w-60">
-                        <option value="">Todas as situações</option>
+                        <option value="">{{ $aba === 'todos' ? 'Todas, menos cancelados' : 'Todas as situações' }}</option>
                         @foreach(C::STATUS_LABELS as $valor => $rotulo)
                             <option value="{{ $valor }}" @selected($status === $valor)>{{ $rotulo }}</option>
                         @endforeach

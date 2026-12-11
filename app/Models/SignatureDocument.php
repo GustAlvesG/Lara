@@ -244,7 +244,7 @@ class SignatureDocument extends Model
      * signatário, nome ou CNPJ de uma parte do contrato. Palavra com 3 dígitos
      * ou mais também procura no CPF, como pedaço: "247" acha "529.982.247-25".
      * A pontuação do CPF e do CNPJ não atrapalha. O número do contrato vale em
-     * qualquer grafia: "ctl3/26", "CTL-3/26", "ctl 3".
+     * qualquer grafia: "cte3/26", "CT-e-3/26", "ct-e 3" (e os antigos "ctl 3").
      *
      * Acento e maiúscula: o MySQL compara pela collation (`utf8mb4_unicode_ci`
      * ignora os dois).

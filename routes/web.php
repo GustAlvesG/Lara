@@ -1870,6 +1870,8 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
                 ->middleware('throttle:6,1')->name('ai-review');
             Route::post('/reabrir', [SignatureContractController::class, 'reopen'])->name('reopen');
             Route::post('/cancelar', [SignatureContractController::class, 'cancel'])->name('cancel');
+            // Excluir de vez: só contrato cancelado (11/12/2026).
+            Route::delete('/', [SignatureContractController::class, 'destroy'])->name('destroy');
             // Arquivar/desarquivar: só tira das abas do dia a dia (05/11/2026).
             Route::post('/arquivar', [SignatureContractController::class, 'archive'])->name('archive');
             Route::post('/desarquivar', [SignatureContractController::class, 'unarchive'])->name('unarchive');

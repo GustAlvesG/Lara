@@ -106,8 +106,21 @@ class ContractDiff
             $mudou[] = 'Termo do clube: ' . ($antes['contractor_term'] ?? '') . ' → ' . ($depois['contractor_term'] ?? '');
         }
 
-        if ($this->comparable($antes['parties'] ?? []) !== $this->comparable($depois['parties'] ?? [])) {
+        $semTexto = fn(array $partes) => array_map(fn($p) => array_diff_key($p, ['text' => true]), $this->comparable($partes));
+
+        if ($semTexto($antes['parties'] ?? []) !== $semTexto($depois['parties'] ?? [])) {
             $mudou[] = 'Dados das partes (contratada/fiador) alterados';
+        }
+
+        // Texto-base da qualificação (11/12/2026), do clube e de cada parte.
+        $textos = fn(array $c) => [
+            $c['qualification']['intro'] ?? '',
+            $c['qualification']['club'] ?? '',
+            array_map(fn($p) => $p['text'] ?? '', $c['parties'] ?? []),
+        ];
+
+        if ($textos($antes) !== $textos($depois)) {
+            $mudou[] = 'Texto da qualificação das partes alterado';
         }
 
         $valoresAntes = collect($antes['variables'] ?? [])->mapWithKeys(fn($v) => [$v['key'] => $v]);

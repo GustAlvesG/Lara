@@ -127,26 +127,36 @@ class SignatureContract extends Model
 
     /**
      * Separa da busca o número do contrato, do jeito que a pessoa digitar:
-     * "ctl3/26", "CTL-3/26", "ctl 3". Devolve o resto do texto e o padrão LIKE
+     * "cte3/26", "CT-e-3/26", "ct-e 3". Devolve o resto do texto e o padrão LIKE
      * do número (null se não há). O padrão pega também os aditivos ("… A1").
+     * Os prefixos de antes (11/12/2026: "CTL") continuam achando os números
+     * que já tinham sido dados ("ctl 3").
      *
      * @return array{0: string, 1: ?string}
      */
     public static function splitNumberSearch(?string $busca): array
     {
-        $prefixo = (string) config('signature.contracts.number_prefix', 'CTL');
-        $regex = '/(?<![\p{L}\d])' . preg_quote($prefixo, '/') . '\s*-?\s*(\d+)(?:\s*\/\s*(\d{2,4}))?(?![\p{L}\d])/iu';
+        $prefixos = array_values(array_unique(array_filter(array_merge(
+            [(string) config('signature.contracts.number_prefix', 'CT-e')],
+            (array) config('signature.contracts.legacy_number_prefixes', []),
+        ))));
 
-        if (preg_match($regex, (string) $busca, $m) !== 1) {
-            return [trim((string) $busca), null];
+        foreach ($prefixos as $prefixo) {
+            // O hífen de dentro do prefixo é opcional: "CT-e", "cte", "CT e".
+            $padrao = implode('\s*-?\s*', array_map(fn($p) => preg_quote($p, '/'), explode('-', $prefixo)));
+            $regex = '/(?<![\p{L}\d])' . $padrao . '\s*-?\s*(\d+)(?:\s*\/\s*(\d{2,4}))?(?![\p{L}\d])/iu';
+
+            if (preg_match($regex, (string) $busca, $m) === 1) {
+                $ano = isset($m[2]) ? substr($m[2], -2) : '';
+
+                return [
+                    trim(str_replace($m[0], ' ', (string) $busca)),
+                    $prefixo . ' - ' . $m[1] . '/' . $ano . '%',
+                ];
+            }
         }
 
-        $ano = isset($m[2]) ? substr($m[2], -2) : '';
-
-        return [
-            trim(str_replace($m[0], ' ', (string) $busca)),
-            $prefixo . ' - ' . $m[1] . '/' . $ano . '%',
-        ];
+        return [trim((string) $busca), null];
     }
 
     /**

@@ -70,6 +70,22 @@ class ContractNotifier
     }
 
     /**
+     * Contrato excluído (11/12/2026): os avisos dele saem do sino de todos —
+     * o link levaria a uma página que não existe mais.
+     */
+    public function forget(SignatureContract $contract): void
+    {
+        try {
+            \Illuminate\Notifications\DatabaseNotification::query()
+                ->where('type', ContractMovement::class)
+                ->where('data->contract_id', $contract->id)
+                ->delete();
+        } catch (\Throwable $e) {
+            Log::warning('Contrato: avisos do contrato excluído não apagados.', ['contrato' => $contract->id, 'erro' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * Ajuste da Gerência no texto (salvar em validação): um aviso só enquanto
      * quem redigiu não leu o anterior — o salvar automático grava a cada
      * pausa da digitação.
@@ -97,7 +113,7 @@ class ContractNotifier
         }
     }
 
-    /** "CTL - 3/26 — Título" ou só o título. */
+    /** "CT-e - 3/26 — Título" ou só o título. */
     public function name(SignatureContract $contract): string
     {
         return ($contract->number ? $contract->number . ' — ' : '') . $contract->title;

@@ -294,7 +294,7 @@ Cada documento é assinado todo no tablet ou todo pelo gov.br. Se alguém já as
 ## Encontrar um documento assinado e baixar o PDF
 <!-- telas: signature-documents.index -->
 
-Em **Assinaturas › Documentos**, a busca aceita título, nome do modelo, nome ou e-mail do signatário, CPF (inteiro ou um pedaço), código de validação, o nome de quem gerou e, nos contratos, o número (ctl3/26, CTL-3/26 ou ctl 3), a contratada e o CNPJ. Várias palavras estreitam a busca: "maria piscina" acha o termo da piscina da Maria. Ao lado há filtros por **Situação** (inclui **Aguardando diretoria**), **Modelo** (inclusive inativos, **Contratos** e **Documento enviado pronto (PDF)**), período (**De** / **até**), **Gerados por mim** e **Arquivados**.
+Em **Assinaturas › Documentos**, a busca aceita título, nome do modelo, nome ou e-mail do signatário, CPF (inteiro ou um pedaço), código de validação, o nome de quem gerou e, nos contratos, o número (cte3/26, CT-e-3/26 ou ct-e 3; os números antigos, como ctl 3, também), a contratada e o CNPJ. Várias palavras estreitam a busca: "maria piscina" acha o termo da piscina da Maria. Ao lado há filtros por **Situação** (inclui **Aguardando diretoria**), **Modelo** (inclusive inativos, **Contratos** e **Documento enviado pronto (PDF)**), período (**De** / **até**), **Gerados por mim** e **Arquivados**.
 
 Abra o documento e use os botões do topo:
 

@@ -52,8 +52,9 @@ class ContractDocxExporter
             };
         }
 
-        // Sem o título "CTL — título" no cabeçalho de texto (05/11/2026): o cabeçalho do contrato basta.
-        return DocxWriter::package($corpo, pages: $this->letterhead->pages(SignatureLayout::current(), ''));
+        // Sem o título "CT-e — título" no cabeçalho de texto (05/11/2026): o cabeçalho do contrato basta.
+        // Calibri, espaçamento 1,5 (11/12/2026): o mesmo do PDF e do editor.
+        return DocxWriter::package($corpo, pages: $this->letterhead->pages(SignatureLayout::current(), ''), font: ContractRenderer::FONT, line: ContractRenderer::DOCX_LINE);
     }
 
     /**

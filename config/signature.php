@@ -461,7 +461,10 @@ return [
     |
     | number_prefix   — o número é "{prefixo} - {sequência}/{ano com 2 dígitos}",
     |                   uma sequência só para todos os setores, dada na aprovação.
-    | president_area  — nome da área da diretoria (Assinaturas → Diretoria)
+    |                   "CT-e" desde 11/12/2026 (antes "CTL").
+    | legacy_number_prefixes — prefixos de antes: os números já dados não mudam
+    |                   e a busca continua achando "CTL - 1/26".
+    | president_area — nome da área da diretoria (Assinaturas → Diretoria)
     |                   cujo TITULAR representa o clube e assina como
     |                   Contratante. Sem a área, o contrato não vai à Gerência.
     | identity_check  — conferência de identidade do documento gerado (a mesma
@@ -473,7 +476,8 @@ return [
     */
 
     'contracts' => [
-        'number_prefix' => env('SIGNATURE_CONTRACT_NUMBER_PREFIX', 'CTL'),
+        'number_prefix' => env('SIGNATURE_CONTRACT_NUMBER_PREFIX', 'CT-e'),
+        'legacy_number_prefixes' => ['CTL'],
         'president_area' => env('SIGNATURE_CONTRACT_PRESIDENT_AREA', 'Presidência'),
         'identity_check' => env('SIGNATURE_CONTRACT_IDENTITY_CHECK', 'full'),
         'city' => env('SIGNATURE_CONTRACT_CITY', 'Volta Redonda'),

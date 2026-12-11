@@ -7,6 +7,7 @@ use App\Mail\SignatureContractDecisionMail;
 use App\Mail\SignatureContractReviewMail;
 use App\Models\Sector;
 use App\Models\SignatureContract;
+use App\Models\SignatureContractModel;
 use App\Models\SignatureContractParty;
 use App\Models\SignatureContractVersion;
 use App\Models\SignatureDocument;
@@ -185,6 +186,40 @@ class SignatureContractTest extends TestCase
         $this->assertTrue($erros->contains(fn($p) => str_contains($p['message'], 'Não há titular na área')));
     }
 
+    public function test_texto_base_da_qualificacao_e_editavel_e_o_padrao_nao_muda(): void
+    {
+        $renderer = app(ContractRenderer::class);
+        $padrao = \App\Services\Signature\Contracts\ContractContent::normalize($this->conteudoCompleto());
+
+        // Em branco = o texto de sempre.
+        $this->assertSame('', $padrao['qualification']['club']);
+        $this->assertSame('', $padrao['parties'][0]['text']);
+        $html = $renderer->html($padrao, null);
+        $this->assertStringContainsString('Pelo presente instrumento particular, as partes a seguir qualificadas:', $html);
+        $this->assertStringContainsString(', pessoa jurídica de direito privado, com sede à ', $html);
+        $this->assertStringContainsString('neste ato representado por seu Presidente, ', $html);
+
+        // Editado: as palavras mudam, os dados continuam vindo da aba Partes.
+        $conteudo = $this->conteudoCompleto();
+        $conteudo['qualification'] = ['intro' => 'Entre as partes abaixo:', 'club' => '{nome}, associação civil, CNPJ {cnpj}, pelo Presidente {presidente};'];
+        $conteudo['parties'][0]['text'] = '{Nome}, empresa com endereço em {endereco}, CNPJ {documento}, aqui por {representante} <b>{campo errado}</b>;';
+        $editado = \App\Services\Signature\Contracts\ContractContent::normalize($conteudo);
+        $html = $renderer->html($editado, null);
+
+        $this->assertStringContainsString('<p>Entre as partes abaixo:</p>', $html);
+        $this->assertStringContainsString('associação civil, CNPJ ', $html);
+        $this->assertStringContainsString('<strong>' . e($editado['parties'][0]['name']) . '</strong>, empresa com endereço em ' . e($editado['parties'][0]['address']), $html);
+        $this->assertStringContainsString('&lt;b&gt;{campo errado}&lt;/b&gt;', $html);
+        $this->assertStringNotContainsString('pessoa jurídica de direito privado, com sede à ' . e($editado['parties'][0]['address']), $html);
+
+        $avisos = collect($renderer->problems($editado))->pluck('message')->join(' | ');
+        $this->assertStringContainsString('{campo errado} não é um campo conhecido', $avisos);
+
+        // Escrever de novo o texto padrão volta a ser "padrão".
+        $conteudo['parties'][0]['text'] = \App\Services\Signature\Contracts\ContractQualification::PJ;
+        $this->assertSame('', \App\Services\Signature\Contracts\ContractContent::normalize($conteudo)['parties'][0]['text']);
+    }
+
     // ---------------------------------------------------------------- ciclo
 
     public function test_envia_devolve_reenvia_e_aprova_gerando_o_documento_em_rascunho(): void
@@ -214,7 +249,7 @@ class SignatureContractTest extends TestCase
 
         $contrato = $contrato->fresh();
         $this->assertSame(SignatureContract::STATUS_APPROVED, $contrato->status);
-        $this->assertSame('CTL - 1/' . now()->format('y'), $contrato->number);
+        $this->assertSame('CT-e - 1/' . now()->format('y'), $contrato->number);
         $this->assertSame(2, $contrato->current_version);
 
         /** @var SignatureDocument $documento */
@@ -230,7 +265,7 @@ class SignatureContractTest extends TestCase
         $this->assertStringContainsString('[[data_da_assinatura]]', $documento->template->body_html);
         $this->assertSame(SignatureFieldTypes::DATE_SIGNING_LONG, $documento->template->variables[0]['type']);
         $this->assertStringContainsString('[[assinatura:p1]]', $documento->template->body_html);
-        $this->assertStringStartsWith('CTL - 1/', $documento->title);
+        $this->assertStringStartsWith('CT-e - 1/', $documento->title);
 
         // Presidente (diretor) + quem assina pela contratada + testemunha.
         $signers = $documento->signers()->orderBy('position')->get();
@@ -266,8 +301,8 @@ class SignatureContractTest extends TestCase
             $this->service()->approve($c->fresh(), null, 9, 'Gerente');
         }
 
-        $this->assertSame('CTL - 1/' . now()->format('y'), $a->fresh()->number);
-        $this->assertSame('CTL - 2/' . now()->format('y'), $b->fresh()->number);
+        $this->assertSame('CT-e - 1/' . now()->format('y'), $a->fresh()->number);
+        $this->assertSame('CT-e - 2/' . now()->format('y'), $b->fresh()->number);
     }
 
     public function test_ajuste_da_gerencia_vira_versao_propria(): void
@@ -885,9 +920,19 @@ class SignatureContractTest extends TestCase
         $curadora = $this->usuario([$this->compras->id], false, ['contratos.biblioteca']);
         $this->actingAs($curadora)->get(route('contract-library.index'))
             ->assertSee(route('contract-library.models.edit', $modelo));
+        // Desde 11/12/2026 o modelo abre no editor em tela cheia, no modo modelo.
         $this->actingAs($curadora)->get(route('contract-library.models.edit', $modelo))
             ->assertOk()
+            ->assertViewIs('signature.contracts.model-editor')
             ->assertSee('Modelo — Prestação de serviços')
+            ->assertViewHas('editorConfig', fn(array $c) => $c['mode'] === 'model'
+                && $c['urls']['save'] === route('contract-library.models.update', $modelo)
+                && $c['contract']['canSubmit'] === false
+                && $c['library']['sectorId'] === $this->compras->id);
+
+        // O editor em passos continua em ?classico=1.
+        $this->actingAs($curadora)->get(route('contract-library.models.edit', ['signatureContractModel' => $modelo, 'classico' => 1]))
+            ->assertOk()
             ->assertSee('id="ctForm"', false)
             // O modelo não tem dados de pessoa nem preenchimento.
             ->assertDontSee('Buscar nos Prestadores')
@@ -942,6 +987,41 @@ class SignatureContractTest extends TestCase
         $this->assertCount(2, $novo->content['signers']);
     }
 
+    public function test_editor_de_modelos_nao_apaga_o_texto_da_qualificacao(): void
+    {
+        // O texto das Partes (11/12/2026) só se edita no editor em tela cheia; o editor de
+        // modelos (e o clássico) o leva oculto — salvar por eles não pode voltar ao padrão.
+        $contrato = $this->contrato();
+        $conteudo = $contrato->content;
+        $conteudo['qualification'] = ['intro' => 'Entre as partes abaixo:', 'club' => '{nome}, associação civil;'];
+        $conteudo['parties'][0]['text'] = '{nome}, empresa com sede em {endereco};';
+        $contrato->update(['content' => \App\Services\Signature\Contracts\ContractContent::normalize($conteudo)]);
+
+        $modelo = $this->service()->saveAsModel($contrato->fresh(), 'Com texto próprio', 7, 'Compradora');
+        $this->assertSame('Entre as partes abaixo:', $modelo->content['qualification']['intro']);
+
+        $curadora = $this->usuario([$this->compras->id], false, ['contratos.biblioteca']);
+        $this->actingAs($curadora)->get(route('contract-library.models.edit', ['signatureContractModel' => $modelo, 'classico' => 1]))->assertOk()
+            ->assertSee('name="qualification[intro]" value="Entre as partes abaixo:"', false)
+            ->assertSee('value="{nome}, empresa com sede em {endereco};"', false);
+
+        // O que o formulário manda de volta (os campos ocultos inclusos) mantém o texto.
+        $parte = $modelo->content['parties'][0];
+        $this->actingAs($curadora)->put(route('contract-library.models.update', $modelo), [
+            'name' => 'Com texto próprio',
+            'title' => $modelo->content['title'],
+            'establishment' => $modelo->content['establishment'],
+            'contractor_term' => 'CONTRATANTE',
+            'qualification' => ['intro' => 'Entre as partes abaixo:', 'club' => '{nome}, associação civil;'],
+            'parties' => [['uid' => $parte['uid'], 'role' => $parte['role'], 'term' => $parte['term'], 'kind' => $parte['kind'], 'text' => $parte['text']]],
+            'clauses' => $modelo->content['clauses'],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $modelo->refresh();
+        $this->assertSame('{nome}, associação civil;', $modelo->content['qualification']['club']);
+        $this->assertSame('{nome}, empresa com sede em {endereco};', $modelo->content['parties'][0]['text']);
+    }
+
     public function test_previa_do_modelo_nao_cobra_o_que_so_o_contrato_preenche(): void
     {
         $modelo = $this->service()->saveAsModel($this->contrato(), 'Prestação de serviços', 7, 'Compradora');
@@ -961,5 +1041,159 @@ class SignatureContractTest extends TestCase
         $this->assertStringNotContainsString('Informe quem assina', $mensagens);
         // Variável que não existe continua sendo erro do modelo.
         $this->assertStringContainsString('[[nao_existe]]', $mensagens);
+    }
+
+    // ---------------------------------------------------------------- biblioteca e modelos (11/12/2026)
+
+    public function test_salvar_na_biblioteca_pelo_editor_pergunta_antes_de_repetir_o_titulo(): void
+    {
+        $curadora = $this->usuario([$this->compras->id], false, ['assinatura.contratos', 'contratos.biblioteca']);
+        $item = [['html' => '<p>Fica eleito o Foro de Volta Redonda.</p>', 'level' => 1]];
+
+        $this->actingAs($curadora)->postJson(route('contract-library.store'), [
+            'sector_id' => $this->compras->id, 'title' => 'Foro', 'category' => 'Foro', 'items' => $item,
+        ])->assertOk();
+        $primeira = \App\Models\SignatureContractClause::firstOrFail();
+
+        // Mesmo título (sem acento e caixa) no mesmo setor: não grava, devolve a que existe.
+        $this->actingAs($curadora)->postJson(route('contract-library.store'), [
+            'sector_id' => $this->compras->id, 'title' => ' FÓRO ', 'items' => [['html' => '<p>Foro de Barra Mansa.</p>']],
+        ])->assertStatus(409)->assertJsonPath('duplicate.id', $primeira->id)->assertJsonPath('duplicate.title', 'Foro');
+        $this->assertSame(1, \App\Models\SignatureContractClause::count());
+
+        // "Salvar como outra".
+        $this->actingAs($curadora)->postJson(route('contract-library.store'), [
+            'sector_id' => $this->compras->id, 'title' => 'Foro', 'items' => $item, 'as_new' => 1,
+        ])->assertOk();
+        $this->assertSame(2, \App\Models\SignatureContractClause::count());
+
+        // "Substituir a da biblioteca": PUT na que existe, resposta em JSON.
+        $this->actingAs($curadora)->putJson(route('contract-library.update', $primeira), [
+            'sector_id' => $this->compras->id, 'title' => 'Foro', 'category' => 'Foro', 'items' => [['html' => '<p>Foro de Barra Mansa.</p>']],
+        ])->assertOk()->assertJsonPath('ok', true);
+        $this->assertStringContainsString('Barra Mansa', $primeira->fresh()->items[0]['html']);
+
+        // A tela da biblioteca (formulário) não pergunta: grava.
+        $this->actingAs($curadora)->post(route('contract-library.store'), [
+            'sector_id' => $this->compras->id, 'title' => 'Foro', 'items' => $item,
+        ])->assertRedirect();
+        $this->assertSame(3, \App\Models\SignatureContractClause::count());
+
+        // Setor que não é do usuário: a mensagem do servidor volta para a janela.
+        $this->actingAs($curadora)->postJson(route('contract-library.store'), [
+            'sector_id' => $this->rh->id, 'title' => 'Multa', 'items' => $item,
+        ])->assertStatus(422)->assertJsonPath('errors.sector_id.0', 'Escolha um dos seus setores.');
+    }
+
+    public function test_editor_do_contrato_leva_os_setores_e_as_categorias_da_biblioteca(): void
+    {
+        $curadora = $this->usuario([$this->compras->id], false, ['assinatura.contratos', 'contratos.biblioteca']);
+        $this->actingAs($curadora)->postJson(route('contract-library.store'), [
+            'sector_id' => $this->compras->id, 'title' => 'Foro', 'category' => 'Foro', 'items' => [['html' => '<p>Foro.</p>']],
+        ])->assertOk();
+
+        $this->actingAs($curadora)->get(route('contracts.edit', $this->contrato()))
+            ->assertOk()
+            ->assertViewHas('editorConfig', fn(array $c) => $c['mode'] === 'contract'
+                && $c['library']['sectors'] === [['id' => $this->compras->id, 'name' => 'Compras']]
+                && $c['library']['sectorId'] === $this->compras->id
+                && $c['library']['categories'] === ['Foro']
+                && isset($c['types'], $c['qualification'], $c['partyRoles']));
+    }
+
+    public function test_modelo_no_editor_em_tela_cheia_grava_pelo_botao_salvar(): void
+    {
+        $modelo = $this->service()->saveAsModel($this->contrato(), 'Prestação de serviços', 7, 'Compradora');
+        $curadora = $this->usuario([$this->compras->id], false, ['contratos.biblioteca']);
+        $conteudo = $modelo->content;
+        $conteudo['clauses'][0]['title'] = 'Objeto do serviço';
+
+        $this->actingAs($curadora)->putJson(route('contract-library.models.update', $modelo), ['name' => 'Serviços 2027'] + $conteudo)
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('name', 'Serviços 2027');
+        $this->assertSame('Objeto do serviço', $modelo->fresh()->content['clauses'][0]['title']);
+
+        $this->actingAs($curadora)->putJson(route('contract-library.models.update', $modelo), ['name' => ''] + $conteudo)
+            ->assertStatus(422)->assertJsonPath('errors.name.0', 'Dê um nome ao modelo.');
+
+        // A prévia do editor traz a moldura (cabeçalho, qualificação, fecho), como a do contrato.
+        $this->actingAs($curadora)->postJson(route('contract-library.models.preview', $modelo), $conteudo)
+            ->assertOk()
+            ->assertJsonStructure(['frame' => ['front', 'back', 'values'], 'problems', 'usage', 'unknown']);
+    }
+
+    public function test_salvar_como_modelo_substitui_um_que_ja_existe_e_nao_repete_o_nome(): void
+    {
+        $compradora = $this->usuario([$this->compras->id], false, ['assinatura.contratos', 'contratos.biblioteca']);
+        $modelo = $this->service()->saveAsModel($this->contrato(), 'Prestação de serviços', 7, 'Compradora');
+        // Quem assina e a vigência só se definem no modelo: a substituição os mantém.
+        $modelo->update(['content' => ['signers' => [['party' => 'testemunha', 'source' => 'person', 'caption' => 'Testemunha']], 'validity' => ['months' => 12, 'until' => null]] + $modelo->content]);
+
+        $outro = $this->contrato();
+        $conteudo = $outro->content;
+        $conteudo['clauses'][0]['title'] = 'Cláusula nova do contrato';
+        $outro->update(['content' => $conteudo]);
+
+        // Nome repetido (sem caixa) não cria outro modelo.
+        $this->actingAs($compradora)->from(route('contracts.show', $outro))
+            ->post(route('contracts.save-model', $outro), ['name' => 'PRESTAÇÃO DE SERVIÇOS'])
+            ->assertRedirect(route('contracts.show', $outro))
+            ->assertSessionHas('warning');
+        $this->assertSame(1, SignatureContractModel::count());
+
+        // A tela do contrato oferece "Substituir".
+        $this->actingAs($compradora)->get(route('contracts.show', $outro))->assertOk()->assertSee('Substituir: Prestação de serviços');
+
+        $this->actingAs($compradora)->post(route('contracts.save-model', $outro), ['replace_id' => $modelo->id, 'name' => ''])
+            ->assertRedirect()->assertSessionHas('success');
+
+        $modelo->refresh();
+        $this->assertSame(1, SignatureContractModel::count());
+        $this->assertSame('Prestação de serviços', $modelo->name);
+        $this->assertSame('Cláusula nova do contrato', $modelo->content['clauses'][0]['title']);
+        $this->assertSame('Testemunha', $modelo->content['signers'][0]['caption']);
+        $this->assertSame(12, $modelo->content['validity']['months']);
+        $this->assertSame('', $modelo->content['parties'][0]['name']);
+
+        // Só modelo do setor do contrato.
+        $doRh = SignatureContractModel::create(['sector_id' => $this->rh->id, 'sector_name' => 'RH', 'name' => 'Do RH', 'content' => []]);
+        $this->actingAs($compradora)->post(route('contracts.save-model', $outro), ['replace_id' => $doRh->id])->assertNotFound();
+    }
+
+    public function test_variavel_que_nao_esta_no_texto_nao_trava_nem_avisa(): void
+    {
+        $conteudo = $this->conteudoCompleto();
+        $conteudo['variables'][] = ['key' => 'sobra', 'label' => 'Sobra', 'type' => 'money', 'value' => ''];
+        $conteudo['variables'][] = ['key' => 'invalida_solta', 'label' => 'Inválida solta', 'type' => 'date', 'value' => '99/99/9999'];
+        $mensagens = collect($this->renderer()->problems(ContractContent::normalize($conteudo)))->pluck('message')->implode(' | ');
+
+        $this->assertStringNotContainsString('Sobra', $mensagens);
+        $this->assertStringNotContainsString('Inválida solta', $mensagens);
+
+        // Usada no texto e sem valor, continua travando.
+        $conteudo['clauses'][0]['items'][0]['html'] = '<p>Pelo valor de [[sobra]].</p>';
+        $problemas = collect($this->renderer()->problems(ContractContent::normalize($conteudo)));
+        $this->assertTrue($problemas->contains(fn($p) => $p['level'] === 'error' && str_contains($p['message'], 'Variável "Sobra" sem preenchimento')));
+    }
+
+    public function test_contrato_sai_em_calibri_com_espacamento_um_e_meio(): void
+    {
+        // Word: Calibri e 1,5 (360/240) como padrão do documento.
+        $estilos = $this->partesDoWord(app(ContractDocxExporter::class)->export($this->contrato()))['word/styles.xml'];
+        $this->assertStringContainsString('<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>', $estilos);
+        $this->assertStringContainsString('<w:spacing w:line="360" w:lineRule="auto"/>', $estilos);
+
+        // Os outros Word (modelos de Assinaturas) continuam como eram.
+        $outro = \App\Support\DocxWriter::package(\App\Support\DocxWriter::paragraph([]));
+        $this->assertStringContainsString('w:ascii="Arial"', $this->partesDoWord($outro)['word/styles.xml']);
+
+        // PDF: a Carlito (medidas da Calibri) embutida, porque o servidor não tem a Calibri.
+        $contrato = $this->contrato();
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+        $this->actingAs($this->usuario([999], true))
+            ->post(route('contracts.decide', $contrato), ['decision' => 'approve'] + $this->vistoWeb());
+        $documento = SignatureDocument::findOrFail($contrato->fresh()->signature_document_id);
+        $this->assertStringContainsString('Carlito', app(\App\Services\Signature\SignatureDocumentRenderer::class)->pdf($documento->fresh()));
     }
 }

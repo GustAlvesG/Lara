@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Decisões do usuário:
  * - O vínculo é por um **modelo de Assinaturas** (Assinaturas › Modelos), não
- *   da Biblioteca de Contratos: sem validação da Gerência, sem número CTL.
+ *   da Biblioteca de Contratos: sem validação da Gerência, sem número CT-e.
  * - O modelo é escolhido no **grupo social**, e o espaço pode usar outro
  *   (`places.social_contract_template_id` vence o do grupo). Guarda-se a RAIZ
  *   do modelo: a versão usada é a ativa no momento de gerar.

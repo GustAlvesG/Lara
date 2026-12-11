@@ -56,6 +56,29 @@ volta vazio para documento com `contract`).
   Mexeu no detector: rode `tests/Unit/ContractWordImportTest.php` (Word bagunçado de `BuildsContractDocx`).
 - Detalhes em `docs/funcionalidades/contratos.md`, seção "Editor em tela cheia e novo contrato a partir de um Word".
 
+## Ajustes de 11/12/2026
+
+- Número **CT-e** (prefixo em `config/signature.php`, `legacy_number_prefixes` = `['CTL']` para a busca; números
+  antigos não mudam; o cabeçalho do aditivo não põe o número em maiúsculas).
+- Contrato importado leva o **nome do arquivo** (`ContractImporter::titleFromFileName`).
+- **Excluir** só contrato cancelado: `ContractService::delete` (apaga filhos um a um e arquivos; o documento de
+  assinatura cancelado fica), policy `delete`, rota `contracts.destroy`.
+- **Texto-base da qualificação** editável: `ContractQualification` (campos `{nome}`…), `content.qualification`
+  e `parties[].text`, `''` = padrão. Toda cópia de conteúdo (modelo, aditivo) leva esses campos.
+- Editor: aba **Considerandos** (e item fixo na Navegação) e **Juntar itens** (seleção pelo número + barra).
+- **Modelo no editor em tela cheia**: o mesmo `contract-editor.js` com `CT_EDITOR.mode = 'model'`
+  (`ContractLibraryController::modelEditorConfig`, view `model-editor`), sem salvar automático (botão Salvar →
+  `PUT models.update` em JSON). Opções comuns aos dois modos em `ContractEditorOptions`. Editor em passos do
+  modelo em `?classico=1`. Mudou algo no editor? Confira os dois modos (`MODEL` no JS).
+- **Salvar na biblioteca**: janela (título, categoria, setor); título repetido no setor → 409 com a existente
+  (substituir = PUT, ou `as_new`); remissão para fora da cláusula vira texto fixo se marcado.
+- **Substituir modelo** pelo cartão "Salvar como modelo" (`replace_id`, `ContractService::replaceModelFrom`:
+  mantém quem assina e a vigência do modelo); nome repetido não cria outro.
+- **Variável fora do texto não trava nem avisa** (`variableProblems` olha o `variableUsage`); editor com
+  Remover (valor fixo ou nada) e Remover as não usadas.
+- **Calibri, espaçamento 1,5** no texto do contrato (editor, prévia, Word, PDF do contrato). PDF com a Carlito
+  (`resources/fonts/carlito`, OFL) e medidas em `storage/fonts`. Documentos de Assinaturas não mudam.
+
 ## Separação de Assinaturas (04/11/2026)
 
 - **Separou o produto, não o motor.** Menu, permissões, URLs, guia e resumo são de Contratos; classes
@@ -104,7 +127,7 @@ volta vazio para documento com `contract`).
 Detalhes em [contratos.md › Cabeçalho fixo e aditivos](../funcionalidades/contratos.md#cabeçalho-fixo-e-aditivos-05112026).
 
 - Cabeçalho FIXO "CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E <PRESTADOR>"
-  (`headingText`; o título é só nome interno); aditivo "1º TERMO ADITIVO AO CONTRATO CTL - … DE PRESTAÇÃO…". O PDF
+  (`headingText`; o título é só nome interno); aditivo "1º TERMO ADITIVO AO CONTRATO CT-e - … DE PRESTAÇÃO…". O PDF
   de contrato não imprime o título do documento; o Word não leva título no cabeçalho de texto.
 - Aditivo só de contrato **assinado** (`isSigned`), pelo botão ou pelo Novo contrato (`kind=addendum`). Base =
   último aditivo assinado ou o principal (`addendumBase`). Herda partes, CNPJ, variáveis e só o signatário da
@@ -119,7 +142,8 @@ Detalhes em [contratos.md › Cabeçalho fixo e aditivos](../funcionalidades/con
 - Cancelar até a assinatura terminar (`canBeCanceled`; cancela o documento junto) e arquivar qualquer um
   (`archived_at`, só tira das abas; aba `arquivados`), motivo obrigatório nos dois; policies `cancel`/`archive`
   (setor e Gerência); rotas `contracts.cancel`/`archive`/`unarchive`; e-mail `SignatureContractCanceledMail`.
-  Toda consulta nova da lista precisa de `archived(false)`.
+  Toda consulta nova da lista precisa de `archived(false)`. Desde 11/12/2026 a aba Todos esconde os
+  cancelados quando não há `status` no filtro (escolher "Cancelado" os mostra).
 - Vigência: `content.validity` {months, until}; ao ir para assinado (`SignatureStateMachine::documentTo` →
   `ContractService::documentSigned`) grava `signed_at`/`expires_on`; `setValidity` para os já assinados
   (`contracts.validity`). Aviso a 60/30/15 dias (`contratos:avisar-vencimento`, diário 08:00, `expiry_alerts`),
@@ -168,7 +192,7 @@ Guia do usuário: [docs/guias/contratos.md](../guias/contratos.md) (e a seção 
 
 - **Decisões do usuário:** qualquer usuário com `assinatura.contratos` redige, no próprio setor (cada setor só
   vê os seus); **só a Gerência valida** (setor Gerência, qualquer papel; pode validar o próprio; pode ajustar
-  direto); e-mail de "para validar" só ao **coordenador** da Gerência; número `CTL - X/AA` único para todos os
+  direto); e-mail de "para validar" só ao **coordenador** da Gerência; número `CT-e - X/AA` único para todos os
   setores; contratante = um dos 2 CNPJs do clube, representado **sempre pelo presidente**; contratada digitada
   (sem Questor) e guardada; data = data automática da assinatura; visto em todas as páginas; anexos seguem;
   biblioteca e modelos por setor; aditivos; exporta Word.

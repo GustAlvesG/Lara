@@ -17,7 +17,7 @@
     $rodape = $geometry->footerImage();
     $sangra = $geometry->fullWidth();
     $lado = \App\Services\Signature\SignaturePageGeometry::SIDE;
-    // Documento de contrato (05/11/2026): o PDF não repete o título "CTL — título — contratada".
+    // Documento de contrato (05/11/2026): o PDF não repete o título "CT-e — título — contratada".
     $ehContrato = $document->isContract();
 @endphp
 <!DOCTYPE html>
@@ -28,6 +28,17 @@
     <style>
         @page { margin: {{ $geometry->marginTop() }}px {{ $lado }}px {{ $geometry->marginBottom() }}px {{ $lado }}px; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1f1819; line-height: 1.65; }
+@if($ehContrato)
+        {{-- Contrato (11/12/2026): Calibri, espaçamento 1,5 — como o Word do clube. O servidor não
+             tem a Calibri: entra a Carlito (mesmas medidas, licença livre, resources/fonts/carlito).
+             As medidas da fonte ficam em storage/fonts (o font_dir do dompdf). --}}
+        @foreach(['normal' => ['normal' => 'Regular', 'italic' => 'Italic'], 'bold' => ['normal' => 'Bold', 'italic' => 'BoldItalic']] as $peso => $estilos)
+            @foreach($estilos as $estilo => $arquivo)
+        @font-face { font-family: 'Carlito'; font-weight: {{ $peso }}; font-style: {{ $estilo }}; src: url('{{ str_replace('\\', '/', resource_path('fonts/carlito/Carlito-' . $arquivo . '.ttf')) }}') format('truetype'); }
+            @endforeach
+        @endforeach
+        body { font-family: Calibri, Carlito, DejaVu Sans, sans-serif; font-size: 12px; line-height: 1.5; }
+@endif
 
         header { position: fixed; top: {{ $geometry->headerTop() }}px; left: 0; right: 0; height: 56px;
                  border-bottom: 2px solid #A00001; }
@@ -86,7 +97,7 @@
     @else
         <header>
             <div class="club">Clube dos Funcionários da CSN</div>
-            {{-- Contrato (05/11/2026): sem o título "CTL — …"; o cabeçalho do próprio contrato basta. --}}
+            {{-- Contrato (05/11/2026): sem o título "CT-e — …"; o cabeçalho do próprio contrato basta. --}}
             @unless($ehContrato)
                 <div class="doc">{{ $document->title }}</div>
             @endunless
