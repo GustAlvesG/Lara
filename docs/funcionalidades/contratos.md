@@ -87,6 +87,23 @@ Decisões do usuário, todas na `main`:
   `storage/fonts` (font_dir), que agora existe no repositório (`.gitignore` próprio). No navegador sem Calibri,
   a Carlito vem pelo `@font-face` do `app.css`. Os documentos de Assinaturas (que não são contrato) não mudam:
   os campos posicionados por coordenada dependem da diagramação deles.
+- **Leitor na tela do contrato** (`contracts.show`, pedido do usuário: "melhore a visualização com base no
+  editor"). `partials/reader.blade.php` troca a antiga `.ct-paper`: folha A4 (`.ct-sheet`, 794 px, margens e
+  letra do `.ce-page`, faixa "papel timbrado") sobre a mesa cinza, com barra presa no alto da coluna (só na
+  tela larga): **Sumário** (partes, considerandos, cláusulas com "nova"/"mudou", nº de observações abertas e o
+  ponto da Conferência; fecho), **zoom** 60–200 % (CSS `zoom`, `localStorage lara.contrato.zoom`) e **Tela
+  cheia** (Fullscreen API; recusada ou ausente, o leitor vai para o fim do `<body>` com `.is-full` e volta ao
+  sair). Na folha, por cláusula (`partials/reader-clause`, encaixado no HTML da prévia por
+  `preg_replace_callback` logo depois do `<h3>`; o texto do renderer não muda): observações em aberto
+  (`partials/reader-note`, "Resolvida" só para quem tem `manage`), marca "nova/mudou desde a vN" (link para
+  `#ct-diff`), itens mudados (`.ct-item.is-changed`), problemas da Conferência com `clause` (barra lateral
+  `has-error`/`has-warning`) e, para quem `decide`, **+ Observação nesta cláusula**: `<details>` com
+  `textarea form="ctDecide" name="comments[uid]"` — o campo pertence ao formulário da validação, que foi para o
+  topo do painel da direita (com a recusa do presidente); o antigo "Observações por cláusula" do cartão virou
+  um contador. Âncoras: `ContractRenderer::html` em modo prévia emite `<a id="ct-front|ct-cons|ct-end"
+  class="ct-anchor">` (chave `anchor` dos blocos); o modo documento não. Todo link `#ct-…` da tela (sumário,
+  observações, "ver" da Conferência — `partials/problems` com `links`) rola só a coluna do texto, não a janela.
+  `<x-page wide>` para a folha caber ao lado do painel. Sem JavaScript, a folha e as observações continuam.
 
 ## Editor em tela cheia e novo contrato a partir de um Word (10/12/2026)
 
@@ -817,6 +834,8 @@ A revisão automática usa `config/claude.php` (`ANTHROPIC_API_KEY`, `CLAUDE_CON
 
 ## Deploy
 
+- Deploy de 11/12/2026 (leitor da tela do contrato): nada além do deploy normal (só Blade; o CSS do leitor é
+  inline em `partials/styles`). Sem migration, rota ou permissão.
 - Deploy de 11/12/2026 (biblioteca, modelos no editor, variáveis, Calibri): `npm run build` (editor e a
   Carlito no `app.css`). Sem migration, sem rota nova, sem permissão nova. A pasta `storage/fonts` vem no
   repositório e precisa ser gravável pelo PHP (o `chmod -R 775 storage` do deploy já cobre); sem ela, o PDF do

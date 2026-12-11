@@ -1,6 +1,6 @@
 ---
 modulo: Contratos
-palavras: contrato, contratos, importar Word, contrato do Word, subir Word, upload de Word, marcar cláusulas, editor em tela cheia, faixa, navegação, ficha da variável, sugestão de variável, Tab subitem, Enter divide item, Ver original, aba Importação, vigência do contrato, vencimento, contrato vencendo, prazo do contrato, cancelar contrato, arquivar contrato, desarquivar, notificação de contrato, termo aditivo, aditivo de contrato, marcar como aditivo, variável do contrato original, cabeçalho do contrato, prestador, prestadores, cadastro de prestadores, inativar prestador, salvar automático, alguém salvou antes de você, preenchimento, variável, recusar assinatura, presidente recusou, contrato recusado, em assinatura, andamento da assinatura, cláusula, minuta, CT-e, CTL, Gerência, revisão jurídica, risco jurídico, advogado, jurídico especializado, validar, aprovar, devolver, visto da Gerência, rubrica, aditivo, biblioteca, modelo de contrato, contratada, fiador, Word, docx, papel timbrado, revisão automática, Claude, assinatura do contrato, tablet da Gerência, excluir contrato, apagar contrato cancelado, juntar itens, mesclar itens, texto da qualificação, qualificação das partes, considerandos, remover variável, variável não usada, salvar na biblioteca, substituir cláusula, substituir modelo, editar modelo, fonte, Calibri, espaçamento
+palavras: contrato, contratos, importar Word, contrato do Word, subir Word, upload de Word, marcar cláusulas, editor em tela cheia, faixa, navegação, ficha da variável, sugestão de variável, Tab subitem, Enter divide item, Ver original, aba Importação, vigência do contrato, vencimento, contrato vencendo, prazo do contrato, cancelar contrato, arquivar contrato, desarquivar, notificação de contrato, termo aditivo, aditivo de contrato, marcar como aditivo, variável do contrato original, cabeçalho do contrato, prestador, prestadores, cadastro de prestadores, inativar prestador, salvar automático, alguém salvou antes de você, preenchimento, variável, recusar assinatura, presidente recusou, contrato recusado, em assinatura, andamento da assinatura, cláusula, minuta, CT-e, CTL, Gerência, revisão jurídica, risco jurídico, advogado, jurídico especializado, validar, aprovar, devolver, visto da Gerência, rubrica, aditivo, biblioteca, modelo de contrato, contratada, fiador, Word, docx, papel timbrado, revisão automática, Claude, assinatura do contrato, tablet da Gerência, excluir contrato, apagar contrato cancelado, juntar itens, mesclar itens, texto da qualificação, qualificação das partes, considerandos, remover variável, variável não usada, salvar na biblioteca, substituir cláusula, substituir modelo, editar modelo, fonte, Calibri, espaçamento, ler o contrato, sumário, zoom, tela cheia, observação na cláusula, o que mudou
 ---
 
 # Contratos — guia de uso
@@ -118,13 +118,31 @@ Pedir de novo sem mudar o texto, os trechos marcados e os trechos anexados devol
 
 Só o setor Gerência valida contratos. Em **Contratos › Contratos**, a aba **Para validar** mostra os que esperam validação.
 
-1. Abra o contrato. Aparecem o recado de quem enviou, o que mudou desde a última devolução e o contrato inteiro.
-2. Para pedir mudança, escreva observações gerais ou em cada cláusula. Se preferir, ajuste o texto direto.
+1. Abra o contrato. Aparecem o recado de quem enviou, o que mudou desde a última devolução e o contrato inteiro, na folha (veja "Ler o contrato na tela do contrato", abaixo). O cartão **Validação da Gerência** fica à direita.
+2. Para pedir mudança numa cláusula, clique em **+ Observação nesta cláusula**, logo abaixo do título dela, e escreva. A observação geral vai no campo **Observação geral** do cartão. O cartão conta quantas cláusulas já têm observação. Se preferir, ajuste o texto direto (**Ajustar o texto**).
 3. Clique em **Devolver com observações** (quem redigiu é avisado por e-mail) ou, para aprovar, faça o seu **visto** (a rubrica) no quadro **Seu visto** com o mouse e clique em **Aprovar**. Sem o visto, O Lara não aprova; **Limpar** apaga o desenho para refazer. Devolver não pede visto.
 
 O visto da Gerência sai no pé de **todas as páginas** do documento de assinatura, na primeira caixa da faixa de vistos ("Visto — Gerência" e o nome de quem aprovou), ao lado das caixas de quem assina. Ele já aparece no documento antes de qualquer assinatura e fica registrado no comprovante (manifesto) do PDF assinado. Mesmo quando o documento vai para o gov.br e o visto de quem assina é dispensado, o da Gerência continua.
 
 Aprovado, o contrato ganha o número (por exemplo **CT-e - 12/26**, uma sequência só para todos os setores; os contratos aprovados antes de 11/12/2026 continuam com o número antigo, **CTL - …**, e a busca acha os dois) e o documento de assinatura é gerado em rascunho, na aba **Contratos › Assinaturas**. O ajuste feito pela Gerência fica no histórico como "Ajustado pela Gerência na validação".
+
+## Ler o contrato na tela do contrato
+<!-- telas: contracts.index -->
+
+Desde 11/12/2026, a tela do contrato mostra o texto como no editor em tela cheia: uma folha A4 com a letra do contrato (Calibri, espaçamento 1,5), do jeito que vai sair no PDF. Acima da folha há uma barra com:
+
+- **Sumário**: a lista das partes do contrato (**Partes e qualificação**, **Considerandos**, cada cláusula, **Fecho e assinaturas**). Um clique leva até ela e a marca por um instante. Ao lado da cláusula aparecem **nova** ou **mudou** (desde a versão devolvida), o número de observações em aberto e um ponto vermelho (falta corrigir) ou amarelo (vale conferir).
+- **− 100% +**: o zoom da folha. O Lara lembra o zoom da próxima vez.
+- **Tela cheia**: só a barra e a folha, sem o resto da tela. **Sair da tela cheia** ou Esc volta.
+
+Na própria folha aparecem:
+
+- as **observações da Gerência em aberto**, dentro da cláusula a que se referem (as gerais, no alto da folha). Quem cuida do contrato pode marcar **Resolvida** ali mesmo;
+- a marca **nova** ou **mudou desde a vN** no título da cláusula, com os itens que mudaram em azul-claro. Clique na marca para ver a comparação, no cartão **O que mudou**;
+- o que a **Conferência** acusa numa cláusula, logo abaixo do título, com uma barra vermelha ou amarela à esquerda;
+- para a Gerência, durante a validação, **+ Observação nesta cláusula**.
+
+Nos cartões da direita, o nome da cláusula em **Observações da Gerência** e o **ver** da **Conferência** também levam à cláusula na folha.
 
 ## Validar pelo tablet do balcão (Gerência)
 <!-- telas: contracts.index -->

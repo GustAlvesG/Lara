@@ -1370,6 +1370,10 @@
 
     <h3>O que vale saber</h3>
     <ul>
+        <li><b>Ler na tela do contrato:</b> o texto aparece numa folha como a do editor, com <span class="btn2">Sumário</span>,
+            zoom e <span class="btn2">Tela cheia</span>. Na folha ficam as observações da Gerência (dentro da cláusula), a
+            marca "nova" ou "mudou" desde a versão devolvida e o que a Conferência acusa. A Gerência escreve a observação
+            de cada cláusula em <b>+ Observação nesta cláusula</b> e devolve ou aprova no cartão da direita.</li>
         <li><b>Anexos</b> (a proposta, um projeto) são incluídos na tela do contrato e seguem junto para a assinatura.</li>
         <li><b>Word:</b> o botão <span class="menu">Word</span> baixa o contrato em .docx para o fornecedor revisar. O
             que vale é o assinado no Lara: alterações pedidas pelo fornecedor são feitas no editor.</li>

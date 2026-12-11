@@ -84,6 +84,10 @@ class ContractRenderer
      * assinatura de uso único, com `[[data_da_assinatura]]` e os marcadores
      * `[[assinatura:pN]]` — que o módulo de assinatura resolve.
      *
+     * Leitor da tela do contrato (11/12/2026): a prévia também marca onde
+     * começam as partes (`ct-front`), os considerandos (`ct-cons`) e o fecho
+     * (`ct-end`), para o sumário levar até eles. O documento não leva âncora.
+     *
      * @param  self::MODE_*  $mode
      */
     public function html(array $content, ?string $number, string $mode = self::MODE_PREVIEW): string
@@ -92,6 +96,10 @@ class ContractRenderer
         $saida = '';
 
         foreach ($this->blocks($content, $number, $mode) as $bloco) {
+            if (!$documento && !empty($bloco['anchor'])) {
+                $saida .= '<a id="' . e($bloco['anchor']) . '" class="ct-anchor"></a>';
+            }
+
             $saida .= match ($bloco['type']) {
                 'heading' => '<p style="text-align:right;margin-left:42%;font-weight:bold;">' . e($bloco['text']) . '</p>',
                 'number' => '<p><strong>' . e($bloco['text']) . '</strong></p>',
@@ -128,7 +136,7 @@ class ContractRenderer
 
         $blocos = [];
 
-        $blocos[] = ['type' => 'heading', 'text' => $this->headingText($content)];
+        $blocos[] = ['type' => 'heading', 'text' => $this->headingText($content), 'anchor' => 'ct-front'];
 
         if ($number !== null || !$documento) {
             $blocos[] = ['type' => 'number', 'text' => $number ?? (config('signature.contracts.number_prefix') . ' - (número dado na aprovação)')];
@@ -141,7 +149,7 @@ class ContractRenderer
         $considerandos = $content['considerations'] ?? [];
 
         if ($considerandos !== []) {
-            $blocos[] = ['type' => 'html', 'html' => '<p>' . self::INTRO_CONSIDERATIONS . '</p>'];
+            $blocos[] = ['type' => 'html', 'html' => '<p>' . self::INTRO_CONSIDERATIONS . '</p>', 'anchor' => 'ct-cons'];
 
             foreach ($considerandos as $i => $html) {
                 $blocos[] = ['type' => 'consideration', 'label' => '(' . $this->roman($i + 1) . ')', 'html' => $resolve($html)];
@@ -180,6 +188,7 @@ class ContractRenderer
 
         $blocos[] = [
             'type' => 'closing',
+            'anchor' => 'ct-end',
             'html' => $documento
                 ? $cidade . ', [[' . self::SIGNING_DATE_KEY . ']].'
                 : $cidade . ', <em>data da assinatura (preenchida sozinha quando a primeira pessoa assinar)</em>.',

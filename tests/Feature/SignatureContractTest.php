@@ -524,6 +524,49 @@ class SignatureContractTest extends TestCase
         $this->assertSame(SignatureContract::STATUS_APPROVED, $contrato->fresh()->status);
     }
 
+    public function test_tela_do_contrato_mostra_a_folha_com_sumario_e_as_marcas_na_clausula(): void
+    {
+        $contrato = $this->contrato();
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+        $this->service()->returnToAuthor($contrato->fresh(), 'Rever o todo', ['clvalor001' => 'O valor está errado.'], 9, 'Gerente');
+
+        // Muda um item da Multa e reenvia: a Gerência vê "mudou" na cláusula e no sumário.
+        $conteudo = $this->conteudoCompleto();
+        $conteudo['clauses'][2]['items'][0]['html'] = '<p>Multa de [[multa]] sobre o valor do item [[ref:itvalor011]].</p>';
+        $this->service()->save($contrato->fresh(), $conteudo, 7, 'Compradora');
+        $this->service()->submit($contrato->fresh(), null, 7, 'Compradora');
+
+        $gerente = $this->usuario([999], true);
+        $resposta = $this->actingAs($gerente)->get(route('contracts.show', $contrato))->assertOk();
+        $html = $resposta->getContent();
+
+        // A folha e a barra de leitura.
+        $resposta->assertSee('data-reader-sheet', false)->assertSee('Sumário')->assertSee('Tela cheia');
+        $resposta->assertSee('href="#ct-front"', false)->assertSee('href="#ct-cons"', false)->assertSee('href="#ct-end"', false);
+        $this->assertStringContainsString('<a id="ct-front" class="ct-anchor"></a>', $html);
+        $this->assertStringContainsString('<a id="ct-end" class="ct-anchor"></a>', $html);
+        // A observação da cláusula aparece dentro dela; a geral, no alto da folha.
+        $this->assertMatchesRegularExpression('~id="ct-clvalor001".*?O valor está errado\..*?</section>~s', $html);
+        $this->assertStringContainsString('Observação geral', $html);
+        // "mudou" na Multa, e o item mudado marcado.
+        $this->assertMatchesRegularExpression('~id="ct-clmulta001".*?mudou desde a v1~s', $html);
+        $this->assertStringContainsString('class="ct-item is-changed" data-item="itmulta011"', $html);
+        // Quem valida escreve a observação na cláusula; o campo vai com o formulário do painel.
+        $this->assertStringContainsString('id="ctDecide"', $html);
+        $this->assertStringContainsString('form="ctDecide" name="comments[clobjeto01]"', $html);
+
+        // O documento de assinatura não leva âncora nenhuma.
+        $documento = $this->renderer()->html($this->conteudoCompleto(), 'CT-e - 1/26', ContractRenderer::MODE_DOCUMENT);
+        $this->assertStringNotContainsString('ct-anchor', $documento);
+
+        // A observação por cláusula escrita na folha chega na devolução.
+        $this->actingAs($gerente)->post(route('contracts.decide', $contrato), [
+            'decision' => 'return',
+            'comments' => ['clobjeto01' => 'Detalhar o objeto.'],
+        ])->assertRedirect();
+        $this->assertSame('Detalhar o objeto.', $contrato->comments()->where('clause_uid', 'clobjeto01')->value('body'));
+    }
+
     public function test_cria_pela_tela_no_proprio_setor(): void
     {
         $compradora = $this->usuario([$this->compras->id]);

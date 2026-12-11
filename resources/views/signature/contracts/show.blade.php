@@ -8,6 +8,10 @@
     aguardando a assinatura dele, pode recusar e devolver para revisão (contracts.refuse-signature).
     Cartão "Cancelar ou arquivar" (05/11/2026): cancelar até a assinatura terminar (cancela o documento
     junto), arquivar qualquer um; os dois com motivo obrigatório.
+    11/12/2026: o texto aparece no leitor (partials/reader), no jeito do editor
+    em tela cheia; a validação da Gerência e a recusa do presidente foram para
+    o painel da direita, e a observação por cláusula é escrita na própria
+    cláusula (o campo pertence ao formulário #ctDecide).
 --}}
 @php
     use App\Models\SignatureContract as C;
@@ -38,7 +42,7 @@
 <x-app-layout :bootstrap-grid="false">
     @include('signature.contracts.partials.styles')
 
-    <x-page>
+    <x-page wide>
         <x-page-title :title="($contract->number ? $contract->number . ' — ' : '') . $contract->title" :back="route('contracts.index')">
             <x-pill :kind="$kind">{{ $contract->statusLabel() }}</x-pill>
             <span class="ml-1">setor {{ $contract->sector_name ?? '—' }} · redigido por {{ $contract->created_by_name ?? '—' }}</span>
@@ -143,89 +147,6 @@
         <div class="split-xl grid grid-cols-1 gap-6 xl:grid-cols-5">
             <div class="split-pane space-y-6 xl:col-span-3">
 
-                {{-- O presidente recusa a assinatura e devolve para revisão (05/11/2026). --}}
-                @if($podeRecusar)
-                    <form method="POST" action="{{ route('contracts.refuse-signature', $contract) }}" class="{{ $card }} border-2 border-warn"
-                          onsubmit="return confirm('Recusar a assinatura? O contrato volta para quem redigiu, com o seu motivo, e as assinaturas recomeçam do zero quando ele for aprovado de novo.')">
-                        @csrf
-                        <p class="{{ $h }}">Aguardando a sua assinatura</p>
-                        <p class="text-sm text-ink-2">
-                            Você assina este contrato pelo clube no tablet da Diretoria. Se não concorda com o texto, recuse aqui
-                            dizendo o que precisa mudar: o contrato volta para quem redigiu, passa de novo pela Gerência e, aprovado,
-                            gera um documento novo — quem já assinou assina de novo.
-                        </p>
-                        <div>
-                            <label class="mb-1 block text-xs font-bold text-ink-2" for="refuse_reason">Motivo da recusa</label>
-                            <textarea id="refuse_reason" name="reason" rows="3" maxlength="2000" required class="{{ $f }}"
-                                      placeholder="Ex.: a cláusula 4 precisa prever a multa por atraso; o prazo de vigência é de 6 meses, não 12.">{{ old('reason') }}</textarea>
-                            @error('reason')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
-                        </div>
-                        <div class="flex justify-end">
-                            <button type="submit" class="{{ $btn }} bg-danger text-white hover:opacity-90">Recusar e devolver para revisão</button>
-                        </div>
-                    </form>
-                @endif
-
-                {{-- Validação da Gerência --}}
-                @if($podeDecidir)
-                    <form method="POST" action="{{ route('contracts.decide', $contract) }}" class="{{ $card }} border-2 border-warn">
-                        @csrf
-                        <p class="{{ $h }}">Validação da Gerência</p>
-                        <p class="text-sm text-ink-2">
-                            Leia o contrato abaixo. Para pedir mudanças, escreva as observações (gerais ou por cláusula) e devolva.
-                            Se preferir ajustar você mesmo, use "Ajustar o texto" e depois aprove.
-                        </p>
-                        @if($erros->isNotEmpty())
-                            <p class="rounded-xl bg-danger-soft px-3 py-2 text-sm text-ink">
-                                Há {{ $erros->count() }} {{ $erros->count() === 1 ? 'problema' : 'problemas' }} que impedem a aprovação (ver "Conferência").
-                            </p>
-                        @endif
-                        <div>
-                            <label class="mb-1 block text-xs font-bold text-ink-2" for="note">Observação geral</label>
-                            <textarea id="note" name="note" rows="3" maxlength="3000" class="{{ $f }}">{{ old('note') }}</textarea>
-                        </div>
-                        <details @if(old('comments')) open @endif>
-                            <summary class="cursor-pointer text-sm font-bold text-grena-ink">Observações por cláusula</summary>
-                            <div class="mt-3 space-y-3">
-                                @foreach($contract->content['clauses'] ?? [] as $i => $clausula)
-                                    <div>
-                                        <label class="mb-1 block text-xs font-bold text-ink-2" for="cm-{{ $clausula['uid'] }}">
-                                            Cláusula {{ $i + 1 }} – {{ $clausula['title'] ?: 'sem título' }}
-                                            <a href="#ct-{{ $clausula['uid'] }}" class="font-normal text-grena-ink hover:underline">ver</a>
-                                        </label>
-                                        <textarea id="cm-{{ $clausula['uid'] }}" name="comments[{{ $clausula['uid'] }}]" rows="2" maxlength="3000" class="{{ $f }}">{{ old('comments.' . $clausula['uid']) }}</textarea>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </details>
-                        {{-- Visto da Gerência (04/11/2026): obrigatório para aprovar; sai em todas as páginas do documento. --}}
-                        <div class="rounded-xl border border-line p-3 text-ink">
-                            @include('signature.contracts.partials.initials-pad', ['id' => 'vistoGerencia'])
-                            <p class="mt-2 text-xs text-ink-2">Só para aprovar. O visto aparece no pé de cada página do documento de assinatura, ao lado dos vistos de quem assina.</p>
-                        </div>
-                        <div class="flex flex-wrap justify-end gap-2">
-                            <button type="submit" name="decision" value="return" class="{{ $btn }} bg-subtle text-ink hover:bg-line">Devolver com observações</button>
-                            <button type="submit" name="decision" value="approve" class="{{ $btn }} bg-ok text-white hover:bg-ok/90 dark:text-canvas" @disabled($erros->isNotEmpty())
-                                    data-approve-with-initials>
-                                Aprovar
-                            </button>
-                        </div>
-                    </form>
-                    <script>
-                        document.querySelector('[data-approve-with-initials]')?.addEventListener('click', function (e) {
-                            var pad = window.laraInitialsPad(document.getElementById('vistoGerencia'));
-                            if (pad.points() < {{ (int) config('signature.evidence.min_initials_points', 8) }}) {
-                                e.preventDefault();
-                                alert('Faça o seu visto no quadro antes de aprovar.');
-                                return;
-                            }
-                            if (!confirm('Aprovar? O contrato ganha número, o seu visto vai em todas as páginas e o documento de assinatura é gerado em rascunho.')) {
-                                e.preventDefault();
-                            }
-                        });
-                    </script>
-                @endif
-
                 {{-- Revisão automática pelo Claude --}}
                 @if($aiEnabled && ($aiReview || auth()->user()->can('aiReview', $contract)))
                     @include('signature.contracts.partials.ai-review', ['podeDecidir' => $podeDecidir])
@@ -233,7 +154,7 @@
 
                 {{-- O que mudou desde a última devolução --}}
                 @if($diff && $diff['changed'])
-                    <div class="{{ $card }} ct-diff">
+                    <div class="{{ $card }} ct-diff" id="ct-diff">
                         <p class="{{ $h }}">O que mudou desde a versão {{ $diffVersion->version }} (devolvida)</p>
                         @if($diff['fields'] !== [])
                             <ul class="list-disc space-y-1 pl-5 text-sm text-ink">
@@ -263,12 +184,85 @@
                     </div>
                 @endif
 
-                <div class="max-w-full overflow-x-auto rounded-card shadow-card">
-                    <div class="ct-paper">{!! $preview !!}</div>
-                </div>
+                {{-- O texto, no jeito do editor em tela cheia (11/12/2026): folha A4, sumário, zoom, tela cheia, observações na cláusula. --}}
+                @include('signature.contracts.partials.reader')
             </div>
 
             <aside class="split-pane space-y-4 xl:col-span-2">
+                {{-- O presidente recusa a assinatura e devolve para revisão (05/11/2026). --}}
+                @if($podeRecusar)
+                    <form method="POST" action="{{ route('contracts.refuse-signature', $contract) }}" class="{{ $card }} border-2 border-warn"
+                          onsubmit="return confirm('Recusar a assinatura? O contrato volta para quem redigiu, com o seu motivo, e as assinaturas recomeçam do zero quando ele for aprovado de novo.')">
+                        @csrf
+                        <p class="{{ $h }}">Aguardando a sua assinatura</p>
+                        <p class="text-sm text-ink-2">
+                            Você assina este contrato pelo clube no tablet da Diretoria. Se não concorda com o texto, recuse aqui
+                            dizendo o que precisa mudar: o contrato volta para quem redigiu, passa de novo pela Gerência e, aprovado,
+                            gera um documento novo — quem já assinou assina de novo.
+                        </p>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold text-ink-2" for="refuse_reason">Motivo da recusa</label>
+                            <textarea id="refuse_reason" name="reason" rows="3" maxlength="2000" required class="{{ $f }}"
+                                      placeholder="Ex.: a cláusula 4 precisa prever a multa por atraso; o prazo de vigência é de 6 meses, não 12.">{{ old('reason') }}</textarea>
+                            @error('reason')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="submit" class="{{ $btn }} bg-danger text-white hover:opacity-90">Recusar e devolver para revisão</button>
+                        </div>
+                    </form>
+                @endif
+
+                {{-- Validação da Gerência --}}
+                @if($podeDecidir)
+                    <form method="POST" action="{{ route('contracts.decide', $contract) }}" id="ctDecide" class="{{ $card }} border-2 border-warn">
+                        @csrf
+                        <p class="{{ $h }}">Validação da Gerência</p>
+                        <p class="text-sm text-ink-2">
+                            Leia o contrato. Para pedir mudanças, escreva as observações (a geral aqui, as de cada cláusula no próprio texto) e devolva.
+                            Se preferir ajustar você mesmo, use "Ajustar o texto" e depois aprove.
+                        </p>
+                        @if($erros->isNotEmpty())
+                            <p class="rounded-xl bg-danger-soft px-3 py-2 text-sm text-ink">
+                                Há {{ $erros->count() }} {{ $erros->count() === 1 ? 'problema' : 'problemas' }} que impedem a aprovação (ver "Conferência").
+                            </p>
+                        @endif
+                        <div>
+                            <label class="mb-1 block text-xs font-bold text-ink-2" for="note">Observação geral</label>
+                            <textarea id="note" name="note" rows="3" maxlength="3000" class="{{ $f }}">{{ old('note') }}</textarea>
+                        </div>
+                        {{-- Observação por cláusula (11/12/2026): escrita na própria cláusula, no texto (botão "+ Observação"); o campo pertence a este formulário. --}}
+                        <div class="rounded-xl bg-subtle px-3 py-2 text-sm text-ink-2">
+                            <b class="text-ink">Observações por cláusula:</b> use <b>+ Observação nesta cláusula</b> no texto do contrato.
+                            <span data-decide-notes>Nenhuma ainda.</span>
+                        </div>
+                        {{-- Visto da Gerência (04/11/2026): obrigatório para aprovar; sai em todas as páginas do documento. --}}
+                        <div class="rounded-xl border border-line p-3 text-ink">
+                            @include('signature.contracts.partials.initials-pad', ['id' => 'vistoGerencia'])
+                            <p class="mt-2 text-xs text-ink-2">Só para aprovar. O visto aparece no pé de cada página do documento de assinatura, ao lado dos vistos de quem assina.</p>
+                        </div>
+                        <div class="flex flex-wrap justify-end gap-2">
+                            <button type="submit" name="decision" value="return" class="{{ $btn }} bg-subtle text-ink hover:bg-line">Devolver com observações</button>
+                            <button type="submit" name="decision" value="approve" class="{{ $btn }} bg-ok text-white hover:bg-ok/90 dark:text-canvas" @disabled($erros->isNotEmpty())
+                                    data-approve-with-initials>
+                                Aprovar
+                            </button>
+                        </div>
+                    </form>
+                    <script>
+                        document.querySelector('[data-approve-with-initials]')?.addEventListener('click', function (e) {
+                            var pad = window.laraInitialsPad(document.getElementById('vistoGerencia'));
+                            if (pad.points() < {{ (int) config('signature.evidence.min_initials_points', 8) }}) {
+                                e.preventDefault();
+                                alert('Faça o seu visto no quadro antes de aprovar.');
+                                return;
+                            }
+                            if (!confirm('Aprovar? O contrato ganha número, o seu visto vai em todas as páginas e o documento de assinatura é gerado em rascunho.')) {
+                                e.preventDefault();
+                            }
+                        });
+                    </script>
+                @endif
+
                 {{-- Documento de assinatura e o andamento (05/11/2026: acompanhar dentro de Contratos) --}}
                 @if($contract->status === C::STATUS_APPROVED)
                     <div class="{{ $card }}">
@@ -318,7 +312,7 @@
                 @if(in_array($contract->status, [C::STATUS_DRAFT, C::STATUS_RETURNED, C::STATUS_IN_REVIEW], true))
                     <div class="{{ $card }}">
                         <p class="{{ $h }}">Conferência</p>
-                        @include('signature.contracts.partials.problems', ['problems' => $problems])
+                        @include('signature.contracts.partials.problems', ['problems' => $problems, 'links' => true])
                     </div>
                 @endif
 
@@ -331,10 +325,11 @@
                         @foreach($contract->comments->sortByDesc('id') as $comment)
                             <div @class(['rounded-xl px-3 py-2 text-sm', 'bg-warn-soft' => !$comment->isResolved(), 'bg-subtle text-ink-2' => $comment->isResolved()])>
                                 <p class="text-xs font-bold">
-                                    {{ $comment->clause_uid ? ($outline[$comment->clause_uid]['label'] ?? 'Cláusula removida') : 'Geral' }}
+                                    @if($comment->clause_uid && isset($outline[$comment->clause_uid]))<a href="#ct-{{ $comment->clause_uid }}" class="hover:underline">{{ $outline[$comment->clause_uid]['label'] }}</a>@else{{ $comment->clause_uid ? 'Cláusula removida' : 'Geral' }}@endif
                                     · {{ $comment->author_name }} · {{ $comment->created_at?->format('d/m H:i') }}
                                 </p>
                                 <p class="whitespace-pre-line">{{ $comment->body }}</p>
+                                @if($podeGerir)
                                 <form method="POST" action="{{ route('contracts.comments.resolve', [$contract, $comment]) }}" class="mt-1">
                                     @csrf
                                     <input type="hidden" name="resolved" value="{{ $comment->isResolved() ? 0 : 1 }}">
@@ -342,6 +337,9 @@
                                         {{ $comment->isResolved() ? 'Resolvida por ' . $comment->resolved_by_name . ' — reabrir' : 'Marcar como resolvida' }}
                                     </button>
                                 </form>
+                                @elseif($comment->isResolved())
+                                    <p class="mt-1 text-xs">Resolvida por {{ $comment->resolved_by_name }}</p>
+                                @endif
                             </div>
                         @endforeach
                     </div>

@@ -14,7 +14,7 @@
         <p class="mb-1 text-xs font-bold uppercase tracking-wider text-danger">Falta corrigir ({{ $erros->count() }})</p>
         <ul class="mb-3 space-y-1 text-sm text-ink">
             @foreach($erros as $p)
-                <li class="rounded-lg bg-danger-soft px-3 py-1.5">{{ $p['message'] }}</li>
+                <li class="rounded-lg bg-danger-soft px-3 py-1.5">{{ $p['message'] }}@if(!empty($links) && !empty($p['clause'])) <a href="#ct-{{ $p['clause'] }}" class="font-bold text-grena-ink hover:underline">ver</a>@endif</li>
             @endforeach
         </ul>
     @endif
@@ -22,7 +22,7 @@
         <p class="mb-1 text-xs font-bold uppercase tracking-wider text-warn">Vale conferir ({{ $avisos->count() }})</p>
         <ul class="space-y-1 text-sm text-ink">
             @foreach($avisos as $p)
-                <li class="rounded-lg bg-warn-soft px-3 py-1.5">{{ $p['message'] }}</li>
+                <li class="rounded-lg bg-warn-soft px-3 py-1.5">{{ $p['message'] }}@if(!empty($links) && !empty($p['clause'])) <a href="#ct-{{ $p['clause'] }}" class="font-bold text-grena-ink hover:underline">ver</a>@endif</li>
             @endforeach
         </ul>
     @endif

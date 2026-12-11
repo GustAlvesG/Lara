@@ -78,6 +78,12 @@ volta vazio para documento com `contract`).
   Remover (valor fixo ou nada) e Remover as não usadas.
 - **Calibri, espaçamento 1,5** no texto do contrato (editor, prévia, Word, PDF do contrato). PDF com a Carlito
   (`resources/fonts/carlito`, OFL) e medidas em `storage/fonts`. Documentos de Assinaturas não mudam.
+- **Leitor na tela do contrato** (`partials/reader`, `reader-clause`, `reader-note`): folha A4 como a do editor,
+  Sumário, zoom, Tela cheia; observações, "nova/mudou" e Conferência dentro da cláusula. O que entra na cláusula
+  é encaixado depois do `<h3>` da prévia (o renderer não muda; a prévia ganhou só as âncoras `ct-front`,
+  `ct-cons`, `ct-end`). A validação da Gerência fica no painel da direita (`#ctDecide`) e a observação por
+  cláusula é um `textarea form="ctDecide"` na folha. Mudou o HTML da prévia (`<section class="ct-clause"…><h3>`
+  ou `class="ct-item" data-item`)? Confira o leitor.
 
 ## Separação de Assinaturas (04/11/2026)
 
