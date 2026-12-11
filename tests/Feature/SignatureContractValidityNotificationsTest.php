@@ -221,7 +221,9 @@ class SignatureContractValidityNotificationsTest extends TestCase
         $contrato = $this->contrato([]);
         $compradora = $this->usuario([$this->compras->id]);
 
-        $this->actingAs($compradora)->get(route('contracts.edit', $contrato))
+        // O editor anterior, em passos (em ?classico=1 desde 10/12/2026); no
+        // editor em tela cheia a vigência fica na aba Partes.
+        $this->actingAs($compradora)->get(route('contracts.edit', ['signatureContract' => $contrato, 'classico' => 1]))
             ->assertOk()
             ->assertSee('Vigência (meses a partir da assinatura)')
             ->assertSee('name="validity[months]"', false);

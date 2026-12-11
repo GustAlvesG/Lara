@@ -40,6 +40,22 @@ o contrato vira um documento de assinatura **em rascunho** do motor de Assinatur
 contrato a diretoria **não** espera quem é de fora dela — o diretor assina antes ou depois (`SignatureDocument::pendingNonDirectors()`
 volta vazio para documento com `contract`).
 
+## Editor em tela cheia e Word (10/12/2026)
+
+- **Editor**: `contracts.edit` abre `signature/contracts/editor.blade.php` (página própria) com
+  `resources/js/contract-editor.js` + `resources/css/contract-editor.css` (entradas do Vite). O estado no navegador é o
+  mesmo `ContractContent`; `[[chave]]` vira ficha com o valor real e `[[ref:uid]]` o número atual. O servidor manda
+  tudo em `window.CT_EDITOR` (`ContractController::editorData`) e a moldura em `ContractRenderer::editorFrame`
+  (também na resposta da prévia, chave `frame`). Salvar = `contracts.autosave` de sempre; enviar/Claude = form com
+  `content_json`. O editor em passos segue em `?classico=1` — teste de tela antiga usa esse parâmetro.
+- **Word → contrato**: `App\Services\Signature\Contracts\Import\*` (leitor do .docx, detector da estrutura,
+  classificador pelo Claude só de reserva, leitor da qualificação, montador e `ContractImporter`), tabela
+  `signature_contract_imports` (original guardado no disco `signature.disk`), rotas `contracts.import.*`
+  (`ContractImportController`). Dois modos: automático e "eu marco" (`import.blade.php`). Alínea/§/Parágrafo
+  único = texto dentro do item; abertura e fecho do Word não entram no texto; variáveis não são criadas.
+  Mexeu no detector: rode `tests/Unit/ContractWordImportTest.php` (Word bagunçado de `BuildsContractDocx`).
+- Detalhes em `docs/funcionalidades/contratos.md`, seção "Editor em tela cheia e novo contrato a partir de um Word".
+
 ## Separação de Assinaturas (04/11/2026)
 
 - **Separou o produto, não o motor.** Menu, permissões, URLs, guia e resumo são de Contratos; classes

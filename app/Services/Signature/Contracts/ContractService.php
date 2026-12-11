@@ -101,6 +101,67 @@ class ContractService
     }
 
     /**
+     * Contrato novo a partir de um Word importado (10/12/2026): o conteúdo já
+     * vem montado (ImportBuilder); a contratada achada na abertura entra como
+     * parte e como quem assina por ela — com os dados do cadastro de
+     * Prestadores quando o CNPJ/CPF já está lá (o cadastro vence o Word).
+     *
+     * @param  array<string, mixed>  $content
+     * @param  array<string, string>|null  $party
+     */
+    public function createFromImport(
+        int $sectorId,
+        ?string $sectorName,
+        array $content,
+        ?array $party,
+        ?int $userId,
+        ?string $userName,
+        string $originalName,
+    ): SignatureContract {
+        $conteudo = ContractContent::normalize($content);
+
+        if ($party !== null && filled($party['document'] ?? null)) {
+            $cadastro = SignatureContractParty::where('document', $party['document'])->first();
+
+            if ($cadastro) {
+                $party = array_merge($party, array_filter($cadastro->toPartyArray(), fn($v) => filled($v)));
+            }
+
+            $conteudo = $this->withMainParty($conteudo, $party);
+
+            // O termo achado no Word ("LOCATÁRIA") vale para a parte.
+            if (filled($party['term'] ?? null)) {
+                foreach ($conteudo['parties'] as &$parte) {
+                    if ($parte['role'] === ContractContent::ROLE_CONTRATADA) {
+                        $parte['term'] = mb_strtoupper((string) $party['term']);
+                        break;
+                    }
+                }
+                unset($parte);
+
+                $conteudo = ContractContent::normalize($conteudo);
+            }
+
+            $this->rememberParties($conteudo, $userName);
+        }
+
+        return DB::transaction(function () use ($sectorId, $sectorName, $conteudo, $userId, $userName, $originalName) {
+            $contrato = SignatureContract::create([
+                'sector_id' => $sectorId,
+                'sector_name' => $sectorName,
+                'title' => $conteudo['title'] ?: 'Contrato',
+                'content' => $conteudo,
+                'created_by' => $userId,
+                'created_by_name' => $userName,
+            ]);
+
+            $this->event($contrato, 'created', $userId, $userName, ['word' => mb_substr($originalName, 0, 200)]);
+
+            return $contrato;
+        });
+    }
+
+    /**
      * Grava a cópia de trabalho. O setor grava rascunho e devolvido; a
      * Gerência grava também durante a validação (o ajuste direto).
      *

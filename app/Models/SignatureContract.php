@@ -224,6 +224,12 @@ class SignatureContract extends Model
         return $this->hasMany(self::class, 'parent_id')->orderBy('addendum_seq');
     }
 
+    /** O Word de que o contrato nasceu (10/12/2026), quando nasceu de um. */
+    public function import(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(SignatureContractImport::class, 'signature_contract_id')->latestOfMany();
+    }
+
     /** A versão que está (ou esteve por último) com a Gerência. */
     public function latestVersion(): ?SignatureContractVersion
     {

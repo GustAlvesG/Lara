@@ -562,17 +562,18 @@ class SignatureContractTest extends TestCase
         // Guardado no cadastro para o próximo contrato.
         $this->assertSame('ELLO SERVIÇOS ESPECIALIZADOS LTDA', SignatureContractParty::where('document', '04758575000129')->value('name'));
 
-        // O editor em passos abre em "Variáveis" e, ao salvar, volta no passo em que estava.
+        // O editor em passos (o anterior, em ?classico=1 desde 10/12/2026) abre em
+        // "Variáveis" e, ao salvar, volta no passo em que estava — e nele mesmo.
         $contrato = SignatureContract::latest('id')->first();
-        $this->actingAs($compradora)->get(route('contracts.edit', ['signatureContract' => $contrato, 'passo' => 1]))
+        $this->actingAs($compradora)->get(route('contracts.edit', ['signatureContract' => $contrato, 'passo' => 1, 'classico' => 1]))
             ->assertOk()
             ->assertSee('data-step-start="1"', false)
             ->assertSee('data-step="Variáveis"', false)
             ->assertSee('data-step="Quem assina"', false);
 
         $this->actingAs($compradora)
-            ->put(route('contracts.update', $contrato), $contrato->content + ['passo' => 2])
-            ->assertRedirect(route('contracts.edit', ['signatureContract' => $contrato, 'passo' => 2]));
+            ->put(route('contracts.update', $contrato), $contrato->content + ['passo' => 2, 'classico' => 1])
+            ->assertRedirect(route('contracts.edit', ['signatureContract' => $contrato, 'passo' => 2, 'classico' => 1]));
     }
 
     public function test_contratado_pessoa_fisica_assina_ele_mesmo_e_o_termo_do_modelo_fica(): void
@@ -621,7 +622,18 @@ class SignatureContractTest extends TestCase
         $contrato = $this->contrato();
         $compradora = $this->usuario([$this->compras->id]);
 
+        // O editor em tela cheia (10/12/2026) desenha a página no navegador: o
+        // servidor manda o conteúdo, a moldura (qualificação e assinaturas) e as rotas.
         $this->actingAs($compradora)->get(route('contracts.edit', $contrato))
+            ->assertOk()
+            ->assertSee('id="ce"', false)
+            ->assertSee('window.CT_EDITOR', false)
+            ->assertSee('itvalor011', false)
+            ->assertViewHas('editorConfig', fn(array $c) => $c['urls']['autosave'] === route('contracts.autosave', $contrato)
+                && $c['urls']['classic'] === route('contracts.edit', ['signatureContract' => $contrato, 'classico' => 1]));
+
+        // O editor anterior continua em ?classico=1.
+        $this->actingAs($compradora)->get(route('contracts.edit', ['signatureContract' => $contrato, 'classico' => 1]))
             ->assertOk()
             ->assertSee('CLÁUSULA PRIMEIRA – OBJETO', false);
 
@@ -638,7 +650,28 @@ class SignatureContractTest extends TestCase
             ->postJson(route('contracts.preview', $contrato), $input)
             ->assertOk()
             ->assertJsonPath('problems', fn($p) => collect($p)->where('level', 'error')->isEmpty())
-            ->assertJsonFragment(['uid' => 'itvalor011', 'number' => '2.1']);
+            ->assertJsonFragment(['uid' => 'itvalor011', 'number' => '2.1'])
+            ->assertJsonStructure(['frame' => ['front', 'back', 'intro_considerations', 'outro_considerations', 'intro_plain', 'values']]);
+    }
+
+    public function test_editor_em_tela_cheia_envia_o_conteudo_em_json(): void
+    {
+        // O editor novo manda o conteúdo inteiro num campo só (content_json) ao
+        // enviar à Gerência ou pedir a análise do Claude.
+        $contrato = $this->contrato();
+        $compradora = $this->usuario([$this->compras->id]);
+
+        $input = $this->conteudoCompleto();
+        $input['clauses'][0]['title'] = 'Objeto do contrato pelo editor novo';
+
+        $this->actingAs($compradora)
+            ->put(route('contracts.update', $contrato), [
+                'revision' => $contrato->content_revision,
+                'content_json' => json_encode($input),
+            ])
+            ->assertRedirect(route('contracts.edit', $contrato));
+
+        $this->assertSame('Objeto do contrato pelo editor novo', $contrato->fresh()->content['clauses'][0]['title']);
     }
 
     public function test_texto_e_saneado(): void

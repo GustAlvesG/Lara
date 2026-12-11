@@ -167,7 +167,8 @@ class SignatureContractRevisionsTest extends TestCase
         $contrato = $this->contrato();
         $compradora = $this->usuario([$this->compras->id]);
 
-        $this->actingAs($compradora)->get(route('contracts.edit', $contrato))
+        // O editor anterior, em passos (em ?classico=1 desde 10/12/2026).
+        $this->actingAs($compradora)->get(route('contracts.edit', ['signatureContract' => $contrato, 'classico' => 1]))
             ->assertOk()
             ->assertSee('Nome e tipo da variável')
             ->assertSee('Variável comum…')
@@ -189,8 +190,9 @@ class SignatureContractRevisionsTest extends TestCase
             ['label' => 'Data de início', 'type' => 'date_long', 'value' => '10/11/2026'],
         ]]);
 
+        // O editor anterior, em passos (em ?classico=1 desde 10/12/2026).
         $html = $this->actingAs($this->usuario([$this->compras->id]))
-            ->get(route('contracts.edit', $contrato))
+            ->get(route('contracts.edit', ['signatureContract' => $contrato, 'classico' => 1]))
             ->assertOk()
             ->assertSee('<span data-var-title>Valor global</span>', false)
             ->assertSee('data-var-prefix>R$</span>', false)

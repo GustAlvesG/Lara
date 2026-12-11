@@ -5,6 +5,11 @@
     parte e como quem assina pela contratada; o editor abre nas variáveis,
     cláusulas e signatários (04/11/2026, pedido do usuário).
 
+    10/12/2026: terceira opção, "A partir de um Word" — envia o .docx e escolhe
+    se o Lara organiza sozinho ou se a pessoa marca onde começa e termina cada
+    parte (ContractImportController). Contrato novo numa tela só: os dois
+    blocos (contrato e contratado) aparecem juntos, sem passos.
+
     05/11/2026: no alto, Contrato ou Aditivo. Aditivo é um formulário à parte
     (kind=addendum + o contrato assinado): nasce com as partes, o CNPJ, as
     variáveis e quem assina pela contratada do último aditivo assinado (ou do
@@ -19,7 +24,7 @@
 <x-app-layout :bootstrap-grid="false">
     <x-page narrow>
         <x-page-title title="Novo contrato" :back="route('contracts.index')">
-            Primeiro o contrato e o contratado; depois as variáveis, as cláusulas e quem assina. Campos com <span class="font-bold text-danger">*</span> são obrigatórios.
+            Do zero, de um modelo, de um contrato assinado (aditivo) ou de um Word. O texto se escreve no editor, em tela cheia.
         </x-page-title>
 
         @include('partials.alerts')
@@ -30,15 +35,16 @@
                 o contrato pertence ao setor de quem o redige.
             </x-empty-state>
         @else
-            @php $tipoInicial = old('kind') === 'addendum' ? 'addendum' : 'contract'; @endphp
+            @php $tipoInicial = old('kind') === 'addendum' ? 'addendum' : (old('tipo_novo') === 'word' || $errors->has('file') ? 'word' : 'contract'); @endphp
             {{-- O que redigir: cartões com o que cada opção faz (UX, 11/11/2026). --}}
             @php
                 $opcoesNovo = [
                     'contract' => ['Contrato novo', 'Do zero ou de um modelo da Biblioteca. Você informa o contratado e segue para as cláusulas.', 'doc'],
                     'addendum' => ['Aditivo de contrato assinado', 'Parte de um contrato já assinado: partes, CNPJ e variáveis vêm prontos dele.', 'plus'],
+                    'word' => ['A partir de um Word', 'Envie um .docx, mesmo mal formatado: o Lara separa cláusulas e itens, ou você marca onde começa e termina cada parte.', 'download'],
                 ];
             @endphp
-            <fieldset class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <fieldset class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <legend class="mb-2 text-sm font-bold text-ink">O que você vai redigir?</legend>
                 @foreach($opcoesNovo as $valor => [$rotulo, $explica, $glyph])
                     <label class="group cursor-pointer">
@@ -94,7 +100,48 @@
                 </section>
             </form>
 
-            <form method="POST" action="{{ route('contracts.store') }}" @class(['lara-form space-y-5', 'hidden' => $tipoInicial === 'addendum']) data-contract-create>
+            {{-- A partir de um Word (10/12/2026): o .docx vira contrato em rascunho. --}}
+            <form method="POST" action="{{ route('contracts.import.store') }}" enctype="multipart/form-data" @class(['lara-form space-y-5', 'hidden' => $tipoInicial !== 'word']) data-word-create>
+                @csrf
+                <section class="{{ $card }}">
+                    <div>
+                        <label for="word_sector_id" class="{{ $label }}">Setor</label>
+                        <select name="sector_id" id="word_sector_id" class="{{ $field }}" required>
+                            @foreach($sectors as $sector)
+                                <option value="{{ $sector->id }}" @selected((int) old('sector_id') === $sector->id)>{{ $sector->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="word_file" class="{{ $label }}">Arquivo do Word (.docx)</label>
+                        <input type="file" name="file" id="word_file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required
+                               class="block w-full rounded-xl border border-dashed border-line-strong bg-subtle/60 px-4 py-6 text-sm text-ink file:mr-4 file:rounded-full file:border-0 file:bg-grena file:px-4 file:py-2 file:text-sm file:font-bold file:text-white">
+                        @error('file')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror
+                        <p class="mt-1 text-xs text-ink-3">
+                            Pode ser qualquer Word, mesmo mal formatado. Arquivo .doc antigo: abra no Word e salve como .docx.
+                            O texto não muda; a numeração, a qualificação e as assinaturas passam a ser do Lara.
+                        </p>
+                    </div>
+                    <fieldset class="space-y-2">
+                        <legend class="{{ $label }}">Como separar as cláusulas</legend>
+                        @foreach([
+                            'auto' => ['O Lara organiza sozinho (recomendado)', 'Reconhece cláusulas, itens, subitens e alíneas pelo próprio documento e abre o editor. O que ficar em dúvida aparece na aba Importação. Se não reconhecer sozinho, pede ao Claude só para apontar os títulos: o começo de cada parágrafo vai à Anthropic, sem CPF, CNPJ e e-mail.'],
+                            'manual' => ['Eu marco onde começa e termina cada parte', 'Você vê o Word em parágrafos e aponta a abertura, os considerandos, cada cláusula e o fecho. Dá para partir da sugestão do Lara.'],
+                        ] as $valor => [$rotulo, $explica])
+                            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3 hover:border-line-strong">
+                                <input type="radio" name="mode" value="{{ $valor }}" class="mt-1" @checked(old('mode', 'auto') === $valor)>
+                                <span><span class="block text-sm font-bold text-ink">{{ $rotulo }}</span><span class="block text-xs text-ink-2">{{ $explica }}</span></span>
+                            </label>
+                        @endforeach
+                    </fieldset>
+                    <div class="flex items-center justify-end gap-3">
+                        <span class="hidden text-sm text-ink-2" data-word-wait aria-live="polite">Lendo o Word… pode levar alguns segundos.</span>
+                        <x-primary-button data-word-submit>Enviar o Word</x-primary-button>
+                    </div>
+                </section>
+            </form>
+
+            <form method="POST" action="{{ route('contracts.store') }}" @class(['lara-form space-y-5', 'hidden' => $tipoInicial !== 'contract']) data-contract-create>
                 @csrf
 
                 {{-- 1. Contrato --}}
@@ -210,10 +257,9 @@
                     </p>
                 </section>
 
-                @include('signature.documents.partials.steps')
-
+                {{-- Numa tela só (10/12/2026): sem os passos, contrato e contratado aparecem juntos. --}}
                 <div class="flex flex-wrap justify-end gap-2" data-step-actions>
-                    <x-primary-button>Criar e ir para as cláusulas</x-primary-button>
+                    <x-primary-button>Criar e abrir o documento</x-primary-button>
                 </div>
             </form>
         @endif
@@ -224,14 +270,21 @@
             var form = document.querySelector('[data-contract-create]');
             if (!form) return;
 
-            // Contrato novo × aditivo: um formulário de cada.
-            var aditivo = document.querySelector('[data-addendum-create]');
+            // Contrato novo × aditivo × Word: um formulário de cada.
+            var formularios = {
+                contract: form,
+                addendum: document.querySelector('[data-addendum-create]'),
+                word: document.querySelector('[data-word-create]'),
+            };
             document.querySelectorAll('[data-new-kind]').forEach(function (r) {
                 r.addEventListener('change', function () {
-                    var ehAditivo = r.value === 'addendum' && r.checked;
-                    aditivo.classList.toggle('hidden', !ehAditivo);
-                    form.classList.toggle('hidden', ehAditivo);
+                    if (!r.checked) return;
+                    Object.keys(formularios).forEach(function (k) { formularios[k].classList.toggle('hidden', k !== r.value); });
                 });
+            });
+            formularios.word.addEventListener('submit', function () {
+                formularios.word.querySelector('[data-word-wait]').classList.remove('hidden');
+                formularios.word.querySelector('[data-word-submit]').disabled = true;
             });
 
             // O modelo é do setor: ao trocar o setor, só os modelos dele ficam escolhíveis.

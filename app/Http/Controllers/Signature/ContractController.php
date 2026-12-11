@@ -214,6 +214,12 @@ class ContractController extends Controller
 
         $conteudo = $signatureContract->content ?? ContractContent::blank();
 
+        // Editor em tela cheia, "um Word com as ferramentas do Lara" (10/12/2026). O editor
+        // anterior, em passos, continua em ?classico=1 enquanto o novo se firma.
+        if (!$request->boolean('classico')) {
+            return view('signature.contracts.editor', $this->editorData($request, $signatureContract, $conteudo));
+        }
+
         return view('signature.contracts.edit', $this->aiReviewData($request, $signatureContract) + [
             'contract' => $signatureContract->load(['comments']),
             'content' => $conteudo,
@@ -261,10 +267,15 @@ class ContractController extends Controller
             return $this->runAiReview($request, $signatureContract->fresh(), 'contracts.edit');
         }
 
-        // Volta no passo em que a pessoa estava (editor em passos).
+        // Volta no passo em que a pessoa estava (editor em passos) — e no editor
+        // anterior, se foi dele que salvou (?classico=1, desde 10/12/2026).
         $passo = max(0, min(3, (int) $request->input('passo', 0)));
 
-        return redirect()->route('contracts.edit', array_filter(['signatureContract' => $signatureContract, 'passo' => $passo]))
+        return redirect()->route('contracts.edit', array_filter([
+            'signatureContract' => $signatureContract,
+            'passo' => $passo,
+            'classico' => $request->boolean('classico') ? 1 : null,
+        ]))
             ->with('success', 'Contrato salvo.');
     }
 
@@ -329,6 +340,8 @@ class ContractController extends Controller
         $uso = $this->renderer->variableUsage($conteudo);
 
         return response()->json([
+            // Editor em tela cheia (10/12/2026): cabeçalho, qualificação, fecho e o valor de cada variável.
+            'frame' => $this->renderer->editorFrame($conteudo, $signatureContract->number),
             'html' => $this->renderer->html($conteudo, $signatureContract->number),
             'problems' => $this->renderer->problems($conteudo),
             'outline' => collect($this->renderer->outline($conteudo))
@@ -841,9 +854,108 @@ class ContractController extends Controller
             ->all();
     }
 
+    /**
+     * Tudo o que o editor em tela cheia precisa (10/12/2026): o conteúdo, a
+     * moldura do documento (cabeçalho, qualificação, fecho), o valor de cada
+     * variável, os problemas, as observações abertas, os diretores para quem
+     * assina e, se o contrato nasceu de um Word, a importação.
+     *
+     * @return array<string, mixed>
+     */
+    private function editorData(Request $request, SignatureContract $contrato, array $conteudo): array
+    {
+        $user = $request->user();
+        $conteudoComContexto = $this->contracts->withAddendumContext($contrato, $conteudo);
+        $contrato->load(['comments', 'import']);
+        $comentarios = $contrato->comments->whereNull('resolved_at')->values();
+        $importacao = $contrato->import;
+        $revisando = $contrato->status === SignatureContract::STATUS_IN_REVIEW;
+
+        $config = [
+            'csrf' => csrf_token(),
+            'contract' => [
+                'id' => $contrato->id,
+                'number' => $contrato->number,
+                'title' => $contrato->title,
+                'status' => $contrato->status,
+                'statusLabel' => $contrato->statusLabel(),
+                'sector' => $contrato->sector_name,
+                'sectorId' => $contrato->sector_id,
+                'addendumOf' => $contrato->isAddendum() ? $contrato->parent?->number : null,
+                'reviewing' => $revisando,
+                'canSubmit' => !$revisando && $user->can('submit', $contrato),
+                'canLibrary' => $user->can('manageLibrary', SignatureContract::class),
+                'savedAt' => $contrato->content_saved_at?->format('H:i'),
+                'savedBy' => $contrato->content_saved_by_name,
+            ],
+            'content' => $conteudo,
+            'revision' => (int) $contrato->content_revision,
+            'frame' => $this->renderer->editorFrame($conteudoComContexto, $contrato->number),
+            'problems' => $this->renderer->problems($conteudoComContexto),
+            'tokens' => $this->renderer->availableTokens($conteudoComContexto),
+            'usage' => (object) $this->renderer->variableUsage($conteudoComContexto)['usage'],
+            'types' => ContractVariables::LABELS,
+            'inputs' => ContractVariables::INPUTS,
+            'guess' => ContractVariables::GUESS,
+            'common' => ContractVariables::COMMON,
+            'establishments' => app(ContractClub::class)->establishmentOptions(),
+            'president' => app(ContractClub::class)->president()['name'] ?? null,
+            'presidentArea' => config('signature.contracts.president_area'),
+            'directors' => app(DirectorAreaService::class)->options(),
+            'partyRoles' => ContractContent::PARTY_ROLES,
+            'signerParties' => ContractContent::SIGNER_PARTIES,
+            'comments' => $comentarios->map(fn(SignatureContractComment $c) => [
+                'id' => $c->id,
+                'clause' => $c->clause_uid,
+                'author' => $c->author_name,
+                'body' => $c->body,
+                'url' => route('contracts.comments.resolve', [$contrato, $c]),
+            ])->values(),
+            'import' => $importacao ? [
+                'name' => $importacao->original_name,
+                'mode' => $importacao->mode,
+                'report' => $importacao->report ?? [],
+                'paragraphs' => collect($importacao->paragraphs ?? [])->map(fn($p) => ['i' => $p['i'], 'html' => $p['html'], 'num' => $p['num'] ?? ''])->values(),
+                'original' => $importacao->path ? route('contracts.import.original', $importacao) : null,
+                'open' => $request->boolean('importacao'),
+            ] : null,
+            'urls' => [
+                'autosave' => route('contracts.autosave', $contrato),
+                'preview' => route('contracts.preview', $contrato),
+                'library' => route('contracts.library', $contrato),
+                'libraryStore' => route('contract-library.store'),
+                'parties' => route('contracts.parties'),
+                'show' => route('contracts.show', $contrato),
+                'index' => route('contracts.index'),
+                'docx' => route('contracts.docx', $contrato),
+                'update' => route('contracts.update', $contrato),
+                'classic' => route('contracts.edit', ['signatureContract' => $contrato, 'classico' => 1]),
+                'create' => route('contracts.create'),
+            ],
+        ];
+
+        return $this->aiReviewData($request, $contrato) + [
+            'contract' => $contrato,
+            'editorConfig' => $config,
+            'flash' => session('success') ?? session('warning') ?? session('error'),
+            'flashKind' => session('error') ? 'error' : (session('warning') ? 'warning' : 'success'),
+            'contractProblems' => session('contractProblems'),
+        ];
+    }
+
     /** O que o formulário do editor manda, como entrada do ContractContent. */
     private function contentInput(Request $request): array
     {
+        // Editor em tela cheia (10/12/2026): o envio por formulário (enviar à Gerência,
+        // salvar e analisar) leva o conteúdo inteiro num campo só, em JSON.
+        if ($request->filled('content_json')) {
+            $json = json_decode((string) $request->input('content_json'), true);
+
+            return is_array($json)
+                ? array_intersect_key($json, array_flip(['title', 'establishment', 'contractor_term', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']))
+                : [];
+        }
+
         // `validity` (05/11/2026): prazo em meses a partir da assinatura ou data de término.
         return $request->only(['title', 'establishment', 'contractor_term', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']);
     }

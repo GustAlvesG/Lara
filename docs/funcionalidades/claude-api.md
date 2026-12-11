@@ -63,6 +63,10 @@ parecer, e em risco alto manda procurar um jurídico especializado. Também desd
 (proposta, contrato anterior): eles vão como digitados, sem esse filtro, e a tela avisa que o texto vai à
 Anthropic.
 
+Importação de contrato do Word (10/12/2026, `ImportAiClassifier`): só quando o próprio Lara não reconhece as
+cláusulas; vai o começo de cada parágrafo (220 caracteres) com CPF, CNPJ e e-mail mascarados, e o Claude só
+devolve o papel de cada parágrafo. A tela de envio avisa. Ver [contratos.md](contratos.md).
+
 ## Novo uso
 
 1. Acrescente um bloco em `config/claude.php` (modelo, tokens, esforço) e as variáveis no `.env.example`.

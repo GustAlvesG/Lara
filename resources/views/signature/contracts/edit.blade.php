@@ -99,6 +99,9 @@
                 @method('PUT')
                 <input type="hidden" name="next" value="" data-next>
                 <input type="hidden" name="passo" value="{{ (int) request('passo', 0) }}" data-step-current>
+                @if (request()->boolean('classico'))
+                    <input type="hidden" name="classico" value="1">
+                @endif
                 {{-- A revisão do texto que esta tela abriu: o salvar confere se ninguém gravou depois. --}}
                 <input type="hidden" name="revision" value="{{ (int) $contract->content_revision }}" data-revision>
 

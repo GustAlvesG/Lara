@@ -27,6 +27,11 @@ class ContractRenderer
     public const MODE_PREVIEW = 'preview';
     public const MODE_DOCUMENT = 'document';
 
+    /** As frases fixas antes das cláusulas (com e sem considerandos) — a prévia, o documento e o editor usam as mesmas. */
+    public const INTRO_CONSIDERATIONS = 'Em conjunto denominadas PARTES; CONSIDERANDO QUE:';
+    public const OUTRO_CONSIDERATIONS = 'Resolvem as PARTES firmar o presente instrumento, mediante as cláusulas e condições seguintes:';
+    public const INTRO_PLAIN = 'As PARTES têm entre si justo e acordado o presente instrumento, mediante as cláusulas e condições seguintes:';
+
     /** O campo de data do documento de assinatura (automático, por extenso). */
     public const SIGNING_DATE_KEY = 'data_da_assinatura';
 
@@ -125,15 +130,15 @@ class ContractRenderer
         $considerandos = $content['considerations'] ?? [];
 
         if ($considerandos !== []) {
-            $blocos[] = ['type' => 'html', 'html' => '<p>Em conjunto denominadas PARTES; CONSIDERANDO QUE:</p>'];
+            $blocos[] = ['type' => 'html', 'html' => '<p>' . self::INTRO_CONSIDERATIONS . '</p>'];
 
             foreach ($considerandos as $i => $html) {
                 $blocos[] = ['type' => 'consideration', 'label' => '(' . $this->roman($i + 1) . ')', 'html' => $resolve($html)];
             }
 
-            $blocos[] = ['type' => 'html', 'html' => '<p>Resolvem as PARTES firmar o presente instrumento, mediante as cláusulas e condições seguintes:</p>'];
+            $blocos[] = ['type' => 'html', 'html' => '<p>' . self::OUTRO_CONSIDERATIONS . '</p>'];
         } else {
-            $blocos[] = ['type' => 'html', 'html' => '<p>As PARTES têm entre si justo e acordado o presente instrumento, mediante as cláusulas e condições seguintes:</p>'];
+            $blocos[] = ['type' => 'html', 'html' => '<p>' . self::INTRO_PLAIN . '</p>'];
         }
 
         foreach ($content['clauses'] ?? [] as $c => $clausula) {
@@ -376,6 +381,49 @@ class ContractRenderer
         }
 
         return ['usage' => $uso, 'unknown' => array_values($novas)];
+    }
+
+    /**
+     * O que o editor em tela cheia (10/12/2026) mostra em volta do texto que
+     * se edita — o cabeçalho, o número e a qualificação no alto; o fecho e as
+     * assinaturas embaixo; as frases que abrem e fecham os considerandos — e
+     * o valor de cada variável já escrito como vai sair (o editor põe ao lado
+     * do nome). Mesmo renderizador da prévia e do documento: nada é
+     * recalculado no navegador além da numeração.
+     *
+     * @return array{front: string, back: string, intro_considerations: string, outro_considerations: string, intro_plain: string, values: array<string, array{text: string, error: ?string}>}
+     */
+    public function editorFrame(array $content, ?string $number): array
+    {
+        $ctx = $this->context($content, $number, false);
+
+        $frente = '<p style="text-align:right;margin-left:42%;font-weight:bold;">' . e($this->headingText($content)) . '</p>'
+            . '<p><strong>' . e($number ?? (config('signature.contracts.number_prefix') . ' - (número dado na aprovação)')) . '</strong></p>'
+            . implode('', $this->qualification($content, $ctx));
+
+        $cidade = e((string) config('signature.contracts.city'));
+        $fundo = '<p style="margin-top:18px;">' . $cidade . ', <em>data da assinatura (preenchida sozinha quando a primeira pessoa assinar)</em>.</p>'
+            . $this->signaturesHtml(['entries' => $this->documentSigners($content)], false);
+
+        $valores = [];
+        $texto = fn(string $html) => trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+        foreach ($ctx['values'] as $chave => [$html, $erro]) {
+            $valores[$chave] = ['text' => $texto((string) $html), 'error' => $erro];
+        }
+
+        foreach ($ctx['original'] as $chave => [$html, $erro]) {
+            $valores['original:' . $chave] = ['text' => $texto((string) $html), 'error' => $erro];
+        }
+
+        return [
+            'front' => $frente,
+            'back' => $fundo,
+            'intro_considerations' => self::INTRO_CONSIDERATIONS,
+            'outro_considerations' => self::OUTRO_CONSIDERATIONS,
+            'intro_plain' => self::INTRO_PLAIN,
+            'values' => $valores,
+        ];
     }
 
     /**
@@ -662,7 +710,7 @@ class ContractRenderer
 
             foreach ($digitadas as $m) {
                 $aviso(isset($numeros[$m[2]])
-                    ? 'Remissão digitada ' . $onde . ' ("' . $m[0] . '"): se a numeração mudar, ela fica errada. Use "Inserir remissão".'
+                    ? 'Remissão digitada ' . $onde . ' ("' . $m[0] . '"): se a numeração mudar, ela fica errada. Use "Inserir › Remissão".'
                     : 'Remissão digitada ' . $onde . ' ("' . $m[0] . '") aponta para um número que não existe neste contrato.', $clausula);
             }
         }

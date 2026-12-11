@@ -1,6 +1,6 @@
 ---
 modulo: Contratos
-palavras: contrato, contratos, vigência do contrato, vencimento, contrato vencendo, prazo do contrato, cancelar contrato, arquivar contrato, desarquivar, notificação de contrato, termo aditivo, aditivo de contrato, marcar como aditivo, variável do contrato original, cabeçalho do contrato, prestador, prestadores, cadastro de prestadores, inativar prestador, salvar automático, alguém salvou antes de você, preenchimento, variável, recusar assinatura, presidente recusou, contrato recusado, em assinatura, andamento da assinatura, cláusula, minuta, CTL, Gerência, revisão jurídica, risco jurídico, advogado, jurídico especializado, validar, aprovar, devolver, visto da Gerência, rubrica, aditivo, biblioteca, modelo de contrato, contratada, fiador, Word, docx, papel timbrado, revisão automática, Claude, assinatura do contrato, tablet da Gerência
+palavras: contrato, contratos, importar Word, contrato do Word, subir Word, upload de Word, marcar cláusulas, editor em tela cheia, faixa, navegação, ficha da variável, sugestão de variável, Tab subitem, Enter divide item, Ver original, aba Importação, vigência do contrato, vencimento, contrato vencendo, prazo do contrato, cancelar contrato, arquivar contrato, desarquivar, notificação de contrato, termo aditivo, aditivo de contrato, marcar como aditivo, variável do contrato original, cabeçalho do contrato, prestador, prestadores, cadastro de prestadores, inativar prestador, salvar automático, alguém salvou antes de você, preenchimento, variável, recusar assinatura, presidente recusou, contrato recusado, em assinatura, andamento da assinatura, cláusula, minuta, CTL, Gerência, revisão jurídica, risco jurídico, advogado, jurídico especializado, validar, aprovar, devolver, visto da Gerência, rubrica, aditivo, biblioteca, modelo de contrato, contratada, fiador, Word, docx, papel timbrado, revisão automática, Claude, assinatura do contrato, tablet da Gerência
 ---
 
 # Contratos — guia de uso
@@ -26,37 +26,76 @@ Validar contratos não é uma permissão: é ser do setor **Gerência**, que vê
 ## Redigir um contrato e enviar à Gerência
 <!-- telas: contracts.index -->
 
-1. Em **Contratos › Contratos**, clique em **Novo contrato**. No alto, escolha **O que você vai redigir?**: o cartão **Contrato novo** ou **Aditivo de contrato assinado**. O contrato novo tem dois passos, como a de um documento comum:
-   - **1. Contrato**: o **Setor** (só esse setor e a Gerência veem o contrato), o modelo do setor (se quiser) e o título.
-   - **2. Contratado**: em **Já contratou antes? Busque nos Prestadores**, digite nome, CNPJ ou CPF e clique em **Usar** no resultado: os campos se preenchem; ou escolha **Empresa (CNPJ)** ou **Pessoa física (CPF)** e preencha nome, documento, endereço, e-mail e, na empresa, quem assina por ela (nome e CPF). Clique em **Criar e ir para as cláusulas**.
-   O contratado já entra no contrato, fica guardado em **Prestadores** e já aparece em **Quem assina** (na empresa, o representante; na pessoa física, a própria pessoa). O termo do modelo (CONTRATADA, LOCATÁRIO, ANUNCIANTE…) é mantido.
-2. O editor abre em passos: **Contratado** (título, CNPJ do clube, contratada e fiadores), **Variáveis**, **Cláusulas** (considerandos e cláusulas) e **Quem assina**. Ele abre direto em **Variáveis**. Os botões no alto e **Voltar**/**Continuar** levam a qualquer passo. Em todo formulário em passos, a trilha no alto mostra **Passo N de M**, o nome de cada passo e uma barra; o passo já preenchido ganha **✓**, o que voltou com erro ganha **!**. Os botões **Voltar** e **Continuar: <próximo passo>** ficam presos no pé da tela, e campo obrigatório tem **\***: se ficar vazio ou errado depois de você mexer nele, a borda fica vermelha. O contrato **se salva sozinho** enquanto você digita (o rodapé mostra "Salvo automaticamente às 14:32"); **Salvar** continua lá e volta no mesmo passo. Ao lado ficam três abas: **Prévia** (o contrato como vai ficar; ao digitar numa cláusula, a prévia rola até ela e a destaca), **Conferência** (o que falta corrigir; o número na aba é a quantidade de problemas) e **Claude** (a revisão automática). Na tela larga, o editor e a coluna ao lado rolam cada um por si.
-3. Clique em **Salvar e enviar à Gerência**. O coordenador da Gerência recebe um e-mail.
+1. Em **Contratos › Contratos**, clique em **Novo contrato**. Tudo fica numa tela só. Em **O que você vai redigir?**, escolha um dos três cartões:
+   - **Contrato novo**: escolha o **Setor** (só esse setor e a Gerência veem o contrato), o modelo do setor (se quiser) e o título. Depois, o contratado: em **Já contratou antes? Busque nos Prestadores**, digite nome, CNPJ ou CPF e clique em **Usar** no resultado (os campos se preenchem); ou escolha **Empresa (CNPJ)** ou **Pessoa física (CPF)** e preencha nome, documento, endereço, e-mail e, na empresa, quem assina por ela (nome e CPF).
+   - **Aditivo de contrato assinado**: veja "Reaproveitar".
+   - **A partir de um Word**: veja "Novo contrato a partir de um Word", abaixo.
+   Clique em **Criar e abrir o documento**. O contratado já entra no contrato, fica guardado em **Prestadores** e já aparece em quem assina (na empresa, o representante; na pessoa física, a própria pessoa). O termo do modelo (CONTRATADA, LOCATÁRIO, ANUNCIANTE…) é mantido.
+2. O contrato abre no **editor em tela cheia**, que funciona como um Word:
+   - No alto, a **faixa** com quatro abas: **Página inicial** (desfazer e refazer, negrito, itálico, sublinhado, listas, **+ Item abaixo**, **Subitem →**, **← Item**, **+ Nova cláusula**, subir, descer e excluir a cláusula), **Inserir** (variável, variável comum, remissão, cláusula da biblioteca, cláusula em branco, considerando), **Revisão** (Conferência, Claude, Importação do Word, Enviar à Gerência) e **Exibir** (como as variáveis aparecem no texto, foco na cláusula, mostrar ou esconder a navegação e as ferramentas, zoom).
+   - À esquerda, a **Navegação**: as cláusulas em ordem. Clique para ir até uma; **arraste** para mudar a ordem (a numeração e as remissões acompanham). A bolinha vermelha marca a cláusula com problema. A caixa **Procurar no documento** filtra as cláusulas pelo texto.
+   - No meio, a **página**, do jeito que o contrato vai sair. Escreva direto nela. Clicar numa cláusula a destaca e mostra, no canto dela, **↑ ↓**, **Biblioteca**, **Salvar na biblioteca** e **Excluir**. A qualificação das partes no alto e as assinaturas no fim são escritas pelo Lara: clicar nelas abre a aba **Partes**.
+   - À direita, as **ferramentas do Lara**: **Variáveis**, **Biblioteca**, **Partes** (CNPJ do clube, vigência, contratada, fiadores e quem assina), **Conferência**, **Claude** e, no contrato que veio de um Word, **Importação**.
+   - No pé, a barra de status: em que cláusula você está, palavras e páginas, variáveis a preencher e o zoom.
+3. Teclas, como no Word: **Enter** divide o item em dois (no fim do item, começa um item novo); **Shift+Enter** quebra a linha dentro do item; **Tab** faz o item virar subitem (1.1.1) e **Shift+Tab** volta; **Backspace** no começo do item junta com o de cima (num subitem, primeiro volta a ser item); **Ctrl+Z** e **Ctrl+Y** desfazem e refazem; **Ctrl+S** salva na hora; **Ctrl+Enter** cria uma cláusula logo abaixo. Ao colar várias linhas num item, cada linha vira um item novo (o número digitado no começo da linha sai).
+4. O contrato **se salva sozinho** enquanto você escreve (no alto: "Salvo automaticamente às 14:32"). Fechar a aba com algo ainda não salvo pede confirmação.
+5. Clique em **Enviar à Gerência** (no alto, à direita). Se a Conferência apontar algo que trava o envio, a janela mostra o quê; senão, escreva um recado (opcional) e clique em **Enviar**. O coordenador da Gerência recebe um e-mail.
+
+O editor anterior, em passos, continua disponível por um tempo: **Exibir › Editor anterior (em passos)**.
 
 O que O Lara faz por você:
 
-- **Assinaturas no fim do contrato**: cada pessoa aparece com o nome em **maiúsculas** e, embaixo, só o cargo — sem "CONTRATANTE", "CONTRATADA" ou "Testemunha". O cargo do presidente e dos diretores é o da área deles em **Assinaturas › Diretoria** (por exemplo, Presidência), sem "titular" ou "substituto"; o dos demais é o que você escreve em **Cargo / qualidade** no passo **Quem assina** (em branco, sai só o nome e o CPF). Vale na prévia, no Word e no documento de assinatura. As assinaturas saem em **duas colunas** (as partes e, depois, as testemunhas, de duas em duas). A linha de assinatura nunca fica numa folha e o nome na outra: se não couberem juntos, os dois passam para a folha seguinte.
+- **Assinaturas no fim do contrato**: cada pessoa aparece com o nome em **maiúsculas** e, embaixo, só o cargo — sem "CONTRATANTE", "CONTRATADA" ou "Testemunha". O cargo do presidente e dos diretores é o da área deles em **Assinaturas › Diretoria** (por exemplo, Presidência), sem "titular" ou "substituto"; o dos demais é o que você escreve em **Cargo (sai sob o nome)**, na aba **Partes** › **Quem assina** (em branco, sai só o nome e o CPF). Vale na página do editor, no Word e no documento de assinatura. As assinaturas saem em **duas colunas** (as partes e, depois, as testemunhas, de duas em duas). A linha de assinatura nunca fica numa folha e o nome na outra: se não couberem juntos, os dois passam para a folha seguinte.
 - **Cabeçalho do contrato**: sai sempre "CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E <prestador>", com o número embaixo. O **Título** que você digita é só o nome do contrato nas listas e na busca; ele não aparece no documento assinado nem no Word.
 
 - **Numeração automática**: CLÁUSULA PRIMEIRA, 1.1, 1.1.1 não se digitam. Use "Subitem →" para o 1.1.1.
-- **Remissão**: para citar outra cláusula, use **Inserir remissão**; o número acompanha se a ordem mudar.
-- **Variáveis**: o que muda de um contrato para outro (prazo, datas, percentuais, quantias) se preenche uma vez e entra no texto com **Inserir variável**. Cada variável mostra o nome dela e, embaixo, **um campo só**: é ali que vai o que entra no contrato. O campo muda com o tipo: data se escolhe no **calendário**; quantia em reais tem **R$** ao lado e percentual tem **%** — digite só o número, e ele sai com o extenso. Embaixo do campo aparece como vai sair no texto. Para mudar o **nome** ou o **tipo**, ou remover a variável, clique em **Nome e tipo da variável** (fica recolhido; numa variável nova, já vem aberto para você dar o nome). Atalhos:
-  - **Variável comum…** traz pronta uma das mais usadas (valor global, valor mensal, número de parcelas, dia do vencimento, prazo de vigência, datas de início e término, multa, índice de reajuste, forma de pagamento, local).
-  - Escreva direto na cláusula entre colchetes duplos, como `[[Prazo de vigência]]`: a variável aparece sozinha no passo **Variáveis**, já com o tipo. Se você apagar o marcador sem ter preenchido, ela some.
-  - O **Tipo** é escolhido pelo nome enquanto você não troca: "Valor…" vira quantia em reais, "Data…" vira data por extenso, "Prazo…", "Dias", "Parcelas" viram número, "percentual" vira percentual.
-  - Embaixo de cada variável aparece onde ela é usada ("Usada em: Cláusula 3") ou o aviso **Ainda não usada no texto**. O quadro **Falta preencher** lista as variáveis vazias; clique no nome para ir até ela.
-- **Conferência**: a aba ao lado da prévia diz o que falta (trava o envio): variável sem preenchimento, CNPJ ou CPF inválido, remissão quebrada, cláusula vazia, falta de quem assina pela contratada.
+- **Remissão**: para citar outra cláusula ou item, use **Inserir › Remissão**; no texto ela aparece como uma ficha com o número atual, que acompanha se a ordem mudar. Clicar na ficha leva até o item citado.
+- **Variáveis**: o que muda de um contrato para outro (prazo, datas, percentuais, quantias). No texto, cada variável é uma **ficha** com o nome e, ao lado, o **valor real** (ou "a preencher", em amarelo; valor inválido fica em vermelho). Em **Exibir › Variáveis no texto** você escolhe ver nome e valor, só o valor (como vai sair) ou só o nome. Clicar numa ficha abre a variável na aba **Variáveis**. Três jeitos de pôr uma variável no texto:
+  - **Digitando**: ao escrever 5 letras do nome de uma variável (por exemplo, "valor mens"), O Lara sugere **Valor mensal**; **Enter** ou **Tab** insere a ficha, **Esc** ignora a sugestão. Também sugere as variáveis comuns e os dados prontos do contrato (nome da contratada, CNPJ…).
+  - **Entre colchetes duplos**, como `[[Prazo de vigência]]`: ao fechar os colchetes, vira ficha e a variável aparece sozinha na aba **Variáveis**, já com o tipo.
+  - Pela aba **Variáveis** (botão **Inserir** do cartão) ou por **Inserir › Variável**: entra onde o cursor estava.
+  Na aba **Variáveis**, cada variável tem **um campo só**, que muda com o tipo: data se escolhe no **calendário**; quantia tem **R$** ao lado e percentual tem **%** (digite só o número, e ele sai com o extenso). Embaixo aparece **Sai assim:** com o texto final e onde ela é usada. O quadro **Falta preencher** lista as vazias. **Nome e tipo** fica recolhido no cartão; ali também se remove a variável (só depois de tirá-la do texto). **Variável comum ▾** traz pronta uma das mais usadas (valor global, valor mensal, número de parcelas, dia do vencimento, prazo de vigência, datas de início e término, multa, índice de reajuste, forma de pagamento, local). O **tipo** é escolhido pelo nome: "Valor…" vira quantia em reais, "Data…" vira data por extenso, "Prazo…", "Dias", "Parcelas" viram número, "percentual" vira percentual.
+- **Conferência**: a aba das ferramentas diz o que falta (trava o envio); clique num item para ir até a cláusula: variável sem preenchimento, CNPJ ou CPF inválido, remissão quebrada, cláusula vazia, falta de quem assina pela contratada.
 - O clube é representado pelo presidente (o titular da Presidência em **Assinaturas › Diretoria**), que assina sem precisar ser incluído. A data do fecho é a da assinatura, e o documento sai com visto em todas as páginas.
-- **Escrever com conforto**: a caixa de texto cresce com o que você digita e pode ser puxada pelo canto de baixo. A barra tem **Limpar** (tira a formatação do trecho), **↶ desfazer** e **↷ refazer**. Ao colar do Word ou de um PDF, ficam só negrito, itálico, sublinhado, parágrafos e listas. Na tela larga, **Ocultar prévia** (no alto) dá a largura toda ao editor; **Mostrar prévia** a traz de volta.
+- **Colar do Word ou de um PDF**: entra só o texto (sem a formatação de lá). Negrito, itálico e sublinhado se aplicam pela faixa ou por **Ctrl+B**, **Ctrl+I**, **Ctrl+U**.
 
-Para o fornecedor revisar, o botão **Word** baixa o contrato em .docx, já no papel timbrado do Clube (o cabeçalho e o rodapé de **Assinaturas › Modelos › Cabeçalho e rodapé**; sem imagem cadastrada, sai o nome do Clube no alto). Mudanças pedidas pelo fornecedor são feitas no editor.
+Para o fornecedor revisar, o botão **Word** (no alto do editor) salva e baixa o contrato em .docx, já no papel timbrado do Clube (o cabeçalho e o rodapé de **Assinaturas › Modelos › Cabeçalho e rodapé**; sem imagem cadastrada, sai o nome do Clube no alto). Mudanças pedidas pelo fornecedor são feitas no editor.
+
+## Novo contrato a partir de um Word
+<!-- telas: contracts.index -->
+
+Quando o contrato já existe num arquivo do Word (o do fornecedor, um contrato antigo, um modelo de fora), não é preciso redigir de novo: O Lara lê o Word e separa as cláusulas e os itens. Serve qualquer Word, mesmo mal formatado — número digitado ou automático, título na linha de baixo, frases quebradas com Enter.
+
+1. Em **Contratos › Contratos › Novo contrato**, escolha o cartão **A partir de um Word**.
+2. Escolha o **Setor** e o arquivo **.docx** (até 20 MB). Arquivo **.doc** antigo (Word 97–2003) não entra: abra no Word e use **Arquivo › Salvar como › Documento do Word (.docx)**.
+3. Escolha **Como separar as cláusulas**:
+   - **O Lara organiza sozinho (recomendado)**: O Lara acha as cláusulas, os itens e os subitens e abre o contrato no editor. Se não conseguir sozinho, pede ao Claude só para apontar os títulos (o começo de cada parágrafo vai à Anthropic, sem CPF, CNPJ e e-mail; o Claude não muda o texto); se ainda assim não der, abre a marcação abaixo.
+   - **Eu marco onde começa e termina cada parte**: abre a tela de marcação.
+4. Clique em **Enviar o Word**.
+
+**A marcação** (opção **Eu marco…**): à esquerda, os parágrafos do Word, numerados; à direita, **Como vai ficar** (as cláusulas e os itens, o contratado encontrado e o que ficou em dúvida, atualizados a cada marcação).
+
+- Clique no primeiro parágrafo de uma parte e, com **Shift**, no último (ou arraste por cima). Depois clique no que ela é: **Abertura** (o título e a qualificação das partes), **Considerandos**, **Cláusula** ou **Fecho e assinaturas**. **Tirar a marcação** deixa o parágrafo de fora do contrato. Atalhos com a seleção: **A**, **K**, **C**, **F**; **Delete** tira a marcação.
+- Para dividir: clique no parágrafo onde uma cláusula nova começa e em **Nova cláusula começa aqui**.
+- **Usar a sugestão do Lara** marca tudo como O Lara separaria; você só corrige. **Limpar tudo** começa do zero.
+- Dentro de cada cláusula, O Lara reconhece sozinho o título e os itens. Clique em **Criar o contrato com esta marcação**.
+
+O que acontece com o Word:
+
+- **Numeração**: o número que estava no Word (digitado ou automático) sai; O Lara numera (CLÁUSULA PRIMEIRA, 1.1, 1.1.1). Alíneas (a, b, c), incisos (I, II), marcadores e "Parágrafo único"/§ ficam como texto dentro do item de cima.
+- **Remissões**: "conforme o item 2.3" ou "a cláusula 4" viram remissões automáticas, que acompanham a ordem.
+- **Abertura e fecho**: a qualificação do Word e o fecho com as assinaturas **não entram no texto** — O Lara escreve os dele. Da abertura ele tira o CNPJ do clube, a contratada (nome, CNPJ ou CPF conferido, endereço, representante, e-mail, telefone) e o termo (CONTRATADA, LOCATÁRIO…); do fecho, as testemunhas (nome e CPF). Confira tudo na aba **Partes**.
+- **Variáveis** não são criadas: o texto entra como estava. Se quiser, transforme valores e datas em variáveis no editor.
+- Tabelas do Word entram dentro do item; imagens, comentários e marcas de revisão não (o texto aceito fica). O Lara avisa na aba **Importação**.
+
+**A aba Importação** (no editor): o que ficou **para conferir** (número pulando no Word, remissão que não achou, parágrafo que pode ser outro item…) com **Ir** para chegar ao ponto e uma caixa para marcar como conferido; **O que o Lara fez**; e **Ver original**, o Word como era, parágrafo a parágrafo — clique num parágrafo para ver onde ele foi parar. **Baixar o Word original** devolve o arquivo como foi enviado.
 
 ## Revisão automática pelo Claude
 <!-- telas: contracts.index -->
 
 O Claude lê o contrato inteiro e aponta inconsistências (partes, valores por extenso, prazos, remissões, cláusulas contraditórias ou faltando), com sugestão de alteração. São sugestões de IA: não aprovam nem devolvem nada, e o texto enviado vai para a empresa do Claude (Anthropic).
 
-- **Enquanto redige**: no editor, abra a aba **Claude** (ao lado da prévia) e clique em **Salvar e analisar**. O Lara salva o contrato e analisa o texto salvo.
+- **Enquanto redige**: no editor, abra a aba **Claude** (nas ferramentas, à direita, ou em **Revisão › Analisar com o Claude**) e clique em **Salvar e analisar**. O Lara salva o contrato e analisa o texto salvo.
 - **O resultado se recolhe**: fechado, o cartão mostra só o veredito, quantos apontamentos há e o risco jurídico; clique em **Ver o resultado** para abrir e em **Esconder** para fechar. No editor, a revisão fica aberta na aba **Claude**.
 - **Na tela do contrato** (Gerência, durante a validação): no cartão **Revisão automática (Claude)**, clique em **Analisar com o Claude** (leva até um minuto). Se o texto mudou, use **Analisar o texto atual**; para pedir de novo com outras escolhas, **Analisar de novo escolhendo outros trechos ou anexando material**.
 - **Trechos com dados sensíveis**: os trechos com valores, CPF, documentos ou endereço (qualificação das partes, cláusula do valor…) **não são enviados**, a menos que você marque cada um. O cartão mostra em **Não enviados ao Claude** o que ficou de fora.
@@ -133,7 +172,7 @@ Anexos do contrato (a proposta, um projeto) são incluídos na tela do contrato 
 ## Vigência e aviso de término
 <!-- telas: contracts.index -->
 
-- **Onde informar**: no editor, passo **Contratado**, cartão **Dados gerais**: **Vigência (meses a partir da assinatura)** — por exemplo 12 — ou, se preferir, **ou termina em (data fixa)**. A data fixa, se preenchida, vale no lugar do prazo. Em branco, o contrato fica sem vigência e sem aviso.
+- **Onde informar**: no editor, aba **Partes**, cartão **Vigência**: **Meses a partir da assinatura** — por exemplo 12 — ou, se preferir, **ou termina em** (data fixa). (No editor anterior, em passos: passo **Contratado**, cartão **Dados gerais**.) A data fixa, se preenchida, vale no lugar do prazo. Em branco, o contrato fica sem vigência e sem aviso.
 - **Quando começa**: no dia em que todos terminam de assinar. O Lara calcula o término nessa hora e mostra no cartão **Vigência** da tela do contrato ("Até 05/11/2027 · assinado em 05/11/2026").
 - **Contrato já assinado sem vigência** (ou com prazo errado): no cartão **Vigência**, clique em **Informar a vigência** (ou **Mudar a vigência**), preencha e **Salvar vigência**. Só a vigência muda: o texto e o documento assinado ficam como estão.
 - **Avisos**: a **60, 30 e 15 dias** do fim, quem redigiu e o pessoal do setor do contrato recebem uma notificação no sino e no navegador ("Contrato perto do fim"). Contrato cancelado ou arquivado não avisa.
@@ -190,10 +229,25 @@ Cada CNPJ ou CPF só pode estar uma vez no cadastro. Ao salvar um contrato, a co
 
 Outra pessoa (ou você em outra aba) gravou o mesmo contrato enquanto você editava. Para não apagar o que ela gravou, O Lara para de salvar e mostra o aviso no alto do editor. Escolha **Recarregar e ver o que foi salvo** (o que você digitou desde então se perde; copie antes se precisar) ou **Gravar o meu texto por cima** (o que a outra pessoa salvou se perde). No tablet da Gerência, o aviso aparece na janela de edição, com o botão **Gravar o meu texto por cima**.
 
-### A variável apareceu sozinha no passo Variáveis
+### A variável apareceu sozinha na aba Variáveis
 <!-- telas: contracts.index -->
 
-Você escreveu um marcador entre colchetes duplos (como `[[Prazo de vigência]]`) numa cláusula, e ainda não havia variável com esse nome: O Lara criou. Preencha o campo embaixo do nome dela e, se precisar, confira o tipo em **Nome e tipo da variável**. Se foi sem querer, apague o marcador do texto: sem preenchimento, a variável some sozinha.
+Você escreveu um marcador entre colchetes duplos (como `[[Prazo de vigência]]`) numa cláusula, ou aceitou a sugestão de uma variável comum, e ainda não havia variável com esse nome: O Lara criou. Preencha o campo embaixo do nome dela e, se precisar, confira o tipo em **Nome e tipo da variável**. Se foi sem querer, apague o marcador do texto: sem preenchimento, a variável some sozinha.
+
+### O Word virou contrato, mas uma cláusula saiu errada
+<!-- telas: contracts.index -->
+
+No editor, corrija como no Word: **Enter** no ponto certo divide o item; **Backspace** no começo junta com o de cima; **Tab** faz subitem; **+ Nova cláusula** e **arrastar na Navegação** ajeitam a ordem. Se ficou muito diferente, envie o Word de novo escolhendo **Eu marco onde começa e termina cada parte** e aponte você mesmo onde começa e termina cada cláusula (o contrato criado antes pode ser cancelado). A aba **Importação › Ver original** mostra o Word como era.
+
+### "Esse é um .doc antigo"
+<!-- telas: contracts.index -->
+
+O Lara lê só o formato .docx. Abra o arquivo no Word, use **Arquivo › Salvar como › Documento do Word (.docx)** e envie o .docx.
+
+### Onde está o editor em passos?
+<!-- telas: contracts.index -->
+
+Desde 10/12/2026 o contrato abre no editor em tela cheia. O anterior continua em **Exibir › Editor anterior (em passos)**; ao salvar nele, você volta para ele.
 
 ### O presidente não vê o menu Contratos
 <!-- telas: contracts.index -->

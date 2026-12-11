@@ -14,6 +14,66 @@ Guia do usuário: [docs/guias/contratos.md](../guias/contratos.md) (a seção 13
 `resources/views/signature/guide/content.blade.php`, segue com o passo a passo).
 Resumo para agentes: [docs/resumo-modulos/Contratos.md](../resumo-modulos/Contratos.md).
 
+## Editor em tela cheia e novo contrato a partir de um Word (10/12/2026)
+
+Pedido do usuário: um editor "como o Word, com as ferramentas do Lara" (protótipo avaliado num artefato) e criar
+o contrato subindo **qualquer Word**, mesmo mal formatado, com um modo em que a própria pessoa aponta onde
+começa e termina cada cláusula. Feito no `main`.
+
+### Editor (`contracts.edit`)
+
+- `ContractController::edit` abre `signature/contracts/editor.blade.php` (página própria, fora do `x-app-layout`,
+  com `resources/css/contract-editor.css` e `resources/js/contract-editor.js` no Vite). O editor anterior, em
+  passos (`edit.blade.php`), continua em **`?classico=1`**; o `update` devolve para ele quando o formulário
+  manda `classico=1`. Remova o clássico só quando o usuário disser.
+- O servidor manda tudo em `window.CT_EDITOR` (`ContractController::editorData`): conteúdo, revisão, a moldura
+  (`ContractRenderer::editorFrame`: qualificação no alto, fecho e assinaturas, os textos fixos dos considerandos e
+  o valor final de cada variável — `values[key] = {text, error}`, inclusive `original:key`), problemas, tokens,
+  uso das variáveis, tipos e campos (`ContractVariables`), comuns, estabelecimentos, diretores, observações da
+  Gerência, a importação (se houver) e as rotas.
+- O navegador desenha a página a partir do estado — o MESMO formato do `ContractContent`. Cada item e cada
+  considerando é um `contenteditable`; `[[chave]]` vira ficha `.vc` (nome + valor real) e `[[ref:uid]]` vira
+  `.rc` (número atual); `serialize()` volta a HTML com os marcadores. A numeração (CLÁUSULA PRIMEIRA, 1.1,
+  1.1.1) é recalculada no navegador pelas regras do renderer; a verdade continua no servidor.
+- Salvar: o salvar automático de sempre (`contracts.autosave`, revisão + 409 de conflito, 2,5 s depois da
+  última mudança). A prévia (`contracts.preview`, 1,5 s) devolve também `frame`; marcador `[[…]]` sem
+  variável (`unknown`) vira variável sozinho. Enviar à Gerência e "Salvar e analisar" (Claude) usam o formulário
+  normal (`contracts.update`) com o conteúdo inteiro em **`content_json`** (`contentInput` decodifica e corta
+  nas chaves permitidas).
+- Edição: Enter divide o item, Tab/Shift+Tab muda o nível, Backspace no começo recua/junta, Delete no fim junta,
+  Ctrl+Z/Y com histórico próprio (fotos do estado; digitação contínua é um passo só), colar = texto puro (várias
+  linhas viram itens). Sugestão de variável com 5 letras do nome (declaradas, prontas e comuns) ou `[[`.
+  Arrastar na Navegação reordena. Classe CSS gerada pelo JS fica no `contract-editor.css` (o Tailwind não lê JS).
+
+### Importação do Word
+
+Peças em `app/Services/Signature/Contracts/Import/` (sem biblioteca nova: `ZipArchive` + DOM):
+
+| Peça | O que faz |
+|---|---|
+| `DocxParagraphReader` | Lê `word/document.xml` + estilos + numeração: texto, HTML simples (negrito, itálico, sublinhado), o rótulo da numeração automática do Word, nível, estilo/título, centralizado, negrito/caixa-alta. Separa linhas com Shift+Enter que começam com marcador, junta número sozinho no parágrafo e frase quebrada com Enter. Tabela de layout vira parágrafos; tabela de dados fica uma tabela. Revisão: fica o texto aceito (`ins`), sai o `del`; texto oculto sai; avisa comentários, imagens e marcas de revisão. Até 3000 parágrafos. |
+| `StructureDetector` | Acha o padrão das cláusulas (por prioridade: "CLÁUSULA …" escrito, estilo de título do Word, 1º nível da numeração automática, "1." digitado, romano, CAIXA-ALTA) e classifica cada parágrafo: título do contrato, abertura, considerando, título da cláusula, item, subitem, continuação, fecho, assinatura. Alínea, inciso, marcador, § e "Parágrafo único" são **continuação** do item de cima. Gera as dúvidas (número pulando, prefixo que não bate, parágrafo longo sem número). `fromSegments()` faz o mesmo a partir da marcação manual. |
+| `ImportAiClassifier` | Só quando o detector não acha cláusula ou só acha CAIXA-ALTA: pede ao Claude (modelo da revisão de contratos) o papel de cada parágrafo — os primeiros 220 caracteres, com CPF, CNPJ e e-mail mascarados; até 500 parágrafos. O Claude **classifica, não reescreve**. Falhou ou respondeu pouco: segue sem ele. |
+| `QualificationParser` | Da abertura: o CNPJ do clube → estabelecimento; a contratada (CNPJ válido ou CPF válido que não é do representante), nome, endereço, representante e CPF, e-mail, telefone e o termo ("doravante denominada …"). Do fecho: até 4 testemunhas (nome + CPF). |
+| `ImportBuilder` | Monta o `content`: tira o número digitado (o Lara numera), junta continuações no item como `<p>`, converte "item 2.3"/"cláusula 4" em `[[ref:uid]]` (pelos números do Word), título em frase. O relatório: dúvidas (com o `uid` do item), notas, mapa parágrafo → item. |
+| `ContractImporter` | Recebe o arquivo (só .docx; .doc antigo recebe a instrução de "Salvar como"), guarda o original no disco `signature.disk` em `contratos/importacoes/AAAA/MM/`, grava `signature_contract_imports` e cria o contrato por `ContractService::createFromImport` (mescla a contratada com o cadastro de Prestadores pelo documento). Uma importação vira um contrato só. |
+
+Rotas (`ContractImportController`, prefixo `contratos/importar`): `contracts.import.store` (POST, envio),
+`.show` (a marcação), `.preview` (POST JSON, sem gravar), `.build` (POST, cria pela marcação) e `.original`
+(baixa o .docx). Só quem enviou mexe na importação; o original também abre para quem pode ver o contrato.
+Nenhuma permissão nova: usa a de criar contrato (`assinatura.contratos`).
+
+A marcação (`import.blade.php`): os parágrafos à esquerda; selecionar (clique, Shift+clique, arrastar) e
+marcar Abertura / Considerandos / Cláusula / Fecho (atalhos A, K, C, F, Delete); "Nova cláusula começa aqui"
+divide; "Usar a sugestão do Lara" parte do detector. A prévia à direita chama `.preview` a cada mudança.
+
+No editor, a aba **Importação** mostra as dúvidas (com "Ir" e "conferido", guardado no `localStorage` do
+navegador), as notas, o Word original parágrafo a parágrafo (clique → onde foi parar) e o download do original.
+
+Decisões (10/12/2026): alínea/inciso/§/Parágrafo único ficam como texto dentro do item; o original fica
+guardado; .doc antigo não entra (sem LibreOffice no servidor); variáveis não são criadas na importação; a
+abertura e o fecho do Word não entram no texto (o Lara escreve os dele com os dados de Partes).
+
 ## Módulo próprio (04/11/2026)
 
 Pedido do gerente: separar Contratos de Assinaturas, que seguem partilhando configuração. Decisões do usuário:
@@ -288,7 +348,7 @@ Pedidos do usuário depois de apresentar o módulo. Decisões dele entre parênt
   classes `split-lg`/`split-xl` (na grade) e `split-pane` (em cada coluna), em `resources/css/app.css`
   (`--split-top` = altura do cabeçalho). Aplicadas no editor, na tela do contrato, na biblioteca, na tela do
   documento de assinatura e na do modelo de Assinaturas.
-- **Editor: abas ao lado** — Prévia (primeira), Conferência (contador de problemas) e Claude. Volta na
+- **Editor (em passos, hoje em `?classico=1`): abas ao lado** — Prévia (primeira), Conferência (contador de problemas) e Claude. Volta na
   Conferência quando o envio é recusado e no Claude quando a URL tem `#revisao-ia`.
 - **Prévia acompanha a cláusula**: focar ou digitar numa cláusula rola a coluna até `[data-clause=uid]` e marca
   (`.ct-active`, destaque `.ct-flash` ao trocar de cláusula); depois de cada prévia, rola de novo.
@@ -675,6 +735,11 @@ A revisão automática usa `config/claude.php` (`ANTHROPIC_API_KEY`, `CLAUDE_CON
 
 ## Deploy
 
+- Deploy de 10/12/2026 (editor em tela cheia e Word): migration `2026_12_10_100000`
+  (`signature_contract_imports`), `route:cache` (`contracts.import.*`) e `npm run build` (entradas novas no
+  `vite.config.js`: `contract-editor.css` e `contract-editor.js`). Nenhuma permissão nova, nenhuma variável de
+  ambiente nova (o apoio do Claude usa `CLAUDE_CONTRACT_REVIEW_MODEL` e `ANTHROPIC_API_KEY`; sem eles, só o
+  detector).
 - `php artisan migrate` (a migration nova) e o `PermissionCatalogSeeder` (cria `assinatura.contratos`) —
   os dois já estão em `deploy_prod.sh`/`deploy_hml.sh`.
 - `npm run build` (já no deploy): as telas usam classes Tailwind novas. **Em máquina de desenvolvimento,
@@ -706,6 +771,14 @@ A revisão automática usa `config/claude.php` (`ANTHROPIC_API_KEY`, `CLAUDE_CON
 
 ## Testes
 
+`tests/Unit/ContractWordImportTest.php` (10/12/2026): Word bagunçado (número digitado e automático, título na
+linha de baixo, alíneas, parágrafo único, frase quebrada, Shift+Enter, numeração pulando, remissões, contratada,
+testemunha), numeração automática com tabela, só CAIXA-ALTA, marcação manual, considerandos e .docx inválido.
+Os Word de teste saem de `Tests\Concerns\BuildsContractDocx`.
+`tests/Feature/SignatureContractImportTest.php` (10/12/2026): envio automático cria o contrato e abre a aba
+Importação, modo manual (marcação, prévia sem gravar, cria uma vez só), marcação sem cláusula, .doc e arquivo
+falso recusados, só quem enviou. O editor em tela cheia e o `content_json` estão em `SignatureContractTest`;
+os testes do editor em passos usam `?classico=1`.
 `tests/Feature/SignatureContractValidityNotificationsTest.php` (05/11/2026): vigência (normalizar, término pela
 assinatura, data fixa, informar depois de assinado, campo no editor), avisos 60/30/15 uma vez cada, aba Vencendo,
 quem recebe cada notificação, formato da notificação e o notificador que não avisa quem fez nem derruba o fluxo.

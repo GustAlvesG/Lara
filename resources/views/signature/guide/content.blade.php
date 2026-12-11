@@ -1264,11 +1264,14 @@
     <h3>O caminho</h3>
     <ol>
         <li><span class="menu">Contratos → Contratos → Novo contrato</span>: escolha o setor (só o seu setor e a
-            Gerência veem o contrato) e, se quiser, um modelo do setor.</li>
-        <li>Preencha: <b>dados gerais</b> (título e por qual CNPJ do clube), <b>contratada</b> (e fiadores, se houver),
-            <b>variáveis</b>, <b>considerandos</b> (opcional), <b>cláusulas</b> e <b>quem assina</b>. A prévia ao
-            lado mostra o contrato como ele vai ficar.</li>
-        <li><b>Salvar e enviar à Gerência.</b> O coordenador da Gerência recebe um e-mail.</li>
+            Gerência veem o contrato) e, se quiser, um modelo do setor. Já tem o contrato num Word? Escolha
+            <b>A partir de um Word</b>: o Lara separa as cláusulas e os itens sozinho, ou você mesmo aponta onde começa e
+            termina cada parte.</li>
+        <li>O contrato abre no <b>editor em tela cheia</b>, que funciona como um Word: a faixa de botões no alto, a
+            navegação pelas cláusulas à esquerda, a página no meio (escreva direto nela) e, à direita, as ferramentas do
+            Lara — <b>Variáveis</b>, <b>Biblioteca</b>, <b>Partes</b> (CNPJ do clube, contratada, fiadores, vigência e quem
+            assina), <b>Conferência</b> e <b>Claude</b>. Ele se salva sozinho.</li>
+        <li><b>Enviar à Gerência</b> (no alto, à direita). O coordenador da Gerência recebe um e-mail.</li>
         <li>A Gerência lê e <b>aprova</b>, ou <b>devolve</b> com observações (gerais ou em cada cláusula). Ela também
             pode ajustar o texto direto e aprovar. Para aprovar, o gerente faz o seu <b>visto</b> (rubrica) no quadro
             <b>Seu visto</b>: ele sai no pé de todas as páginas do documento de assinatura.</li>
@@ -1296,7 +1299,7 @@
     </ol>
 
     <h3>Revisão automática pelo Claude</h3>
-    <p>Quem redige pode pedir enquanto escreve: no editor, ao lado da prévia, <b>Salvar e analisar</b> salva o contrato
+    <p>Quem redige pode pedir enquanto escreve: no editor, na aba <b>Claude</b>, <b>Salvar e analisar</b> salva o contrato
         e pede a análise. A Gerência pede também durante a validação, na tela do contrato:</p>
     <ol>
         <li>Na tela do contrato (no computador), no cartão <span class="menu">Revisão automática (Claude)</span>,
@@ -1320,15 +1323,17 @@
     <h3>O que o Lara faz por você</h3>
     <ul>
         <li><b>Numeração automática.</b> CLÁUSULA PRIMEIRA, 1.1, 1.1.1: não se digita. Inserir, apagar ou mover uma
-            cláusula renumera tudo. Use "Subitem →" para o 1.1.1.</li>
-        <li><b>Remissão que acompanha.</b> Para citar outra cláusula, use <span class="menu">Inserir remissão</span>
+            cláusula renumera tudo. <b>Enter</b> divide o item, <b>Tab</b> faz o subitem 1.1.1 e <b>Backspace</b> no começo
+            junta com o de cima.</li>
+        <li><b>Remissão que acompanha.</b> Para citar outra cláusula, use <span class="menu">Inserir → Remissão</span>
             no texto: se a ordem mudar, o número citado muda junto. Uma remissão digitada à mão ("conforme o item 7.1")
             vira aviso na conferência.</li>
         <li><b>Variáveis.</b> Valor, prazo, percentual e datas são preenchidos uma vez e usados com
-            <span class="menu">Inserir variável</span>. Valor sai com o extenso: R$ 8.900,00 (oito mil e novecentos
+            <span class="menu">Inserir → Variável</span> ou digitando 5 letras do nome (o Lara sugere; Enter insere). No
+            texto, a variável aparece como uma ficha com o valor real ao lado. Valor sai com o extenso: R$ 8.900,00 (oito mil e novecentos
             reais). Os termos das partes (<code>[[contratante]]</code>, <code>[[contratada]]</code>) saem em negrito e
             sempre escritos igual.</li>
-        <li><b>Conferência.</b> A lista ao lado da prévia diz o que falta (trava o envio): variável sem valor, CNPJ ou
+        <li><b>Conferência.</b> A aba <b>Conferência</b> diz o que falta (trava o envio): variável sem valor, CNPJ ou
             CPF inválido, remissão quebrada, cláusula vazia, falta de quem assina pela contratada. E o que vale
             conferir: palavra parecida com o termo de uma parte ("CONTRADATA", "CONTRATADO"), contrato sem
             testemunhas.</li>
@@ -1336,10 +1341,10 @@
             Presidência em <span class="menu">Assinaturas → Diretoria</span>), que assina sem precisar ser incluído.</li>
         <li><b>A data</b> do fecho ("Volta Redonda, 3 de novembro de 2026") é a da assinatura, preenchida sozinha.
             O documento sai com visto (rubrica) em todas as páginas.</li>
-        <li><b>Escrever com conforto.</b> A caixa de texto cresce com o que você digita e pode ser puxada pelo canto de
-            baixo. A barra tem "Limpar" (tira a formatação do trecho selecionado), "↶" desfazer e "↷" refazer. Ao colar
-            do Word ou de um PDF, ficam só negrito, itálico, sublinhado, parágrafos e listas. Na tela larga,
-            <b>Ocultar prévia</b> (no alto) dá a largura toda ao editor; <b>Mostrar prévia</b> a traz de volta.</li>
+        <li><b>Escrever com conforto.</b> Ctrl+Z e Ctrl+Y desfazem e refazem, Ctrl+S salva na hora e Ctrl+Enter cria uma
+            cláusula. Arraste as cláusulas na navegação para mudar a ordem. Ao colar do Word ou de um PDF, entra só o
+            texto; várias linhas viram itens. Em <span class="menu">Exibir</span>: foco na cláusula, zoom e o editor
+            anterior, em passos.</li>
     </ul>
 
     <h3>Reaproveitar</h3>

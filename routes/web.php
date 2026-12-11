@@ -114,6 +114,7 @@ use App\Http\Controllers\PoliBot\SimulatorController as PoliBotSimulatorControll
 
 use App\Http\Controllers\Signature\AttachmentController as SignatureAttachmentController;
 use App\Http\Controllers\Signature\ContractController as SignatureContractController;
+use App\Http\Controllers\Signature\ContractImportController;
 use App\Http\Controllers\Signature\ContractKioskController as SignatureContractKioskController;
 use App\Http\Controllers\Signature\ContractLibraryController as SignatureContractLibraryController;
 use App\Http\Controllers\Signature\ContractProviderController as SignatureContractProviderController;
@@ -1833,6 +1834,18 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
         // Contratadas e fiadores já usados, para preencher a parte.
         Route::get('/contratadas', [SignatureContractController::class, 'parties'])
             ->middleware('throttle:60,1')->name('parties');
+
+        // Novo contrato a partir de um Word (10/12/2026): enviar, marcar (opcional) e criar.
+        Route::post('/importar', [ContractImportController::class, 'store'])
+            ->middleware('throttle:20,1')->name('import.store');
+        Route::get('/importar/{signatureContractImport}', [ContractImportController::class, 'show'])
+            ->whereNumber('signatureContractImport')->name('import.show');
+        Route::post('/importar/{signatureContractImport}/previa', [ContractImportController::class, 'preview'])
+            ->whereNumber('signatureContractImport')->middleware('throttle:120,1')->name('import.preview');
+        Route::post('/importar/{signatureContractImport}', [ContractImportController::class, 'build'])
+            ->whereNumber('signatureContractImport')->middleware('throttle:20,1')->name('import.build');
+        Route::get('/importar/{signatureContractImport}/original', [ContractImportController::class, 'original'])
+            ->whereNumber('signatureContractImport')->name('import.original');
 
         Route::prefix('/{signatureContract}')->whereNumber('signatureContract')->group(function () {
             Route::get('/', [SignatureContractController::class, 'show'])->name('show');
