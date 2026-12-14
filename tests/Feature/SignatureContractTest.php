@@ -35,8 +35,9 @@ use Tests\TestCase;
  * acompanha a cláusula quando a ordem muda), extenso, a lista de problemas
  * que trava o envio, o ciclo enviar → devolver → reenviar → aprovar com
  * versões e observações, o número único para todos os setores dado na
- * aprovação, o documento gerado SEM congelar, aditivo, reabertura e o
- * recorte por setor (só a Gerência vê todos e valida).
+ * aprovação, o documento congelado e enviado na aprovação (desde
+ * 11/12/2026: o Clube primeiro, a contratada depois do presidente), aditivo,
+ * reabertura e o recorte por setor (só a Gerência vê todos e valida).
  */
 class SignatureContractTest extends TestCase
 {
@@ -222,8 +223,9 @@ class SignatureContractTest extends TestCase
 
     // ---------------------------------------------------------------- ciclo
 
-    public function test_envia_devolve_reenvia_e_aprova_gerando_o_documento_em_rascunho(): void
+    public function test_envia_devolve_reenvia_e_aprova_congelando_e_enviando_ao_clube(): void
     {
+        config(['signature.remote.site_url' => 'https://site.example']);
         $contrato = $this->contrato();
 
         $v1 = $this->service()->submit($contrato, 'Primeira versão', 7, 'Compradora');
@@ -256,9 +258,10 @@ class SignatureContractTest extends TestCase
         $documento = $resultado['document'];
         $this->assertNotNull($documento);
         $this->assertSame($documento->id, $contrato->signature_document_id);
-        // Sem congelar (decisão do usuário).
-        $this->assertSame(SignatureDocument::STATUS_DRAFT, $documento->status);
-        $this->assertNull($documento->frozen_at);
+        // Congelado na aprovação (11/12/2026; antes ficava em rascunho).
+        $documento = $documento->fresh();
+        $this->assertSame(SignatureDocument::STATUS_AWAITING_SIGNATURE, $documento->status);
+        $this->assertNotNull($documento->frozen_at);
         $this->assertTrue($documento->template->single_use);
         $this->assertTrue($documento->template->requires_initials);
         $this->assertStringContainsString('R$ 9.500,00 (nove mil e quinhentos reais)', $documento->template->body_html);
@@ -274,6 +277,65 @@ class SignatureContractTest extends TestCase
         $this->assertSame('CONTRATANTE', $signers[0]->party_label);
         $this->assertSame('CONTRATADA — A.C.S TRADING LTDA', $signers[1]->party_label);
         $this->assertSame('Testemunha', $signers[2]->party_label);
+
+        // O link foi para o presidente; a contratada espera; a testemunha sem e-mail fica pendente.
+        $this->assertSame(1, $signers[0]->remoteLinks()->count());
+        $this->assertNotNull($signers[0]->fresh()->director_notified_at, 'o link é o aviso do diretor');
+        $this->assertSame(0, $signers[1]->remoteLinks()->count());
+        $this->assertSame(0, $signers[2]->remoteLinks()->count());
+        Mail::assertSent(\App\Mail\SignatureRemoteLinkMail::class, fn($m) => $m->hasTo('presidente@example.com'));
+        Mail::assertNotSent(\App\Mail\SignatureRemoteLinkMail::class, fn($m) => $m->hasTo('contato@acs.example.com'));
+        Queue::assertNotPushed(\App\Jobs\NotifySignatureDirector::class);
+        $this->assertStringContainsString('Maria Márcia Prazeres do Prado recebe depois da assinatura do presidente', $resultado['summary']);
+        $this->assertTrue(collect($resultado['warnings'])->contains(fn($w) => str_contains($w, 'Edalmo de Mendonça: sem e-mail')));
+        $envio = $contrato->events()->where('event', 'signing_sent')->first();
+        $this->assertSame(['Alex Ribeiro da Silva'], $envio->payload['para']);
+        $this->assertSame(['Maria Márcia Prazeres do Prado'], $envio->payload['aguardam']);
+
+        // A testemunha assinando não libera a contratada; o presidente, sim.
+        $signers[2]->forceFill(['status' => \App\Models\SignatureSigner::STATUS_SIGNED, 'signed_at' => now()])->save();
+        $this->service()->signatureSigned($documento->fresh(), $signers[2]->fresh());
+        $this->assertSame(0, $signers[1]->remoteLinks()->count());
+
+        $signers[0]->forceFill(['status' => \App\Models\SignatureSigner::STATUS_SIGNED, 'signed_at' => now()])->save();
+        $this->service()->signatureSigned($documento->fresh(), $signers[0]->fresh());
+        $this->assertSame(1, $signers[1]->remoteLinks()->count());
+        Mail::assertSent(\App\Mail\SignatureRemoteLinkMail::class, fn($m) => $m->hasTo('contato@acs.example.com'));
+
+        // Assinar de novo (outra assinatura) não manda um segundo link.
+        $this->service()->signatureSigned($documento->fresh(), $signers[0]->fresh());
+        $this->assertSame(1, $signers[1]->remoteLinks()->count());
+    }
+
+    public function test_sem_assinatura_remota_configurada_o_diretor_recebe_o_aviso_do_tablet(): void
+    {
+        config(['signature.remote.site_url' => '']);
+        $contrato = $this->contrato();
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+
+        $resultado = $this->service()->approve($contrato->fresh(), null, 9, 'Gerente');
+
+        $this->assertSame(SignatureDocument::STATUS_AWAITING_SIGNATURE, $resultado['document']->fresh()->status);
+        $this->assertSame([], $resultado['dispatch']['sent']);
+        $this->assertTrue(collect($resultado['warnings'])->contains(fn($w) => str_contains($w, 'avisado para assinar no tablet')));
+        Queue::assertPushed(\App\Jobs\NotifySignatureDirector::class);
+    }
+
+    public function test_aprovado_que_nao_congela_fica_em_rascunho_com_o_motivo(): void
+    {
+        config(['signature.remote.site_url' => 'https://site.example']);
+        $contrato = $this->contrato();
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+
+        // O congelamento recusa (aqui: conferência por e-mail e a testemunha sem e-mail).
+        config(['signature.contracts.identity_check' => \App\Models\SignatureTemplate::IDENTITY_EMAIL]);
+        $resultado = $this->service()->approve($contrato->fresh(), null, 9, 'Gerente');
+
+        $this->assertSame(SignatureContract::STATUS_APPROVED, $contrato->fresh()->status);
+        $this->assertSame(SignatureDocument::STATUS_DRAFT, $resultado['document']->fresh()->status);
+        $this->assertStringContainsString('rascunho', $resultado['summary']);
+        $this->assertTrue(collect($resultado['warnings'])->contains(fn($w) => str_contains($w, 'não foi enviado')));
+        Mail::assertNotSent(\App\Mail\SignatureRemoteLinkMail::class);
     }
 
     public function test_nao_envia_com_problema_que_trava(): void
@@ -346,12 +408,21 @@ class SignatureContractTest extends TestCase
         $this->assertSame($contrato->fresh()->number . ' A1', $aditivo->fresh()->number);
     }
 
-    public function test_reabrir_cancela_o_rascunho_do_documento(): void
+    public function test_reabrir_depois_da_aprovacao_pede_cancelar_o_documento_congelado(): void
     {
         $contrato = $this->contrato();
         $this->service()->submit($contrato, null, 7, 'Compradora');
         $documento = $this->service()->approve($contrato->fresh(), null, 9, 'Gerente')['document'];
 
+        // Aprovado já sai congelado (11/12/2026): reabrir pede cancelar o documento antes.
+        try {
+            $this->service()->reopen($contrato->fresh(), 7, 'Compradora');
+            $this->fail('Reabriu com o documento congelado.');
+        } catch (ContractException $e) {
+            $this->assertStringContainsString('congelado', $e->getMessage());
+        }
+
+        app(\App\Services\Signature\SignatureDocumentService::class)->cancel($documento->fresh(), 'Ajustar o texto', 7);
         $this->service()->reopen($contrato->fresh(), 7, 'Compradora');
 
         $this->assertSame(SignatureContract::STATUS_DRAFT, $contrato->fresh()->status);
@@ -516,9 +587,10 @@ class SignatureContractTest extends TestCase
             ->assertForbidden();
 
         $gerente = $this->usuario([999], true);
+        $this->vistoDeTeste($gerente->id);
         $this->actingAs($gerente)->get(route('contracts.show', $contrato))->assertOk()->assertSee('Validação da Gerência');
         $this->actingAs($gerente)
-            ->post(route('contracts.decide', $contrato), ['decision' => 'approve'] + $this->vistoWeb())
+            ->post(route('contracts.decide', $contrato), ['decision' => 'approve'])
             ->assertRedirect(route('contracts.show', $contrato));
 
         $this->assertSame(SignatureContract::STATUS_APPROVED, $contrato->fresh()->status);
@@ -787,14 +859,16 @@ class SignatureContractTest extends TestCase
             ->assertDontSee('Novo documento')
             ->assertSee(route('contract-signatures.show', $documento), false);
 
-        // O mesmo processo de Assinaturas, com os links na aba de Contratos.
+        // O mesmo processo de Assinaturas, com os links na aba de Contratos
+        // (o documento já chega congelado desde 11/12/2026).
         $this->actingAs($assina)->get(route('contract-signatures.show', $documento))
             ->assertOk()
-            ->assertSee(route('contract-signatures.freeze', $documento), false)
-            ->assertDontSee(route('signature-documents.freeze', $documento), false);
+            ->assertSee(route('contract-signatures.cancel', $documento), false)
+            ->assertDontSee(route('signature-documents.cancel', $documento), false);
 
         $this->assertTrue($assina->can('release', $documento));
-        $this->assertTrue($assina->can('update', $documento));
+        // Congelado na aprovação: o texto não se edita mais.
+        $this->assertFalse($assina->can('update', $documento->fresh()));
         // Assinaturas segue fechado para ela.
         $this->actingAs($assina)->get(route('signature-documents.index'))->assertForbidden();
     }
@@ -834,36 +908,68 @@ class SignatureContractTest extends TestCase
         $this->assertSame(url('/contratos/' . $contrato->id), route('contracts.show', $contrato));
     }
 
-    /** O visto como o formulário do computador manda: traços em JSON. */
+    /** O visto do gerente de teste (id 1) já enviado em "Meu visto"; nada vai no formulário. */
     private function vistoWeb(): array
     {
-        $visto = $this->vistoDeTeste();
-
-        return ['initials' => $visto['initials'], 'initials_strokes' => json_encode($visto['initials_strokes'])];
+        return $this->vistoDeTeste(1);
     }
 
-    public function test_aprovar_exige_o_visto_da_gerencia(): void
+    public function test_aprovar_exige_o_visto_enviado_em_png(): void
     {
         $contrato = $this->contrato();
         $this->service()->submit($contrato, null, 7, 'Compradora');
         $gerente = $this->usuario([999], true);
 
+        // Sem visto: a tela avisa, leva a "Meu visto" e não aprova.
         $this->actingAs($gerente)->get(route('contracts.show', $contrato))
             ->assertOk()
-            ->assertSee('data-initials-pad', false);
-
-        // Sem visto, ou com um risco só, não aprova.
+            ->assertSee('Você ainda não enviou o seu visto')
+            ->assertSee(route('contracts.initials.edit'), false)
+            ->assertDontSee('data-initials-pad', false);
         $this->actingAs($gerente)
             ->post(route('contracts.decide', $contrato), ['decision' => 'approve'])
             ->assertRedirect()
-            ->assertSessionHas('warning', fn($m) => str_contains($m, 'visto'));
-        $this->actingAs($gerente)
-            ->post(route('contracts.decide', $contrato), ['decision' => 'approve', 'initials' => $this->vistoWeb()['initials'], 'initials_strokes' => '[[{"x":1,"y":1}]]'])
-            ->assertSessionHas('warning');
+            ->assertSessionHas('warning', fn($m) => str_contains($m, 'Meu visto'));
         $this->assertSame(SignatureContract::STATUS_IN_REVIEW, $contrato->fresh()->status);
 
-        // Devolver não pede visto.
-        $this->assertSame([], Storage::disk(config('signature.disk'))->allFiles('signature/contracts/' . $contrato->id));
+        // Envia o PNG em Meu visto: a tela mostra e a aprovação usa.
+        $this->actingAs($gerente)->get(route('contracts.initials.edit'))->assertOk()->assertSee('Meu visto');
+        $this->actingAs($gerente)
+            ->post(route('contracts.initials.update'), ['initials' => UploadedFile::fake()->createWithContent('visto.png', $this->pngDeVisto())])
+            ->assertRedirect(route('contracts.initials.edit'))
+            ->assertSessionHas('success');
+        $this->actingAs($gerente)->get(route('contracts.initials.image'))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->actingAs($gerente)->get(route('contracts.show', $contrato))->assertSee(route('contracts.initials.image'), false);
+
+        $this->actingAs($gerente)
+            ->post(route('contracts.decide', $contrato), ['decision' => 'approve'])
+            ->assertSessionHas('success');
+        $this->assertSame(SignatureContract::STATUS_APPROVED, $contrato->fresh()->status);
+    }
+
+    public function test_meu_visto_so_aceita_png_e_so_da_gerencia(): void
+    {
+        $gerente = $this->usuario([999], true);
+
+        $this->actingAs($gerente)
+            ->post(route('contracts.initials.update'), ['initials' => UploadedFile::fake()->createWithContent('visto.jpg', 'nao e png')])
+            ->assertSessionHasErrors('initials');
+        $this->actingAs($gerente)
+            ->post(route('contracts.initials.update'), ['initials' => UploadedFile::fake()->createWithContent('visto.png', 'nao e png')])
+            ->assertSessionHas('error', 'O visto precisa ser um arquivo PNG.');
+        $this->assertFalse(app(\App\Services\Signature\Contracts\ContractApprovalInitials::class)->has($gerente->id));
+
+        // Quem não é da Gerência não envia nem vê.
+        $outro = $this->usuario([$this->compras->id]);
+        $this->actingAs($outro)->get(route('contracts.initials.edit'))->assertForbidden();
+        $this->actingAs($outro)
+            ->post(route('contracts.initials.update'), ['initials' => UploadedFile::fake()->createWithContent('visto.png', $this->pngDeVisto())])
+            ->assertForbidden();
+
+        // Remover tira o visto.
+        $this->vistoDeTeste($gerente->id);
+        $this->actingAs($gerente)->delete(route('contracts.initials.destroy'))->assertRedirect(route('contracts.initials.edit'));
+        $this->assertFalse(app(\App\Services\Signature\Contracts\ContractApprovalInitials::class)->has($gerente->id));
     }
 
     public function test_visto_da_gerencia_vai_para_o_documento_em_todas_as_paginas(): void
@@ -881,6 +987,8 @@ class SignatureContractTest extends TestCase
 
         $this->assertNotNull($versao->approval_initials_path);
         Storage::disk(config('signature.disk'))->assertExists($versao->approval_initials_path);
+        // Uma CÓPIA na pasta do contrato: trocar o visto depois não muda o aprovado.
+        $this->assertStringStartsWith('signature/contracts/' . $contrato->id . '/visto-aprovacao-', $versao->approval_initials_path);
         $this->assertSame($versao->approval_initials_path, $documento->approval_initials_path);
         $this->assertNotSame('', (string) $documento->approval_initials_label, 'o nome de quem aprovou');
 
@@ -1218,6 +1326,131 @@ class SignatureContractTest extends TestCase
         $conteudo['clauses'][0]['items'][0]['html'] = '<p>Pelo valor de [[sobra]].</p>';
         $problemas = collect($this->renderer()->problems(ContractContent::normalize($conteudo)));
         $this->assertTrue($problemas->contains(fn($p) => $p['level'] === 'error' && str_contains($p['message'], 'Variável "Sobra" sem preenchimento')));
+    }
+
+    // ------------------------------------------------ tabelas (11/12/2026)
+
+    /** Um contrato com uma tabela de preços no item do valor (cabeçalho em th). */
+    private function contratoComTabela(): SignatureContract
+    {
+        $contrato = $this->contrato();
+        $conteudo = $contrato->content;
+        $conteudo['clauses'][1]['items'][0]['html'] = '<p>O valor global é de [[valor_global]], assim:</p>'
+            . '<table><tbody><tr><th>Serviço</th><th colspan="2" style="color:red">Valor</th></tr>'
+            . '<tr><td>Preventiva</td><td><b>R$ 5.000,00</b></td></tr><tr><td>Corretiva</td><td></td></tr></tbody></table>';
+        $this->service()->save($contrato, $conteudo, 7, 'Compradora');
+
+        return $contrato->fresh();
+    }
+
+    public function test_tabela_no_item_e_guardada_com_o_cabecalho_e_sem_mesclar(): void
+    {
+        $html = $this->contratoComTabela()->content['clauses'][1]['items'][0]['html'];
+
+        $this->assertStringContainsString('<th>Serviço</th>', $html);
+        $this->assertStringContainsString('<td><b>R$ 5.000,00</b></td>', $html);
+        $this->assertStringNotContainsString('colspan', $html, 'mesclar células não existe');
+        $this->assertStringNotContainsString('color', $html);
+
+        // A folha (prévia) e o documento mostram a tabela.
+        $folha = $this->renderer()->html($this->contratoComTabela()->content, null);
+        $this->assertMatchesRegularExpression('#<table>.*<th>Serviço</th>.*</table>#s', $folha);
+    }
+
+    public function test_tabela_sai_no_word_como_tabela(): void
+    {
+        $xml = $this->partesDoWord(app(ContractDocxExporter::class)->export($this->contratoComTabela()))['word/document.xml'];
+
+        $this->assertSame(1, substr_count($xml, '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single"'), 'uma tabela com borda');
+        // Três linhas de duas colunas; a célula vazia vira parágrafo vazio (o Word exige).
+        $tabela = substr($xml, strpos($xml, '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single"'));
+        $tabela = substr($tabela, 0, strpos($tabela, '</w:tbl>'));
+        $this->assertSame(3, substr_count($tabela, '<w:tr>'));
+        $this->assertSame(6, substr_count($tabela, '<w:tc>'));
+        $this->assertStringContainsString('<w:p/>', $tabela);
+        // Cabeçalho em negrito; o texto não fica emendado num parágrafo só.
+        $this->assertMatchesRegularExpression('#<w:b/>.*Serviço#s', $tabela);
+        $this->assertStringContainsString('Preventiva', $tabela);
+        $this->assertStringNotContainsString('ServiçoValor', $xml);
+    }
+
+    // ------------------------------------- NAS: cópia parcial (11/12/2026)
+
+    public function test_nas_recebe_o_documento_na_aprovacao_e_troca_a_cada_assinatura(): void
+    {
+        config(['signature.archive.enabled' => true]);
+        Storage::fake('signature_archive');
+        $arquivo = app(\App\Services\Signature\SignatureArchiver::class);
+
+        $contrato = $this->contrato();
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+        $documento = $this->service()->approve($contrato->fresh(), null, 9, 'Gerente')['document']->fresh();
+
+        Queue::assertPushed(\App\Jobs\ArchiveSignatureProgress::class, fn($j) => $j->documentId === $documento->id);
+        (new \App\Jobs\ArchiveSignatureProgress($documento->id))->handle($arquivo);
+
+        $documento = $documento->fresh();
+        $this->assertNotNull($documento->archive_path);
+        $this->assertNull($documento->archived_at, 'parcial: ainda não é o arquivado final');
+        $nas = Storage::disk('signature_archive');
+        $this->assertSame(Storage::disk(config('signature.disk'))->get($documento->original_path), $nas->get($documento->archive_path), 'antes de assinar: o PDF congelado');
+
+        // Uma assinatura: a cópia é trocada no MESMO caminho.
+        $caminho = $documento->archive_path;
+        $testemunha = $documento->signers()->where('name', 'Edalmo de Mendonça')->first();
+        $testemunha->forceFill(['status' => \App\Models\SignatureSigner::STATUS_SIGNED, 'signed_at' => now()])->save();
+        $this->service()->signatureSigned($documento->fresh(), $testemunha->fresh());
+        (new \App\Jobs\ArchiveSignatureProgress($documento->id))->handle($arquivo);
+
+        $this->assertSame($caminho, $documento->fresh()->archive_path);
+        $this->assertCount(1, $nas->allFiles(), 'um arquivo só, trocado');
+        $this->assertSame(2, $documento->auditEvents()->where('event', \App\Models\SignatureAuditEvent::EVENT_ARCHIVED_PROGRESS)->count());
+
+        // A final (todos assinaram) usa o mesmo caminho.
+        $documento->fresh()->forceFill([
+            'status' => SignatureDocument::STATUS_FINALIZED,
+            'final_path' => $documento->original_path,
+            'final_sha256' => $documento->original_sha256,
+            'finalized_at' => now(),
+        ])->save();
+        $arquivo->archive($documento->fresh());
+        $this->assertSame($caminho, $documento->fresh()->archive_path);
+        $this->assertNotNull($documento->fresh()->archived_at);
+        $this->assertCount(1, $nas->allFiles());
+
+        // Depois da final, uma parcial atrasada não escreve por cima.
+        (new \App\Jobs\ArchiveSignatureProgress($documento->id))->handle($arquivo);
+        $this->assertSame(1, $documento->auditEvents()->where('event', \App\Models\SignatureAuditEvent::EVENT_ARCHIVED)->count());
+    }
+
+    public function test_nas_tira_a_copia_parcial_do_documento_cancelado(): void
+    {
+        config(['signature.archive.enabled' => true]);
+        Storage::fake('signature_archive');
+        $arquivo = app(\App\Services\Signature\SignatureArchiver::class);
+
+        $contrato = $this->contrato();
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+        $documento = $this->service()->approve($contrato->fresh(), null, 9, 'Gerente')['document'];
+        (new \App\Jobs\ArchiveSignatureProgress($documento->id))->handle($arquivo);
+        $this->assertCount(1, Storage::disk('signature_archive')->allFiles());
+
+        app(\App\Services\Signature\SignatureDocumentService::class)->cancel($documento->fresh(), 'Desistência', 7);
+        Queue::assertPushed(\App\Jobs\ArchiveSignatureProgress::class, 2);
+        (new \App\Jobs\ArchiveSignatureProgress($documento->id))->handle($arquivo);
+
+        $this->assertSame([], Storage::disk('signature_archive')->allFiles());
+        $this->assertNull($documento->fresh()->archive_path);
+    }
+
+    public function test_nas_desligado_nao_envia_nada(): void
+    {
+        config(['signature.archive.enabled' => false]);
+        $contrato = $this->contrato();
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+        $this->service()->approve($contrato->fresh(), null, 9, 'Gerente');
+
+        Queue::assertNotPushed(\App\Jobs\ArchiveSignatureProgress::class);
     }
 
     public function test_contrato_sai_em_calibri_com_espacamento_um_e_meio(): void

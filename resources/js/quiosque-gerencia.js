@@ -2,11 +2,11 @@
  | Tablet da Gerência (/assinatura/kiosk/gerencia) — validação de contratos.
  |
  | Saiu de dentro de resources/views/quiosque/gerencia.blade.php em 11/11/2026
- | e passou a ser entrada própria do Vite. O código é o mesmo; os três valores
- | que vinham do Blade (URLs, ociosidade e o mínimo de pontos do visto) chegam
- | por window.GERENCIA, definido no <head> antes deste módulo rodar. O quadro
- | do visto (window.laraInitialsPad) vem do partial
- | signature/contracts/partials/initials-pad, já no HTML quando isto roda.
+ | e passou a ser entrada própria do Vite. O código é o mesmo; os valores
+ | que vinham do Blade (URLs e ociosidade) chegam por window.GERENCIA,
+ | definido no <head> antes deste módulo rodar. Desde 11/12/2026 a entrada é
+ | só a matrícula e o visto não é desenhado: é o PNG que o gerente enviou em
+ | "Meu visto", que chega com o usuário (j.user.initials).
  |
  | As classes que este arquivo monta estão em resources/css/quiosque-gerencia.css.
  */
@@ -23,6 +23,7 @@
   var clausulas = {};      // uid => rótulo
   var batimento = null;
   var parado = null;
+  var visto = null;        // data URL do visto de quem entrou, ou null
 
   function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
 
@@ -64,19 +65,20 @@
     e.preventDefault();
     $('#erroEntrar').textContent = '';
     $('#btnEntrar').disabled = true;
-    api(URLS.login, 'POST', { matricula: $('#matricula').value, pin: $('#pin').value })
-      .then(function (j) { $('#pin').value = ''; mostraLista(j); comecaBatimento(); })
+    // Só a matrícula desde 11/12/2026 (sem PIN, decisão do usuário).
+    api(URLS.login, 'POST', { matricula: $('#matricula').value })
+      .then(function (j) { $('#matricula').value = ''; mostraLista(j); comecaBatimento(); })
       .catch(function (e) { if (e.message !== 'ended') $('#erroEntrar').textContent = e.message; })
       .then(function () { $('#btnEntrar').disabled = false; });
   });
 
   function encerra(mensagem) {
     clearInterval(batimento);
-    atual = null; obs = {};
+    atual = null; obs = {}; visto = null;
     fecharFolhas();
     $('#quem').textContent = 'Validação de contratos';
     $('#sub').textContent = 'Gerência';
-    $('#matricula').value = ''; $('#pin').value = '';
+    $('#matricula').value = '';
     $('#erroEntrar').textContent = mensagem || '';
     tela('tela-entrar');
   }
@@ -109,6 +111,7 @@
   // ---- Lista ----
   function mostraLista(j) {
     $('#quem').textContent = j.user.name;
+    visto = j.user.initials || null;
     $('#sub').textContent = 'Gerência — validação de contratos';
     var lista = j.contracts || [];
     $('#listaResumo').textContent = lista.length
@@ -532,17 +535,17 @@
       ? '<div class="box warn">Você comentou ' + Object.keys(obs).length + ' cláusula(s). Aprovando, essas observações não são enviadas — para pedir mudança, use Devolver.</div>'
       : '';
     $('#faErro').textContent = '';
-    window.laraInitialsPad($('#faVisto')).clear();
+    // O visto é o PNG enviado em "Meu visto" (11/12/2026); sem ele, não aprova.
+    $('#faVisto').innerHTML = visto
+      ? '<p class="lbl">Seu visto, em todas as páginas</p><div class="box soft" style="text-align:center"><img src="' + visto + '" alt="Seu visto" style="max-height:80px;max-width:100%"></div>'
+      : '<div class="box danger">Você ainda não enviou o seu visto. No computador, abra Contratos › Meu visto e envie o PNG; depois aprove aqui.</div>';
+    $('#faConfirmar').disabled = !visto;
     abrirFolha('#folhaAprovar');
   });
 
   $('#faConfirmar').addEventListener('click', function () {
-    var visto = window.laraInitialsPad($('#faVisto'));
-    if (visto.points() < CFG.minPontosVisto) {
-      $('#faErro').textContent = 'Faça o seu visto no quadro antes de aprovar.';
-      return;
-    }
-    decide('approve', $('#faNota').value.trim(), $('#faConfirmar'), $('#faErro'), { initials: visto.data(), initials_strokes: visto.strokes() });
+    if (!visto) { $('#faErro').textContent = 'Envie o seu visto em Contratos › Meu visto antes de aprovar.'; return; }
+    decide('approve', $('#faNota').value.trim(), $('#faConfirmar'), $('#faErro'));
   });
 
   function decide(decisao, nota, botao, erro, extra) {

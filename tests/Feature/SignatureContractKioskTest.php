@@ -21,12 +21,13 @@ use Tests\TestCase;
 
 /**
  * Validação de contratos pela Gerência no tablet do balcão (decisão do
- * usuário, 27/10/2026): entrada por matrícula + PIN, só para o setor
- * Gerência; lista, leitura, observação por cláusula e decisão pelo mesmo
- * ContractService da tela web.
+ * usuário, 27/10/2026): entrada só pela matrícula (sem PIN desde
+ * 11/12/2026), só para o setor Gerência; lista, leitura, observação por
+ * cláusula e decisão pelo mesmo ContractService da tela web. O visto é o PNG
+ * enviado em "Meu visto" (11/12/2026).
  *
  * Usuários de verdade (SharesSqliteWithUserConnection): a entrada confere
- * PIN, situação e setor no banco.
+ * situação e setor no banco.
  */
 class SignatureContractKioskTest extends TestCase
 {
@@ -87,9 +88,15 @@ class SignatureContractKioskTest extends TestCase
         return $contrato->fresh();
     }
 
-    private function entra(string $matricula = '900', string $pin = '123456')
+    private function entra(string $matricula = '900')
     {
-        return $this->withCredentials()->postJson(route('quiosque.gerencia.login'), ['matricula' => $matricula, 'pin' => $pin]);
+        return $this->withCredentials()->postJson(route('quiosque.gerencia.login'), ['matricula' => $matricula]);
+    }
+
+    /** O visto do gerente (matrícula 900) enviado em "Meu visto". */
+    private function vistoDoGerente(): array
+    {
+        return $this->vistoDeTeste((int) User::where('matricula', '900')->value('id'));
     }
 
     public function test_a_pagina_do_tablet_abre_sem_login_e_o_balcao_mostra_o_botao(): void
@@ -106,8 +113,9 @@ class SignatureContractKioskTest extends TestCase
         $this->usuario('Gerente', '900', 'Gerência');
         $this->usuario('Compradora', '901', 'Compras');
 
-        $this->entra('900', '000000')->assertStatus(422)->assertJsonPath('error', 'Matrícula ou PIN inválido.');
-        $this->entra('901')->assertStatus(422)->assertJsonFragment(['error' => 'Seu usuário não é do setor Gerência: a validação de contratos é da Gerência.']);
+        // Só a matrícula (11/12/2026): a mesma resposta para quem não existe e para quem não é da Gerência.
+        $this->entra('999')->assertStatus(422)->assertJsonPath('error', 'Matrícula não encontrada entre os usuários ativos da Gerência.');
+        $this->entra('901')->assertStatus(422)->assertJsonPath('error', 'Matrícula não encontrada entre os usuários ativos da Gerência.');
 
         $this->contratoEmValidacao();
 
@@ -198,7 +206,7 @@ class SignatureContractKioskTest extends TestCase
 
         // Na decisão, o ajuste vira versão da Gerência.
         $this->withCredentials()->withCookie(ContractKioskService::COOKIE, $cookie)
-            ->postJson(route('quiosque.gerencia.decide', ['contract' => $contrato->id]), ['decision' => 'approve'] + $this->vistoDeTeste())
+            ->postJson(route('quiosque.gerencia.decide', ['contract' => $contrato->id]), ['decision' => 'approve'] + $this->vistoDoGerente())
             ->assertOk();
 
         $contrato = $contrato->fresh();
@@ -269,23 +277,34 @@ class SignatureContractKioskTest extends TestCase
         $this->assertSame($gerente->id, $contrato->aiReviews()->first()->requested_by);
     }
 
-    public function test_aprovar_pelo_tablet_exige_o_visto(): void
+    public function test_aprovar_pelo_tablet_exige_o_visto_enviado_em_png(): void
     {
         $this->usuario('Gerente', '900', 'Gerência');
         $contrato = $this->contratoEmValidacao();
-        $cookie = $this->entra()->getCookie(ContractKioskService::COOKIE)->getValue();
+        $entrada = $this->entra();
+        $cookie = $entrada->getCookie(ContractKioskService::COOKIE)->getValue();
 
-        $this->get(route('quiosque.gerencia.index'))->assertSee('id="faVisto"', false);
+        // Sem PIN e sem quadro de desenho: o visto vem com o usuário.
+        $entrada->assertJsonPath('user.initials', null);
+        $this->get(route('quiosque.gerencia.index'))
+            ->assertSee('id="faVisto"', false)
+            ->assertDontSee('id="pin"', false)
+            ->assertDontSee('data-initials-pad', false);
 
         $this->withCredentials()->withCookie(ContractKioskService::COOKIE, $cookie)
             ->postJson(route('quiosque.gerencia.decide', ['contract' => $contrato->id]), ['decision' => 'approve'])
             ->assertStatus(409)
-            ->assertJsonFragment(['error' => 'Faça o seu visto no quadro antes de aprovar: ele vai em todas as páginas do contrato.']);
+            ->assertJsonFragment(['error' => 'Você ainda não enviou o seu visto. Envie o PNG em Contratos › Meu visto (no computador) antes de aprovar: ele vai em todas as páginas do contrato.']);
 
         $this->assertSame(SignatureContract::STATUS_IN_REVIEW, $contrato->fresh()->status);
 
+        $this->vistoDoGerente();
         $this->withCredentials()->withCookie(ContractKioskService::COOKIE, $cookie)
-            ->postJson(route('quiosque.gerencia.decide', ['contract' => $contrato->id]), ['decision' => 'approve'] + $this->vistoDeTeste())
+            ->getJson(route('quiosque.gerencia.pending'))
+            ->assertJsonPath('user.initials', fn($v) => str_starts_with((string) $v, 'data:image/png;base64,'));
+
+        $this->withCredentials()->withCookie(ContractKioskService::COOKIE, $cookie)
+            ->postJson(route('quiosque.gerencia.decide', ['contract' => $contrato->id]), ['decision' => 'approve'])
             ->assertOk();
 
         $contrato = $contrato->fresh();
@@ -301,7 +320,7 @@ class SignatureContractKioskTest extends TestCase
         $cookie = $this->entra()->getCookie(ContractKioskService::COOKIE)->getValue();
 
         $this->withCredentials()->withCookie(ContractKioskService::COOKIE, $cookie)
-            ->postJson(route('quiosque.gerencia.decide', ['contract' => $contrato->id]), ['decision' => 'approve'] + $this->vistoDeTeste())
+            ->postJson(route('quiosque.gerencia.decide', ['contract' => $contrato->id]), ['decision' => 'approve'] + $this->vistoDoGerente())
             ->assertOk();
 
         $contrato = $contrato->fresh();

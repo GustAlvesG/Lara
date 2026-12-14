@@ -95,10 +95,8 @@ class SignatureContractRevisionsTest extends TestCase
     {
         $contrato = $this->contrato();
         $this->service()->submit($contrato->fresh(), null, 7, 'Compradora');
+        // A aprovação já congela o documento (11/12/2026).
         $this->service()->approve($contrato->fresh(), null, 9, 'Gerente');
-
-        $contrato = $contrato->fresh();
-        app(SignatureDocumentService::class)->freeze($contrato->document);
 
         return $contrato->fresh();
     }
@@ -457,7 +455,11 @@ class SignatureContractRevisionsTest extends TestCase
     {
         $contrato = $this->contrato();
         $this->service()->submit($contrato->fresh(), null, 7, 'Compradora');
+        // Rascunho só sobra quando o congelamento da aprovação recusa (11/12/2026):
+        // aqui, conferência por e-mail com a testemunha sem e-mail.
+        config(['signature.contracts.identity_check' => \App\Models\SignatureTemplate::IDENTITY_EMAIL]);
         $this->service()->approve($contrato->fresh(), null, 9, 'Gerente');
+        $this->assertSame(SignatureDocument::STATUS_DRAFT, $contrato->fresh()->document->status);
         $documento = $contrato->fresh()->document;
 
         $this->service()->refuseByPresident($contrato->fresh(), 'Rever o objeto.', 50, 'Alex Ribeiro da Silva');

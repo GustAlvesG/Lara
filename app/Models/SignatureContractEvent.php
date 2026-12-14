@@ -21,6 +21,9 @@ class SignatureContractEvent extends Model
         'returned' => 'Devolvido com observações',
         'approved' => 'Aprovado',
         'document_generated' => 'Documento de assinatura gerado (rascunho)',
+        // Envio automático (11/12/2026): congela na aprovação e manda os links.
+        'document_frozen' => 'Documento congelado na aprovação',
+        'signing_sent' => 'Enviado para assinatura',
         'reopened' => 'Reaberto para alteração',
         'canceled' => 'Cancelado',
         'addendum_created' => 'Aditivo criado',
@@ -78,6 +81,14 @@ class SignatureContractEvent extends Model
 
         if (in_array($this->event, ['signed', 'validity_changed'], true)) {
             $rotulo .= !empty($this->payload['termino']) ? ' — vigência até ' . $this->payload['termino'] : ' — sem vigência informada';
+        }
+
+        // Envio automático (11/12/2026): para quem foi o link e o que ficou de fora.
+        if ($this->event === 'signing_sent') {
+            $p = $this->payload ?? [];
+            $rotulo .= !empty($p['para']) ? ' — link para ' . implode(', ', $p['para']) : ' — nenhum link enviado';
+            $rotulo .= !empty($p['aguardam']) ? '. Depois do presidente: ' . implode(', ', $p['aguardam']) : '';
+            $rotulo .= !empty($p['pendencias']) ? '. Não enviado: ' . implode('; ', $p['pendencias']) : '';
         }
 
         if ($this->event === 'linked_addendum' && !empty($this->payload['aditivo_de'])) {

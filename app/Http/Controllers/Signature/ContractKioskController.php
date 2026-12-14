@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * "Validação de contratos" da Gerência no tablet do balcão — rota pública,
- * como o resto do quiosque, com entrada por matrícula e PIN (cookie
+ * como o resto do quiosque, com entrada só pela matrícula desde 11/12/2026 (cookie
  * `lara_management`). Lê, comenta por cláusula e aprova ou devolve. Desde
  * 04/11/2026 também pede a revisão pelo Claude (com trechos sensíveis e
  * trechos anexados, como no computador) e edita o título e o texto das
@@ -32,6 +32,17 @@ class ContractKioskController extends Controller
         private ContractKioskService $kiosk,
         private ContractService $contracts,
     ) {
+    }
+
+    /**
+     * Quem entrou e o visto dele (11/12/2026): o tablet mostra o visto que
+     * vai no contrato antes de aprovar, ou avisa que falta enviá-lo.
+     *
+     * @return array{name: string, initials: ?string}
+     */
+    private function userPayload(\App\Models\User $user): array
+    {
+        return ['name' => $user->name, 'initials' => app(ContractApprovalInitials::class)->dataUrl($user->id)];
     }
 
     /** A página do tablet (o resto é JSON). */
@@ -57,20 +68,18 @@ class ContractKioskController extends Controller
     {
         $dados = $request->validate([
             'matricula' => ['required', 'string', 'max:20'],
-            'pin' => ['required', 'string', 'max:20'],
         ], [
             'matricula.required' => 'Informe a matrícula.',
-            'pin.required' => 'Informe o PIN.',
         ]);
 
         try {
-            $entrada = $this->kiosk->login($dados['matricula'], $dados['pin'], $request->ip());
+            $entrada = $this->kiosk->login($dados['matricula'], $request->ip());
         } catch (ContractException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         }
 
         return response()
-            ->json(['user' => ['name' => $entrada['user']->name], 'contracts' => $this->kiosk->pending()])
+            ->json(['user' => $this->userPayload($entrada['user']), 'contracts' => $this->kiosk->pending()])
             ->cookie($this->cookie($entrada['token']));
     }
 
@@ -83,7 +92,7 @@ class ContractKioskController extends Controller
             return $this->ended();
         }
 
-        return response()->json(['user' => ['name' => $user->name], 'contracts' => $this->kiosk->pending()]);
+        return response()->json(['user' => $this->userPayload($user), 'contracts' => $this->kiosk->pending()]);
     }
 
     public function show(Request $request, int $contract)
@@ -112,9 +121,6 @@ class ContractKioskController extends Controller
             'note' => ['nullable', 'string', 'max:3000'],
             'comments' => ['nullable', 'array', 'max:60'],
             'comments.*' => ['nullable', 'string', 'max:3000'],
-            // Visto da Gerência (04/11/2026): obrigatório para aprovar.
-            'initials' => ['nullable', 'string', 'max:4000000'],
-            'initials_strokes' => ['nullable', 'array', 'max:500'],
         ]);
 
         $vistos = app(ContractApprovalInitials::class);
@@ -129,7 +135,8 @@ class ContractKioskController extends Controller
                 return response()->json(['ok' => true, 'message' => 'Contrato devolvido. Quem redigiu foi avisado por e-mail.']);
             }
 
-            $visto = $vistos->store($contrato, $dados['initials'] ?? null, $dados['initials_strokes'] ?? null);
+            // O visto é o PNG que o gerente enviou em "Meu visto" (11/12/2026).
+            $visto = $vistos->forApproval($contrato, $user->id);
             $resultado = $this->contracts->approve($contrato, $dados['note'] ?? null, $user->id, $user->name, $visto);
         } catch (ContractException $e) {
             $vistos->discard($visto);
@@ -139,8 +146,7 @@ class ContractKioskController extends Controller
 
         return response()->json([
             'ok' => true,
-            'message' => 'Contrato aprovado: ' . $resultado['contract']->number . '.'
-                . ($resultado['document'] ? ' O documento de assinatura foi gerado em rascunho.' : ''),
+            'message' => 'Contrato aprovado: ' . $resultado['contract']->number . '. ' . $resultado['summary'],
             'warnings' => $resultado['warnings'],
         ]);
     }
@@ -282,7 +288,7 @@ class ContractKioskController extends Controller
     private function ended(): JsonResponse
     {
         return response()->json([
-            'error' => 'A sua entrada no tablet terminou. Entre de novo com a matrícula e o PIN.',
+            'error' => 'A sua entrada no tablet terminou. Entre de novo com a matrícula.',
             'ended' => true,
         ], 401)->withCookie(Cookie::forget(ContractKioskService::COOKIE, $this->cookiePath()));
     }

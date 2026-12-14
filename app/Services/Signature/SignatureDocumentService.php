@@ -268,9 +268,13 @@ class SignatureDocumentService
     /**
      * Congela o documento: gera o PDF, grava o hash e libera para assinatura.
      *
+     * `$notifyDirectors = false`: quem chama avisa a diretoria por conta própria
+     * — o contrato aprovado pela Gerência (11/12/2026) já manda o LINK de
+     * assinatura a cada diretor, e o aviso do tablet seria um segundo e-mail.
+     *
      * @throws SignatureDocumentLockedException
      */
-    public function freeze(SignatureDocument $document, ?int $userId = null): SignatureDocument
+    public function freeze(SignatureDocument $document, ?int $userId = null, bool $notifyDirectors = true): SignatureDocument
     {
         if ($motivo = $document->editBlockReason()) {
             throw new SignatureDocumentLockedException($motivo);
@@ -367,7 +371,7 @@ class SignatureDocumentService
         // por ele, e SMTP fora do ar não pode desfazer o congelamento. Com
         // alguém de fora da diretoria no documento, o aviso espera essa
         // assinatura (SignatureCaptureService).
-        if ($document->signers->contains(fn(SignatureSigner $s) => $s->isDirector())) {
+        if ($notifyDirectors && $document->signers->contains(fn(SignatureSigner $s) => $s->isDirector())) {
             NotifySignatureDirector::forReleased($congelado);
         }
 

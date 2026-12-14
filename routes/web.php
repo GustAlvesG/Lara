@@ -114,6 +114,7 @@ use App\Http\Controllers\PoliBot\SimulatorController as PoliBotSimulatorControll
 
 use App\Http\Controllers\Signature\AttachmentController as SignatureAttachmentController;
 use App\Http\Controllers\Signature\ContractController as SignatureContractController;
+use App\Http\Controllers\Signature\ContractInitialsController;
 use App\Http\Controllers\Signature\ContractImportController;
 use App\Http\Controllers\Signature\ContractKioskController as SignatureContractKioskController;
 use App\Http\Controllers\Signature\ContractLibraryController as SignatureContractLibraryController;
@@ -1834,6 +1835,13 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
         // Contratadas e fiadores já usados, para preencher a parte.
         Route::get('/contratadas', [SignatureContractController::class, 'parties'])
             ->middleware('throttle:60,1')->name('parties');
+
+        // Meu visto (11/12/2026): o PNG do visto de cada gerente, usado em toda aprovação.
+        Route::get('/meu-visto', [ContractInitialsController::class, 'edit'])->name('initials.edit');
+        Route::post('/meu-visto', [ContractInitialsController::class, 'update'])
+            ->middleware('throttle:20,1')->name('initials.update');
+        Route::delete('/meu-visto', [ContractInitialsController::class, 'destroy'])->name('initials.destroy');
+        Route::get('/meu-visto/imagem', [ContractInitialsController::class, 'image'])->name('initials.image');
 
         // Novo contrato a partir de um Word (10/12/2026): enviar, marcar (opcional) e criar.
         Route::post('/importar', [ContractImportController::class, 'store'])

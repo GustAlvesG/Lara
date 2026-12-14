@@ -161,6 +161,12 @@ class SignatureStateMachine
             return $document;
         });
 
+        // Cópia parcial no NAS (contratos, 11/12/2026): encerrado sem assinar, ela sai de lá.
+        if (in_array($to, [SignatureDocument::STATUS_CANCELED, SignatureDocument::STATUS_REFUSED, SignatureDocument::STATUS_EXPIRED], true)
+            && $document->archive_path && $document->archived_at === null) {
+            \App\Jobs\ArchiveSignatureProgress::dispatchFor($document);
+        }
+
         // Contrato (05/11/2026): todos assinaram — começa a vigência e avisa quem redigiu e a
         // Gerência. Depois do commit (DB::afterCommit cobre a transação de quem chamou);
         // falha aqui não desfaz a assinatura.

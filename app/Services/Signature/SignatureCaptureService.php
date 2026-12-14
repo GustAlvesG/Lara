@@ -701,10 +701,27 @@ class SignatureCaptureService
          */
         if ($fechouODocumento) {
             FinalizeSignatureDocument::dispatch($document->id);
-        } elseif (!$signer->isDirector()) {
-            // Talvez fosse o último de fora da diretoria: o documento chega
-            // agora aos diretores, e o aviso por e-mail sai.
-            \App\Jobs\NotifySignatureDirector::forReleased($document);
+        } else {
+            if (!$signer->isDirector()) {
+                // Talvez fosse o último de fora da diretoria: o documento chega
+                // agora aos diretores, e o aviso por e-mail sai.
+                \App\Jobs\NotifySignatureDirector::forReleased($document);
+            }
+
+            // Documento de contrato (11/12/2026): a assinatura do presidente
+            // manda o link à contratada, e a cópia do NAS é trocada pela que
+            // tem esta assinatura. Falha aqui não desfaz a assinatura.
+            if ($document->isContract()) {
+                try {
+                    app(\App\Services\Signature\Contracts\ContractService::class)
+                        ->signatureSigned($document->fresh(), $signer->fresh());
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::error('Assinatura de contrato: o envio seguinte ou a cópia do NAS falhou.', [
+                        'documento' => $document->id,
+                        'erro' => $e->getMessage(),
+                    ]);
+                }
+            }
         }
 
         return $assinado;

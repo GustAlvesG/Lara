@@ -47,25 +47,32 @@ trait CreatesContractSchema
         }
     }
 
-    /**
-     * O visto da Gerência que a aprovação pede (04/11/2026): um PNG de verdade
-     * e traços com pontos suficientes, como o quadro manda.
-     *
-     * @return array{initials: string, initials_strokes: array<int, array<int, array{x: int, y: int}>>}
-     */
-    protected function vistoDeTeste(): array
+    /** Um PNG de visto de verdade (um risco em fundo branco). */
+    protected function pngDeVisto(): string
     {
         $imagem = imagecreatetruecolor(120, 40);
         imagefill($imagem, 0, 0, imagecolorallocate($imagem, 255, 255, 255));
         imageline($imagem, 5, 30, 110, 8, imagecolorallocate($imagem, 0, 0, 0));
         ob_start();
         imagepng($imagem);
-        $png = (string) ob_get_clean();
 
-        return [
-            'initials' => 'data:image/png;base64,' . base64_encode($png),
-            'initials_strokes' => [array_map(fn(int $i) => ['x' => 5 + $i * 10, 'y' => 30 - $i * 2], range(0, 10))],
-        ];
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * O visto da Gerência que a aprovação pede: desde 11/12/2026 é o PNG que o
+     * gerente enviou em "Meu visto" (não se desenha mais). Grava o visto do
+     * usuário e devolve nada a acrescentar ao formulário — os testes somam o
+     * retorno ao pedido de aprovação, como faziam com o desenho.
+     *
+     * @return array<string, never>
+     */
+    protected function vistoDeTeste(int $userId = 1): array
+    {
+        \Illuminate\Support\Facades\Storage::disk(config('signature.disk'))
+            ->put(\App\Services\Signature\Contracts\ContractApprovalInitials::DIR . '/usuario-' . $userId . '.png', $this->pngDeVisto());
+
+        return [];
     }
 
     /** O presidente: titular da área configurada em `signature.contracts.president_area`. */

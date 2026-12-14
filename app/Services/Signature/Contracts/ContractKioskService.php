@@ -15,8 +15,12 @@ use Illuminate\Support\Str;
 
 /**
  * Validação de contratos pela Gerência no TABLET DO BALCÃO (decisão do
- * usuário, 27/10/2026): mesma entrada da Assinatura da Diretoria — matrícula
- * e PIN do Lara —, numa tela própria, pensada para toque.
+ * usuário, 27/10/2026), numa tela própria, pensada para toque. Desde
+ * 11/12/2026 a entrada é SÓ A MATRÍCULA, sem PIN (decisão do usuário, ciente
+ * da segurança menor): o tablet fica no balcão e a Gerência entra e sai
+ * várias vezes ao dia. O que segura: só usuário ativo do setor Gerência
+ * entra, o limite de tentativas por matrícula continua, cada entrada fica
+ * no log com o IP e a sessão cai sozinha quando o tablet fica parado.
  *
  * O desenho da sessão é o do DirectorKioskService: cookie `lara_management`
  * (só o hash no cache, prazo curto renovado a cada uso), limite de tentativas
@@ -45,15 +49,15 @@ class ContractKioskService
     }
 
     /**
-     * Confere matrícula e PIN e abre a sessão. Uma resposta só para "não
-     * existe", "inativo", "sem PIN" e "PIN errado"; "não é da Gerência" só
-     * depois do PIN certo.
+     * Confere a matrícula e abre a sessão (sem PIN desde 11/12/2026). Uma
+     * resposta só para "não existe", "inativo" e "não é da Gerência": a tela
+     * não ajuda a descobrir quem é quem.
      *
      * @return array{user: User, token: string}
      *
      * @throws ContractException
      */
-    public function login(string $matricula, string $pin, ?string $ip = null): array
+    public function login(string $matricula, ?string $ip = null): array
     {
         $matricula = trim($matricula);
         $chave = self::LIMIT_PREFIX . Str::lower($matricula);
@@ -66,20 +70,15 @@ class ContractKioskService
 
         $user = $matricula !== '' ? $this->findByMatricula($matricula) : null;
 
-        if (!$user || (int) $user->status_id !== 1 || !$user->checkPin($pin)) {
+        if (!$user || (int) $user->status_id !== 1 || !$user->isManagementMember()) {
             RateLimiter::hit($chave, self::LIMIT_DECAY_SECONDS);
 
             Log::warning('Contratos: entrada da Gerência recusada no tablet.', ['matricula' => $matricula, 'ip' => $ip]);
 
-            throw new ContractException('Matrícula ou PIN inválido.');
+            throw new ContractException('Matrícula não encontrada entre os usuários ativos da ' . User::MANAGEMENT_SECTOR . '.');
         }
 
         RateLimiter::clear($chave);
-
-        if (!$user->isManagementMember()) {
-            throw new ContractException('Seu usuário não é do setor ' . User::MANAGEMENT_SECTOR
-                . ': a validação de contratos é da Gerência.');
-        }
 
         $token = Str::random(64);
 

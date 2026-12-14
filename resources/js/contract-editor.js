@@ -235,7 +235,10 @@ function shortLabel(l) {
 
 /** O HTML guardado → o que se edita (marcadores viram fichas). */
 function toEditable(html) {
-    return String(html || '').replace(/\[\[\s*([^\[\]<>]{1,80}?)\s*\]\]/g, (m, t) => chipHtml(t));
+    return String(html || '')
+        .replace(/\[\[\s*([^\[\]<>]{1,80}?)\s*\]\]/g, (m, t) => chipHtml(t))
+        // Célula vazia sem <br> não recebe o cursor no navegador.
+        .replace(/<(td|th)>\s*<\/\1>/g, '<$1><br></$1>');
 }
 
 const BLOCKS = new Set(['P', 'DIV', 'UL', 'OL', 'LI', 'TABLE', 'TBODY', 'THEAD', 'TR', 'TD', 'TH', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE']);
@@ -276,7 +279,16 @@ function blockHtml(el) {
         return lis.length ? '<' + tag.toLowerCase() + '>' + lis.map((t) => '<li>' + t + '</li>').join('') + '</' + tag.toLowerCase() + '>' : '';
     }
     if (tag === 'TABLE' || tag === 'TBODY' || tag === 'THEAD') {
-        const linhas = $$('tr', el).map((tr) => '<tr>' + Array.from(tr.children).map((td) => '<td>' + inlineHtml(td).trim() + '</td>').join('') + '</tr>').join('');
+        // Tabela de grade simples (11/12/2026): o cabeçalho (th) fica; mesclar
+        // células não existe — o saneador do servidor tira colspan/rowspan.
+        const linhas = $$('tr', el).map((tr) => {
+            const cels = Array.from(tr.children).filter((c) => c.nodeName === 'TD' || c.nodeName === 'TH');
+            if (!cels.length) return '';
+            return '<tr>' + cels.map((td) => {
+                const t = td.nodeName === 'TH' ? 'th' : 'td';
+                return '<' + t + '>' + inlineHtml(td).replace(/(<br>\s*)+$/, '').trim() + '</' + t + '>';
+            }).join('') + '</tr>';
+        }).join('');
         return linhas ? '<table><tbody>' + linhas + '</tbody></table>' : '';
     }
     // P, DIV, H*, BLOCKQUOTE: um div com blocos dentro vira os blocos.
@@ -748,6 +760,8 @@ const RIBBON = {
     inserir: [
         ['Do Lara', [['menu-var', 'Variável ▾', ''], ['menu-common', 'Variável comum ▾', ''], ['menu-ref', 'Remissão ▾', '']]],
         ['Texto', [['library', 'Cláusula da biblioteca', ''], ['clause-new', '+ Cláusula em branco', ''], ['cons-new', '+ Considerando', '']]],
+        // Tabelas (11/12/2026): os botões agem na célula do cursor.
+        ['Tabela', [['menu-table', 'Tabela ▾', ''], ['table-row', '+ Linha', 'Tab na última célula'], ['table-col', '+ Coluna', ''], ['table-row-del', '− Linha', ''], ['table-col-del', '− Coluna', ''], ['table-head', 'Cabeçalho', '1ª linha em negrito'], ['table-del', 'Tirar tabela', '']]],
     ],
     revisao: MODEL ? [
         ['Conferir', [['tab-conferencia', 'Conferência', '']]],
@@ -1723,8 +1737,19 @@ function pastePlain(e) {
     const el = editableOf(e.target);
     if (!el) return;
     e.preventDefault();
-    const texto = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
+    const dados = e.clipboardData || window.clipboardData;
+    // Tabela copiada do Word ou do Excel (11/12/2026): entra como tabela, no
+    // item, logo depois do parágrafo do cursor. Dentro de uma célula, só o texto.
+    const html = dados.getData('text/html') || '';
+    if (/<table[\s>]/i.test(html) && el.classList.contains('ce-item') && !cellOfCaret()) {
+        if (pasteTables(el, html)) return;
+    }
+    const texto = dados.getData('text/plain') || '';
     const linhas = texto.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter((l) => l !== '');
+    if (cellOfCaret()) {
+        document.execCommand('insertText', false, linhas.join(' '));
+        return;
+    }
     if (linhas.length <= 1 || !el.classList.contains('ce-item')) {
         document.execCommand('insertText', false, linhas.join(' '));
         return;
@@ -1740,6 +1765,171 @@ function pastePlain(e) {
     changed({ structure: true });
     restoreCaret({ kind: 'item', id: novos[novos.length - 1].uid, offset: 9999 });
     toast(novos.length + ' linha(s) coladas viraram itens novos.', true);
+}
+
+/* ================================================================== */
+/*  Tabelas (11/12/2026)                                               */
+/*  Uma tabela mora dentro do texto de um item. Grade simples: linhas,  */
+/*  colunas e a 1ª linha como cabeçalho; sem mesclar células.          */
+/* ================================================================== */
+
+const TABLE_MAX = { rows: 40, cols: 8 };
+
+/** A célula (td/th) onde está o cursor, dentro de um item — ou null. */
+function cellOfCaret() {
+    const sel = getSelection();
+    if (!sel.rangeCount) return null;
+    const n = sel.getRangeAt(0).startContainer;
+    const no = n.nodeType === 1 ? n : n.parentElement;
+    const cel = no && no.closest('td, th');
+    return cel && cel.closest('.ce-item') ? cel : null;
+}
+
+function cellCaret(cel, fim) {
+    const r = document.createRange();
+    r.selectNodeContents(cel);
+    r.collapse(!fim);
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+}
+
+/** O bloco do item (filho direto) que contém o cursor; a tabela entra depois dele. */
+function blockOfCaret(el) {
+    const sel = getSelection();
+    if (!sel.rangeCount || !el.contains(sel.getRangeAt(0).startContainer)) return el.lastChild;
+    let n = sel.getRangeAt(0).startContainer;
+    while (n && n.parentNode !== el) n = n.parentNode;
+    return n || el.lastChild;
+}
+
+function newCell(tag) {
+    const c = document.createElement(tag);
+    c.appendChild(document.createElement('br'));
+    return c;
+}
+
+function tableEdited(el, foco, fim) {
+    if (foco && foco.isConnected) cellCaret(foco, fim);
+    syncFrom(el);
+    changed();
+}
+
+function insertTable(rows, cols) {
+    if (!activeEditable()) restoreCaret(S.lastCaret);
+    const el = activeEditable();
+    if (!el || !el.classList.contains('ce-item')) { toast('Clique no texto de um item: a tabela entra nele, depois do parágrafo do cursor.'); return; }
+    if (cellOfCaret()) { toast('Não dá para pôr uma tabela dentro de outra.'); return; }
+    rows = Math.min(Math.max(1, rows), TABLE_MAX.rows);
+    cols = Math.min(Math.max(1, cols), TABLE_MAX.cols);
+    checkpoint();
+    const tabela = document.createElement('table');
+    const corpo = document.createElement('tbody');
+    for (let i = 0; i < rows; i++) {
+        const tr = document.createElement('tr');
+        // A 1ª linha nasce como cabeçalho (desliga em "Cabeçalho").
+        for (let j = 0; j < cols; j++) tr.appendChild(newCell(i === 0 && rows > 1 ? 'th' : 'td'));
+        corpo.appendChild(tr);
+    }
+    tabela.appendChild(corpo);
+    const bloco = blockOfCaret(el);
+    if (bloco) el.insertBefore(tabela, bloco.nextSibling); else el.appendChild(tabela);
+    tableEdited(el, tabela.querySelector('th, td'));
+    toast('Tabela inserida. Tab passa de célula; os botões de Tabela incluem e tiram linhas e colunas.');
+}
+
+function pasteTables(el, html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    $$('style, script, meta, link, title', doc).forEach((n) => n.remove());
+    const limpo = serialize(doc.body);
+    if (!/<table>/.test(limpo)) return false;
+    checkpoint();
+    const tmp = document.createElement('div');
+    tmp.innerHTML = toEditable(limpo);
+    const bloco = blockOfCaret(el);
+    const depois = bloco ? bloco.nextSibling : null;
+    let ultima = null;
+    Array.from(tmp.childNodes).forEach((n) => { el.insertBefore(n, depois); if (n.nodeName === 'TABLE') ultima = n; });
+    tableEdited(el, ultima && ultima.querySelector('th, td'));
+    toast('A tabela colada entrou no item.', true);
+    return true;
+}
+
+function tableCommand(cmd) {
+    if (!cellOfCaret()) restoreCaret(S.lastCaret);
+    const cel = cellOfCaret();
+    if (!cel) { toast('Clique numa célula da tabela primeiro.'); return; }
+    const el = cel.closest('.ce-item');
+    const tr = cel.parentElement;
+    const tabela = cel.closest('table');
+    const linhas = $$('tr', tabela);
+    const col = Array.from(tr.children).indexOf(cel);
+    checkpoint();
+    switch (cmd) {
+        case 'table-row': {
+            if (linhas.length >= TABLE_MAX.rows) { toast('A tabela já tem ' + TABLE_MAX.rows + ' linhas.'); return; }
+            const nova = document.createElement('tr');
+            Array.from(tr.children).forEach(() => nova.appendChild(newCell('td')));
+            tr.after(nova);
+            return tableEdited(el, nova.children[col]);
+        }
+        case 'table-col': {
+            if (tr.children.length >= TABLE_MAX.cols) { toast('A tabela já tem ' + TABLE_MAX.cols + ' colunas.'); return; }
+            let foco = null;
+            linhas.forEach((l) => {
+                const ref = l.children[Math.min(col, l.children.length - 1)];
+                const c = newCell(ref && ref.nodeName === 'TH' ? 'th' : 'td');
+                if (ref) ref.after(c); else l.appendChild(c);
+                if (l === tr) foco = c;
+            });
+            return tableEdited(el, foco);
+        }
+        case 'table-row-del': {
+            const vizinha = tr.nextElementSibling || tr.previousElementSibling;
+            tr.remove();
+            if (!vizinha) { tabela.remove(); return tableEdited(el, null); }
+            return tableEdited(el, vizinha.children[Math.min(col, vizinha.children.length - 1)]);
+        }
+        case 'table-col-del': {
+            linhas.forEach((l) => { if (l.children[col]) l.children[col].remove(); });
+            if (!tr.children.length) { tabela.remove(); return tableEdited(el, null); }
+            return tableEdited(el, tr.children[Math.min(col, tr.children.length - 1)]);
+        }
+        case 'table-head': {
+            const primeira = linhas[0];
+            const vira = primeira.children[0] && primeira.children[0].nodeName === 'TH' ? 'td' : 'th';
+            let foco = cel;
+            Array.from(primeira.children).forEach((c) => {
+                const n = document.createElement(vira);
+                while (c.firstChild) n.appendChild(c.firstChild);
+                c.replaceWith(n);
+                if (c === cel) foco = n;
+            });
+            toast(vira === 'th' ? 'A 1ª linha é cabeçalho (negrito, repete no Word).' : 'A 1ª linha voltou a ser linha comum.');
+            return tableEdited(el, foco);
+        }
+        case 'table-del':
+            tabela.remove();
+            toast('Tabela retirada.', true);
+            return tableEdited(el, null);
+    }
+}
+
+/** Tab e Shift+Tab andam pelas células; Tab na última cria uma linha. */
+function tableTab(cel, voltar) {
+    const tabela = cel.closest('table');
+    const celulas = $$('td, th', tabela);
+    const i = celulas.indexOf(cel);
+    if (voltar) { if (i > 0) cellCaret(celulas[i - 1], true); return; }
+    if (i < celulas.length - 1) { cellCaret(celulas[i + 1], true); return; }
+    tableCommand('table-row');
+}
+
+function menuTable(btn) {
+    let h = '<p>Inserir tabela <span data-table-size>1 × 1</span></p><div class="ce-tgrid">';
+    for (let i = 1; i <= 8; i++) for (let j = 1; j <= TABLE_MAX.cols; j++) h += `<button data-menu-table="${i}x${j}" aria-label="${i} linhas e ${j} colunas"></button>`;
+    h += '</div><p style="text-transform:none;font-weight:400;letter-spacing:0">Mais linhas depois, com "+ Linha" ou Tab na última célula.</p>';
+    openMenu(btn, h);
 }
 
 /* ================================================================== */
@@ -2010,6 +2200,9 @@ function run(cmd, btn) {
             setPath(btn.dataset.target, '');
             changed({ panel: true });
             return;
+        case 'menu-table': return menuTable(btn);
+        case 'table-row': case 'table-col': case 'table-row-del': case 'table-col-del': case 'table-head': case 'table-del':
+            return tableCommand(cmd);
         case 'menu-var': return menuVariables(btn);
         case 'menu-common': return menuCommon(btn);
         case 'menu-ref': return menuRefs(btn);
@@ -2174,6 +2367,19 @@ function resolveComment(id) {
 /* ================================================================== */
 
 function wire() {
+    // Grade de "Inserir tabela": acende até a célula sob o mouse.
+    document.addEventListener('mouseover', (e) => {
+        const b = e.target.closest && e.target.closest('[data-menu-table]');
+        if (!b) return;
+        const [l, c] = b.dataset.menuTable.split('x').map(Number);
+        $$('[data-menu-table]').forEach((x) => {
+            const [xl, xc] = x.dataset.menuTable.split('x').map(Number);
+            x.classList.toggle('is-on', xl <= l && xc <= c);
+        });
+        const rot = $('[data-table-size]');
+        if (rot) rot.textContent = l + ' × ' + c;
+    });
+
     // A faixa não tira o cursor do texto.
     root.addEventListener('mousedown', (e) => {
         if (e.target.closest('.ce-ribbon [data-cmd], .ce-ctools button, [data-menu] button, [data-ac] button')) e.preventDefault();
@@ -2188,6 +2394,8 @@ function wire() {
 
         const mt = t.closest('[data-menu-token]');
         if (mt) { closeMenu(); insertToken(mt.dataset.menuToken); return; }
+        const mtab = t.closest('[data-menu-table]');
+        if (mtab) { closeMenu(); const [l, c] = mtab.dataset.menuTable.split('x').map(Number); insertTable(l, c); return; }
         const mc = t.closest('[data-menu-common]');
         if (mc) {
             closeMenu();
@@ -2439,6 +2647,14 @@ function wire() {
         }
 
         const ehItem = el.classList.contains('ce-item');
+        // Numa célula de tabela: Enter quebra a linha dentro dela, Tab anda de
+        // célula, e as setas e o apagar ficam por conta do navegador.
+        const cel = ehItem && cellOfCaret();
+        if (cel) {
+            if (e.key === 'Enter') { e.preventDefault(); document.execCommand('insertLineBreak'); return; }
+            if (e.key === 'Tab') { e.preventDefault(); tableTab(cel, e.shiftKey); return; }
+            return;
+        }
         if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); return; }
         if (e.key === 'Enter') {
             e.preventDefault();

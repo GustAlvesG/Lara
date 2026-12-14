@@ -37,6 +37,15 @@ use RuntimeException;
  * O arquivo de verdade continua no disco privado do módulo. Aqui vai a CÓPIA
  * — e, por ser cópia, ela é conferida depois de enviada: um PDF truncado numa
  * pasta chamada "DocumentosAssinados" é pior que nenhum.
+ *
+ * **Cópia parcial dos contratos (11/12/2026, decisão do usuário):** o
+ * documento de um contrato vai para o servidor de arquivos já na aprovação
+ * da Gerência (o PDF congelado) e o MESMO arquivo é trocado a cada
+ * assinatura (`archiveProgress`, o PDF que quem assina lê, com as assinaturas
+ * até agora), até o final substituí-lo (`archive`, que reaproveita o
+ * caminho). `archive_path` preenchido com `archived_at` nulo = cópia parcial.
+ * Documento encerrado sem assinar (cancelado, recusado, expirado) tem a cópia
+ * parcial retirada: nesta pasta só fica o que foi ou está sendo assinado.
  */
 class SignatureArchiver
 {
@@ -112,6 +121,13 @@ class SignatureArchiver
      */
     public function archive(SignatureDocument $document): SignatureDocument
     {
+        // A mesma trava da cópia parcial: a final nunca é sobrescrita por ela.
+        return \Illuminate\Support\Facades\Cache::lock('signature-archive:' . $document->id, 120)
+            ->block(60, fn() => $this->archiveNow($document));
+    }
+
+    private function archiveNow(SignatureDocument $document): SignatureDocument
+    {
         if ($document->status !== SignatureDocument::STATUS_FINALIZED || !$document->final_path) {
             throw new RuntimeException("Documento {$document->id} ainda não tem PDF assinado para arquivar.");
         }
@@ -130,7 +146,8 @@ class SignatureArchiver
             throw new RuntimeException("Documento {$document->id}: o PDF assinado não confere com o hash gravado.");
         }
 
-        $destino = $this->pathFor($document);
+        // A cópia parcial do contrato (11/12/2026) é substituída no mesmo lugar.
+        $destino = $document->archive_path ?: $this->pathFor($document);
         $disk = $this->disk();
 
         if (!$disk->put($destino, $bytes)) {
@@ -157,6 +174,80 @@ class SignatureArchiver
         ]);
 
         return $document;
+    }
+
+    /**
+     * A cópia parcial de um documento em assinatura (contratos, 11/12/2026):
+     * grava o PDF com as assinaturas até agora no caminho do documento,
+     * substituindo a anterior. Encerrado sem assinar, retira a cópia.
+     * Finalizado, não faz nada: a cópia final é do `archive`.
+     *
+     * Trava por documento: duas assinaturas seguidas não gravam fora de ordem,
+     * e a parcial nunca cai por cima da final.
+     *
+     * @throws RuntimeException quando o servidor de arquivos recusa ou a cópia não confere
+     */
+    public function archiveProgress(SignatureDocument $document): void
+    {
+        \Illuminate\Support\Facades\Cache::lock('signature-archive:' . $document->id, 120)->block(60, function () use ($document) {
+            $document = $document->fresh(['template', 'signers']);
+
+            if (!$document || $document->archived_at !== null
+                || in_array($document->status, [SignatureDocument::STATUS_FINALIZED, SignatureDocument::STATUS_SIGNED], true)) {
+                return;
+            }
+
+            $encerrado = in_array($document->status, [
+                SignatureDocument::STATUS_CANCELED,
+                SignatureDocument::STATUS_REFUSED,
+                SignatureDocument::STATUS_EXPIRED,
+            ], true);
+
+            if ($encerrado) {
+                if ($document->archive_path) {
+                    $this->disk()->delete($document->archive_path);
+                    $caminho = $document->archive_path;
+                    $document->forceFill(['archive_path' => null])->save();
+
+                    $this->states->note($document, SignatureAuditEvent::EVENT_ARCHIVE_REMOVED, [
+                        'actor_type' => SignatureAuditEvent::ACTOR_SYSTEM,
+                        'payload' => ['caminho' => $caminho],
+                    ]);
+                }
+
+                return;
+            }
+
+            if ($document->status !== SignatureDocument::STATUS_AWAITING_SIGNATURE) {
+                return;
+            }
+
+            $bytes = app(SignatureDocumentRenderer::class)->readingPdf($document);
+
+            if ($bytes === null || $bytes === '') {
+                throw new RuntimeException("Documento {$document->id}: sem PDF para a cópia parcial.");
+            }
+
+            $destino = $document->archive_path ?: $this->pathFor($document);
+            $disk = $this->disk();
+
+            if (!$disk->put($destino, $bytes) || $disk->size($destino) !== strlen($bytes)) {
+                throw new RuntimeException("Documento {$document->id}: a cópia parcial não foi gravada inteira no servidor de arquivos.");
+            }
+
+            $document->forceFill(['archive_path' => $destino])->save();
+
+            $assinaram = $document->signers->where('status', \App\Models\SignatureSigner::STATUS_SIGNED)->count();
+
+            $this->states->note($document, SignatureAuditEvent::EVENT_ARCHIVED_PROGRESS, [
+                'actor_type' => SignatureAuditEvent::ACTOR_SYSTEM,
+                'payload' => [
+                    'caminho' => $destino,
+                    'bytes' => strlen($bytes),
+                    'assinaturas' => $assinaram . ' de ' . $document->signers->count(),
+                ],
+            ]);
+        });
     }
 
     /**

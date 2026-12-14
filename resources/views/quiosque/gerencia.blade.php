@@ -1,7 +1,7 @@
 {{--
     Validação de contratos pela Gerência no tablet do balcão.
 
-    Página própria (não é a tela de assinatura): entrada por matrícula + PIN,
+    Página própria (não é a tela de assinatura): entrada só pela matrícula (sem PIN desde 11/12/2026),
     lista dos contratos em validação, leitura com "o que mudou", observação
     por cláusula TOCANDO nela, e Aprovar / Devolver. Desde 04/11/2026 também:
     "Revisão do Claude" (pedir a análise, com trechos sensíveis e trechos
@@ -32,8 +32,6 @@
   <script>window.GERENCIA = {
     urls: @json($urls),
     ociosoSegundos: {{ (int) $idleSeconds }},
-    // O visto precisa de um mínimo de pontos (a mesma régua do servidor).
-    minPontosVisto: {{ (int) config('signature.evidence.min_initials_points', 8) }},
   };</script>
   @vite(['resources/css/quiosque-gerencia.css', 'resources/js/quiosque-gerencia.js'])
 </head>
@@ -57,12 +55,10 @@
     </div>
     <div class="scroll"><div class="center">
       <h2>Entrar</h2>
-      <p class="lead">Gerência: entre com a sua matrícula e o PIN do Lara.</p>
+      <p class="lead">Gerência: entre com a sua matrícula.</p>
       <form id="formEntrar" autocomplete="off">
         <label class="lbl" for="matricula">Matrícula</label>
         <input class="field" id="matricula" inputmode="numeric" maxlength="20" required>
-        <label class="lbl" for="pin">PIN</label>
-        <input class="field" id="pin" type="password" inputmode="numeric" maxlength="20" required>
         <div class="err" id="erroEntrar"></div>
         <div class="row">
           <a class="btn btn-ghost" href="{{ $urls['kiosk'] }}">Voltar</a>
@@ -135,10 +131,10 @@
 {{-- Aprovar --}}
 <div class="sheet" id="folhaAprovar">
   <h2>Aprovar o contrato?</h2>
-  <p class="lead">O contrato ganha o número e o documento de assinatura é gerado em rascunho, para quem redigiu conferir e congelar.</p>
+  <p class="lead">O contrato ganha o número, o documento é congelado e enviado para assinatura: primeiro a quem é do Clube (diretoria e testemunhas); a contratada recebe depois da assinatura do presidente.</p>
   <div id="faAviso"></div>
-  {{-- Visto da Gerência (04/11/2026): obrigatório; vai em todas as páginas do documento. --}}
-  @include('signature.contracts.partials.initials-pad', ['id' => 'faVisto'])
+  {{-- Visto da Gerência: o PNG que o gerente enviou em "Meu visto" (11/12/2026), não mais desenhado. --}}
+  <div id="faVisto"></div>
   <label class="lbl" for="faNota">Observação (opcional)</label>
   <textarea class="field" id="faNota" maxlength="3000"></textarea>
   <div class="err" id="faErro"></div>

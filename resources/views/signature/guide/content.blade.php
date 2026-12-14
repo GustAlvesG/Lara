@@ -1276,28 +1276,30 @@
             <b>Juntar em 1.2</b>, e cada item vira um parágrafo do 1.2.</li>
         <li><b>Enviar à Gerência</b> (no alto, à direita). O coordenador da Gerência recebe um e-mail.</li>
         <li>A Gerência lê e <b>aprova</b>, ou <b>devolve</b> com observações (gerais ou em cada cláusula). Ela também
-            pode ajustar o texto direto e aprovar. Para aprovar, o gerente faz o seu <b>visto</b> (rubrica) no quadro
-            <b>Seu visto</b>: ele sai no pé de todas as páginas do documento de assinatura.</li>
+            pode ajustar o texto direto e aprovar. O <b>visto</b> do gerente é uma imagem PNG enviada uma vez em
+            <span class="menu">Contratos → Meu visto</span>: na aprovação ele vai para o pé de todas as páginas do
+            documento de assinatura. Sem o visto enviado, o botão Aprovar não funciona.</li>
         <li>Devolvido: as observações aparecem em cada cláusula do editor. Ajuste, marque como "Resolvida" e envie de
             novo. A Gerência vê o que mudou desde a última devolução, sem reler tudo.</li>
         <li>Aprovado: o contrato ganha o número (<code>CT-e - 12/26</code>, uma sequência só para todos os setores) e o
-            <b>documento de assinatura é gerado em rascunho</b>, em <span class="menu">Contratos → Assinaturas</span>
-            (também em <span class="menu">Assinaturas → Documentos</span>, filtro Contratos).
-            Confira os signatários e os anexos e congele: daí em diante é a assinatura de sempre (balcão, link ou
-            gov.br; diretores no tablet ou pelo link, sem esperar quem é de fora da diretoria).</li>
+            <b>documento de assinatura é gerado e congelado na hora</b>, em <span class="menu">Contratos → Assinaturas</span>
+            (também em <span class="menu">Assinaturas → Documentos</span>, filtro Contratos). O Lara já manda o link
+            de assinatura a todos os do Clube (presidente, diretores, testemunhas); a <b>contratada e o fiador</b>
+            recebem o link só depois que o presidente assina. Uma cópia do documento vai para o servidor de arquivos
+            (NAS) na aprovação e é trocada a cada assinatura, até a via final.</li>
     </ol>
 
     <h3>Validar pelo tablet do balcão (Gerência)</h3>
     <ol>
         <li>Na tela de espera do tablet de assinatura, toque em <span class="menu">Validação de contratos (Gerência)</span>.</li>
-        <li>Entre com a sua <b>matrícula e o PIN</b> do Lara (o mesmo da Assinatura da Diretoria).</li>
+        <li>Entre com a sua <b>matrícula</b> (desde 11/12/2026 sem PIN; só entra quem é ativo no setor Gerência).</li>
         <li>Toque num contrato da lista. Aparecem o recado de quem enviou, o que mudou desde a última devolução,
             os anexos e o contrato inteiro.</li>
         <li>Para pedir mudança numa cláusula, <b>toque nela</b> e escreva a observação. A cláusula fica marcada.</li>
         <li><b>Revisão do Claude</b> mostra e pede a análise automática; <b>Editar texto</b> ajusta o título e o texto
             das cláusulas (partes, variáveis e signatários, só no computador).</li>
-        <li>Toque em <b>Devolver</b> (as observações vão juntas) ou <b>Aprovar</b>. Para aprovar, faça o seu
-            <b>visto</b> com o dedo no quadro: ele vai em todas as páginas do documento.</li>
+        <li>Toque em <b>Devolver</b> (as observações vão juntas) ou <b>Aprovar</b>. Ao aprovar, o tablet
+            mostra o seu <b>visto</b> (o PNG enviado no computador): ele vai em todas as páginas do documento.</li>
         <li>Toque em <b>Sair</b> ao terminar. Parado por alguns minutos, o tablet sai sozinho.</li>
     </ol>
 
@@ -1377,9 +1379,8 @@
         <li><b>Anexos</b> (a proposta, um projeto) são incluídos na tela do contrato e seguem junto para a assinatura.</li>
         <li><b>Word:</b> o botão <span class="menu">Word</span> baixa o contrato em .docx para o fornecedor revisar. O
             que vale é o assinado no Lara: alterações pedidas pelo fornecedor são feitas no editor.</li>
-        <li><b>Mudar depois de aprovado:</b> "Reabrir para alteração" volta o contrato a rascunho (o rascunho do
-            documento de assinatura é cancelado). Depois que o documento foi congelado, não reabre: cancele o
-            documento ou faça um aditivo.</li>
+        <li><b>Mudar depois de aprovado:</b> "Reabrir para alteração" volta o contrato a rascunho. Como a aprovação
+            já congela o documento, primeiro cancele o documento de assinatura (ou faça um aditivo).</li>
     </ul>
 </div>
 

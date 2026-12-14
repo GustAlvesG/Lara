@@ -326,7 +326,8 @@ class ContractService
     }
 
     /**
-     * Aprova: dá o número e gera o documento de assinatura em rascunho.
+     * Aprova: dá o número, gera o documento de assinatura e (desde 11/12/2026)
+     * o congela e envia — ver ContractSigningDispatcher.
      *
      * O número sai aqui, e não na criação, para a sequência não ter buracos
      * de contratos desistidos. O documento é gerado DEPOIS do commit: se a
@@ -381,11 +382,82 @@ class ContractService
 
         $resultado = $this->generateDocument($contract->fresh(), $userId, $userName);
 
+        /*
+         | Envio automático (11/12/2026, decisão do usuário): aprovado, o
+         | documento é congelado e o link vai à diretoria e às testemunhas; a
+         | contratada recebe depois da assinatura do presidente
+         | (ContractSigningDispatcher). Falhar aqui não desfaz a aprovação.
+         */
+        $envio = ['frozen' => false, 'sent' => [], 'waiting' => [], 'warnings' => []];
+
+        if ($resultado['document']) {
+            $envio = app(ContractSigningDispatcher::class)->afterApproval($contract->fresh(), $resultado['document'], $userId, $userName);
+        }
+
+        $resumo = $this->dispatchSummary($resultado['document'] !== null, $envio);
+
         $this->mail(fn() => array_filter([$this->recipients->author($contract)]), new SignatureContractDecisionMail($contract->fresh(), $versao));
         $this->notifier->notify($contract->fresh(), 'approved', [ContractNotifier::TO_AUTHOR],
-            ($userName ?: 'A Gerência') . ' aprovou ' . $this->contractName($contract->fresh()) . '. O documento de assinatura foi gerado.', $userId);
+            ($userName ?: 'A Gerência') . ' aprovou ' . $this->contractName($contract->fresh()) . '. ' . $resumo
+                . ($envio['warnings'] !== [] ? ' Pendências: ' . implode(' ', $envio['warnings']) : ''), $userId);
 
-        return ['contract' => $contract->fresh()] + $resultado;
+        return ['contract' => $contract->fresh(), 'summary' => $resumo, 'dispatch' => $envio,
+            'document' => $resultado['document'], 'warnings' => array_merge($resultado['warnings'], $envio['warnings'])];
+    }
+
+    /**
+     * O que aconteceu depois da aprovação, numa frase (tela, tablet e aviso).
+     *
+     * @param  array{frozen: bool, sent: array<int, string>, waiting: array<int, string>, warnings: array<int, string>}  $envio
+     */
+    private function dispatchSummary(bool $temDocumento, array $envio): string
+    {
+        if (!$temDocumento) {
+            return 'O documento de assinatura não foi gerado.';
+        }
+
+        if (!$envio['frozen']) {
+            return 'O documento de assinatura foi gerado em rascunho.';
+        }
+
+        $frase = 'O documento foi congelado e enviado para assinatura';
+        $frase .= $envio['sent'] !== [] ? ' — link para ' . implode(', ', $envio['sent']) : ' — nenhum link saiu';
+        $frase .= '.';
+
+        if ($envio['waiting'] !== []) {
+            $frase .= ' ' . implode(', ', $envio['waiting']) . ' recebe' . (count($envio['waiting']) > 1 ? 'm' : '')
+                . ' depois da assinatura do presidente.';
+        }
+
+        return $frase;
+    }
+
+    /**
+     * Uma assinatura entrou num documento de contrato (SignatureCaptureService,
+     * depois do commit, documento ainda não completo). A do presidente libera
+     * o envio à contratada (11/12/2026); a de qualquer um troca a cópia do
+     * NAS. Falha aqui não desfaz a assinatura.
+     */
+    public function signatureSigned(SignatureDocument $document, SignatureSigner $signer): void
+    {
+        \App\Jobs\ArchiveSignatureProgress::dispatchFor($document);
+
+        $contrato = SignatureContract::where('signature_document_id', $document->id)->first();
+
+        if (!$contrato || $contrato->status !== SignatureContract::STATUS_APPROVED) {
+            return;
+        }
+
+        $envio = app(ContractSigningDispatcher::class)->afterSignature($contrato, $document, $signer);
+
+        if ($envio === null || ($envio['sent'] === [] && $envio['warnings'] === [])) {
+            return;
+        }
+
+        $this->notifier->notify($contrato, 'sent', [ContractNotifier::TO_AUTHOR],
+            'O presidente assinou ' . $this->contractName($contrato) . '.'
+                . ($envio['sent'] !== [] ? ' O link foi para ' . implode(', ', $envio['sent']) . '.' : '')
+                . ($envio['warnings'] !== [] ? ' Não enviado: ' . implode('; ', $envio['warnings']) . '. Envie pela tela do documento.' : ''));
     }
 
     /**

@@ -36,6 +36,7 @@ class ContractNotifier
         'submitted' => 'Contrato para validar',
         'returned' => 'Contrato devolvido com observações',
         'approved' => 'Contrato aprovado',
+        'sent' => 'Contrato enviado para assinatura',
         'adjusted' => 'A Gerência ajustou o contrato',
         'refused' => 'Contrato recusado na assinatura',
         'signed' => 'Contrato assinado',

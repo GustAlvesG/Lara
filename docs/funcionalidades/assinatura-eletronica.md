@@ -1343,6 +1343,29 @@ e o tamanho do que chegou é conferido depois do envio.
 | `archived_at` / `archive_path` | Quando e onde a cópia foi gravada; aparecem na tela do documento |
 | Eventos `archived` / `archive_failed` | O arquivamento e a falha dele ficam na trilha |
 
+### Cópia parcial durante a assinatura (11/12/2026)
+
+Pedido para os contratos: o documento vai para o servidor de arquivos **já na aprovação** e é
+substituído a cada assinatura até ficar completo.
+
+- `SignatureArchiver::archiveProgress` grava o PDF de leitura com as assinaturas até ali
+  (`SignatureDocumentRenderer::readingPdf`) no caminho de sempre (`ArchivePath`) e preenche
+  `archive_path`, **sem** `archived_at` — é isso que separa "cópia parcial" de "arquivado". A tela
+  do documento mostra "Cópia parcial no servidor de arquivos". Evento `archived_progress` (com "n de m").
+- Quem chama: o job `ArchiveSignatureProgress` (3 tentativas, `afterCommit`), despachado na aprovação
+  do contrato e depois de cada assinatura (`ContractService::signatureSigned`). Hoje só os contratos
+  geram cópia parcial; os documentos do balcão continuam só com a via final.
+- A via final (`archive()`) reaproveita o `archive_path` da cópia parcial: o arquivo é **substituído**
+  no mesmo lugar (o nome leva a data da aprovação, não a da última assinatura).
+- Cancelado, recusado ou expirado com cópia parcial: a `SignatureStateMachine` despacha o job, que apaga
+  o arquivo e limpa o `archive_path` (evento `archive_removed`).
+- Parcial e final usam o mesmo `Cache::lock('signature-archive:{id}')`, para uma assinatura tardia não
+  sobrescrever a via final.
+- Também depende de `SIGNATURE_ARCHIVE_ENABLED`; desligado, nada é enviado.
+- Na mesma mudança, `SignatureDocumentService::freeze` ganhou `notifyDirectors` (padrão `true`): o
+  contrato congela com `false`, porque o envio automático manda o link e só cai no aviso do tablet se o
+  link falhar (`ContractSigningDispatcher`).
+
 Uma falha do FTP **não perde nem trava nada**: o documento continua finalizado, o PDF continua
 no disco do módulo, e a cópia fica pendente até o servidor voltar.
 

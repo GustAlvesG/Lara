@@ -246,6 +246,13 @@
                                     <span class="font-mono">{{ $document->archive_path }}</span>
                                     ({{ $document->archived_at->format('d/m/Y H:i') }})
                                 </div>
+                            @elseif($document->archive_path)
+                                {{-- Contrato (11/12/2026): a cópia vai ao NAS desde a aprovação e é trocada a cada assinatura. --}}
+                                <div class="break-all">
+                                    <span class="font-bold">Cópia parcial no servidor de arquivos:</span>
+                                    <span class="font-mono">{{ $document->archive_path }}</span>
+                                    — trocada a cada assinatura, até ficar completa.
+                                </div>
                             @elseif($document->final_path && config('signature.archive.enabled'))
                                 <div><span class="font-bold">Cópia no servidor de arquivos:</span> pendente — é reenviada automaticamente.</div>
                             @endif

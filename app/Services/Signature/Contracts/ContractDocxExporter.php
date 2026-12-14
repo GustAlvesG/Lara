@@ -17,8 +17,9 @@ use DOMText;
  * assinatura: o Word nunca diz uma coisa e o Lara outra.
  *
  * O XML sai do `App\Support\DocxWriter` (sem biblioteca): o texto de
- * cláusula só tem parágrafo, negrito, itálico, sublinhado, quebra e lista
- * (a allow-list do editor), e a numeração já vem calculada — não precisa da
+ * cláusula só tem parágrafo, negrito, itálico, sublinhado, quebra, lista e
+ * tabela de grade simples (a allow-list do editor; tabela desde 11/12/2026,
+ * com borda e o cabeçalho em negrito), e a numeração já vem calculada — não precisa da
  * numeração automática do Word. Sem dependência nova no deploy.
  *
  * O Word é cópia de trabalho: a validade é do documento assinado no Lara.
@@ -117,7 +118,7 @@ class ContractDocxExporter
      * HTML saneado do contrato → parágrafos do Word. `$prefix` (o número do
      * item) entra em negrito no começo do primeiro parágrafo.
      */
-    private function fromHtml(string $html, string $prefix = '', int $indent = 0): string
+    private function fromHtml(string $html, string $prefix = '', int $indent = 0, string $jc = 'both'): string
     {
         $dom = new DOMDocument();
         libxml_use_internal_errors(true);
@@ -136,7 +137,7 @@ class ContractDocxExporter
             $atual = [];
         };
 
-        $anda = function (DOMNode $no, array $fmt) use (&$anda, &$atual, $fecha) {
+        $anda = function (DOMNode $no, array $fmt) use (&$anda, &$atual, &$paragrafos, $fecha) {
             foreach ($no->childNodes as $filho) {
                 if ($filho instanceof DOMText) {
                     $texto = (string) preg_replace('/\s+/u', ' ', $filho->wholeText);
@@ -188,6 +189,12 @@ class ContractDocxExporter
                             }
                         }
                         break;
+                    case 'table':
+                        // Tabela do editor (11/12/2026): sai como tabela do Word,
+                        // com borda, e não como texto emendado.
+                        $fecha();
+                        $paragrafos[] = ['table' => $this->table($filho)];
+                        break;
                     default:
                         $anda($filho, $fmt);
                 }
@@ -207,6 +214,17 @@ class ContractDocxExporter
         $xml = '';
 
         foreach ($paragrafos as $i => $p) {
+            if (isset($p['table'])) {
+                // Item que começa por tabela: o número vai num parágrafo antes dela.
+                if ($i === 0 && $prefix !== '') {
+                    $xml .= DocxWriter::paragraph([DocxWriter::run(rtrim($prefix, ' -'), ['b' => true])], ['left' => $indent, 'keepNext' => true]);
+                }
+
+                $xml .= $p['table'];
+
+                continue;
+            }
+
             $runs = $p['runs'];
 
             if ($p['bullet'] !== null) {
@@ -217,9 +235,54 @@ class ContractDocxExporter
                 array_unshift($runs, DocxWriter::run($prefix, ['b' => true]));
             }
 
-            $xml .= DocxWriter::paragraph($runs, ['left' => $p['indent'], 'hanging' => $p['bullet'] !== null ? 300 : 0]);
+            $xml .= DocxWriter::paragraph($runs, ['left' => $p['indent'], 'hanging' => $p['bullet'] !== null ? 300 : 0, 'jc' => $jc]);
         }
 
         return $xml;
+    }
+
+    /**
+     * Uma tabela do texto → tabela do Word com borda. Célula de cabeçalho
+     * (th) sai em negrito; o texto de cada célula passa pelo mesmo fromHtml,
+     * alinhado à esquerda.
+     */
+    private function table(DOMElement $tabela): string
+    {
+        $linhas = [];
+
+        foreach ($tabela->getElementsByTagName('tr') as $tr) {
+            $celulas = [];
+
+            foreach ($tr->childNodes as $td) {
+                if (!$td instanceof DOMElement || !in_array(strtolower($td->tagName), ['td', 'th'], true)) {
+                    continue;
+                }
+
+                $interno = '';
+
+                foreach ($td->childNodes as $no) {
+                    $interno .= $td->ownerDocument->saveHTML($no);
+                }
+
+                if (strtolower($td->tagName) === 'th') {
+                    $interno = '<strong>' . $interno . '</strong>';
+                }
+
+                $celulas[] = trim(strip_tags($interno)) === '' ? '' : $this->fromHtml($interno, jc: 'left');
+            }
+
+            if ($celulas !== []) {
+                $linhas[] = $celulas;
+            }
+        }
+
+        if ($linhas === []) {
+            return '';
+        }
+
+        // Linha com menos células que a maior: completa, senão o Word desalinha a grade.
+        $colunas = max(array_map('count', $linhas));
+
+        return DocxWriter::table(array_map(fn(array $l) => array_pad($l, $colunas, ''), $linhas));
     }
 }

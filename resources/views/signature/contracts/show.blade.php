@@ -235,28 +235,31 @@
                             <b class="text-ink">Observações por cláusula:</b> use <b>+ Observação nesta cláusula</b> no texto do contrato.
                             <span data-decide-notes>Nenhuma ainda.</span>
                         </div>
-                        {{-- Visto da Gerência (04/11/2026): obrigatório para aprovar; sai em todas as páginas do documento. --}}
+                        {{-- Visto da Gerência: o PNG que o gerente enviou em "Meu visto" (11/12/2026), não mais desenhado. --}}
+                        @php
+                            $temVisto = app(\App\Services\Signature\Contracts\ContractApprovalInitials::class)->has(auth()->id());
+                        @endphp
                         <div class="rounded-xl border border-line p-3 text-ink">
-                            @include('signature.contracts.partials.initials-pad', ['id' => 'vistoGerencia'])
-                            <p class="mt-2 text-xs text-ink-2">Só para aprovar. O visto aparece no pé de cada página do documento de assinatura, ao lado dos vistos de quem assina.</p>
+                            @if($temVisto)
+                                <p class="mb-2 text-xs font-bold text-ink-2">Seu visto, em todas as páginas</p>
+                                <img src="{{ route('contracts.initials.image') }}" alt="Seu visto" class="mx-auto max-h-20 max-w-full">
+                                <p class="mt-2 text-xs text-ink-2">Ao aprovar, o documento é congelado e enviado: primeiro à diretoria e às testemunhas; a contratada recebe depois da assinatura do presidente. <a href="{{ route('contracts.initials.edit') }}" class="font-bold text-grena-ink hover:underline">Trocar o visto</a></p>
+                            @else
+                                <p class="text-sm"><b>Você ainda não enviou o seu visto.</b> Ele vai em todas as páginas do contrato e é obrigatório para aprovar.</p>
+                                <a href="{{ route('contracts.initials.edit') }}" class="mt-2 inline-block text-sm font-bold text-grena-ink hover:underline">Enviar meu visto (PNG)</a>
+                            @endif
                         </div>
                         <div class="flex flex-wrap justify-end gap-2">
                             <button type="submit" name="decision" value="return" class="{{ $btn }} bg-subtle text-ink hover:bg-line">Devolver com observações</button>
-                            <button type="submit" name="decision" value="approve" class="{{ $btn }} bg-ok text-white hover:bg-ok/90 dark:text-canvas" @disabled($erros->isNotEmpty())
-                                    data-approve-with-initials>
+                            <button type="submit" name="decision" value="approve" class="{{ $btn }} bg-ok text-white hover:bg-ok/90 dark:text-canvas" @disabled($erros->isNotEmpty() || !$temVisto)
+                                    data-approve-confirm>
                                 Aprovar
                             </button>
                         </div>
                     </form>
                     <script>
-                        document.querySelector('[data-approve-with-initials]')?.addEventListener('click', function (e) {
-                            var pad = window.laraInitialsPad(document.getElementById('vistoGerencia'));
-                            if (pad.points() < {{ (int) config('signature.evidence.min_initials_points', 8) }}) {
-                                e.preventDefault();
-                                alert('Faça o seu visto no quadro antes de aprovar.');
-                                return;
-                            }
-                            if (!confirm('Aprovar? O contrato ganha número, o seu visto vai em todas as páginas e o documento de assinatura é gerado em rascunho.')) {
+                        document.querySelector('[data-approve-confirm]')?.addEventListener('click', function (e) {
+                            if (!confirm('Aprovar? O contrato ganha número, o seu visto vai em todas as páginas, e o documento é congelado e enviado para assinatura (a contratada recebe depois do presidente).')) {
                                 e.preventDefault();
                             }
                         });

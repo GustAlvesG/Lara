@@ -1,6 +1,6 @@
 ---
 modulo: Contratos
-palavras: contrato, contratos, importar Word, contrato do Word, subir Word, upload de Word, marcar cláusulas, editor em tela cheia, faixa, navegação, ficha da variável, sugestão de variável, Tab subitem, Enter divide item, Ver original, aba Importação, vigência do contrato, vencimento, contrato vencendo, prazo do contrato, cancelar contrato, arquivar contrato, desarquivar, notificação de contrato, termo aditivo, aditivo de contrato, marcar como aditivo, variável do contrato original, cabeçalho do contrato, prestador, prestadores, cadastro de prestadores, inativar prestador, salvar automático, alguém salvou antes de você, preenchimento, variável, recusar assinatura, presidente recusou, contrato recusado, em assinatura, andamento da assinatura, cláusula, minuta, CT-e, CTL, Gerência, revisão jurídica, risco jurídico, advogado, jurídico especializado, validar, aprovar, devolver, visto da Gerência, rubrica, aditivo, biblioteca, modelo de contrato, contratada, fiador, Word, docx, papel timbrado, revisão automática, Claude, assinatura do contrato, tablet da Gerência, excluir contrato, apagar contrato cancelado, juntar itens, mesclar itens, texto da qualificação, qualificação das partes, considerandos, remover variável, variável não usada, salvar na biblioteca, substituir cláusula, substituir modelo, editar modelo, fonte, Calibri, espaçamento, ler o contrato, sumário, zoom, tela cheia, observação na cláusula, o que mudou
+palavras: contrato, contratos, importar Word, contrato do Word, subir Word, upload de Word, marcar cláusulas, editor em tela cheia, faixa, navegação, ficha da variável, sugestão de variável, Tab subitem, Enter divide item, Ver original, aba Importação, vigência do contrato, vencimento, contrato vencendo, prazo do contrato, cancelar contrato, arquivar contrato, desarquivar, notificação de contrato, termo aditivo, aditivo de contrato, marcar como aditivo, variável do contrato original, cabeçalho do contrato, prestador, prestadores, cadastro de prestadores, inativar prestador, salvar automático, alguém salvou antes de você, preenchimento, variável, recusar assinatura, presidente recusou, contrato recusado, em assinatura, andamento da assinatura, cláusula, minuta, CT-e, CTL, Gerência, revisão jurídica, risco jurídico, advogado, jurídico especializado, validar, aprovar, devolver, visto da Gerência, rubrica, aditivo, biblioteca, modelo de contrato, contratada, fiador, Word, docx, papel timbrado, revisão automática, Claude, assinatura do contrato, tablet da Gerência, excluir contrato, apagar contrato cancelado, juntar itens, mesclar itens, texto da qualificação, qualificação das partes, considerandos, remover variável, variável não usada, salvar na biblioteca, substituir cláusula, substituir modelo, editar modelo, fonte, Calibri, espaçamento, ler o contrato, sumário, zoom, tela cheia, observação na cláusula, o que mudou, tabela, inserir tabela, linha, coluna, cabeçalho da tabela, colar tabela, meu visto, visto em PNG, enviar visto, entrar sem PIN, matrícula, envio automático, link de assinatura, contratada recebe depois do presidente, NAS, servidor de arquivos, cópia do contrato
 ---
 
 # Contratos — guia de uso
@@ -32,13 +32,14 @@ Validar contratos não é uma permissão: é ser do setor **Gerência**, que vê
    - **A partir de um Word**: veja "Novo contrato a partir de um Word", abaixo.
    Clique em **Criar e abrir o documento**. O contratado já entra no contrato, fica guardado em **Prestadores** e já aparece em quem assina (na empresa, o representante; na pessoa física, a própria pessoa). O termo do modelo (CONTRATADA, LOCATÁRIO, ANUNCIANTE…) é mantido.
 2. O contrato abre no **editor em tela cheia**, que funciona como um Word:
-   - No alto, a **faixa** com quatro abas: **Página inicial** (desfazer e refazer, negrito, itálico, sublinhado, listas, **+ Item abaixo**, **Subitem →**, **← Item**, **+ Nova cláusula**, subir, descer e excluir a cláusula), **Inserir** (variável, variável comum, remissão, cláusula da biblioteca, cláusula em branco, considerando), **Revisão** (Conferência, Claude, Importação do Word, Enviar à Gerência) e **Exibir** (como as variáveis aparecem no texto, foco na cláusula, mostrar ou esconder a navegação e as ferramentas, zoom).
+   - No alto, a **faixa** com quatro abas: **Página inicial** (desfazer e refazer, negrito, itálico, sublinhado, listas, **+ Item abaixo**, **Subitem →**, **← Item**, **+ Nova cláusula**, subir, descer e excluir a cláusula), **Inserir** (variável, variável comum, remissão, cláusula da biblioteca, cláusula em branco, considerando e **Tabela**), **Revisão** (Conferência, Claude, Importação do Word, Enviar à Gerência) e **Exibir** (como as variáveis aparecem no texto, foco na cláusula, mostrar ou esconder a navegação e as ferramentas, zoom).
    - À esquerda, a **Navegação**: **Partes e qualificação**, **Considerandos** e as cláusulas em ordem. Clique para ir até uma; **arraste** para mudar a ordem (a numeração e as remissões acompanham). A bolinha vermelha marca a cláusula com problema. A caixa **Procurar no documento** filtra as cláusulas pelo texto.
    - No meio, a **página**, do jeito que o contrato vai sair. Escreva direto nela. Clicar numa cláusula a destaca e mostra, no canto dela, **↑ ↓**, **Biblioteca**, **Salvar na biblioteca** e **Excluir**. A qualificação das partes no alto e as assinaturas no fim são escritas pelo Lara: clicar nelas abre a aba **Partes**.
    - À direita, as **ferramentas do Lara**: **Variáveis**, **Biblioteca**, **Partes** (CNPJ do clube, vigência, contratada, fiadores, quem assina e o texto da qualificação), **Considerandos**, **Conferência**, **Claude** e, no contrato que veio de um Word, **Importação**.
    - **Texto da qualificação** (aba **Partes**): além dos dados, as palavras em volta também se editam — a **Frase de abertura** ("Pelo presente instrumento particular…"), o **Texto da qualificação do clube** e o **Texto da qualificação** de cada contratada ou fiador. Os campos entre chaves, como **{nome}**, **{endereço}**, **{documento}**, **{representante}**, viram os dados do cartão; os botões com o nome de cada campo o inserem onde está o cursor. **{detalhes}** (qualificação complementar) e **{inscrição estadual}** já entram com a vírgula e somem quando vazios. Ao editar, aparece **editado** e o botão **Voltar ao texto padrão**. Um campo escrito errado sai como está e a **Conferência** avisa. Esses textos vão junto quando o contrato vira modelo; para mudá-los, use o editor em tela cheia (o editor de modelos e o editor em passos os mantêm, mas não os mostram).
    - **Considerandos** (clique em **Considerandos** na Navegação ou na aba à direita): cada considerando numa caixa, com **↑ ↓** para mudar a ordem, **Tirar** e **+ Considerando**. O que você escreve na aba aparece na página, e vice-versa.
    - **Juntar itens**: clique no **número** de um item (1.2) e, com **Shift**, no número de outro (1.4) — ou clique nos números um a um. Aparece embaixo a barra "1.2, 1.3, 1.4 selecionados" com **Juntar em 1.2**: os itens viram um só, cada um num parágrafo (pulo de linha), inclusive os que eram subitens. Remissões aos itens que sumiram passam a apontar para o que ficou. **Cancelar** ou **Esc** desfaz a seleção; **Ctrl+Z** desfaz a junção. Só junta itens da mesma cláusula.
+   - **Tabela** (desde 11/12/2026): clique no texto do item onde ela deve entrar e, em **Inserir › Tabela ▾**, escolha o tamanho na grade (até 8 colunas). A tabela entra no item, logo depois do parágrafo do cursor, com a primeira linha como **cabeçalho** (em negrito, com fundo). Com o cursor numa célula, os botões do grupo **Tabela** agem nela: **+ Linha** (abaixo), **+ Coluna** (à direita), **− Linha**, **− Coluna**, **Cabeçalho** (liga e desliga a primeira linha como cabeçalho) e **Tirar tabela**. Na célula, **Tab** passa para a próxima (na última, cria uma linha), **Shift+Tab** volta e **Enter** quebra a linha dentro da célula. Não dá para mesclar células nem pôr uma tabela dentro de outra. A tabela sai igual na tela do contrato, no PDF que se assina e no Word baixado (como tabela do Word, com borda).
    - No pé, a barra de status: em que cláusula você está, palavras e páginas, variáveis a preencher e o zoom.
 3. Teclas, como no Word: **Enter** divide o item em dois (no fim do item, começa um item novo); **Shift+Enter** quebra a linha dentro do item; **Tab** faz o item virar subitem (1.1.1) e **Shift+Tab** volta; **Backspace** no começo do item junta com o de cima (num subitem, primeiro volta a ser item); **Ctrl+Z** e **Ctrl+Y** desfazem e refazem; **Ctrl+S** salva na hora; **Ctrl+Enter** cria uma cláusula logo abaixo. Ao colar várias linhas num item, cada linha vira um item novo (o número digitado no começo da linha sai).
 4. O contrato **se salva sozinho** enquanto você escreve (no alto: "Salvo automaticamente às 14:32"). Fechar a aba com algo ainda não salvo pede confirmação.
@@ -63,7 +64,7 @@ O que O Lara faz por você:
   - **Variável comum ▾** traz pronta uma das mais usadas (valor global, valor mensal, número de parcelas, dia do vencimento, prazo de vigência, datas de início e término, multa, índice de reajuste, forma de pagamento, local). O **tipo** é escolhido pelo nome: "Valor…" vira quantia em reais, "Data…" vira data por extenso, "Prazo…", "Dias", "Parcelas" viram número, "percentual" vira percentual.
 - **Conferência**: a aba das ferramentas diz o que falta (trava o envio); clique num item para ir até a cláusula: variável usada no texto e sem preenchimento, CNPJ ou CPF inválido, remissão quebrada, cláusula vazia, falta de quem assina pela contratada.
 - O clube é representado pelo presidente (o titular da Presidência em **Assinaturas › Diretoria**), que assina sem precisar ser incluído. A data do fecho é a da assinatura, e o documento sai com visto em todas as páginas.
-- **Colar do Word ou de um PDF**: entra só o texto (sem a formatação de lá). Negrito, itálico e sublinhado se aplicam pela faixa ou por **Ctrl+B**, **Ctrl+I**, **Ctrl+U**.
+- **Colar do Word ou de um PDF**: entra só o texto (sem a formatação de lá). A exceção é a **tabela** copiada do Word ou do Excel: ela entra como tabela, no item, depois do parágrafo do cursor (o negrito das células vem junto). Colada dentro de uma célula, entra só o texto. Negrito, itálico e sublinhado se aplicam pela faixa ou por **Ctrl+B**, **Ctrl+I**, **Ctrl+U**.
 
 Para o fornecedor revisar, o botão **Word** (no alto do editor) salva e baixa o contrato em .docx, já no papel timbrado do Clube (o cabeçalho e o rodapé de **Assinaturas › Modelos › Cabeçalho e rodapé**; sem imagem cadastrada, sai o nome do Clube no alto). Mudanças pedidas pelo fornecedor são feitas no editor.
 
@@ -120,11 +121,37 @@ Só o setor Gerência valida contratos. Em **Contratos › Contratos**, a aba **
 
 1. Abra o contrato. Aparecem o recado de quem enviou, o que mudou desde a última devolução e o contrato inteiro, na folha (veja "Ler o contrato na tela do contrato", abaixo). O cartão **Validação da Gerência** fica à direita.
 2. Para pedir mudança numa cláusula, clique em **+ Observação nesta cláusula**, logo abaixo do título dela, e escreva. A observação geral vai no campo **Observação geral** do cartão. O cartão conta quantas cláusulas já têm observação. Se preferir, ajuste o texto direto (**Ajustar o texto**).
-3. Clique em **Devolver com observações** (quem redigiu é avisado por e-mail) ou, para aprovar, faça o seu **visto** (a rubrica) no quadro **Seu visto** com o mouse e clique em **Aprovar**. Sem o visto, O Lara não aprova; **Limpar** apaga o desenho para refazer. Devolver não pede visto.
+3. Clique em **Devolver com observações** (quem redigiu é avisado por e-mail) ou em **Aprovar**. O cartão mostra o **seu visto**, o PNG que você enviou em **Meu visto** (veja "Enviar o meu visto", abaixo). Sem ele, **Aprovar** fica desligado e o cartão traz o link **Enviar meu visto (PNG)**. Devolver não pede visto.
 
 O visto da Gerência sai no pé de **todas as páginas** do documento de assinatura, na primeira caixa da faixa de vistos ("Visto — Gerência" e o nome de quem aprovou), ao lado das caixas de quem assina. Ele já aparece no documento antes de qualquer assinatura e fica registrado no comprovante (manifesto) do PDF assinado. Mesmo quando o documento vai para o gov.br e o visto de quem assina é dispensado, o da Gerência continua.
 
-Aprovado, o contrato ganha o número (por exemplo **CT-e - 12/26**, uma sequência só para todos os setores; os contratos aprovados antes de 11/12/2026 continuam com o número antigo, **CTL - …**, e a busca acha os dois) e o documento de assinatura é gerado em rascunho, na aba **Contratos › Assinaturas**. O ajuste feito pela Gerência fica no histórico como "Ajustado pela Gerência na validação".
+Aprovado, o contrato ganha o número (por exemplo **CT-e - 12/26**, uma sequência só para todos os setores; os contratos aprovados antes de 11/12/2026 continuam com o número antigo, **CTL - …**, e a busca acha os dois). O ajuste feito pela Gerência fica no histórico como "Ajustado pela Gerência na validação".
+
+### O que acontece depois de aprovar (desde 11/12/2026)
+<!-- telas: contracts.index -->
+
+Ninguém precisa congelar nem mandar link: O Lara faz isso sozinho.
+
+1. Na aprovação, o documento de assinatura é **congelado** e o **link de assinatura** vai por e-mail a todos os envolvidos do Clube: o presidente, os outros diretores e as testemunhas. A **contratada** e o **fiador** ainda **não** recebem.
+2. Quando o **presidente assina**, o link vai, sozinho, à contratada e ao fiador. Quem redigiu recebe o aviso no sino.
+3. O diretor pode assinar pelo link ou no tablet da **Assinatura da Diretoria**, como antes.
+
+A mensagem da aprovação diz para quem o link foi e quem recebe depois do presidente. Quem não recebeu (sem e-mail ou com CPF inválido no contrato) aparece como pendência na mensagem, no aviso de quem redigiu e no **Histórico** do contrato ("Enviado para assinatura"). Para essa pessoa, quem redigiu envia o link pela tela do documento, em **Contratos › Assinaturas**, ou gera o QR Code no balcão. O diretor que não recebe o link recebe o e-mail de sempre para assinar no tablet.
+
+Se o documento não puder ser congelado (por exemplo, falta o e-mail de alguém e o contrato pede código por e-mail), ele fica em **Rascunho** e a mensagem diz o motivo. Corrija na tela do documento, congele e envie os links por lá.
+
+**Cópia no servidor de arquivos (NAS)**: o PDF do contrato vai para a pasta de documentos assinados do servidor de arquivos já na aprovação. A cada assinatura, a cópia é **trocada** pela versão com quem já assinou, até ficar completa. Na tela do documento aparece "Cópia parcial no servidor de arquivos", com o caminho. Documento cancelado ou recusado tem a cópia retirada de lá.
+
+## Enviar o meu visto (Gerência)
+<!-- telas: contracts.index -->
+
+O visto da Gerência não se desenha mais: desde 11/12/2026 é uma imagem **PNG** que cada gerente envia uma vez e que O Lara põe em todas as páginas dos contratos que ele aprovar, no computador e no tablet.
+
+1. Em **Contratos › Contratos**, clique em **Meu visto** (no alto, ao lado de **Novo contrato**). O cartão de validação do contrato também tem o link.
+2. Em **Enviar o visto**, escolha o arquivo PNG (até 2 MB) e clique em **Salvar visto**. Prefira o fundo transparente: as bordas vazias são cortadas sozinhas. Um jeito simples é fazer o visto num papel branco, fotografar, recortar e salvar em PNG.
+3. O visto aparece em **Visto atual**. Para trocar, envie outro; **Remover o visto** apaga (aí você não aprova até enviar outro).
+
+Trocar o visto não muda os contratos já aprovados: cada aprovação guarda a cópia do visto daquele dia. O visto só se envia no computador, com o seu login d'O Lara; o tablet só mostra o que você enviou.
 
 ## Ler o contrato na tela do contrato
 <!-- telas: contracts.index -->
@@ -147,19 +174,19 @@ Nos cartões da direita, o nome da cláusula em **Observações da Gerência** e
 ## Validar pelo tablet do balcão (Gerência)
 <!-- telas: contracts.index -->
 
-1. Na tela de espera do tablet, toque em **Validação de contratos (Gerência)** e entre com a matrícula e o PIN d'O Lara. A tela funciona em pé ou deitada: deitada, a lista fica em duas colunas e as janelas (comentar, devolver, aprovar, revisão do Claude, editar) abrem no centro.
+1. Na tela de espera do tablet, toque em **Validação de contratos (Gerência)** e entre com a sua **matrícula** (desde 11/12/2026 não se pede o PIN; só entra quem é ativo no setor Gerência). A tela funciona em pé ou deitada: deitada, a lista fica em duas colunas e as janelas (comentar, devolver, aprovar, revisão do Claude, editar) abrem no centro.
 2. Toque num contrato. Para comentar uma cláusula, toque nela e escreva.
 3. **Revisão do Claude**: mostra a última revisão (com o aviso se o texto mudou depois), a **revisão jurídica** (risco, fraquezas e, em risco alto, o aviso para procurar um jurídico especializado; o botão avisa "risco jurídico alto") e os apontamentos. **Levar para a observação** copia o apontamento para a cláusula (ou para a observação geral da devolução). Para pedir uma análise, marque os trechos sensíveis que podem ir, anexe trechos de referência se quiser (**+ Outro trecho**) e toque em **Analisar com o Claude**.
 4. **Editar texto**: ajuste o título do contrato e, em cada cláusula, o título e os itens. A barra no alto tem negrito, itálico e sublinhado; cada item pode virar **Subitem**, ser tirado (**Tirar**) e a cláusula pode ganhar **+ Item**. O texto se salva sozinho enquanto você digita (aparece "Salvo automaticamente às…"); **Salvar texto** grava e fecha. Partes, variáveis, considerandos e signatários só se ajustam no computador. As observações já escritas continuam.
-5. Toque em **Devolver** ou **Aprovar**. Para aprovar, faça o seu **visto** com o dedo no quadro **Seu visto** (ele vai em todas as páginas do documento) e toque em **Aprovar**. Toque em **Sair** ao terminar; parado por um tempo, a entrada cai sozinha.
+5. Toque em **Devolver** ou **Aprovar**. A janela de aprovação mostra o **seu visto** (o PNG enviado em **Meu visto**, no computador), que vai em todas as páginas do documento; sem ele, o tablet avisa e não aprova. Aprovado, o documento é congelado e enviado como no computador (veja "O que acontece depois de aprovar"). Toque em **Sair** ao terminar; parado por um tempo, a entrada cai sozinha. Como a entrada é só pela matrícula, não deixe o tablet aberto com a sua entrada.
 
 ## Assinar um contrato aprovado
 <!-- telas: contract-signatures.index -->
 
 Em **Contratos › Assinaturas** ficam os documentos de assinatura dos contratos aprovados do seu setor (a Gerência vê os de todos). O processo é o mesmo do módulo Assinaturas:
 
-1. Abra o documento (ele nasce em **Rascunho**). Confira signatários e anexos e clique em **Congelar** quando estiver tudo certo.
-2. Para quem está no balcão, gere o **QR Code** do signatário e a pessoa assina no tablet. Para quem não pode vir, use o **link por e-mail** (assinatura remota) ou a aba **Assinatura gov.br**.
+1. Abra o documento. Desde 11/12/2026 ele já chega **congelado** e com o link enviado ao Clube (veja "O que acontece depois de aprovar"); a contratada recebe o link depois da assinatura do presidente. Só fica em **Rascunho** se o congelamento da aprovação não deu certo: aí confira signatários e anexos e clique em **Congelar**.
+2. Para quem está no balcão, gere o **QR Code** do signatário e a pessoa assina no tablet. Para quem não recebeu o link, ou precisa de outro, use **link por e-mail** (assinatura remota); há também a aba **Assinatura gov.br**.
 3. O presidente e os diretores assinam no tablet com matrícula e PIN, ou a distância pelo **link por e-mail**. No contrato não há ordem: o presidente e os diretores podem assinar antes ou depois da contratada e das testemunhas (desde 09/11/2026). Quem vai assinar vê quem já assinou, com dia e hora, e no documento que lê já aparece a assinatura de quem assinou antes.
    Se o presidente ou a contratada **recusar**, o contrato volta para quem redigiu (veja "Recusado na assinatura", abaixo).
 4. Assinado por todos, o documento fica **Finalizado** e a via vai por e-mail. Contrato não passa pela revisão interna: a Gerência já validou o texto.
@@ -190,8 +217,8 @@ Se o presidente ou a contratada não concordar com o texto na hora de assinar, o
 Em **Contratos › Contratos**, abra o contrato:
 
 - **Devolvido**: as observações aparecem em cada cláusula do editor. Ajuste, clique em **Resolvida** em cada observação atendida e envie de novo com **Salvar e enviar à Gerência**. A Gerência vê só o que mudou.
-- **Aprovado**: o documento de assinatura aparece em **Contratos › Assinaturas** (o link também está na tela do contrato). Se a geração falhou ou o rascunho foi cancelado, use **Gerar documento de assinatura** na tela do contrato.
-- **Mudar depois de aprovado**: **Reabrir para alteração** volta o contrato a rascunho e cancela o rascunho do documento de assinatura; o contrato precisa ser validado de novo. Depois que o documento foi congelado, não reabre: cancele o documento ou faça um aditivo.
+- **Aprovado**: o documento de assinatura aparece em **Contratos › Assinaturas** (o link também está na tela do contrato), já congelado e enviado. Se a geração falhou ou o documento foi cancelado, use **Gerar documento de assinatura** na tela do contrato: esse documento novo nasce em rascunho, para você congelar e enviar os links pela tela do documento.
+- **Mudar depois de aprovado**: como o documento já sai congelado na aprovação, **Reabrir para alteração** só funciona depois de cancelar o documento em **Contratos › Assinaturas** (ou quando ele ficou em rascunho). Reaberto, o contrato volta a rascunho e precisa ser validado de novo. Se alguém já assinou, prefira um aditivo.
 
 Anexos do contrato (a proposta, um projeto) são incluídos na tela do contrato e seguem junto para a assinatura.
 
@@ -322,10 +349,20 @@ Diferente do contrato, o modelo não salva sozinho: só grava quando você clica
 
 Sim. Até 04/11/2026 os contratos ficavam em Assinaturas › Contratos; o endereço antigo leva automaticamente para o novo, em Contratos.
 
-### O Lara não deixa aprovar: "Faça o seu visto no quadro"
+### O Lara não deixa aprovar: "Você ainda não enviou o seu visto"
 <!-- telas: contracts.index -->
 
-Aprovar pede o visto (rubrica) de quem aprova, que vai em todas as páginas do documento. Desenhe no quadro **Seu visto**, acima do botão **Aprovar** (no tablet, na janela de aprovação). Um risco curto demais não conta: faça a rubrica inteira.
+Desde 11/12/2026 o visto é o PNG enviado em **Contratos › Meu visto**, no computador. Envie o arquivo lá (veja "Enviar o meu visto") e aprove de novo, no computador ou no tablet. O visto não se desenha mais.
+
+### O tablet da Gerência não aceita a minha matrícula
+<!-- telas: contracts.index -->
+
+Desde 11/12/2026 o tablet pede só a matrícula. Ele recusa quem não está ativo n'O Lara ou não é do setor **Gerência**, com a mesma mensagem nos dois casos. Confira com a TI se o seu usuário está no setor Gerência. Depois de várias tentativas erradas, a matrícula fica bloqueada por alguns minutos.
+
+### A contratada não recebeu o link
+<!-- telas: contract-signatures.index -->
+
+Ela recebe depois que o **presidente assina** (desde 11/12/2026). Se o presidente já assinou, veja no **Histórico** do contrato a linha "Enviado para assinatura": se estiver em "Não enviado", falta o e-mail ou o CPF dela é inválido. Envie o link pela tela do documento, em **Contratos › Assinaturas**, com o e-mail certo.
 
 ### A revisão jurídica diz "Procure um jurídico especializado"
 <!-- telas: contracts.index -->

@@ -14,6 +14,64 @@ Guia do usuário: [docs/guias/contratos.md](../guias/contratos.md) (a seção 13
 `resources/views/signature/guide/content.blade.php`, segue com o passo a passo).
 Resumo para agentes: [docs/resumo-modulos/Contratos.md](../resumo-modulos/Contratos.md).
 
+## Envio automático, visto em PNG, tablet sem PIN, NAS e tabelas (11/12/2026, fim do dia)
+
+Decisões do usuário, na `main`:
+
+- **Entrada do tablet da Gerência só pela matrícula** (sem PIN; o usuário está ciente da segurança menor).
+  `ContractKioskService::login(matricula, ip)`: entra quem existe, está ativo (`status_id = 1`) e é do setor
+  Gerência; qualquer outro caso tem a MESMA resposta ("Matrícula não encontrada entre os usuários ativos da
+  Gerência.") e conta no limite de tentativas por matrícula. Sessão, cookie e ociosidade continuam iguais.
+  Tela e JS sem o campo `#pin`. A Assinatura da Diretoria continua com PIN (não mudou).
+- **Visto da Gerência em PNG, um por gerente** (escolha do usuário entre: PNG de cada gerente, PNG único do
+  setor, PNG a cada aprovação). `ContractApprovalInitials`: o arquivo fica em caminho fixo do disco do módulo,
+  `signature/contracts/vistos/usuario-{id}.png` (sem tabela, sem migration); `upload()` confere PNG (assinatura
+  do arquivo), `max_signature_kb`, 20–2000 px de lado e recorta a margem transparente (`PngTrimmer`);
+  `forApproval()` COPIA para `signature/contracts/{id}/visto-aprovacao-{uuid}.png` — é essa cópia que vai na
+  versão aprovada e no documento (trocar o visto depois não muda o aprovado). Sem visto, `ContractException`
+  ("Você ainda não enviou o seu visto…") nos dois `decide`. Tela **Meu visto**
+  (`ContractInitialsController`, view `signature/contracts/initials`, rotas `contracts.initials.edit|update|
+  destroy|image` em `contratos/meu-visto`): só `isManagementMember()` (403 para os demais), só no computador
+  (o tablet entra só pela matrícula, então não troca visto). Botão **Meu visto** na lista de Contratos para a
+  Gerência; o cartão de validação mostra o visto (ou o link para enviar, e **Aprovar** desligado). No tablet, o
+  visto chega com o usuário (`user.initials`, data URL, no login e no batimento) e a folha "Aprovar" o mostra.
+  O quadro de desenho (`partials/initials-pad`) saiu.
+- **Aprovou → congela e envia** (`ContractSigningDispatcher`, chamado por `ContractService::approve` depois do
+  commit e do `generateDocument`): `SignatureDocumentService::freeze($doc, $user, notifyDirectors: false)` e o
+  link de assinatura remota (`RemoteSignatureService::send`, remetente "Lara (envio automático)", resposta para
+  o e-mail de quem redigiu) a cada signatário pendente do CLUBE: presidente, outros diretores e testemunhas.
+  **Contratada e fiador** (`EXTERNAL_PARTIES`) esperam: `ContractService::signatureSigned` (chamado pelo
+  `SignatureCaptureService` depois do commit de cada assinatura que não fecha o documento) vê se quem assinou
+  é o presidente (`documentSigners()[key].president`) e então manda o link a eles (só a quem não tem link
+  válido). Sem presidente entre os signatários, todos recebem na aprovação (com aviso). Diretor que recebe o
+  link ganha `director_notified_at` (o aviso do tablet não sai em dobro); diretor sem link recebe o
+  `NotifySignatureDirector` de sempre. Quem fica sem link (sem e-mail, CPF inválido, remoto não configurado,
+  erro de SMTP) vira pendência: no retorno do `approve` (`summary`, `dispatch`, `warnings`), no aviso a quem
+  redigiu e no evento `signing_sent` do histórico (`para`, `aguardam`, `pendencias`). Congelar recusou (ex.:
+  conferência por e-mail sem e-mail de alguém) → o documento fica em rascunho, o contrato continua aprovado e a
+  mensagem diz o motivo. Evento `document_frozen`. Aviso no sino `sent` quando o presidente assina.
+  O "Gerar documento de assinatura" manual (depois de cancelado/recusado) continua gerando em rascunho.
+  Consequência: **Reabrir** só depois de cancelar o documento (ele já nasce congelado).
+- **NAS: cópia parcial desde a aprovação** (`SignatureArchiver::archiveProgress`, job `ArchiveSignatureProgress`,
+  só com `SIGNATURE_ARCHIVE_ENABLED=true`, o mesmo servidor de arquivos/FTP do arquivo de assinados). Depois do
+  congelamento e de cada assinatura, grava o `readingPdf` (o original, ou o MODE_PROGRESS com quem já assinou)
+  em `pathFor()` e guarda o caminho em `archive_path` com `archived_at` nulo (= parcial; a tela do documento
+  mostra "Cópia parcial no servidor de arquivos"). A final (`archive`) reaproveita `archive_path` e substitui o
+  arquivo. Trava `Cache::lock('signature-archive:{id}')` nas duas: a parcial nunca escreve por cima da final.
+  Documento cancelado/recusado/expirado com cópia parcial: `SignatureStateMachine::documentTo` despacha o job,
+  que apaga o arquivo e limpa `archive_path`. Eventos de auditoria `archived_progress` e `archive_removed`.
+  Como o nome do arquivo leva a data, a cópia final fica com a data da aprovação (a da parcial).
+- **Tabelas no editor em tela cheia**: **Inserir › Tabela ▾** (grade até 8 colunas; até 40 linhas) e o grupo
+  **Tabela** da faixa (**+ Linha**, **+ Coluna**, **− Linha**, **− Coluna**, **Cabeçalho**, **Tirar tabela**),
+  agindo na célula do cursor (`cellOfCaret`, `tableCommand`). Tab/Shift+Tab andam de célula (Tab na última cria
+  linha), Enter quebra a linha na célula. Colar HTML com `<table>` (Word/Excel) num item insere a tabela limpa
+  (`pasteTables` → `serialize`) depois do parágrafo do cursor. A serialização guarda `th` (a 1ª linha nasce
+  cabeçalho) e tira o `<br>` final da célula; célula vazia ganha `<br>` ao editar (`toEditable`). Grade simples:
+  o `HtmlSanitizer` tira `colspan`/`rowspan`/estilos. O Word (`ContractDocxExporter::table`) sai como `w:tbl`
+  com borda, `th` em negrito, células completadas para a grade; item que começa por tabela põe o número num
+  parágrafo antes. Folha e PDF já tinham o estilo; ganharam o fundo do `th`. O tablet preserva as tabelas ao
+  editar (manda o HTML do item; o servidor saneia).
+
 ## Ajustes de 11/12/2026
 
 Decisões do usuário, todas na `main`:
@@ -229,11 +287,11 @@ Como foi feito (o "motor" não mudou: classes `Signature\Contract*`, tabelas `si
 | Data | A do fecho é a **data automática da assinatura**. |
 | Visto | Rubrica em **todas as páginas**. |
 | Anexos | Seguem junto para a assinatura. |
-| Aprovado | Gera o documento de assinatura **em rascunho, sem congelar** (corrigido pelo usuário). |
+| Aprovado | Gerava o documento **em rascunho, sem congelar**. Desde 11/12/2026: **congela e envia** — o Clube na aprovação, a contratada depois do presidente (ver o topo). |
 | Biblioteca e modelos | Cláusulas e modelos completos, **por setor**; qualquer usuário do módulo cria (desde 04/11/2026, cadastrar pede `contratos.biblioteca`). |
 | Aditivo | Nasce do contrato original, herdando partes e variáveis. |
 | Word | Só a plataforma para redigir (sem importar Word), mas **exporta Word** (para o fornecedor revisar). |
-| Tablet | A Gerência valida também no **tablet do balcão**, com matrícula + PIN; lá lê, comenta e decide (e, desde 04/11/2026, pede a revisão do Claude e edita o texto). |
+| Tablet | A Gerência valida também no **tablet do balcão**, com matrícula + PIN (desde 11/12/2026, **só a matrícula**); lá lê, comenta e decide (e, desde 04/11/2026, pede a revisão do Claude e edita o texto). |
 
 Decisões tomadas na implementação (não perguntadas — revisar se o usuário discordar):
 
@@ -266,9 +324,10 @@ redireciona com `passo`, e a tela volta no mesmo), e dispara `step:shown` no pas
 
 ```
 rascunho ─enviar→ em validação ─devolver→ devolvido ─enviar→ em validação …
-                               └aprovar→ aprovado (número + documento de assinatura em RASCUNHO)
+                               └aprovar→ aprovado (número + documento CONGELADO e link ao Clube; desde 11/12/2026)
+aprovado ─presidente assina→ link à contratada e ao fiador
 aprovado ─presidente ou contratada recusa a assinatura→ devolvido (documento encerrado; aprovado de novo, documento novo)
-aprovado ─reabrir→ rascunho   (só enquanto o documento não foi congelado; o rascunho do documento é cancelado)
+aprovado ─reabrir→ rascunho   (só com o documento cancelado ou em rascunho — ele já nasce congelado desde 11/12/2026)
 qualquer situação até a assinatura terminar ─cancelar (motivo)→ cancelado (em assinatura: o documento é cancelado junto)
 qualquer contrato ─arquivar (motivo)→ só sai das abas (archived_at) ─desarquivar→ volta
 assinado ─criar aditivo (ou Novo contrato → Aditivo)→ novo contrato (kind = addendum) em rascunho
@@ -490,6 +549,9 @@ Pedidos do usuário depois de apresentar o módulo. Decisões dele entre parênt
 
 ## Visto da Gerência na aprovação (04/11/2026)
 
+> Desde 11/12/2026 o visto **não se desenha**: é o PNG que cada gerente envia em **Meu visto** (ver o topo).
+> O que segue sobre o quadro de desenho e `store()` é histórico; o caminho no documento e no PDF é o mesmo.
+
 Pedido do usuário: o gerente põe um visto por página do documento ao aprovar o contrato.
 
 - **Obrigatório para aprovar**, no computador (quadro "Seu visto" no formulário da validação, com o mouse) e no
@@ -522,6 +584,8 @@ Pedido do usuário: o gerente põe um visto por página do documento ao aprovar 
   `CreatesContractSchema::vistoDeTeste()`.
 
 ## Validação no tablet do balcão (Gerência)
+
+> Desde 11/12/2026 a entrada é **só a matrícula** e o visto é o PNG de **Meu visto** (ver o topo).
 
 Decisão do usuário (27/10/2026): a Gerência também valida pelo **tablet de assinatura do balcão**, numa
 versão mobile, entrando com **matrícula + PIN** (como a Assinatura da Diretoria). No tablet se **lê,
@@ -834,6 +898,14 @@ A revisão automática usa `config/claude.php` (`ANTHROPIC_API_KEY`, `CLAUDE_CON
 
 ## Deploy
 
+- Deploy de 11/12/2026, fim do dia (envio automático, visto em PNG, tablet sem PIN, NAS, tabelas):
+  `route:cache` (rotas novas `contracts.initials.*`) e `npm run build` (editor e tablet). Sem migration, sem
+  permissão nova, sem variável nova. **Antes de liberar**: cada gerente envia o PNG do visto em Contratos ›
+  Meu visto — sem ele, ninguém aprova. O envio automático usa a assinatura remota
+  (`SIGNATURE_REMOTE_SITE_URL`); sem ela, o diretor recebe o aviso do tablet e os demais ficam como pendência.
+  A cópia parcial no NAS só roda com `SIGNATURE_ARCHIVE_ENABLED=true` (e a fila trabalhando, como a da via).
+  Contratos aprovados antes do deploy com o documento em rascunho não mudam: congele e envie pela tela do
+  documento.
 - Deploy de 11/12/2026 (leitor da tela do contrato): nada além do deploy normal (só Blade; o CSS do leitor é
   inline em `partials/styles`). Sem migration, rota ou permissão.
 - Deploy de 11/12/2026 (biblioteca, modelos no editor, variáveis, Calibri): `npm run build` (editor e a

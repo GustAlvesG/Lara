@@ -86,8 +86,8 @@ class SignatureContractCancelArchiveTest extends TestCase
     {
         $contrato = $this->contrato();
         $this->service()->submit($contrato->fresh(), null, 7, 'Compradora');
+        // A aprovação já congela o documento (11/12/2026).
         $this->service()->approve($contrato->fresh(), null, 9, 'Gerente');
-        app(SignatureDocumentService::class)->freeze($contrato->fresh()->document);
 
         return $contrato->fresh();
     }

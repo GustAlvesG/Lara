@@ -61,7 +61,8 @@
     .ct-sheet ul { list-style: disc; margin: 0 0 9px 22px; padding: 0; }
     .ct-sheet ol { list-style: decimal; margin: 0 0 9px 22px; padding: 0; }
     .ct-sheet table { border-collapse: collapse; margin: 4px 0 9px; }
-    .ct-sheet td, .ct-sheet th { border: 1px solid #b9b0b2; padding: 3px 7px; }
+    .ct-sheet td, .ct-sheet th { border: 1px solid #b9b0b2; padding: 3px 7px; vertical-align: top; text-align: left; }
+    .ct-sheet th { background: #f2ecea; font-weight: 700; }
     .ct-sheet h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
     .ct-sheet .ct-missing { background: #fde68a; color: #7c2d12; border-radius: 4px; padding: 0 3px; }
     .ct-sheet .ct-sigs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 28px; margin: 14px 0 6px; }

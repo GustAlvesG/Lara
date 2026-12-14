@@ -85,6 +85,28 @@ volta vazio para documento com `contract`).
   cláusula é um `textarea form="ctDecide"` na folha. Mudou o HTML da prévia (`<section class="ct-clause"…><h3>`
   ou `class="ct-item" data-item`)? Confira o leitor.
 
+## Envio automático, visto PNG, tablet sem PIN, NAS e tabelas (11/12/2026, fim do dia)
+
+Detalhes em [contratos.md](../funcionalidades/contratos.md), primeira seção.
+
+- **Tablet da Gerência só com matrícula** (`ContractKioskService::login`): usuário ativo do setor Gerência,
+  sem PIN (decisão consciente do usuário). Throttle e log de tentativa continuam.
+- **Aprovar congela e envia** (`ContractSigningDispatcher::afterApproval`, chamado por `ContractService::approve`):
+  `SignatureDocumentService::freeze(..., notifyDirectors: false)`, link remoto para todos do Clube (diretores,
+  presidente, testemunhas); `EXTERNAL_PARTIES` (contratada, fiador) esperam o presidente. Falhou o congelamento
+  (ex.: CPF faltando, identidade por e-mail) → o documento fica em rascunho e o aviso sai na mensagem da aprovação.
+  Sem assinatura remota configurada, o diretor recebe o aviso do tablet (`NotifySignatureDirector`).
+- **Depois de cada assinatura** (`SignatureCaptureService` → `ContractService::signatureSigned`): presidente
+  assinou → `afterSignature` manda o link para contratada/fiador. Eventos `document_frozen` e `signing_sent`.
+- **"Reabrir"** depois da aprovação pede cancelar o documento antes (ele já nasce congelado).
+- **NAS gradual** (`SignatureArchiver::archiveProgress`, job `ArchiveSignatureProgress`, afterCommit, lock por
+  documento): na aprovação e a cada assinatura grava o PDF parcial (`readingPdf`) em `archive_path` sem
+  `archived_at`; a via final substitui no mesmo caminho; cancelado/recusado/expirado apaga a cópia parcial.
+  Só com `SIGNATURE_ARCHIVE_ENABLED`. Vale para qualquer documento de Assinaturas que já tenha cópia parcial.
+- **Tabelas no editor** (`contract-editor.js`, bloco "Tabelas"): Inserir › Tabela (grade 8×8, máx. 40×8),
+  +/− linha/coluna, cabeçalho, colar tabela do Word/Excel; Tab anda entre células. Sem mesclar (o
+  `HtmlSanitizer` tira colspan/rowspan). No Word sai como tabela (`ContractDocxExporter::table`).
+
 ## Separação de Assinaturas (04/11/2026)
 
 - **Separou o produto, não o motor.** Menu, permissões, URLs, guia e resumo são de Contratos; classes
@@ -115,8 +137,10 @@ volta vazio para documento com `contract`).
   pode não ter permissão).
 - **Tablet da Gerência:** lê, comenta, decide, pede a revisão do Claude e edita o título e o texto das
   cláusulas (`ContractKioskService::applyEdits`, só cláusulas existentes, pelo uid).
-- **Visto da Gerência na aprovação (04/11/2026):** obrigatório para aprovar (computador e tablet, quadro
-  `partials/initials-pad`), validado e gravado por `ContractApprovalInitials`, guardado na versão aprovada e
+- **Visto da Gerência na aprovação (04/11/2026; PNG desde 11/12/2026):** obrigatório para aprovar. Não se
+  desenha mais: cada gerente envia um PNG em `contracts.initials.edit` ("Meu visto", `ContractInitialsController`),
+  guardado em `signature/contracts/vistos/usuario-{id}.png`; na aprovação `ContractApprovalInitials::forApproval`
+  copia esse PNG para o contrato, guardado na versão aprovada e
   copiado para o documento (`signature_documents.approval_initials_path`/`_label`). O renderer desenha a caixa
   "Visto — Gerência" primeiro na faixa do visto de todas as páginas, já preenchida no original; a faixa existe
   também com o visto dos signatários dispensado (gov.br).

@@ -27,6 +27,10 @@
         <x-page-title title="Contratos">
             Redigidos aqui, validados pela Gerência e assinados na aba Assinaturas. O cabeçalho e o rodapé (papel timbrado) e o presidente que assina vêm das configurações de Assinaturas.
             <x-slot:actions>
+                {{-- Meu visto (11/12/2026): o PNG que a Gerência carimba ao aprovar. --}}
+                @if(auth()->user()->isManagementMember())
+                    <x-secondary-button-a href="{{ route('contracts.initials.edit') }}">Meu visto</x-secondary-button-a>
+                @endif
                 @can('create', C::class)
                     <x-primary-button-a href="{{ route('contracts.create') }}"><x-icon name="plus" /> Novo contrato</x-primary-button-a>
                 @endcan

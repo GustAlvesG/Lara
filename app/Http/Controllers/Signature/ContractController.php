@@ -489,9 +489,6 @@ class ContractController extends Controller
             'note' => ['nullable', 'string', 'max:3000'],
             'comments' => ['nullable', 'array', 'max:' . ContractContent::MAX_CLAUSES],
             'comments.*' => ['nullable', 'string', 'max:3000'],
-            // Visto da Gerência (04/11/2026): obrigatório para aprovar — ContractApprovalInitials.
-            'initials' => ['nullable', 'string', 'max:4000000'],
-            'initials_strokes' => ['nullable', 'string', 'max:2000000'],
         ]);
 
         $user = $request->user();
@@ -506,7 +503,8 @@ class ContractController extends Controller
                     ->with('success', 'Contrato devolvido com as observações. Quem redigiu foi avisado por e-mail.');
             }
 
-            $visto = $vistos->store($signatureContract, $dados['initials'] ?? null, json_decode((string) ($dados['initials_strokes'] ?? ''), true));
+            // O visto é o PNG que o gerente enviou em "Meu visto" (11/12/2026).
+            $visto = $vistos->forApproval($signatureContract, $user->id);
             $resultado = $this->contracts->approve($signatureContract, $dados['note'] ?? null, $user->id, $user->name, $visto);
         } catch (ContractException $e) {
             $vistos->discard($visto);
@@ -515,8 +513,7 @@ class ContractController extends Controller
         }
 
         $redirect = redirect()->route('contracts.show', $signatureContract)
-            ->with('success', 'Contrato aprovado: ' . $resultado['contract']->number
-                . ($resultado['document'] ? '. O documento de assinatura foi gerado em rascunho.' : '.'));
+            ->with('success', 'Contrato aprovado: ' . $resultado['contract']->number . '. ' . $resultado['summary']);
 
         return $resultado['warnings'] !== [] ? $redirect->with('warning', implode(' ', $resultado['warnings'])) : $redirect;
     }

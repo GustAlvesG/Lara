@@ -64,6 +64,9 @@ class SignatureAuditEvent extends Model
     public const EVENT_COPY_SENT = 'copy_sent';
     public const EVENT_ARCHIVED = 'archived';
     public const EVENT_ARCHIVE_FAILED = 'archive_failed';
+    // Contrato (11/12/2026): cópia parcial no NAS desde a aprovação, trocada a cada assinatura.
+    public const EVENT_ARCHIVED_PROGRESS = 'archived_progress';
+    public const EVENT_ARCHIVE_REMOVED = 'archive_removed';
     public const EVENT_GOVBR_CHECKED = 'govbr_checked';
     public const EVENT_GOVBR_PREPARED = 'govbr_prepared';
     public const EVENT_GOVBR_INVITE_SENT = 'govbr_invite_sent';
@@ -117,6 +120,8 @@ class SignatureAuditEvent extends Model
         self::EVENT_COPY_SENT => 'Via enviada',
         self::EVENT_ARCHIVED => 'Cópia arquivada no servidor de arquivos',
         self::EVENT_ARCHIVE_FAILED => 'Falha ao arquivar no servidor de arquivos',
+        self::EVENT_ARCHIVED_PROGRESS => 'Cópia parcial (com as assinaturas até agora) no servidor de arquivos',
+        self::EVENT_ARCHIVE_REMOVED => 'Cópia parcial retirada do servidor de arquivos (documento encerrado sem assinar)',
         self::EVENT_GOVBR_CHECKED => 'PDF assinado pelo gov.br conferido',
         self::EVENT_GOVBR_PREPARED => 'Preparado para assinatura pelo gov.br',
         self::EVENT_GOVBR_INVITE_SENT => 'Convite para assinar pelo gov.br enviado por e-mail',
