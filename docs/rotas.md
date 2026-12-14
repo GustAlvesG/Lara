@@ -51,6 +51,16 @@ Todas, salvo `/`, `/members` e `/dashboard`, estão sob o middleware `auth`.
 | POST | `/parking/person` | ParkingController@person | parking.person | auth, `can:siv.busca` |
 | GET | `/parking/person` | ParkingController@personForm | — | auth, `can:siv.busca` (redireciona para a Busca) |
 | GET | `/parking/period` | ParkingController@period | parking.period | auth, `can:siv.busca` |
+| GET | `/electric-vehicles` | Parking\ElectricVehicleController@index | electric-vehicles.index | auth, `can:acessar-motos-eletricas` |
+| GET | `/electric-vehicles/{electricVehicle}` | Parking\ElectricVehicleController@show | electric-vehicles.show | auth, `can:acessar-motos-eletricas` |
+| GET | `/electric-vehicles/{electricVehicle}/photos/{photo}` | Parking\ElectricVehicleController@photo | electric-vehicles.photo | auth, `can:acessar-motos-eletricas` |
+| GET | `/electric-vehicles/create` | Parking\ElectricVehicleController@create | electric-vehicles.create | auth, `can:siv.motos-eletricas.cadastrar` |
+| GET | `/electric-vehicles/members` | Parking\ElectricVehicleController@members | electric-vehicles.members | auth, `can:siv.motos-eletricas.cadastrar` |
+| POST | `/electric-vehicles` | Parking\ElectricVehicleController@store | electric-vehicles.store | auth, `can:siv.motos-eletricas.cadastrar` |
+| GET | `/electric-vehicles/{electricVehicle}/edit` | Parking\ElectricVehicleController@edit | electric-vehicles.edit | auth, `can:siv.motos-eletricas.cadastrar` |
+| PUT | `/electric-vehicles/{electricVehicle}` | Parking\ElectricVehicleController@update | electric-vehicles.update | auth, `can:siv.motos-eletricas.cadastrar` |
+| PUT | `/electric-vehicles/{electricVehicle}/retire` | Parking\ElectricVehicleController@retire | electric-vehicles.retire | auth, `can:siv.motos-eletricas.cadastrar` |
+| PUT | `/electric-vehicles/{electricVehicle}/reactivate` | Parking\ElectricVehicleController@reactivate | electric-vehicles.reactivate | auth, `can:siv.motos-eletricas.cadastrar` |
 | GET | `/company` | CompanyController@index | company.index | auth |
 | GET | `/company/create` | CompanyController@create | company.create | auth |
 | POST | `/company` | CompanyController@store | company.store | auth |
@@ -518,6 +528,8 @@ No painel (web, `auth`, policy `release`): `POST /assinatura/documentos/{doc}/si
 | POST | `/api/fleet/departure` | FleetApiController@departure |
 | POST | `/api/fleet/return` | FleetApiController@returnTrip |
 | POST | `/api/fleet/trips/{trip}/cancel` | FleetApiController@cancel |
+| GET | `/api/parking/electric-vehicles` | ElectricVehicleApiController@index |
+| GET | `/api/parking/electric-vehicles/{electricVehicle}/photos/{photo}` | ElectricVehicleApiController@photo |
 | POST | `/api/telegram/get-contacts` | TelegramContactController@find |
 | POST | `/api/telegram/contacts` | TelegramContactController@store |
 | PUT | `/api/telegram/contacts/{id}` | TelegramContactController@update |

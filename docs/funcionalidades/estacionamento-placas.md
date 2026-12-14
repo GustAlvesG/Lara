@@ -23,6 +23,9 @@ As duas usam as mesmas janelas da busca de placa (ver
 [correlação](#como-funciona-a-correlação-com-os-acessos)): o que a busca de placa liga, elas
 também ligam, no outro sentido.
 
+Motos e scooters elétricas não têm placa e ficam num cadastro próprio: [Motos Elétricas](motos-eletricas.md). A
+busca por pessoa mostra as que estão na matrícula do sócio.
+
 ## Para quem
 
 Operadores autorizados (portaria/segurança). Exige a **permissão `siv.busca` (Busca de placas)** além de

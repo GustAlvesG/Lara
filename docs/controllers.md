@@ -429,6 +429,12 @@ Depende de `CompanyService`.
 
 ---
 
+## Parking\ElectricVehicleController
+
+`app/Http/Controllers/Parking/ElectricVehicleController.php` — SIV › Motos Elétricas. `index` (busca `q` e `status`), `show`, `photo` (arquivo do disco privado) para quem consulta; `create`, `store`, `edit`, `update`, `retire` (baixa com motivo), `reactivate` e `members` (busca de sócio, JSON) para quem cadastra. `store` e `update` respondem JSON com `redirect` quando o formulário envia por `fetch`. A consulta da guarita é o `Api\ElectricVehicleApiController` (`index`, `photo`). Guia: [Motos Elétricas](funcionalidades/motos-eletricas.md).
+
+---
+
 ## InformationController
 
 `app/Http/Controllers/InformationController.php` — conteúdo informativo. CRUD completo, com

@@ -54,6 +54,8 @@ final class Navigation
                     // O resultado da busca (parking.show) é outra rota, mas é a mesma aba.
                     // Desde 07/12/2026 também as buscas por pessoa e por horário.
                     ['route' => 'parking.search', 'label' => 'Busca', 'permission' => P::SIV_BUSCA, 'active' => ['parking.search', 'parking.show', 'parking.person', 'parking.period']],
+                    // Motos e scooters elétricas dos sócios, que não têm placa (14/12/2026).
+                    ['route' => 'electric-vehicles.index', 'label' => 'Motos Elétricas', 'permission' => 'acessar-motos-eletricas', 'active' => 'electric-vehicles.*'],
                     ['route' => 'parking-authorizations.index', 'label' => 'Placas Diretoria', 'permission' => P::SIV_PLACAS_DIRETORIA, 'active' => 'parking-authorizations.*'],
                     ['route' => 'fleet.index', 'label' => 'Frota', 'permission' => P::SIV_FROTA],
                     ['route' => 'fleet.trips', 'label' => 'Viagens', 'permission' => P::SIV_VIAGENS],

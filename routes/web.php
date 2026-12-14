@@ -57,6 +57,7 @@ use App\Http\Controllers\MySectorController;
 use App\Http\Controllers\CompTimeController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ParkingAuthorizationController;
+use App\Http\Controllers\Parking\ElectricVehicleController;
 use App\Http\Controllers\Fleet\FleetController;
 use App\Http\Controllers\DocumentationController;
 use App\Http\Controllers\EmailController;
@@ -1008,6 +1009,27 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::get('/vehicles/{vehicle}/edit', [FleetController::class, 'editVehicle'])->name('fleet.vehicles.edit');
             Route::put('/vehicles/{vehicle}', [FleetController::class, 'updateVehicle'])->name('fleet.vehicles.update');
             Route::delete('/vehicles/{vehicle}', [FleetController::class, 'destroyVehicle'])->name('fleet.vehicles.destroy');
+        });
+    });
+
+    // SIV › Motos Elétricas (docs/funcionalidades/motos-eletricas.md). Consulta
+    // para quem tem qualquer uma das duas permissões; gravação só para quem
+    // cadastra. `{electricVehicle}` só número, para não engolir `create`.
+    Route::prefix('electric-vehicles')->as('electric-vehicles.')->group(function () {
+        Route::middleware('can:' . P::SIV_MOTOS_ELETRICAS_CADASTRAR)->group(function () {
+            Route::get('/create', [ElectricVehicleController::class, 'create'])->name('create');
+            Route::get('/members', [ElectricVehicleController::class, 'members'])->name('members');
+            Route::post('/', [ElectricVehicleController::class, 'store'])->name('store');
+            Route::get('/{electricVehicle}/edit', [ElectricVehicleController::class, 'edit'])->whereNumber('electricVehicle')->name('edit');
+            Route::put('/{electricVehicle}', [ElectricVehicleController::class, 'update'])->whereNumber('electricVehicle')->name('update');
+            Route::put('/{electricVehicle}/retire', [ElectricVehicleController::class, 'retire'])->whereNumber('electricVehicle')->name('retire');
+            Route::put('/{electricVehicle}/reactivate', [ElectricVehicleController::class, 'reactivate'])->whereNumber('electricVehicle')->name('reactivate');
+        });
+
+        Route::middleware('can:acessar-motos-eletricas')->group(function () {
+            Route::get('/', [ElectricVehicleController::class, 'index'])->name('index');
+            Route::get('/{electricVehicle}', [ElectricVehicleController::class, 'show'])->whereNumber('electricVehicle')->name('show');
+            Route::get('/{electricVehicle}/photos/{photo}', [ElectricVehicleController::class, 'photo'])->whereNumber(['electricVehicle', 'photo'])->name('photo');
         });
     });
 

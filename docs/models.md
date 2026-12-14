@@ -191,6 +191,10 @@ Cadastro do módulo [Funcionários](funcionalidades/funcionarios.md) (também us
 - **Tabela:** `parkings`
 - **`$fillable`:** `plate`, `color`, `entry_date`, `file`
 
+### Parking\ElectricVehicle · Parking\ElectricVehiclePhoto
+- **Tabelas:** `electric_vehicles`, `electric_vehicle_photos`
+- Moto elétrica do sócio (SIV) e as fotos dela. Escopos `active()`, `retired()` e `search($term)`; `normalizeChassis()` (maiúsculas, só letras e números); `photos()` em ordem. Gravar só pelo `ElectricVehicleService`. Guia: [Motos Elétricas](funcionalidades/motos-eletricas.md).
+
 ### TelegramContact
 - **Tabela:** `contact_telegram`
 - **`$fillable`:** `name`, `chat_id`, `phone`

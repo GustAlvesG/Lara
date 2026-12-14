@@ -1,6 +1,6 @@
 ---
 modulo: SIV
-palavras: placa, carro, veículo, câmera, estacionamento, quem estava no carro, buscar pessoa, buscar sócio, buscar terceirizado, buscar freelancer, por onde entrou, que horas entrou, com qual carro, placa da pessoa, busca por horário, quem entrou, quem passou, período, entradas do dia, condutor, foto do carro, cancela, diretoria, abrir cancela, frota, carro da empresa, viagem, quilometragem, km, hodômetro, saída, retorno, motorista, Celta, caminhão, identificação de veículos, corrigir km, km errada, quilometragem errada
+palavras: placa, carro, veículo, câmera, estacionamento, quem estava no carro, buscar pessoa, buscar sócio, buscar terceirizado, buscar freelancer, por onde entrou, que horas entrou, com qual carro, placa da pessoa, busca por horário, quem entrou, quem passou, período, entradas do dia, condutor, foto do carro, cancela, diretoria, abrir cancela, frota, carro da empresa, viagem, quilometragem, km, hodômetro, saída, retorno, motorista, Celta, caminhão, identificação de veículos, corrigir km, km errada, quilometragem errada, moto elétrica, scooter, scooter elétrica, chassi, sem placa, cadastrar moto
 ---
 
 # SIV — guia de uso
@@ -10,6 +10,8 @@ O **SIV** (Sistema de Identificação de Veículos) reúne o que o Lara sabe sob
 A **Busca** mostra, a partir de uma placa e de uma data, todas as passagens do carro pelas câmeras de leitura de placas, a foto de cada passagem e **quem provavelmente estava no carro** — sócios que passaram na catraca no mesmo instante, terceirizados e freelancers registrados na portaria e pedidos de carro de aplicativo feitos para aquela placa. A mesma tela também busca **por pessoa** (quando um sócio, terceirizado ou freelancer entrou e com quais placas) e **por horário** (todos os carros de um período e quem estava em cada um).
 
 As **Placas Diretoria** são a lista de placas que abrem a cancela da diretoria sozinhas. A **Frota**, as **Viagens** e os **Veículos** controlam os carros da empresa: quem saiu, para onde, com qual quilometragem e quando voltou. A portaria normalmente registra saída e retorno pelo sistema da guarita; as telas do Lara servem para acompanhar e, se a guarita estiver fora, para registrar.
+
+As **Motos Elétricas** são o cadastro das motos e scooters elétricas dos sócios, que não têm placa para a câmera ler: a secretaria cadastra o sócio, o chassi e as fotos, e a portaria consulta.
 
 Na guarita, o porteiro digita **só os 3 últimos números** da quilometragem do painel (ex.: painel em 45.260, digita **260**); o Lara completa o número sozinho a partir da última quilometragem do carro e mostra o número inteiro gravado. Nas telas do Lara, digite a quilometragem inteira. Para isso funcionar, todo veículo precisa ter a **Quilometragem atual** cadastrada em **SIV › Veículos**. Uma viagem de mais de 949 km não cabe nos 3 números: registre o retorno dela pela tela do Lara.
 
@@ -23,6 +25,8 @@ Na guarita, o porteiro digita **só os 3 últimos números** da quilometragem do
 | Ver a situação da frota e registrar saída e retorno (**SIV › Frota**) | SIV › Frota (saída e retorno) |
 | Ver o histórico de viagens e cancelar uma saída registrada por engano (**SIV › Viagens**) | SIV › Viagens |
 | Cadastrar, editar, desativar e excluir veículos da frota (**SIV › Veículos**) | SIV › Cadastro de veículos |
+| Consultar as motos elétricas dos sócios (**SIV › Motos Elétricas**) | SIV › Motos elétricas: consultar |
+| Cadastrar, editar e dar baixa em motos elétricas (**SIV › Motos Elétricas**) | SIV › Motos elétricas: cadastrar, editar e dar baixa (também consulta) |
 
 Quem libera é a TI ou a Gerência, na tela **Setores** (ou só para uma pessoa, na tela **Usuários**); o coordenador do setor pede a liberação e coloca a equipe no setor pela tela **Meu setor**. Cada tela do SIV tem permissão própria: ter uma não dá acesso às outras, e os atalhos entre elas (como **Histórico** e **Veículos** no painel da Frota) só aparecem para quem tem a permissão de destino.
 
@@ -73,6 +77,7 @@ A tela da pessoa mostra:
 
 - No alto, o **nome**, o tipo, a matrícula ou a empresa e o telefone, com os números **Entradas** (no período), **Com placa** (entradas em que a câmera leu algum carro) e **Placas** (quantas placas diferentes).
 - **Placas mais prováveis**: as placas que a câmera leu no instante das entradas, da mais frequente para a menos. O percentual é em quantas das entradas com placa cada uma apareceu ("Em 3 de 4"), com a cor e a última vez em que foi vista.
+- **Motos elétricas**: as motos e scooters elétricas cadastradas na matrícula do sócio, dele e da família. Aparece só quando há alguma e para quem pode consultar motos elétricas. Como não têm placa, elas não aparecem nas leituras da câmera.
 - **Entradas**: cada entrada, da mais recente para a mais antiga, com data, hora, portaria e as placas lidas naquele instante. Ao lado do horário da placa, a diferença para a entrada: **(−10 s)** quer dizer que a câmera leu o carro 10 segundos antes de a pessoa passar. "Nenhuma leitura da câmera nesse instante" quer dizer que a pessoa provavelmente entrou a pé. Terceirizado ou freelancer barrado aparece com o selo **Negado**.
 
 Use o filtro da lista para procurar por data, horário, placa ou cor. **Ver placa** abre a busca daquela placa no dia, com as fotos, **numa aba nova** — o resultado da pessoa continua aberto.
@@ -99,6 +104,46 @@ A tela **Busca por horário** mostra no alto o período e os números **Leituras
 Use o filtro para procurar por horário, placa, cor, nome, matrícula ou empresa. **Ver placa** abre a busca daquela placa no dia, com as fotos, numa aba nova. Como o período fica no endereço da página, dá para recarregar ou mandar o link para alguém que também tenha a permissão.
 
 Um dia de movimento tem cerca de 2 mil leituras: se o período passar de 1.000, a tela mostra as primeiras 1.000 e pede um período menor.
+
+## Cadastrar uma moto ou scooter elétrica
+<!-- telas: electric-vehicles.index -->
+
+Moto e scooter elétrica não têm placa. Para a portaria saber de quem é, a secretaria cadastra o veículo em **SIV › Motos Elétricas**. Dá para fazer pelo celular ou tablet, tirando as fotos na hora.
+
+1. Clique em **Nova moto elétrica**.
+2. Em **Sócio**, digite a matrícula, o nome ou o CPF e clique em **Buscar**. Escolha a pessoa na lista: pode ser o titular ou um dependente. Só aparecem sócios ativos.
+3. Em **Número do chassi**, digite o número gravado no veículo. Pode usar espaço ou hífen. Se não houver chassi ou não der para ler, marque **Sem chassi / ilegível** e escreva o **Motivo**.
+4. Preencha **Marca e modelo**, **Cor** e **Observação**, se quiser. Marca, modelo e cor ajudam a portaria a achar o veículo. A observação aparece só no Lara.
+5. Em **Fotos**, inclua de 1 a 3. No celular ou tablet, **Tirar foto** abre a câmera; **Escolher arquivo** usa uma foto já guardada. O melhor é uma do veículo inteiro, de lado, e uma do chassi de perto. A lixeira sobre a foto tira a que não ficou boa.
+6. Clique em **Cadastrar**. A ficha abre com a mensagem "Moto elétrica cadastrada.".
+
+Para corrigir um cadastro ou trocar as fotos, abra a ficha e clique em **Editar**.
+
+O cadastro serve só para identificar o veículo: não abre a cancela nem registra a entrada.
+
+## Descobrir de quem é uma moto elétrica
+<!-- telas: electric-vehicles.index -->
+
+Na tela **SIV › Motos Elétricas**, digite no campo de busca e clique em **Buscar**:
+
+- a **matrícula**, inteira;
+- parte do **nome** do sócio;
+- o **chassi**, inteiro ou só um pedaço (pelo menos 3 letras ou números);
+- a **marca**, o **modelo** ou a **cor**. Com mais de uma palavra, como "scooter vermelha", aparecem só os que combinam com todas.
+
+Cada cartão mostra a foto, o sócio, a matrícula e o chassi. Clique no cartão para abrir a ficha, com todas as fotos e as outras motos elétricas da mesma matrícula. Clique numa foto para vê-la inteira numa aba nova.
+
+A lista traz só os cadastros **Ativos**. Para ver os que receberam baixa, escolha **Com baixa** ou **Todos** ao lado da busca.
+
+## Dar baixa numa moto elétrica vendida
+<!-- telas: electric-vehicles.index -->
+
+Cadastro de moto elétrica não se apaga. Quando o sócio vende ou deixa de usar:
+
+1. Abra a ficha e clique em **Dar baixa**.
+2. Escreva o **Motivo da baixa** (ex.: "vendeu a moto") e clique em **Confirmar baixa**.
+
+A moto sai da consulta da portaria e o chassi fica livre. Se ela foi vendida para outro sócio, faça um cadastro novo no nome dele. Baixa dada por engano se desfaz na ficha, com **Reativar**.
 
 ## Liberar uma placa na cancela da diretoria
 <!-- telas: parking-authorizations.index -->
@@ -243,6 +288,16 @@ A busca por horário aceita até 12 horas e a busca por pessoa até 31 dias. Div
 <!-- telas: parking.search -->
 
 A catraca registrou uma passagem no mesmo instante, mas sem cadastro de sócio correspondente. Também pode ser outra pessoa que passou a pé na mesma hora: a ligação entre carro e catraca é feita pelo horário.
+
+### "Este chassi já está cadastrado para..."
+<!-- telas: electric-vehicles.index -->
+
+Já existe uma moto elétrica ativa com esse chassi, e a mensagem diz em nome de quem. Se a moto mudou de dono, dê baixa no cadastro antigo e salve de novo: o que você preencheu e as fotos continuam na tela. Se não mudou, confira se o número foi digitado certo.
+
+### Não acho o sócio para cadastrar a moto elétrica
+<!-- telas: electric-vehicles.index -->
+
+A busca do cadastro só traz sócios **ativos**, de títulos ativos. Confira a matrícula ou tente pelo CPF. Se o sócio estiver inativo no MultiClubes, regularize lá primeiro. "O MultiClubes não respondeu" quer dizer que o sistema está fora do ar: tente de novo em alguns minutos.
 
 ### "Esta placa já está cadastrada."
 <!-- telas: parking-authorizations.index -->

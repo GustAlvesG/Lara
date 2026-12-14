@@ -229,6 +229,9 @@ class ParkingController extends Controller
             'membersUnavailable' => $membersUnavailable,
             'person' => $person,
             'result' => $result,
+            'electricVehicles' => $person !== null && $request->user()?->can('acessar-motos-eletricas')
+                ? $search->electricVehicles($person)
+                : collect(),
         ]);
     }
 

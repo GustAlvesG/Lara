@@ -43,6 +43,9 @@ final class Permissions
     public const SIV_VIAGENS = 'siv.viagens';
     public const SIV_VIAGENS_CORRIGIR_KM = 'siv.viagens.corrigir-km';
     public const SIV_VEICULOS = 'siv.veiculos';
+    // Motos e scooters elétricas dos sócios (14/12/2026): não têm placa.
+    public const SIV_MOTOS_ELETRICAS = 'siv.motos-eletricas';
+    public const SIV_MOTOS_ELETRICAS_CADASTRAR = 'siv.motos-eletricas.cadastrar';
 
     public const HOME_ASSISTANT = 'home-assistant';
 
@@ -239,6 +242,8 @@ final class Permissions
         self::SIV_VIAGENS => ['SIV', 'Viagens'],
         self::SIV_VIAGENS_CORRIGIR_KM => ['SIV', 'Corrigir a quilometragem de viagens registradas'],
         self::SIV_VEICULOS => ['SIV', 'Cadastro de veículos'],
+        self::SIV_MOTOS_ELETRICAS => ['SIV', 'Motos elétricas: consultar'],
+        self::SIV_MOTOS_ELETRICAS_CADASTRAR => ['SIV', 'Motos elétricas: cadastrar, editar e dar baixa'],
 
         self::HOME_ASSISTANT => ['Home Assistant', 'Painel de iluminação e autoatendimento'],
 
@@ -351,6 +356,8 @@ final class Permissions
      * Não são permissões: não entram no CATALOG nem no banco.
      */
     public const ANY_OF = [
+        // Motos elétricas do SIV: quem cadastra também consulta.
+        'acessar-motos-eletricas' => [self::SIV_MOTOS_ELETRICAS, self::SIV_MOTOS_ELETRICAS_CADASTRAR],
         // Integrações: quem gerencia os tokens também vê a tela.
         'acessar-integracoes' => [self::INTEGRACOES_VISUALIZAR, self::INTEGRACOES_GERENCIAR],
 

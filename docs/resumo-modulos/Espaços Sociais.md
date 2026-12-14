@@ -157,7 +157,7 @@ Carrossel do site. Guia: [espacos-sociais.md › Galeria](../funcionalidades/esp
   entregue imagem.
 - `place_photos` (`file`, `thumb`, `width`, `height`, `caption`, `position`, `active`);
   `Place::photos()` já vem em ordem. Formato da API num lugar só: `PlacePhoto::toApi()`.
-- `PlacePhotoService` (GD, sem dependência nova): gira pelo EXIF, reduz a 1920 px + miniatura de
+- `PlacePhotoService` (GD pelo `App\Services\Images\PhotoReencoder`, compartilhado com as motos elétricas do SIV): gira pelo EXIF, reduz a 1920 px + miniatura de
   480 px, sempre JPEG, nome aleatório (nunca sobrescreve: cache eterno no site). Um envio é
   tudo ou nada, mas a **tela manda uma foto por requisição, já reduzida no navegador** (canvas,
   1920 px, JPEG) e pedindo JSON — várias fotos num POST estouravam o `post_max_size` e uma foto de

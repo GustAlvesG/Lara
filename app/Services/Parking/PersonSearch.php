@@ -5,9 +5,11 @@ namespace App\Services\Parking;
 use App\Models\Company\CompanyWorker;
 use App\Models\Freelancer;
 use App\Models\Parking;
+use App\Models\Parking\ElectricVehicle;
 use App\Services\ParkingAccessCorrelationService as Correlation;
 use App\Support\Cpf;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * SIV — busca por pessoa (07/12/2026): a partir de um sócio, terceirizado ou
@@ -164,6 +166,30 @@ class PersonSearch
     }
 
     /**
+     * Motos elétricas ativas do sócio e do título dele (14/12/2026): não têm
+     * placa, então a câmera não as liga às entradas. As da própria pessoa
+     * primeiro. Terceirizado e freelancer não têm.
+     *
+     * @return Collection<int, ElectricVehicle>
+     */
+    public function electricVehicles(array $person): Collection
+    {
+        if ($person['kind'] !== self::KIND_MEMBER) {
+            return collect();
+        }
+
+        $memberId = (int) explode(':', $person['key'])[1];
+        $titleCode = $person['title_code'] ?? null;
+
+        return ElectricVehicle::active()->with('photos')
+            ->where(fn ($q) => $q->where('member_id', $memberId)
+                ->when($titleCode, fn ($q) => $q->orWhere('title_code', $titleCode)))
+            ->orderBy('member_name')->get()
+            ->sortByDesc(fn (ElectricVehicle $v) => $v->member_id === $memberId)
+            ->values();
+    }
+
+    /**
      * Placas mais vistas nas entradas: cada placa conta uma vez por entrada.
      * "Sem placa" não entra. `share` = entradas com a placa ÷ entradas que
      * tiveram alguma placa lida.
@@ -270,6 +296,7 @@ class PersonSearch
             'ident' => $member['title_code'] ? 'Mat. ' . $member['title_code'] : null,
             'detail' => trim(($member['titular'] ? 'Titular' : 'Dependente') . ($member['document'] ? ' · CPF ' . Cpf::mask($member['document']) : '')),
             'telephone' => $member['telephone'],
+            'title_code' => $member['title_code'] ?? null,
         ];
     }
 

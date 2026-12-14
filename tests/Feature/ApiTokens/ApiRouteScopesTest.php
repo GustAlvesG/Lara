@@ -22,6 +22,8 @@ class ApiRouteScopesTest extends TestCase
             'busca de guias (IA)' => ['api.guias.search', 'api_token:ia'],
             'placas (portaria)' => ['api.parking.check', 'api_token:portaria'],
             'frota (portaria)' => ['api.fleet.departure', 'api_token:portaria'],
+            'motos elétricas (portaria)' => ['api.parking.electric-vehicles.index', 'api_token:portaria'],
+            'foto da moto elétrica (portaria)' => ['api.parking.electric-vehicles.photo', 'api_token:portaria'],
             'monitor de acesso (portaria, registrando)' => ['company_access.validate', 'api_token_portaria:portaria'],
             'check-in de ingresso (portaria, registrando)' => ['company_access.register_ticket', 'api_token_portaria:portaria'],
             'automação do HA' => ['api.schedule.homeAssistantAutomation', 'api_token:home-assistant'],

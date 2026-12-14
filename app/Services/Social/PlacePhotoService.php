@@ -4,6 +4,7 @@ namespace App\Services\Social;
 
 use App\Models\Place;
 use App\Models\Social\PlacePhoto;
+use App\Services\Images\PhotoReencoder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,11 +19,9 @@ use Illuminate\Validation\ValidationException;
  * Next.js, que o serve no domínio dele (ver
  * `docs/prompts/NextJS/galeria-espacos-sociais-prompt.md`).
  *
- * Toda foto é reprocessada em GD (sem dependência nova): girada pela
- * orientação da câmera (EXIF), reduzida a no máximo {@see MAX_SIDE} px no
- * lado maior e regravada em JPEG, mais uma miniatura de {@see THUMB_SIDE} px.
- * Foto de celular chega com 5–10 MB; sai com algumas centenas de KB. O
- * reprocessamento também descarta o EXIF (que pode trazer GPS).
+ * Toda foto é reprocessada em GD pelo {@see PhotoReencoder} (girada pelo
+ * EXIF, sem GPS), reduzida a no máximo {@see MAX_SIDE} px no lado maior e
+ * regravada em JPEG, mais uma miniatura de {@see THUMB_SIDE} px.
  *
  * Só upload: link externo (imgur…) não entra na galeria, para o site não
  * ter de lidar com dois tipos de origem.
@@ -34,16 +33,15 @@ class PlacePhotoService
     public const THUMB_SIDE = 480;
 
     /** Tamanho máximo do arquivo enviado (KB) — o mesmo que a validação usa. */
-    public const MAX_UPLOAD_KB = 15 * 1024;
-
-    /** Acima disso o GD não decodifica com folga de memória. */
-    private const MAX_PIXELS = 50_000_000;
+    public const MAX_UPLOAD_KB = PhotoReencoder::MAX_UPLOAD_KB;
 
     private const QUALITY = 82;
 
     private const THUMB_QUALITY = 75;
 
-    private const ACCEPTED = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP];
+    public function __construct(private PhotoReencoder $reencoder)
+    {
+    }
 
     /**
      * Limite real por foto, em MB: o menor entre o do Lara e o
@@ -212,33 +210,7 @@ class PlacePhotoService
     {
         $label = $total === 1 ? 'A foto' : "A foto {$number} ({$file->getClientOriginalName()})";
 
-        if (! $file->isValid()) {
-            $this->fail("{$label} não chegou inteira. Tente de novo (o limite é de " . (self::MAX_UPLOAD_KB / 1024) . ' MB por foto).');
-        }
-        if ($file->getSize() > self::MAX_UPLOAD_KB * 1024) {
-            $this->fail("{$label} passa de " . (self::MAX_UPLOAD_KB / 1024) . ' MB.');
-        }
-
-        $path = $file->getRealPath();
-        // O tipo vem dos bytes, não da extensão nem do Content-Type do envio.
-        $info = @getimagesize($path);
-        if ($info === false || ! in_array($info[2], self::ACCEPTED, true)) {
-            $this->fail("{$label} não é uma imagem JPG, PNG ou WEBP.");
-        }
-        if ($info[0] * $info[1] > self::MAX_PIXELS) {
-            $this->fail("{$label} tem resolução grande demais (mais de 50 megapixels).");
-        }
-
-        $this->ensureMemory();
-
-        $image = @imagecreatefromstring((string) file_get_contents($path));
-        if ($image === false) {
-            $this->fail("{$label} está corrompida ou não pôde ser lida.");
-        }
-
-        if ($info[2] === IMAGETYPE_JPEG) {
-            $image = $this->orient($image, $path);
-        }
+        $image = $this->reencoder->open($file, $label);
 
         $dir = PlacePhoto::DIR . '/' . $place->id;
         $absoluteDir = $this->absolute($dir);
@@ -266,68 +238,13 @@ class PlacePhotoService
     /** @return array{0: int, 1: int} largura e altura gravadas */
     private function saveResized(\GdImage $image, int $maxSide, string $target, int $quality): array
     {
-        $w = imagesx($image);
-        $h = imagesy($image);
-        $scale = min(1, $maxSide / max($w, $h));
-        $nw = max(1, (int) round($w * $scale));
-        $nh = max(1, (int) round($h * $scale));
+        $jpeg = $this->reencoder->jpeg($image, $maxSide, $quality);
 
-        $out = imagecreatetruecolor($nw, $nh);
-        // JPEG não tem transparência: PNG com fundo transparente fica branco.
-        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
-        imagecopyresampled($out, $image, 0, 0, 0, 0, $nw, $nh, $w, $h);
-        imageinterlace($out, true);
-
-        $ok = imagejpeg($out, $target, $quality);
-        imagedestroy($out);
-
-        if (! $ok) {
+        if (@file_put_contents($target, $jpeg['bytes']) === false) {
             $this->fail('Não foi possível gravar a foto no servidor.');
         }
 
-        return [$nw, $nh];
-    }
-
-    /** Foto de celular deitada no arquivo e "em pé" só pelo EXIF: gira de verdade. */
-    private function orient(\GdImage $image, string $path): \GdImage
-    {
-        if (! function_exists('exif_read_data')) {
-            return $image;
-        }
-
-        $orientation = (int) (@exif_read_data($path)['Orientation'] ?? 1);
-
-        $rotated = match ($orientation) {
-            3 => imagerotate($image, 180, 0),
-            6 => imagerotate($image, -90, 0),
-            8 => imagerotate($image, 90, 0),
-            default => null,
-        };
-
-        if ($rotated instanceof \GdImage) {
-            imagedestroy($image);
-
-            return $rotated;
-        }
-
-        return $image;
-    }
-
-    /** Uma foto de 12 MP ocupa ~60 MB descompactada no GD; 128 MB não dá folga. */
-    private function ensureMemory(): void
-    {
-        $limit = ini_get('memory_limit');
-        if ($limit === '-1') {
-            return;
-        }
-
-        $bytes = (int) $limit;
-        $unit = strtolower(substr((string) $limit, -1));
-        $bytes *= match ($unit) { 'g' => 1024 ** 3, 'm' => 1024 ** 2, 'k' => 1024, default => 1 };
-
-        if ($bytes < 512 * 1024 ** 2) {
-            @ini_set('memory_limit', '512M');
-        }
+        return [$jpeg['width'], $jpeg['height']];
     }
 
     /** @param list<int> $ids na ordem final */

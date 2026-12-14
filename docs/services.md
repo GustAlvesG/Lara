@@ -388,6 +388,24 @@ câmera aos externos registrados na portaria e aos pedidos de carro de aplicativ
 
 ---
 
+## Parking\ElectricVehicleService · ElectricVehicleMemberDirectory
+
+`app/Services/Parking/` — SIV › Motos Elétricas (14/12/2026). Guia:
+[Motos Elétricas](funcionalidades/motos-eletricas.md).
+
+| Classe / método | Descrição |
+|--------|-----------|
+| `ElectricVehicleService::create` / `update` | Confere o sócio no MultiClubes (na edição, só se mudou), o chassi e a quantidade de fotos, e grava tudo junto; se o banco recusar, apaga os arquivos novos. |
+| `ElectricVehicleService::retire` / `reactivate` | Baixa (libera o chassi) e o desfazer, que confere o chassi de novo. |
+| `ElectricVehicleMemberDirectory::search(string)` / `find(int)` | Sócios ativos de título ativo, por CPF, matrícula ou parte do nome; CPF mascarado. |
+| `PersonSearch::electricVehicles(array $person)` | Motos elétricas ativas da matrícula do sócio, as dele primeiro. |
+
+## Images\PhotoReencoder
+
+`app/Services/Images/PhotoReencoder.php` — reprocessa foto enviada em GD: `open()` confere e gira pelo EXIF, `jpeg()` reduz e devolve os bytes, sem o EXIF. Não grava. Usado pelo `PlacePhotoService` (galeria dos espaços sociais) e pelo `ElectricVehicleService`.
+
+---
+
 ## RuleValidatorService
 
 `app/Services/RuleValidatorService.php` — validação de regras por data/hora/dia da semana.

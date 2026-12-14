@@ -48,6 +48,7 @@ Tudo para com "reduzir movimento".
 | Busca › Pessoa | `parking.person` (`POST /parking/person`) | `siv.busca` | `ParkingController@person` |
 | Busca › Horário | `parking.period` (`GET /parking/period`) | `siv.busca` | `ParkingController@period` |
 | Placas Diretoria | `parking-authorizations.*` (resource) | `siv.placas-diretoria` | `ParkingAuthorizationController` |
+| Motos Elétricas | `electric-vehicles.*` | consulta: `siv.motos-eletricas` ou `.cadastrar` (`acessar-motos-eletricas`); gravação: `siv.motos-eletricas.cadastrar` | `Parking\ElectricVehicleController` |
 | Frota | `fleet.index`, `fleet.departure`, `fleet.return` | `siv.frota` | `Fleet\FleetController` |
 | Viagens | `fleet.trips`, `fleet.trips.cancel` | `siv.viagens` | `Fleet\FleetController` |
 | Viagens › Corrigir km | `fleet.trips.correct` (`PUT /fleet/trips/{trip}/odometer`) | `siv.viagens.corrigir-km` | `Fleet\FleetController@correctTrip` |
@@ -94,6 +95,25 @@ Abas **Pessoa** e **Horário** na mesma faixa da Busca (`parking/partials/form`,
 (disco `ftp`, `FTP_ROOT`) via arquivo `.part`. FTP fora → cache de 60 s sem tentar de novo. O
 banco às vezes traz `.vehicleBody` no nome que o FTP não tem — `openRemote()` tenta os dois.
 URL com `FtpController::imageUrl()` (codifica espaço e `&`). Não há `storage:link`.
+
+## Motos elétricas (14/12/2026)
+
+Motos e scooters elétricas dos sócios, sem placa: sócio (MultiClubes), chassi e 1 a 3 fotos. Só
+cadastro e consulta, não mexe na cancela. Completo em
+[motos-eletricas.md](../funcionalidades/motos-eletricas.md).
+
+- Gravar **só** pelo `App\Services\Parking\ElectricVehicleService`: nome e matrícula vêm do
+  MultiClubes na hora (`ElectricVehicleMemberDirectory`, só sócio ativo) e ficam copiados.
+- Chassi único **entre os ativos** pela coluna `active_chassis` (nula na baixa e no "sem chassi").
+  Não troque por índice em `chassis`: o mesmo veículo volta no nome de outro sócio.
+- Nada se exclui: baixa (`retired_at`) e reativar.
+- Fotos no disco privado `local` (`siv/motos-eletricas/{id}`), só pelas rotas com permissão ou
+  token. Reprocessadas pelo `App\Services\Images\PhotoReencoder`, **o mesmo da galeria dos
+  espaços sociais**: mudou um, rode os testes dos dois.
+- A busca (`ElectricVehicle::scopeSearch`) é a mesma na tela e na API da guarita
+  (`GET /api/parking/electric-vehicles`, escopo `portaria`). CPF, telefone e observação não saem
+  na API. Mudou o formato, atualize o prompt do Lara Externos.
+- A busca por pessoa mostra as motos do título (`PersonSearch::electricVehicles`).
 
 ## Cancela da diretoria (API da câmera)
 
@@ -144,6 +164,7 @@ gravado só com dígitos desde 20/10/2026.
 | `app/Services/Parking/LikelyDrivers.php` | Percentual dos condutores prováveis. |
 | `app/Services/Parking/PersonSearch.php`, `PeriodSearch.php`, `RatchetAccessRepository.php`, `PlateReadings.php` | Buscas por pessoa e por horário. |
 | `app/Services/ParkingAuthorizationService.php` | Lista da diretoria + frota na cancela. |
+| `app/Services/Parking/ElectricVehicleService.php`, `ElectricVehicleMemberDirectory.php`, `app/Models/Parking/*` | Motos elétricas. |
 | `app/Services/FleetService.php`, `app/Models/Fleet/*` | Viagens e veículos. |
 | `config/fleet.php`, `config/filesystems.php` (`ftp`, `img_car`) | Limites da frota e FTP das câmeras. |
 | `resources/views/parking/*`, `resources/views/fleet/*` | Telas. |
@@ -154,7 +175,8 @@ gravado só com dígitos desde 20/10/2026.
 `tests/Unit/ParkingLikelyDriversTest.php`,
 `ParkingFleetAccessTest.php`, `FleetMileageTest.php`, `FleetApiEndpointsTest.php`,
 `tests/Feature/Rebrand/SivScreensTest.php`, `ParkingPersonPeriodSearchTest.php`,
-`ParkingSearchValidationTest.php`. Confira o isolamento SQLite do `phpunit.xml` antes
+`ParkingSearchValidationTest.php`, `ElectricVehicleTest.php` (motos elétricas). Confira o isolamento SQLite do `phpunit.xml` antes
 de rodar e rode só esses arquivos.
 
-Prompts para o app da guarita (Lara Externos): [km com 3 dígitos](../prompts/LaraExternos/frota-km-3-digitos-prompt.md).
+Prompts para o app da guarita (Lara Externos): [km com 3 dígitos](../prompts/LaraExternos/frota-km-3-digitos-prompt.md),
+[consulta de motos elétricas](../prompts/LaraExternos/motos-eletricas-consulta-prompt.md).

@@ -111,6 +111,19 @@
                 </x-empty-state>
             @endif
 
+            {{-- Motos elétricas do título: sem placa, a câmera não as mostra. --}}
+            @if ($electricVehicles->isNotEmpty())
+                <section aria-labelledby="siv-motos-eletricas">
+                    <h2 id="siv-motos-eletricas" class="font-display text-lg font-semibold tracking-tight text-ink">Motos elétricas</h2>
+                    <p class="text-sm text-ink-2">Cadastradas na matrícula, em nome desta pessoa ou da família. Não têm placa, por isso não aparecem nas leituras da câmera.</p>
+                    <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        @foreach ($electricVehicles as $vehicle)
+                            @include('parking.electric.partials.card', ['vehicle' => $vehicle])
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
             {{-- Placas mais vistas com a pessoa. --}}
             @if (count($result['plates']))
                 <section class="overflow-hidden rounded-card bg-surface shadow-card">

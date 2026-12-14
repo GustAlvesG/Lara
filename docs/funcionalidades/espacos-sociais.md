@@ -537,7 +537,7 @@ houve).
 - Controllers: `Social\SocialBookingController`, `Social\SocialBeverageController`,
   `Api\SocialBookingApiController`; pagamento em `SchedulePaymentController::store` (site) e
   `storeManual` (baixa manual, rota `payment.manual`).
-- Galeria: `App\Services\Social\PlacePhotoService` (GD, arquivos, ordem, capa),
+- Galeria: `App\Services\Social\PlacePhotoService` (arquivos, ordem, capa; o GD é do `App\Services\Images\PhotoReencoder`, o mesmo das motos elétricas do SIV),
   `App\Models\Social\PlacePhoto` (`toApi()`), `Social\PlacePhotoController` (painel),
   `Api\SocialShowcaseApiController` (vitrine); tela em
   `resources/views/location/place/partials/gallery.blade.php`; config

@@ -360,6 +360,7 @@ class SivScreensTest extends TestCase
             'membersUnavailable' => false, 'people' => [],
             'person' => ['key' => 'socio:10', 'kind' => 'socio', 'label' => 'Sócio', 'name' => 'Marina Costa', 'ident' => 'Mat. 12345', 'detail' => 'Titular', 'telephone' => '(21) 99999-0000'],
             'result' => ['entries' => $entries, 'plates' => \App\Services\Parking\PersonSearch::rankPlates($entries), 'total' => 2, 'truncated' => false],
+            'electricVehicles' => collect(),
         ]);
 
         $this->assertStringContainsString('Marina Costa', $html);

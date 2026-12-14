@@ -31,6 +31,7 @@ use App\Http\Controllers\FunctionFreelancerController;
 use App\Http\Controllers\FreelancerServiceController;
 use App\Http\Controllers\Freelancer\DinnerApiController as FreelancerDinnerApiController;
 use App\Http\Controllers\ParkingAuthorizationController;
+use App\Http\Controllers\Api\ElectricVehicleApiController;
 use App\Http\Controllers\UberAccessRequestWebhookController;
 use App\Http\Controllers\InformationSearchController;
 use App\Http\Controllers\AvisoSearchController;
@@ -347,6 +348,12 @@ Route::middleware('api_token:' . ApiScopes::PORTARIA)->group(function () {
 
     Route::get('/parking/authorized', [ParkingAuthorizationController::class, 'listAuthorized'])
         ->name('api.parking.authorized');
+
+    // Motos elétricas dos sócios (não têm placa): só consulta, só as ativas.
+    Route::get('/parking/electric-vehicles', [ElectricVehicleApiController::class, 'index'])
+        ->name('api.parking.electric-vehicles.index');
+    Route::get('/parking/electric-vehicles/{electricVehicle}/photos/{photo}', [ElectricVehicleApiController::class, 'photo'])
+        ->whereNumber(['electricVehicle', 'photo'])->name('api.parking.electric-vehicles.photo');
 
     /*
     |----------------------------------------------------------------------

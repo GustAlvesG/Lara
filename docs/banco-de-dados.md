@@ -31,6 +31,7 @@ Visão geral do esquema: migrações, seeders e factories. Os detalhes de cada e
 | **Telegram** | `contact_telegram` |
 | **Conteúdo** | `information`, `data_infos`, `general_settings` |
 | **Replay** | `replay_settings`, `replay_layouts`, `replay_layout_items`, `replay_cameras`, `replay_videos`, `replay_member_notifications`, `replay_api_clients` |
+| **Motos elétricas (SIV)** | `electric_vehicles` (sócio copiado do MultiClubes, `chassis`, `active_chassis` único só entre os ativos, baixa em `retired_*`), `electric_vehicle_photos` (arquivos no disco privado) |
 | **Outros** | `parkings`, `visitors`, `cache`, `jobs` |
 
 > As tabelas `access`, `visitors` e dados de sócios também existem na base externa SQL
