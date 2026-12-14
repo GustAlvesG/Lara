@@ -429,6 +429,17 @@ class DocumentController extends Controller
         $this->authorize('download', $signatureDocument);
 
         $versao = $request->query('versao');
+
+        // `atual` (15/12/2026): o documento na etapa em que está, com o visto
+        // da Gerência e as assinaturas até agora. Concluído, é a via final.
+        if ($versao === 'atual') {
+            if (!$signatureDocument->final_path) {
+                return $this->currentPdf($signatureDocument);
+            }
+
+            $versao = 'final';
+        }
+
         $final = $versao === 'final';
 
         // `enviado` é o PDF como o atendente o mandou, antes de qualquer
@@ -450,6 +461,25 @@ class DocumentController extends Controller
         return $disk->response($caminho, null, [
             'Content-Type' => 'application/pdf',
             // Documento pessoal: nunca em cache compartilhado.
+            'Cache-Control' => 'private, max-age=0, no-store',
+        ]);
+    }
+
+    /** O PDF montado na hora com as assinaturas até agora; nada é gravado. */
+    private function currentPdf(SignatureDocument $document)
+    {
+        try {
+            $bytes = app(\App\Services\Signature\SignatureDocumentRenderer::class)->currentPdf($document);
+        } catch (\Throwable $e) {
+            report($e);
+            abort(500, 'Não foi possível montar o documento com as assinaturas. Tente de novo; o "PDF original" continua disponível.');
+        }
+
+        abort_if($bytes === null, 404, 'Este documento ainda não foi congelado: não há PDF.');
+
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="documento-' . $document->id . '-atual.pdf"',
             'Cache-Control' => 'private, max-age=0, no-store',
         ]);
     }

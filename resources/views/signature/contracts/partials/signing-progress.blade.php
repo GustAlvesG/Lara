@@ -14,6 +14,11 @@
         D::STATUS_REFUSED, D::STATUS_CANCELED, D::STATUS_EXPIRED => 'danger',
         default => 'off',
     };
+    // O PDF na etapa de agora (15/12/2026): aprovado com o visto, parcial ou a via final.
+    $docAtual = $contract->document;
+    $pdfAtual = $docAtual?->original_path && auth()->user()?->can('download', $docAtual)
+        ? route('contract-signatures.pdf', [$docAtual, 'versao' => 'atual'])
+        : null;
 @endphp
 @if(!$andamento)
     <span class="text-ink-3">—</span>
@@ -33,6 +38,9 @@
             </p>
         @elseif($andamento['status'] === D::STATUS_DRAFT)
             <p class="text-ink-2">Falta congelar</p>
+        @endif
+        @if($pdfAtual)
+            <a href="{{ $pdfAtual }}" target="_blank" class="font-bold text-grena-ink hover:underline">{{ $docAtual->final_path ? 'PDF assinado' : 'PDF atual' }}</a>
         @endif
     </div>
 @else
@@ -66,5 +74,10 @@
                 </li>
             @endforeach
         </ul>
+        @if($pdfAtual)
+            <a href="{{ $pdfAtual }}" target="_blank" class="inline-block text-sm font-bold text-grena-ink hover:underline">
+                {{ $docAtual->final_path ? 'Abrir o PDF assinado' : 'Abrir o PDF atual (visto da Gerência e assinaturas até agora)' }}
+            </a>
+        @endif
     </div>
 @endif

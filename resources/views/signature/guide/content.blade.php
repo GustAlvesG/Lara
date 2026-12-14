@@ -804,7 +804,8 @@
         <tr>
             <td class="n"><span class="num">2</span></td>
             <td>Abra o documento e clique em <span class="btn">PDF assinado</span>, no topo.<br>
-                O botão <span class="btn2">PDF original</span> traz o documento como a pessoa leu, sem as assinaturas.</td>
+                O botão <span class="btn2">PDF original</span> traz o documento como a pessoa leu, sem as assinaturas.
+                Enquanto falta alguém, o botão <span class="btn2">PDF atual</span> mostra o documento com quem já assinou.</td>
         </tr>
     </table>
 
@@ -1289,7 +1290,9 @@
             e um link antigo para Assinaturas abre a aba de Contratos). O Lara já manda o link
             de assinatura a todos os do Clube (presidente, diretores, testemunhas); a <b>contratada e o fiador</b>
             recebem o link só depois que o presidente assina. Uma cópia do documento vai para o servidor de arquivos
-            (NAS) na aprovação e é trocada a cada assinatura, até a via final.</li>
+            (NAS) na aprovação e é trocada a cada assinatura, até a via final. Para ver pela tela em qualquer etapa,
+            abra o <b>PDF atual</b> (na tela do contrato, na lista ou no documento): ele traz o visto da Gerência e as
+            assinaturas feitas até ali.</li>
     </ol>
 
     <h3>Validar pelo tablet do balcão (Gerência)</h3>

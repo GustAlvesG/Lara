@@ -1541,6 +1541,77 @@ class SignatureContractTest extends TestCase
         $this->assertSame(1, $documento->auditEvents()->where('event', \App\Models\SignatureAuditEvent::EVENT_ARCHIVED)->count());
     }
 
+    public function test_nas_nao_grava_o_original_no_lugar_do_parcial_e_a_rotina_recupera(): void
+    {
+        config(['signature.archive.enabled' => true]);
+        Storage::fake('signature_archive');
+
+        $documento = SignatureDocument::findOrFail($this->contratoAprovado()->signature_document_id);
+        (new \App\Jobs\ArchiveSignatureProgress($documento->id))->handle(app(\App\Services\Signature\SignatureArchiver::class));
+        $documento = $documento->fresh();
+        $nas = Storage::disk('signature_archive');
+        $antes = $nas->get($documento->archive_path);
+        $this->assertCount(0, app(\App\Services\Signature\SignatureArchiver::class)->staleProgress(), 'em dia');
+
+        $documento->signers()->where('name', 'Edalmo de Mendonça')->first()
+            ->forceFill(['status' => \App\Models\SignatureSigner::STATUS_SIGNED, 'signed_at' => now()])->save();
+
+        // A montagem com as assinaturas falha: o job falha (a fila tenta de novo) e não finge que atualizou.
+        $quebrado = \Mockery::mock(\App\Services\Signature\SignatureDocumentRenderer::class)->makePartial();
+        $quebrado->shouldReceive('currentPdf')->andThrow(new \RuntimeException('montagem falhou'));
+        $this->app->instance(\App\Services\Signature\SignatureDocumentRenderer::class, $quebrado);
+
+        try {
+            (new \App\Jobs\ArchiveSignatureProgress($documento->id))->handle(app(\App\Services\Signature\SignatureArchiver::class));
+            $this->fail('A falha da montagem foi engolida.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('montagem falhou', $e->getMessage());
+        }
+
+        $this->assertSame(1, $documento->auditEvents()->where('event', \App\Models\SignatureAuditEvent::EVENT_ARCHIVED_PROGRESS)->count());
+
+        // A rotina de hora em hora acha a cópia atrasada e a atualiza.
+        $this->app->forgetInstance(\App\Services\Signature\SignatureDocumentRenderer::class);
+        $this->assertCount(1, app(\App\Services\Signature\SignatureArchiver::class)->staleProgress());
+        $this->artisan('signature:archive')->assertSuccessful();
+        $this->assertNotSame($antes, $nas->get($documento->archive_path));
+        $this->assertCount(1, $nas->allFiles());
+        $this->assertCount(0, app(\App\Services\Signature\SignatureArchiver::class)->staleProgress());
+    }
+
+    public function test_pdf_atual_abre_pela_web_em_cada_etapa(): void
+    {
+        $contrato = $this->contrato();
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+        $this->actingAs($this->usuario([999], true))
+            ->post(route('contracts.decide', $contrato), ['decision' => 'approve'] + $this->vistoWeb())
+            ->assertSessionHas('success');
+        $contrato = $contrato->fresh();
+        $documento = SignatureDocument::findOrFail($contrato->signature_document_id);
+        $original =Storage::disk(config('signature.disk'))->get($documento->original_path);
+        $user = $this->usuario([$this->compras->id], false, ['assinatura.contratos', 'contratos.assinatura']);
+        $url = route('contract-signatures.pdf', [$documento, 'versao' => 'atual']);
+
+        // Aprovado pela Gerência: o PDF congelado, que já tem o visto.
+        $this->assertNotNull($documento->approval_initials_path);
+        $this->actingAs($user)->get(route('contracts.show', $contrato))->assertOk()->assertSee($url, false);
+        $this->actingAs($user)->get(route('contract-signatures.show', $documento))->assertOk()
+            ->assertSee('PDF atual (0 de ' . $documento->signers()->count());
+        $resposta = $this->actingAs($user)->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame($original, $resposta->getContent());
+
+        // Alguém assinou: outro PDF, com a assinatura.
+        $documento->signers()->where('name', 'Edalmo de Mendonça')->first()
+            ->forceFill(['status' => \App\Models\SignatureSigner::STATUS_SIGNED, 'signed_at' => now()])->save();
+        $resposta = $this->actingAs($user)->get($url)->assertOk();
+        $this->assertStringStartsWith('%PDF', $resposta->getContent());
+        $this->assertNotSame($original, $resposta->getContent());
+        $this->actingAs($user)->get(route('contract-signatures.show', $documento))->assertSee('PDF atual (1 de ');
+
+        // Outro setor continua sem acesso.
+        $this->actingAs($this->usuario([$this->rh->id], false, ['contratos.assinatura']))->get($url)->assertForbidden();
+    }
+
     public function test_nas_tira_a_copia_parcial_do_documento_cancelado(): void
     {
         config(['signature.archive.enabled' => true]);

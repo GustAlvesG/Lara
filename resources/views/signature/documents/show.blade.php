@@ -77,6 +77,14 @@
                     </a>
                 @endif
 
+                @if($document->original_path && !$document->final_path)
+                    {{-- O documento na etapa de agora (15/12/2026): visto da Gerência e quem já assinou. --}}
+                    <a href="{{ \App\Support\DocumentRoutes::route('pdf', [$document, 'versao' => 'atual']) }}" target="_blank"
+                       class="inline-flex h-11 items-center gap-2 rounded-full bg-ok px-5 text-sm font-bold text-white no-underline transition hover:-translate-y-px hover:opacity-90 active:translate-y-0 active:scale-[.98] dark:text-canvas motion-reduce:transform-none">
+                        PDF atual ({{ $assinaram }} de {{ $totalSign }} {{ $totalSign === 1 ? 'assinatura' : 'assinaturas' }})
+                    </a>
+                @endif
+
                 @if($document->original_path)
                     <a href="{{ \App\Support\DocumentRoutes::route('pdf', $document) }}" target="_blank"
                        class="inline-flex h-11 items-center rounded-full border border-line-strong bg-surface px-5 text-sm font-bold text-ink no-underline transition hover:-translate-y-px hover:bg-subtle active:translate-y-0 active:scale-[.98] motion-reduce:transform-none">

@@ -1355,7 +1355,8 @@ Pedido para os contratos: o documento vai para o servidor de arquivos **já na a
 substituído a cada assinatura até ficar completo.
 
 - `SignatureArchiver::archiveProgress` grava o PDF de leitura com as assinaturas até ali
-  (`SignatureDocumentRenderer::readingPdf`) no caminho de sempre (`ArchivePath`) e preenche
+  (`SignatureDocumentRenderer::currentPdf` desde 15/12/2026: se a montagem falhar, o job falha e tenta de
+  novo, em vez de gravar o original) no caminho de sempre (`ArchivePath`) e preenche
   `archive_path`, **sem** `archived_at` — é isso que separa "cópia parcial" de "arquivado". A tela
   do documento mostra "Cópia parcial no servidor de arquivos". Evento `archived_progress` (com "n de m").
 - Quem chama: o job `ArchiveSignatureProgress` (3 tentativas, `afterCommit`), despachado na aprovação
@@ -1368,6 +1369,9 @@ substituído a cada assinatura até ficar completo.
 - Parcial e final usam o mesmo `Cache::lock('signature-archive:{id}')`, para uma assinatura tardia não
   sobrescrever a via final.
 - Também depende de `SIGNATURE_ARCHIVE_ENABLED`; desligado, nada é enviado.
+- O `signature:archive`, de hora em hora, regrava a parcial de contrato que ficou para trás
+  (`SignatureArchiver::staleProgress`, 15/12/2026).
+- A mesma versão abre pela web: `pdf?versao=atual`, botão **PDF atual** (ver `contratos.md`, "PDF atual").
 - Na mesma mudança, `SignatureDocumentService::freeze` ganhou `notifyDirectors` (padrão `true`): o
   contrato congela com `false`, porque o envio automático manda o link e só cai no aviso do tablet se o
   link falhar (`ContractSigningDispatcher`).

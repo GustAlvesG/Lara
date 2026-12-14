@@ -100,12 +100,18 @@ Detalhes em [contratos.md](../funcionalidades/contratos.md), primeira seção.
   assinou → `afterSignature` manda o link para contratada/fiador. Eventos `document_frozen` e `signing_sent`.
 - **"Reabrir"** depois da aprovação pede cancelar o documento antes (ele já nasce congelado).
 - **NAS gradual** (`SignatureArchiver::archiveProgress`, job `ArchiveSignatureProgress`, afterCommit, lock por
-  documento): na aprovação e a cada assinatura grava o PDF parcial (`readingPdf`) em `archive_path` sem
+  documento): na aprovação e a cada assinatura grava o PDF parcial (`currentPdf`, que lança se a montagem falhar) em `archive_path` sem
   `archived_at`; a via final substitui no mesmo caminho; cancelado/recusado/expirado apaga a cópia parcial.
   Só com `SIGNATURE_ARCHIVE_ENABLED`. Vale para qualquer documento de Assinaturas que já tenha cópia parcial.
 - **Tabelas no editor** (`contract-editor.js`, bloco "Tabelas"): Inserir › Tabela (grade 8×8, máx. 40×8),
   +/− linha/coluna, cabeçalho, colar tabela do Word/Excel; Tab anda entre células. Sem mesclar (o
   `HtmlSanitizer` tira colspan/rowspan). No Word sai como tabela (`ContractDocxExporter::table`).
+
+## PDF atual (15/12/2026)
+
+- `contract-signatures.pdf?versao=atual` (`SignatureDocumentRenderer::currentPdf`): o documento na etapa de agora
+  (visto da Gerência + assinaturas), nada gravado. Links na tela do documento, na do contrato e na lista.
+- `signature:archive` regrava a cópia parcial atrasada do NAS (`SignatureArchiver::staleProgress`).
 
 ## Cada documento num módulo só (14/12/2026)
 

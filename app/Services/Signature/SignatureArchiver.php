@@ -222,7 +222,9 @@ class SignatureArchiver
                 return;
             }
 
-            $bytes = app(SignatureDocumentRenderer::class)->readingPdf($document);
+            // `currentPdf`, e não `readingPdf`: se a montagem com as assinaturas
+            // falhar, o job falha e tenta de novo, em vez de gravar o original.
+            $bytes = app(SignatureDocumentRenderer::class)->currentPdf($document);
 
             if ($bytes === null || $bytes === '') {
                 throw new RuntimeException("Documento {$document->id}: sem PDF para a cópia parcial.");
@@ -248,6 +250,57 @@ class SignatureArchiver
                 ],
             ]);
         });
+    }
+
+    /**
+     * Os documentos de contrato em assinatura cuja cópia parcial não foi
+     * gravada ou ficou para trás das assinaturas (15/12/2026). O job falhou de
+     * vez, ou a cópia gravada é o original apesar de já haver assinatura. O
+     * `signature:archive`, de hora em hora, grava estes de novo.
+     *
+     * @return \Illuminate\Support\Collection<int, SignatureDocument>
+     */
+    public function staleProgress(int $limit = 200): \Illuminate\Support\Collection
+    {
+        return SignatureDocument::with('signers')
+            ->fromContracts()
+            ->where('status', SignatureDocument::STATUS_AWAITING_SIGNATURE)
+            ->whereNotNull('original_path')
+            ->whereNull('archived_at')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn(SignatureDocument $d) => $this->progressIsStale($d))
+            ->take($limit)
+            ->values();
+    }
+
+    private function progressIsStale(SignatureDocument $document): bool
+    {
+        if (!$document->archive_path) {
+            return true;
+        }
+
+        $assinaram = $document->signers->where('status', \App\Models\SignatureSigner::STATUS_SIGNED)->count();
+
+        // Sem assinatura, ou assinado pelo gov.br, a cópia é o original mesmo.
+        if ($assinaram === 0 || $document->isGovbr()) {
+            return false;
+        }
+
+        $dados = $document->auditEvents()
+            ->where('event', SignatureAuditEvent::EVENT_ARCHIVED_PROGRESS)
+            ->reorder()
+            ->latest('id')
+            ->first()?->payload ?? [];
+
+        if ((int) ($dados['assinaturas'] ?? 0) < $assinaram) {
+            return true;
+        }
+
+        $origem = Storage::disk(config('signature.disk'));
+
+        return $origem->exists($document->original_path)
+            && (int) ($dados['bytes'] ?? 0) === $origem->size($document->original_path);
     }
 
     /**

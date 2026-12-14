@@ -300,6 +300,7 @@ Abra o documento e use os botões do topo:
 
 - **PDF assinado**: o documento com as assinaturas, o visto (se houver) e, ao final, o manifesto: quem assinou, quando, a foto (se houver), cada etapa e um QR Code de validação. O CPF sai mascarado.
 - **PDF original**: o documento como a pessoa leu, sem assinaturas.
+- **PDF atual**: enquanto faltam assinaturas, o documento como está agora, com quem já assinou. Quando todos assinam, dá lugar ao **PDF assinado**.
 - **Relatório gov.br**: só nos assinados pelo gov.br; faz o papel do manifesto.
 
 Quem tem só a permissão de consulta vê e baixa, mas não cria nem cancela. Foto e traço de quem assinou só aparecem para quem tem a permissão de evidências.

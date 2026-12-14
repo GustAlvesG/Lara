@@ -883,6 +883,24 @@ Pedido do usuário: "os contratos de um módulo devem aparecer apenas nele", na 
   `test_documento_de_contrato_so_aparece_no_modulo_contratos` (a busca de contrato agora é testada na aba de
   Contratos).
 
+## PDF atual: o documento em cada etapa (15/12/2026)
+
+Pedido do usuário: abrir pela web o documento aprovado pela Gerência e cada versão com as assinaturas. Até aqui
+a web só tinha o PDF original e a via final; a versão intermediária existia só no NAS e para quem ia assinar.
+
+- `signature-documents.pdf` / `contract-signatures.pdf` aceitam `?versao=atual`: o PDF montado na hora com as
+  assinaturas até agora (`SignatureDocumentRenderer::currentPdf`), sem gravar nada. Sem assinatura, é o original
+  (que já traz o visto da Gerência); concluído, é a via final. Mesma autorização do PDF (`download` da policy).
+- Links: tela do documento ("PDF atual (n de m)"), cartão Assinatura da tela do contrato e coluna do andamento
+  na lista (`partials/signing-progress`).
+- É a versão **de agora**: as etapas anteriores não ficam guardadas.
+- `currentPdf` **lança** se a montagem falhar. `readingPdf` (quem vai assinar) segue caindo no original: a
+  pessoa precisa ler. O NAS usava `readingPdf` e, na falha, regravava o original como se tivesse atualizado.
+- `SignatureArchiver::staleProgress`: documentos de contrato em assinatura sem cópia parcial, com cópia de menos
+  assinaturas do que já há, ou com o original gravado no lugar. O `signature:archive` regrava estes.
+- Testes: `SignatureContractTest` — `test_pdf_atual_abre_pela_web_em_cada_etapa`,
+  `test_nas_nao_grava_o_original_no_lugar_do_parcial_e_a_rotina_recupera`.
+
 ## Depois da assinatura e busca (30/10/2026)
 
 - **Fora da revisão interna:** documento que veio de contrato (`SignatureDocument::isContract()`, pelo
@@ -932,6 +950,9 @@ A revisão automática usa `config/claude.php` (`ANTHROPIC_API_KEY`, `CLAUDE_CON
 
 ## Deploy
 
+- Deploy de 15/12/2026 (PDF atual na web e cópia parcial que se recupera): nada além do deploy normal. Sem
+  migration, sem rota nova, sem permissão nova, sem `npm run build`. A rotina `signature:archive` (de hora em
+  hora) regrava sozinha as cópias parciais atrasadas; para não esperar: `php artisan signature:archive`.
 - Deploy de 14/12/2026 (cada documento num módulo só): migration `2026_12_14_100000` (coluna
   `signature_documents.signature_contract_id` e o preenchimento dos que já existem; idempotente) e
   `route:cache` (middleware novo nas rotas `signature-documents.*`). Sem permissão nova, sem `npm run build`

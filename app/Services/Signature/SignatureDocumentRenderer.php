@@ -420,6 +420,23 @@ class SignatureDocumentRenderer
      */
     public function readingPdf(SignatureDocument $document): ?string
     {
+        try {
+            return $this->currentPdf($document);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return (string) Storage::disk(config('signature.disk'))->get($document->original_path);
+    }
+
+    /**
+     * O documento como está AGORA (15/12/2026): o mesmo PDF do `readingPdf`,
+     * mas a falha na montagem aparece em vez de virar o original. É o que a
+     * tela abre em "PDF atual" e o que vai para o NAS: ali, o original no
+     * lugar do assinado pareceria uma cópia que não foi atualizada.
+     */
+    public function currentPdf(SignatureDocument $document): ?string
+    {
         $disk = Storage::disk(config('signature.disk'));
 
         if (!$document->original_path || !$disk->exists($document->original_path)) {
@@ -430,15 +447,9 @@ class SignatureDocumentRenderer
             ->where('status', \App\Models\SignatureSigner::STATUS_SIGNED)
             ->exists();
 
-        if ($alguemAssinou && !$document->isGovbr()) {
-            try {
-                return $this->pdf($document, self::MODE_PROGRESS);
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        }
-
-        return (string) $disk->get($document->original_path);
+        return $alguemAssinou && !$document->isGovbr()
+            ? $this->pdf($document, self::MODE_PROGRESS)
+            : (string) $disk->get($document->original_path);
     }
 
     /** Os bytes do PDF. */
