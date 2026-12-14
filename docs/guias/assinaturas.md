@@ -305,7 +305,7 @@ Abra o documento e use os botões do topo:
 
 Quem tem só a permissão de consulta vê e baixa, mas não cria nem cancela. Foto e traço de quem assinou só aparecem para quem tem a permissão de evidências.
 
-Outros lugares onde o documento fica: quem pediu a via e tem e-mail recebe o PDF alguns instantes depois (quem assinou pelo gov.br recebe sempre); e, se o arquivamento estiver ligado, há uma cópia na pasta de rede **Lara/DocumentosAssinados**, na pasta do modelo e da pessoa. Renomear ou apagar ali não muda nada n'O Lara.
+Outros lugares onde o documento fica: quem pediu a via e tem e-mail recebe o PDF alguns instantes depois (quem assinou pelo gov.br recebe sempre); e, se o arquivamento estiver ligado, há uma cópia na pasta de rede **Lara/DocumentosAssinados**, na pasta do modelo e da pessoa (os documentos do módulo Contratos ficam em **Lara/Contratos**, dentro da pasta com o nome do contratado). Renomear ou apagar ali não muda nada n'O Lara.
 
 ## Enviar a via por e-mail de novo
 <!-- telas: signature-documents.index -->

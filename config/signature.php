@@ -184,6 +184,8 @@ return [
         'enabled' => (bool) env('SIGNATURE_ARCHIVE_ENABLED', false),
         'disk' => env('SIGNATURE_ARCHIVE_DISK', 'signature_archive'),
         'root' => env('SIGNATURE_ARCHIVE_ROOT', 'Lara/DocumentosAssinados'),
+        // Os do módulo Contratos ficam fora da raiz acima (14/12/2026).
+        'contracts_root' => env('SIGNATURE_ARCHIVE_CONTRACTS_ROOT', 'Lara/Contratos'),
     ],
 
     /*

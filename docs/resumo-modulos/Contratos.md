@@ -107,6 +107,12 @@ Detalhes em [contratos.md](../funcionalidades/contratos.md), primeira seção.
   +/− linha/coluna, cabeçalho, colar tabela do Word/Excel; Tab anda entre células. Sem mesclar (o
   `HtmlSanitizer` tira colspan/rowspan). No Word sai como tabela (`ContractDocxExporter::table`).
 
+## Pasta no servidor de arquivos (14/12/2026)
+
+- `Lara/Contratos/<CONTRATADA>/<data> - <número> - <título> - <código>.pdf` (`SignatureArchiver::contractPathFor`): a
+  contratada do conteúdo do contrato (`counterpartyName`), não o primeiro signatário.
+- `signature:archive --organizar-contratos` move as cópias antigas de "Documentos avulsos" (`relocateContract`).
+
 ## PDF atual (15/12/2026)
 
 - `contract-signatures.pdf?versao=atual` (`SignatureDocumentRenderer::currentPdf`): o documento na etapa de agora

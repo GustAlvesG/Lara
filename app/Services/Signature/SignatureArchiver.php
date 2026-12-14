@@ -23,6 +23,9 @@ use RuntimeException;
  *       Documentos avulsos/                             ← os enviados prontos, em PDF
  *         Empresa X/
  *           2026-10-03 - Contrato de patrocinio - Empresa X - 8KQ2M4.pdf
+ *     Lara/Contratos/                                   ← os do módulo Contratos
+ *       EMPRESA X LTDA/                                 ← a contratada, como está no contrato
+ *         2026-12-14 - CT-e - 12-26 - Limpeza - 8KQ2M4.pdf
  *
  *  - **Tipo primeiro**: é a pergunta que vem antes ("cadê os contratos de
  *    locação?"). Documento enviado pronto não tem modelo — uma pasta por
@@ -30,6 +33,11 @@ use RuntimeException;
  *    "Documentos avulsos", e o título vai no nome do arquivo.
  *  - **Pessoa**: o primeiro signatário, que é de quem o documento trata. Os
  *    demais aparecem no nome do arquivo.
+ *  - **Contratos** (14/12/2026, decisão do usuário): o documento do módulo
+ *    Contratos tem pasta própria, e a pasta de dentro é a CONTRATADA escrita
+ *    no contrato, não quem assina (o primeiro signatário é o presidente).
+ *    Em maiúsculas, para a mesma empresa digitada de dois jeitos não virar
+ *    duas pastas.
  *  - **No nome do arquivo**, a data da assinatura, quem assinou e o código de
  *    validação. O código é o que torna o nome único e o que liga o arquivo à
  *    página de validação e ao registro no sistema.
@@ -69,6 +77,12 @@ class SignatureArchiver
         return trim((string) config('signature.archive.root', 'Lara/DocumentosAssinados'), '/');
     }
 
+    /** A pasta dos documentos do módulo Contratos, fora da raiz dos demais. */
+    public function contractsRoot(): string
+    {
+        return trim((string) config('signature.archive.contracts_root', 'Lara/Contratos'), '/');
+    }
+
     /**
      * Garante que a pasta-raiz existe e devolve o caminho dela. É o teste de
      * conexão: se isto funciona, host, usuário, senha e permissão de escrita
@@ -95,6 +109,11 @@ class SignatureArchiver
     public function pathFor(SignatureDocument $document): string
     {
         $data = $document->finalized_at ?? now();
+
+        if ($document->isContract()) {
+            return $this->contractPathFor($document, $data->format('Y-m-d'));
+        }
+
         $nomes = $document->signers()->orderBy('position')->pluck('name');
         $avulso = (bool) $document->template?->single_use;
 
@@ -112,6 +131,101 @@ class SignatureArchiver
                 $document->validation_code ?: ('doc' . $document->id),
             ]),
         ]);
+    }
+
+    /**
+     * A pasta do documento que veio do módulo Contratos: Lara/Contratos/CONTRATADA.
+     * O número e o título do contrato dizem no nome do arquivo o que ele é.
+     */
+    private function contractPathFor(SignatureDocument $document, string $data): string
+    {
+        $contrato = $document->originContract ?? $document->contract;
+
+        // Contrato excluído: o título do documento é "número — título —
+        // contratada" (ContractDocumentGenerator).
+        $partes = explode(' — ', (string) $document->title);
+        $contratada = $contrato?->counterpartyName() ?? (count($partes) > 2 ? end($partes) : null);
+        $numero = $contrato?->number ?? $partes[0];
+        $titulo = $contrato?->title ?? ($partes[1] ?? null);
+
+        return implode('/', [
+            $this->contractsRoot(),
+            ArchivePath::clean(mb_strtoupper((string) $contratada), 80) ?: 'SEM CONTRATADA',
+            ArchivePath::file([
+                $data,
+                // "CT-e - 12/26": a barra separaria pastas.
+                ArchivePath::clean(str_replace('/', '-', (string) $numero), 40),
+                ArchivePath::clean($titulo, 60),
+                $document->validation_code ?: ('doc' . $document->id),
+            ]),
+        ]);
+    }
+
+    /**
+     * Leva para a pasta Lara/Contratos a cópia (parcial ou final) gravada na
+     * organização antiga, com o relatório e os anexos que estão ao lado dela.
+     * A data do nome continua a que era. Devolve o caminho novo, ou null se
+     * não havia o que mover.
+     *
+     * Pode ser repetida: parou no meio, a próxima continua de onde ficou.
+     *
+     * @throws RuntimeException quando a cópia não está no servidor de arquivos ou ele recusa
+     */
+    public function relocateContract(SignatureDocument $document): ?string
+    {
+        return \Illuminate\Support\Facades\Cache::lock('signature-archive:' . $document->id, 120)->block(60, function () use ($document) {
+            $document = $document->fresh();
+            $antigo = $document?->archive_path;
+
+            if (!$antigo || !$document->isContract()
+                || str_starts_with($antigo, $this->contractsRoot() . '/')) {
+                return null;
+            }
+
+            $data = preg_match('/^\d{4}-\d{2}-\d{2}/', basename($antigo), $m) === 1
+                ? $m[0]
+                : ($document->finalized_at ?? now())->format('Y-m-d');
+            $novo = $this->contractPathFor($document, $data);
+            $disk = $this->disk();
+
+            $baseAntiga = preg_replace('/\.pdf$/', '', $antigo);
+            $baseNova = preg_replace('/\.pdf$/', '', $novo);
+
+            // O PDF por último: enquanto ele não sai, a próxima tentativa acha o resto.
+            $vizinhos = $disk->directoryExists(dirname($antigo)) ? $disk->files(dirname($antigo)) : [];
+
+            foreach ($vizinhos as $arquivo) {
+                if (str_starts_with($arquivo, $baseAntiga . ' - ')) {
+                    $this->moveFile($disk, $document, $arquivo, $baseNova . substr($arquivo, strlen($baseAntiga)));
+                }
+            }
+
+            if ($disk->exists($antigo)) {
+                $this->moveFile($disk, $document, $antigo, $novo);
+            } elseif (!$disk->exists($novo)) {
+                throw new RuntimeException("Documento {$document->id}: a cópia não está em {$antigo}.");
+            }
+
+            $document->forceFill(['archive_path' => $novo])->save();
+
+            $this->states->note($document, SignatureAuditEvent::EVENT_ARCHIVE_MOVED, [
+                'actor_type' => SignatureAuditEvent::ACTOR_SYSTEM,
+                'payload' => ['de' => $antigo, 'caminho' => $novo],
+            ]);
+
+            return $novo;
+        });
+    }
+
+    private function moveFile(Filesystem $disk, SignatureDocument $document, string $de, string $para): void
+    {
+        if ($disk->exists($para)) {
+            throw new RuntimeException("Documento {$document->id}: já existe um arquivo em {$para}.");
+        }
+
+        if (!$disk->move($de, $para)) {
+            throw new RuntimeException("Documento {$document->id}: o servidor de arquivos não moveu {$de}.");
+        }
     }
 
     /**

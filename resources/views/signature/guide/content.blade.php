@@ -846,7 +846,8 @@
                 <span class="small">2026-10-03 - Maria de Souza e Joao Pereira - 6W5YTTTJGRCU.pdf</span><br>
                 (data da assinatura, quem assinou e código de validação), sem acentos. Com três ou mais pessoas,
                 aparecem as duas primeiras e “e mais N”. Documento enviado pronto, em PDF, fica na pasta
-                <b>Documentos avulsos</b>, com o título no nome do arquivo. A pasta é uma <b>cópia</b>: renomear ou
+                <b>Documentos avulsos</b>, com o título no nome do arquivo. Os do módulo Contratos ficam em
+                <code>Lara/Contratos</code>, na pasta com o nome do contratado. A pasta é uma <b>cópia</b>: renomear ou
                 apagar um arquivo ali não muda nada no sistema.</td>
         </tr>
         <tr>

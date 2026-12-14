@@ -362,7 +362,7 @@ no FTP (`… - relatorio gov.br.pdf`) e na tela (`?versao=relatorio`).
   só lista; `--contracts-only`. Única saída de `expired` na `SignatureStateMachine` (evento `reactivated`).
 - Prazos: `SignatureDeadlineService` (`forFreeze`, `forGovbr`, `dropIfOnlyDirectorsLeft`, `reactivate`); config
   `document_ttl_days` (7), `govbr.ttl_days` (7), `remote.link_ttl_days` (7).
-- `signature:archive` — de hora em hora: reenvia cópias pendentes ao FTP; `--testar` só confere a conexão.
+- `signature:archive` — de hora em hora: reenvia cópias pendentes ao FTP; `--testar` só confere a conexão; `--organizar-contratos` move as cópias antigas de contrato para `Lara/Contratos/CONTRATADA`.
   Desligado por padrão (`SIGNATURE_ARCHIVE_ENABLED=false`).
 - `signature:crl` — de hora em hora e no deploy: renova as LCR (gov.br + as já consultadas); `--forcar`.
 - `signature:seal-check` — manual: certificado do lacre e carimbo de teste na ACT.

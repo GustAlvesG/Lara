@@ -1311,6 +1311,10 @@ Lara/DocumentosAssinados/
     Joao Antonio da Conceicao/
       2026-10-03 - Contrato - C1234.pdf
       2026-10-03 - Termo aditivo - C1240.pdf
+
+Lara/Contratos/                                   ← os do módulo Contratos
+  EMPRESA X LTDA/                                 ← a contratada, como está no contrato
+    2026-12-14 - CT-e - 12-26 - Limpeza - 8KQ2M4.pdf
 ```
 
 A organização é **tipo → pessoa**, a mesma para os documentos do balcão e para os contratos de
@@ -1321,6 +1325,9 @@ freelancer. As regras de nome moram num lugar só, `App\Support\ArchivePath`:
   pasta não diz o que o documento é, o **título** entra no nome do arquivo.
 - **Pessoa**: o **primeiro signatário**, que é de quem o documento trata. Tudo o que uma pessoa
   assinou de um tipo fica junto.
+- **Contratos** (14/12/2026): o documento do módulo Contratos tem pasta própria, `Lara/Contratos`, fora de `DocumentosAssinados`, e a pasta de
+  dentro é a **contratada escrita no contrato**, não o primeiro signatário. Detalhes em
+  `contratos.md`, "Pasta Contratos no servidor de arquivos".
 - **Data da assinatura** abrindo o nome do arquivo, em ano-mês-dia: dentro da pasta, os
   documentos ficam em ordem de data sozinhos.
 - **Quantidade de signatários**, nos nomes: um, o nome; dois, os dois; três ou mais, os dois
@@ -1345,6 +1352,7 @@ e o tamanho do que chegou é conferido depois do envio.
 |---|---|
 | `ArchiveSignatureDocument` (job) | Despachado pela finalização; 4 tentativas com espera crescente |
 | `signature:archive` (agendado, de hora em hora) | Reenvia o que ficou pendente — FTP fora do ar, ou documento finalizado antes de o arquivamento existir |
+| `signature:archive --organizar-contratos` | Move para `Lara/Contratos/CONTRATADA` as cópias de contrato gravadas antes de 14/12/2026. Manual, uma vez |
 | `signature:archive --testar` | Confere a conexão e cria a pasta-raiz, sem enviar nada |
 | `archived_at` / `archive_path` | Quando e onde a cópia foi gravada; aparecem na tela do documento |
 | Eventos `archived` / `archive_failed` | O arquivamento e a falha dele ficam na trilha |
@@ -1872,6 +1880,7 @@ Tudo em `config/signature.php`, com as variáveis documentadas no `.env.example`
 | `SIGNATURE_DELIVERY_EMAIL` | `true` | Envio da via por e-mail |
 | `SIGNATURE_ARCHIVE_ENABLED` | `false` | Cópia do PDF assinado no servidor de arquivos (FTP) |
 | `SIGNATURE_ARCHIVE_ROOT` | `Lara/DocumentosAssinados` | Pasta-raiz do arquivo, criada se não existir |
+| `SIGNATURE_ARCHIVE_CONTRACTS_ROOT` | `Lara/Contratos` | Pasta dos documentos do módulo Contratos, criada se não existir |
 | `SIGNATURE_FTP_SSL` | `false` | FTPS na conexão do arquivo |
 | `SIGNATURE_DELIVERY_WHATSAPP` | `false` | Não implementado |
 | `SIGNATURE_PADES_ENABLED` | `false` | Lacre dos PDFs finalizados com o e-CNPJ do clube (ver "Lacre do clube") |

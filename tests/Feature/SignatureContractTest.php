@@ -1541,6 +1541,65 @@ class SignatureContractTest extends TestCase
         $this->assertSame(1, $documento->auditEvents()->where('event', \App\Models\SignatureAuditEvent::EVENT_ARCHIVED)->count());
     }
 
+    public function test_nas_guarda_o_contrato_na_pasta_contratos_da_contratada(): void
+    {
+        $documento = SignatureDocument::findOrFail($this->contratoAprovado()->signature_document_id);
+        $contrato = $documento->originContract;
+        $caminho = app(\App\Services\Signature\SignatureArchiver::class)->pathFor($documento);
+
+        $this->assertStringStartsWith('Lara/Contratos/A.C.S TRADING LTDA/' . now()->format('Y-m-d') . ' - ', $caminho);
+        $this->assertSame(3, substr_count($caminho, '/'), 'a barra do número não abre pasta');
+        $this->assertStringContainsString(str_replace('/', '-', $contrato->number), $caminho);
+        $this->assertStringNotContainsString('avulsos', $caminho);
+
+        // Digitada de outro jeito, a mesma contratada fica na mesma pasta.
+        $conteudo = $contrato->content;
+        $conteudo['parties'][0]['name'] = mb_strtolower($conteudo['parties'][0]['name']);
+        $contrato->forceFill(['content' => $conteudo])->save();
+        $this->assertSame($caminho, app(\App\Services\Signature\SignatureArchiver::class)->pathFor($documento->fresh()));
+
+        // Contrato excluído: a pasta sai do título do documento.
+        $documento = $documento->fresh();
+        $documento->setRelation('originContract', null)->setRelation('contract', null);
+        $this->assertSame($caminho, app(\App\Services\Signature\SignatureArchiver::class)->pathFor($documento));
+    }
+
+    public function test_comando_leva_as_copias_antigas_de_contrato_para_a_pasta_contratos(): void
+    {
+        config(['signature.archive.enabled' => true]);
+        Storage::fake('signature_archive');
+        $nas = Storage::disk('signature_archive');
+
+        $documento = SignatureDocument::findOrFail($this->contratoAprovado()->signature_document_id);
+        $pasta = 'Lara/DocumentosAssinados/Documentos avulsos/Alex Ribeiro da Silva/';
+        $antigo = $pasta . '2026-12-01 - Contrato - ABC.pdf';
+        $nas->put($antigo, 'pdf');
+        $nas->put($pasta . '2026-12-01 - Contrato - ABC - anexo 1 - RG.jpg', 'rg');
+        $nas->put($pasta . '2026-12-01 - Outro - XYZ.pdf', 'de outro documento');
+        $documento->forceFill(['archive_path' => $antigo])->save();
+
+        $this->artisan('signature:archive --organizar-contratos')
+            ->expectsOutputToContain('1 cópia(s) movida(s), 0 falha(s)')
+            ->assertSuccessful();
+
+        $novo = $documento->fresh()->archive_path;
+        $this->assertStringStartsWith('Lara/Contratos/A.C.S TRADING LTDA/2026-12-01 - ', $novo);
+        $this->assertSame('pdf', $nas->get($novo));
+        $this->assertSame('rg', $nas->get(preg_replace('/\.pdf$/', '', $novo) . ' - anexo 1 - RG.jpg'));
+        $this->assertSame([$pasta . '2026-12-01 - Outro - XYZ.pdf'], $nas->files(rtrim($pasta, '/')), 'só o do contrato saiu');
+
+        // De novo: nada a mover.
+        $this->artisan('signature:archive --organizar-contratos')
+            ->expectsOutputToContain('0 cópia(s) movida(s), 0 falha(s)')
+            ->assertSuccessful();
+
+        // Cópia que sumiu do servidor: falha e o caminho gravado não muda.
+        $documento->fresh()->forceFill(['archive_path' => $antigo])->save();
+        $nas->delete($novo);
+        $this->artisan('signature:archive --organizar-contratos')->assertFailed();
+        $this->assertSame($antigo, $documento->fresh()->archive_path);
+    }
+
     public function test_nas_nao_grava_o_original_no_lugar_do_parcial_e_a_rotina_recupera(): void
     {
         config(['signature.archive.enabled' => true]);

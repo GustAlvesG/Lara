@@ -148,7 +148,7 @@ Se o documento não puder ser congelado (por exemplo, falta o e-mail de alguém 
 
 Depois da última assinatura, o link passa a abrir o **PDF assinado**, completo. O **PDF original** continua sendo o texto congelado na aprovação, sem as assinaturas. Para abrir o PDF é preciso a permissão de assinatura dos contratos (Setores) e ser do setor do contrato ou da Gerência.
 
-**Cópia no servidor de arquivos (NAS)**: o PDF do contrato vai para a pasta de documentos assinados do servidor de arquivos já na aprovação. A cada assinatura, a cópia é **trocada** pela versão com quem já assinou, até ficar completa. Se uma troca falhar, O Lara tenta de novo sozinho, de hora em hora. Na tela do documento aparece "Cópia parcial no servidor de arquivos", com o caminho. Documento cancelado ou recusado tem a cópia retirada de lá.
+**Cópia no servidor de arquivos (NAS)**: o PDF do contrato vai para o servidor de arquivos já na aprovação, em **Lara/Contratos**, dentro da pasta com o **nome do contratado** que está no contrato (em maiúsculas e sem acentos). O nome do arquivo traz a data, o número e o título do contrato e o código de validação. A cada assinatura, a cópia é **trocada** pela versão com quem já assinou, até ficar completa. Se uma troca falhar, O Lara tenta de novo sozinho, de hora em hora. Na tela do documento aparece "Cópia parcial no servidor de arquivos", com o caminho. Documento cancelado ou recusado tem a cópia retirada de lá.
 
 ## Enviar o meu visto (Gerência)
 <!-- telas: contracts.index -->

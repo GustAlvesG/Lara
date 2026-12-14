@@ -883,6 +883,34 @@ Pedido do usuário: "os contratos de um módulo devem aparecer apenas nele", na 
   `test_documento_de_contrato_so_aparece_no_modulo_contratos` (a busca de contrato agora é testada na aba de
   Contratos).
 
+## Pasta Contratos no servidor de arquivos (14/12/2026)
+
+Pedido: o contrato não vai mais para "Documentos avulsos", e a pasta leva o nome do contratado que está no
+documento, não o de quem assina (o primeiro signatário é o presidente do clube).
+
+```
+Lara/Contratos/
+  A.C.S TRADING LTDA/
+    2026-12-14 - CT-e - 12-26 - Manutencao do SPDA - 6W5YTTTJGRCU.pdf
+```
+
+- **Raiz**: `Lara/Contratos`, fora de `DocumentosAssinados` (`signature.archive.contracts_root`, que o `.env` pode
+  trocar em `SIGNATURE_ARCHIVE_CONTRACTS_ROOT`).
+- `SignatureArchiver::pathFor` desvia para `contractPathFor` quando `SignatureDocument::isContract()`. Vale para
+  a cópia parcial e para a final, e para os aditivos.
+- **Pasta**: `SignatureContract::counterpartyName()` (a primeira contratada), em maiúsculas e sem acento, para a
+  mesma empresa digitada de dois jeitos não virar duas pastas. Com várias contratadas, vale a primeira. Contrato
+  excluído: o nome sai do título do documento ("número — título — contratada").
+- **Arquivo**: data, número (a barra vira hífen), título do contrato e código de validação. Sem signatários.
+- **Cópias antigas**: continuam onde estão (`archive_path`), inclusive a parcial de contrato em assinatura, que
+  segue sendo trocada no mesmo lugar, até alguém rodar `php artisan signature:archive --organizar-contratos`
+  (`relocateContract`): move o PDF, o relatório gov.br e os anexos, mantém a data do nome, atualiza `archive_path`
+  e registra `archive_moved` na trilha. Pode ser repetido. Nunca sobrescreve arquivo existente. As pastas antigas
+  que ficarem vazias não são apagadas.
+- **Deploy**: normal, sem migration, rota, permissão ou `npm run build`; depois, uma vez, o comando acima.
+- Testes: `SignatureContractTest` (`test_nas_guarda_o_contrato_na_pasta_contratos_da_contratada`,
+  `test_comando_leva_as_copias_antigas_de_contrato_para_a_pasta_contratos`).
+
 ## PDF atual: o documento em cada etapa (15/12/2026)
 
 Pedido do usuário: abrir pela web o documento aprovado pela Gerência e cada versão com as assinaturas. Até aqui

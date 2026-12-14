@@ -19,12 +19,17 @@ use Throwable;
  * Também regrava a cópia PARCIAL de contrato que ficou para trás das
  * assinaturas (15/12/2026 — SignatureArchiver::staleProgress).
  *
+ * `--organizar-contratos` leva para a pasta Lara/Contratos/CONTRATADA as cópias de
+ * contrato gravadas antes de 14/12/2026 em "Documentos avulsos". Não é
+ * agendado: roda-se uma vez, depois do deploy.
+ *
  * `--testar` só confere a conexão e cria a pasta-raiz, sem enviar documento.
  */
 class ArchiveSignatureDocuments extends Command
 {
     protected $signature = 'signature:archive
         {--testar : Só testa a conexão e cria a pasta-raiz}
+        {--organizar-contratos : Move para a pasta Lara/Contratos as cópias de contrato que estão na organização antiga}
         {--limite=200 : Máximo de documentos por execução}';
 
     protected $description = 'Envia ao servidor de arquivos (FTP) os documentos assinados ainda não arquivados';
@@ -36,7 +41,15 @@ class ArchiveSignatureDocuments extends Command
         }
 
         if (!$archiver->enabled()) {
+            if ($this->option('organizar-contratos')) {
+                $this->warn('O arquivamento está DESLIGADO (SIGNATURE_ARCHIVE_ENABLED=false): nada foi movido.');
+            }
+
             return self::SUCCESS;
+        }
+
+        if ($this->option('organizar-contratos')) {
+            return $this->organizarContratos($archiver);
         }
 
         $pendentes = SignatureDocument::with('template')
@@ -87,6 +100,34 @@ class ArchiveSignatureDocuments extends Command
         if ($enviados > 0 || $falhas > 0) {
             $this->info("Assinatura: {$enviados} documento(s) arquivado(s), {$falhas} falha(s).");
         }
+
+        return $falhas > 0 ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function organizarContratos(SignatureArchiver $archiver): int
+    {
+        $movidos = 0;
+        $falhas = 0;
+
+        foreach (SignatureDocument::fromContracts()->whereNotNull('archive_path')->orderBy('id')->get() as $documento) {
+            $antigo = $documento->archive_path;
+
+            try {
+                if ($novo = $archiver->relocateContract($documento)) {
+                    $movidos++;
+                    $this->line("{$antigo}\n  → {$novo}");
+                }
+            } catch (Throwable $e) {
+                $falhas++;
+                $this->error("Documento {$documento->id}: {$e->getMessage()}");
+
+                if ($movidos === 0 && $falhas >= 3) {
+                    break;
+                }
+            }
+        }
+
+        $this->info("Contratos: {$movidos} cópia(s) movida(s), {$falhas} falha(s).");
 
         return $falhas > 0 ? self::FAILURE : self::SUCCESS;
     }
