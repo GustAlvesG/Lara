@@ -129,6 +129,8 @@ class SignatureDocument extends Model
 
     protected $casts = [
         'signature_template_id' => 'integer',
+        // Origem no módulo Contratos (14/12/2026): nunca apagada.
+        'signature_contract_id' => 'integer',
         'template_version' => 'integer',
         'linked_templates' => 'array',
         'signature_layout_id' => 'integer',
@@ -253,7 +255,10 @@ class SignatureDocument extends Model
     {
         [$busca, $numero] = SignatureContract::splitNumberSearch($busca);
 
-        $query->when($numero, fn($q) => $q->whereHas('contract', fn($c) => $c->where('number', 'like', $numero)));
+        // Pelo contrato de origem também: o documento que o contrato já soltou (14/12/2026).
+        $query->when($numero, fn($q) => $q->where(fn($o) => $o
+            ->whereHas('originContract', fn($c) => $c->where('number', 'like', $numero))
+            ->orWhereHas('contract', fn($c) => $c->where('number', 'like', $numero))));
 
         $termos = preg_split('/\s+/u', $busca, -1, PREG_SPLIT_NO_EMPTY);
 
@@ -269,6 +274,8 @@ class SignatureDocument extends Model
                     ->orWhere('created_by_name', 'like', $like)
                     ->orWhereHas('template', fn($t) => $t->where('name', 'like', $like))
                     ->orWhereHas('contract', fn($c) => $c->where('parties_search', 'like', $like)
+                        ->when($soNumero && strlen($digitos) >= 3, fn($d) => $d->orWhere('parties_search', 'like', '%' . $digitos . '%')))
+                    ->orWhereHas('originContract', fn($c) => $c->where('parties_search', 'like', $like)
                         ->when($soNumero && strlen($digitos) >= 3, fn($d) => $d->orWhere('parties_search', 'like', '%' . $digitos . '%')))
                     ->orWhereHas('signers', function ($s) use ($like, $digitos, $soNumero) {
                         $s->where(function ($s) use ($like, $digitos, $soNumero) {
@@ -407,7 +414,9 @@ class SignatureDocument extends Model
     }
 
     /**
-     * O contrato de que este documento nasceu (Assinaturas → Contratos).
+     * O contrato de que este documento é o documento ATUAL (Assinaturas →
+     * Contratos). Reaberto ou recusado, o contrato solta o documento: para
+     * saber de onde ele veio, use `originContract` / `isContract`.
      *
      * @return HasOne<SignatureContract>
      */
@@ -417,14 +426,64 @@ class SignatureDocument extends Model
     }
 
     /**
-     * Veio de um contrato: a Gerência já validou, e ele fica fora da revisão
-     * interna (decisão do usuário, 30/10/2026).
+     * O contrato que gerou este documento, para sempre (14/12/2026). Nulo se o
+     * contrato foi excluído — a origem (`signature_contract_id`) continua.
+     *
+     * @return BelongsTo<SignatureContract, SignatureDocument>
+     */
+    public function originContract(): BelongsTo
+    {
+        return $this->belongsTo(SignatureContract::class, 'signature_contract_id');
+    }
+
+    /**
+     * Veio de um contrato: a Gerência já validou, ele fica fora da revisão
+     * interna (decisão do usuário, 30/10/2026) e só aparece no módulo
+     * Contratos (14/12/2026).
      */
     public function isContract(): bool
     {
+        if ($this->signature_contract_id !== null) {
+            return true;
+        }
+
         return $this->relationLoaded('contract')
             ? $this->contract !== null
             : $this->contract()->exists();
+    }
+
+    /**
+     * Os documentos do módulo Contratos: gerados de um contrato, mesmo os que
+     * o contrato já soltou (cancelados, recusados) ou de contrato excluído.
+     */
+    public function scopeFromContracts($query)
+    {
+        return $query->where(fn($q) => $q->whereNotNull('signature_contract_id')->orWhereHas('contract'));
+    }
+
+    /** O inverso: os documentos do módulo Assinaturas (14/12/2026). */
+    public function scopeOutsideContracts($query)
+    {
+        return $query->whereNull('signature_contract_id')->whereDoesntHave('contract');
+    }
+
+    /**
+     * Na aba Assinaturas de Contratos, os documentos que a pessoa enxerga: os
+     * dos contratos do setor dela (todos para a Gerência). Documento de
+     * contrato já excluído só a Gerência vê.
+     *
+     * @param  array<int, int>  $sectorIds
+     */
+    public function scopeContractsVisibleTo($query, array $sectorIds, bool $management)
+    {
+        return $query->fromContracts()->where(function ($q) use ($sectorIds, $management) {
+            $q->whereHas('originContract', fn($c) => $c->visibleTo($sectorIds, $management))
+                ->orWhereHas('contract', fn($c) => $c->visibleTo($sectorIds, $management));
+
+            if ($management) {
+                $q->orWhere(fn($o) => $o->whereNotNull('signature_contract_id')->whereDoesntHave('originContract'));
+            }
+        });
     }
 
     /** Fora da revisão interna: termo de menores e contrato. */
@@ -447,7 +506,7 @@ class SignatureDocument extends Model
         return $query
             ->where('status', self::STATUS_FINALIZED)
             ->whereDoesntHave('minorAuthorization')
-            ->whereDoesntHave('contract')
+            ->outsideContracts()
             ->where(fn($q) => $q->whereNull('review_status')
                 ->orWhere('review_status', '!=', SignatureReview::RESULT_OK));
     }
@@ -459,6 +518,7 @@ class SignatureDocument extends Model
             ->where('status', self::STATUS_FINALIZED)
             ->where(fn($q) => $q->where('review_status', SignatureReview::RESULT_OK)
                 ->orWhereHas('minorAuthorization')
+                ->orWhereNotNull('signature_contract_id')
                 ->orWhereHas('contract'));
     }
 

@@ -43,7 +43,7 @@ class ReviewController extends Controller
             ->where('status', SignatureDocument::STATUS_FINALIZED)
             // Termo de menores e contrato não passam pela revisão (ver SignatureReviewService).
             ->whereDoesntHave('minorAuthorization')
-            ->whereDoesntHave('contract')
+            ->outsideContracts()
             ->when(
                 $situacao === 'revisados',
                 fn($q) => $q->where('review_status', SignatureReview::RESULT_OK),

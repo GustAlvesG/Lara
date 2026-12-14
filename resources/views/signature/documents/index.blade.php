@@ -1,13 +1,17 @@
 {{--
     Documentos da assinatura eletrônica. Lista paginada: a busca
     (SignatureDocument::scopeSearch — cada palavra em título, modelo, código,
-    quem gerou, nome/e-mail/CPF do signatário, número e partes do contrato) e os filtros (situação, modelo ou contratos,
+    quem gerou, nome/e-mail/CPF do signatário, número e partes do contrato) e os filtros (situação, modelo,
     período, gerados por mim, arquivados) vão ao servidor. Arquivado
     (`hidden_at`) só aparece com o filtro "Arquivados".
 
     `$contractsTab` (04/11/2026): a mesma lista na aba Assinaturas do módulo
     Contratos — só documentos de contrato, sem "Novo documento" nem o filtro de
     modelo; os links seguem na aba (App\Support\DocumentRoutes).
+
+    Separação (14/12/2026): documento de contrato aparece SÓ na aba de
+    Contratos (`SignatureDocument::scopeFromContracts`); a lista de Assinaturas
+    usa `scopeOutsideContracts`.
 --}}
 @php
     use App\Models\SignatureDocument as Doc;
@@ -29,7 +33,7 @@
             @if($contractsTab)
                 Os documentos de assinatura gerados dos contratos aprovados. O processo é o de Assinaturas: liberar no tablet, link por e-mail ou gov.br.
             @else
-                Termos, fichas e contratos assinados no tablet do balcão.
+                Termos, fichas e documentos assinados no tablet do balcão. Os contratos do módulo Contratos ficam lá, na aba Assinaturas.
             @endif
             <x-slot:actions>
                 @if(!$contractsTab)
@@ -57,7 +61,7 @@
             Tablet do balcão, link por e-mail ou gov.br: cada assinatura fica registrada com a trilha de auditoria.
         </x-mod-hero>
 
-        <x-search-bar :filters="['status', 'modelo', 'de', 'ate', 'meus', 'arquivados']" placeholder="Título, modelo, signatário, e-mail, CPF, código, nº do contrato, contratada ou CNPJ">
+        <x-search-bar :filters="['status', 'modelo', 'de', 'ate', 'meus', 'arquivados']" placeholder="{{ $contractsTab ? 'Título, signatário, e-mail, CPF, código, nº do contrato, contratada ou CNPJ' : 'Título, modelo, signatário, e-mail, CPF ou código' }}">
             <x-slot:controls>
                 <label for="status" class="sr-only">Situação</label>
                 <select name="status" id="status" class="{{ $field }} w-full sm:w-56">
@@ -74,7 +78,6 @@
                 <label for="modelo" class="sr-only">Modelo</label>
                 <select name="modelo" id="modelo" class="{{ $field }} w-full sm:w-64">
                     <option value="">Todos os modelos</option>
-                    <option value="contratos" @selected($modelo === 'contratos')>Contratos</option>
                     @foreach($modelos as $opcao)
                         <option value="{{ $opcao->root_id }}" @selected($modelo === (string) $opcao->root_id)>
                             {{ $opcao->name }}{{ $opcao->active ? '' : ' (inativo)' }}
@@ -150,7 +153,7 @@
                                     <td class="px-5 py-3.5">
                                         <a href="{{ \App\Support\DocumentRoutes::route('show', $document) }}" class="font-semibold text-ink hover:text-grena-ink">{{ $document->title }}</a>
                                         <div class="text-xs text-ink-2">
-                                            @if($document->contract)
+                                            @if($document->isContract())
                                                 <b>Contrato</b> ·
                                             @endif
                                             {{ $document->template?->name }} v{{ $document->template_version }}

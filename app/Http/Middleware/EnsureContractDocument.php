@@ -24,7 +24,7 @@ class EnsureContractDocument
         if ($document instanceof SignatureDocument) {
             abort_unless($document->isContract(), 404);
         } elseif ($document !== null) {
-            abort_unless(SignatureDocument::whereKey($document)->has('contract')->exists(), 404);
+            abort_unless(SignatureDocument::whereKey($document)->fromContracts()->exists(), 404);
         }
 
         return $next($request);

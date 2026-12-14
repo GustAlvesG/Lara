@@ -630,6 +630,12 @@ regras em `DirectorKioskService`):
 Tudo pelo cookie `lara_director`, sem `lara_sign`: a liberação viva de cada documento é achada no banco
 (`DirectorKioskService::batchRequest`: deste diretor, `matricula_pin`, consumida, no prazo).
 
+**Documentos × Contratos** (14/12/2026). Acima de Pendentes/Já assinados, a lista tem as abas **Documentos**
+(módulo Assinaturas) e **Contratos** (módulo Contratos), com o número de pendentes. O payload de `pendentes`
+marca cada item com `module` (`assinaturas` | `contratos`, `DirectorKioskService::module`, pela origem do
+documento). O lote é de uma aba só: trocar de aba desmarca, e `openBatch` recusa lote misturado (422). Na web,
+o documento de contrato aparece só em Contratos › Assinaturas (ver `docs/funcionalidades/contratos.md`).
+
 **Já assinados** (26/10/2026). Segunda aba da lista: o que o diretor assinou nos últimos 90 dias (até 50),
 com a situação — quem ainda falta, "via final sendo gerada", "Concluído", recusado. Só acompanhamento,
 sem abrir o PDF (o tablet é do balcão).

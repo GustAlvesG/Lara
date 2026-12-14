@@ -75,12 +75,18 @@ class SignatureDocumentPolicy
             return false;
         }
 
-        $contrato = $document->contract;
+        if (!$document->isContract()) {
+            return false;
+        }
+
+        // A origem (14/12/2026): vale também para o documento que o contrato
+        // já soltou (cancelado, recusado). Contrato excluído: só a Gerência.
+        $contrato = $document->originContract ?? $document->contract;
 
         // O setor do contrato (ou a Gerência), como na lista da aba. Não é o
         // `view` do contrato: aquele exige também a permissão de redigir.
-        return $contrato !== null
-            && ($user->isManagementMember() || in_array((int) $contrato->sector_id, $user->sectorIds(), true));
+        return $user->isManagementMember()
+            || ($contrato !== null && in_array((int) $contrato->sector_id, $user->sectorIds(), true));
     }
 
     public function create(User $user): bool

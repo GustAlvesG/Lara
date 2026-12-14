@@ -60,7 +60,7 @@ class SignatureDeadlineService
             ->whereNotNull('frozen_at')
             ->whereNotNull('expires_at')
             ->where('expires_at', '>=', now()->subDays(max(1, $days)))
-            ->when($contractsOnly, fn($q) => $q->whereHas('contract'))
+            ->when($contractsOnly, fn($q) => $q->fromContracts())
             ->orderBy('expires_at')
             ->get();
     }

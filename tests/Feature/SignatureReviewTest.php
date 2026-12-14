@@ -231,15 +231,22 @@ class SignatureReviewTest extends TestCase
             ->assertOk()
             ->assertDontSee('Documento do contrato');
 
+        // Pelo endereço de Assinaturas, o documento de contrato vai para a aba
+        // de Contratos (14/12/2026); lá, a revisão continua recusada.
         $this->revisa($this->usuario(2), $documento, ['resultado' => 'ok', 'feitos' => ['rev_cadastro', 'rev_pagamento']])
+            ->assertStatus(307)
+            ->assertRedirect(route('contract-signatures.review', $documento));
+        $this->actingAs($this->usuario(2))
+            ->post(route('contract-signatures.review', $documento), ['resultado' => 'ok', 'feitos' => ['rev_cadastro', 'rev_pagamento']])
             ->assertSessionHas('warning', 'Contrato não passa pela revisão interna: a Gerência já validou o texto.');
 
         $this->assertSame(0, SignatureReview::count());
 
         $usuario = $this->usuario(2, [P::ASSINATURA_DOCUMENTOS]);
 
+        // Documento de contrato só aparece em Contratos (14/12/2026).
         $this->actingAs($usuario)->get(route('signature-documents.index', ['status' => SignatureDocument::STATUS_FINALIZED]))
-            ->assertSee('Documento do contrato');
+            ->assertDontSee('Documento do contrato');
         $this->actingAs($usuario)->get(route('signature-documents.index', ['status' => SignatureDocument::FILTER_AWAITING_REVIEW]))
             ->assertDontSee('Documento do contrato');
     }

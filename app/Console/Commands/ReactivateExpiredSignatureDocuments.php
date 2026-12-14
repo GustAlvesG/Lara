@@ -42,7 +42,7 @@ class ReactivateExpiredSignatureDocuments extends Command
             $documentos->map(fn($d) => [
                 $d->id,
                 \Illuminate\Support\Str::limit($d->title, 60),
-                $d->contract()->exists() ? 'sim' : 'não',
+                $d->isContract() ? 'sim' : 'não',
                 $d->expires_at?->format('d/m/Y H:i'),
                 $d->signers->where('status', \App\Models\SignatureSigner::STATUS_SIGNED)->count() . '/' . $d->signers->count(),
                 $d->signers->where('status', \App\Models\SignatureSigner::STATUS_EXPIRED)->count(),

@@ -61,7 +61,7 @@ class DocumentController extends Controller
         $status = $request->query('status');
         $busca = trim((string) $request->query('q', ''));
         // Modelo: a raiz (todas as versões dele) ou "avulso" (PDF enviado pronto).
-        $modelo = $contratos ? 'contratos' : (string) $request->query('modelo', '');
+        $modelo = $contratos ? '' : (string) $request->query('modelo', '');
         $user = $request->user();
         $de = $this->queryDate($request, 'de');
         $ate = $this->queryDate($request, 'ate');
@@ -73,9 +73,14 @@ class DocumentController extends Controller
             ->hidden($arquivados)
             ->search($busca)
             // O modelo do contrato também é de uso único, mas não é PDF enviado pronto.
-            ->when($modelo === 'avulso', fn($query) => $query->whereDoesntHave('contract')->whereHas('template', fn($t) => $t->where('single_use', true)))
-            ->when($modelo === 'contratos' && !$contratos, fn($query) => $query->has('contract'))
-            ->when($contratos, fn($query) => $query->whereHas('contract', fn($c) => $c->visibleTo($user->sectorIds(), $user->isManagementMember())))
+            // Cada documento num módulo só (14/12/2026): o de contrato, só na
+            // aba Assinaturas de Contratos; os demais, só em Assinaturas.
+            ->when(
+                $contratos,
+                fn($query) => $query->contractsVisibleTo($user->sectorIds(), $user->isManagementMember()),
+                fn($query) => $query->outsideContracts(),
+            )
+            ->when($modelo === 'avulso', fn($query) => $query->whereHas('template', fn($t) => $t->where('single_use', true)))
             ->when(ctype_digit($modelo), fn($query) => $query->whereHas('template', fn($t) => $t->where('root_id', (int) $modelo)))
             ->when($de, fn($query) => $query->where('created_at', '>=', $de->startOfDay()))
             ->when($ate, fn($query) => $query->where('created_at', '<=', $ate->endOfDay()))

@@ -79,6 +79,8 @@ trait CreatesSignatureSchema
             '2026_11_05_120000_add_validity_to_signature_contracts.php',
             // Código por e-mail não recebido: documento de identidade no lugar (13/11/2026).
             '2026_11_13_100000_add_identity_fallback_to_signature_requests.php',
+            // Origem do documento no módulo Contratos: cada documento num módulo só (14/12/2026).
+            '2026_12_14_100000_add_contract_origin_to_signature_documents.php',
         ];
 
         foreach ($migrations as $arquivo) {

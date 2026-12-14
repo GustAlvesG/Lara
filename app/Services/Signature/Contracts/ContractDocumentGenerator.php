@@ -102,13 +102,19 @@ class ContractDocumentGenerator
                 . ($contract->counterpartyName() ? ' — ' . $contract->counterpartyName() : '');
 
             // Quem redigiu é quem conduz a assinatura daqui em diante.
-            return $this->documents->create(
+            $documento = $this->documents->create(
                 $modelo,
                 ['title' => mb_substr($titulo, 0, 200)],
                 $lista,
                 $contract->created_by,
                 $contract->created_by_name,
             );
+
+            // A origem fica no documento para sempre (14/12/2026): é ela que o
+            // mantém no módulo Contratos depois que o contrato o solta.
+            $documento->forceFill(['signature_contract_id' => $contract->id])->save();
+
+            return $documento;
         });
 
         // O visto da Gerência na aprovação (04/11/2026) vai em todas as páginas do documento.

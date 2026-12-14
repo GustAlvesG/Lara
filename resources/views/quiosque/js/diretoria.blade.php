@@ -99,6 +99,31 @@
   var dMarcados = {};
   var dLoteMax = 20;
   var dAba = 'pendentes';
+  // Contratos × Documentos (14/12/2026): cada documento num módulo só, e o
+  // lote é de uma lista só. null = ainda não escolhido (abre na que tem pendente).
+  var dModulo = null;
+  var dUltimos = null;
+
+  function dDoModulo(lista) {
+    return (lista || []).filter(function (d) { return (d.module || 'assinaturas') === dModulo; });
+  }
+
+  function dMostraModulo(modulo) {
+    if (modulo !== dModulo) {
+      dMarcados = {};
+    }
+
+    dModulo = modulo;
+    $('#dModDocumentos').classList.toggle('on', modulo === 'assinaturas');
+    $('#dModContratos').classList.toggle('on', modulo === 'contratos');
+
+    if (dUltimos) {
+      dMontaLista(dUltimos);
+    }
+  }
+
+  $('#dModDocumentos').addEventListener('click', function () { dMostraModulo('assinaturas'); });
+  $('#dModContratos').addEventListener('click', function () { dMostraModulo('contratos'); });
 
   function dAtualizaBotaoLote() {
     var n = Object.keys(dMarcados).length;
@@ -145,21 +170,45 @@
     var alvo = $('#dDocumentos');
     alvo.innerHTML = '';
 
+    dUltimos = dados;
+
+    var contaModulo = function (m) {
+      return (dados.documents || []).filter(function (d) { return (d.module || 'assinaturas') === m; }).length;
+    };
+    var nDocs = contaModulo('assinaturas');
+    var nContratos = contaModulo('contratos');
+
+    // Primeira lista: a que tem pendente (documentos, se as duas tiverem).
+    if (dModulo === null) {
+      dModulo = nDocs === 0 && nContratos > 0 ? 'contratos' : 'assinaturas';
+    }
+
+    $('#dModDocumentos').classList.toggle('on', dModulo === 'assinaturas');
+    $('#dModContratos').classList.toggle('on', dModulo === 'contratos');
+    $('#dModDocumentos').textContent = 'Documentos' + (nDocs ? ' (' + nDocs + ')' : '');
+    $('#dModContratos').textContent = 'Contratos' + (nContratos ? ' (' + nContratos + ')' : '');
+
+    var pendentes = dDoModulo(dados.documents);
+    var nomeLista = dModulo === 'contratos' ? 'contrato' : 'documento';
+
     $('#tituloDoc').textContent = 'Assinatura da Diretoria';
     $('#subtituloDoc').textContent = D.nome;
     $('#dOla').textContent = 'Olá, ' + D.nome.split(' ')[0];
-    $('#dResumo').textContent = dados.documents.length
-      ? 'Toque no documento para ler e assinar, ou marque vários e assine de uma vez. '
-        + dados.documents.length + ' pendente(s).'
-      : 'Tudo em dia.';
-    $('#dVazio').classList.toggle('hidden', dados.documents.length > 0);
-    $('#dAbaPendentes').textContent = 'Pendentes (' + dados.documents.length + ')';
+    $('#dResumo').textContent = pendentes.length
+      ? 'Toque no ' + nomeLista + ' para ler e assinar, ou marque vários e assine de uma vez. '
+        + pendentes.length + ' pendente(s).'
+      : (dados.documents.length ? 'Nada pendente nesta lista. Veja a outra aba acima.' : 'Tudo em dia.');
+    $('#dVazio').textContent = dModulo === 'contratos'
+      ? 'Nenhum contrato pendente da sua assinatura.'
+      : 'Nenhum documento pendente da sua assinatura.';
+    $('#dVazio').classList.toggle('hidden', pendentes.length > 0);
+    $('#dAbaPendentes').textContent = 'Pendentes (' + pendentes.length + ')';
 
     // Só continuam marcados os que seguem pendentes e podem ir no lote.
     var aindaMarcados = {};
 
     // Montado por DOM: título e nomes vêm do cadastro, e não viram HTML.
-    dados.documents.forEach(function (doc) {
+    pendentes.forEach(function (doc) {
       var item = document.createElement('div');
       item.className = 'd-item';
 
@@ -225,10 +274,10 @@
     });
 
     dMarcados = aindaMarcados;
-    $('#dMarcarTodos').classList.toggle('hidden', dados.documents.filter(function (d) { return d.batch; }).length < 2);
+    $('#dMarcarTodos').classList.toggle('hidden', pendentes.filter(function (d) { return d.batch; }).length < 2);
     dAtualizaBotaoLote();
 
-    dMontaAssinados(dados.signed || []);
+    dMontaAssinados(dDoModulo(dados.signed));
 
     mostra('tela-d-lista');
     dMostraAba(dAba);
@@ -241,6 +290,9 @@
     alvo.innerHTML = '';
 
     $('#dAbaAssinados').textContent = 'Já assinados (' + lista.length + ')';
+    $('#dVazioAssinados').textContent = dModulo === 'contratos'
+      ? 'Nenhum contrato assinado por você nos últimos 90 dias.'
+      : 'Nenhum documento assinado por você nos últimos 90 dias.';
     $('#dVazioAssinados').classList.toggle('hidden', lista.length > 0);
 
     lista.forEach(function (doc) {
@@ -537,6 +589,9 @@
     $('#dAssinados').innerHTML = '';
     dMarcados = {};
     dAba = 'pendentes';
+    // A próxima entrada escolhe a lista de novo (e não vê a do diretor anterior).
+    dModulo = null;
+    dUltimos = null;
     $('#tituloDoc').textContent = 'Assinatura de documentos';
     $('#subtituloDoc').textContent = CFG.clube;
     mostra('tela-espera');

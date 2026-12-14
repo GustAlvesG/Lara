@@ -1219,13 +1219,15 @@
         </tr>
         <tr>
             <td class="n"><span class="num">2</span></td>
-            <td>Toque no documento da lista. Leia até o fim, aceite, assine, faça o visto (se o documento pedir) e
+            <td>No alto, escolha a aba <b>Documentos</b> (os do módulo Assinaturas) ou <b>Contratos</b> (os do módulo
+                Contratos) — cada uma mostra quantos esperam por você. Toque no documento da lista. Leia até o fim, aceite, assine, faça o visto (se o documento pedir) e
                 tire a <b>foto</b> — para o diretor ela é sempre obrigatória. Não há conferência de CPF: o PIN já
                 identificou você.<br>
                 <span class="small"><b>Vários de uma vez:</b> marque a caixa ao lado de cada documento (ou
                 <i>Marcar todos</i>) e toque em <span class="btn">Assinar selecionados</span>. O tablet mostra um
                 documento de cada vez para você ler; depois, um aceite, uma assinatura e uma foto valem para todos.
-                Documento com perguntas a responder não entra no lote — assine esse sozinho.</span></td>
+                Documento com perguntas a responder não entra no lote — assine esse sozinho. O lote é de uma aba só:
+                contratos e documentos vão em lotes separados.</span></td>
         </tr>
         <tr>
             <td class="n"><span class="num">+</span></td>
@@ -1283,7 +1285,8 @@
             novo. A Gerência vê o que mudou desde a última devolução, sem reler tudo.</li>
         <li>Aprovado: o contrato ganha o número (<code>CT-e - 12/26</code>, uma sequência só para todos os setores) e o
             <b>documento de assinatura é gerado e congelado na hora</b>, em <span class="menu">Contratos → Assinaturas</span>
-            (também em <span class="menu">Assinaturas → Documentos</span>, filtro Contratos). O Lara já manda o link
+            (só lá: desde 14/12/2026 o documento de contrato não aparece em <span class="menu">Assinaturas → Documentos</span>,
+            e um link antigo para Assinaturas abre a aba de Contratos). O Lara já manda o link
             de assinatura a todos os do Clube (presidente, diretores, testemunhas); a <b>contratada e o fiador</b>
             recebem o link só depois que o presidente assina. Uma cópia do documento vai para o servidor de arquivos
             (NAS) na aprovação e é trocada a cada assinatura, até a via final.</li>

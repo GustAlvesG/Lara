@@ -35,6 +35,21 @@ class SignatureDocumentSearchTest extends TestCase
             ->assertOk();
     }
 
+    /**
+     * A aba Assinaturas do módulo Contratos, pela Gerência (vê todos os setores):
+     * documento de contrato só aparece aqui desde 14/12/2026.
+     */
+    private function listaContratos(array $query)
+    {
+        $gerencia = $this->usuarioComPermissoes(['contratos.assinatura']);
+        $gerencia->shouldReceive('sectorIds')->andReturn([]);
+        $gerencia->shouldReceive('isManagementMember')->andReturn(true);
+
+        return $this->actingAs($gerencia)
+            ->get(route('contract-signatures.index', $query))
+            ->assertOk();
+    }
+
     public function test_cada_palavra_pode_vir_de_um_campo_diferente(): void
     {
         $this->criaDocumentoDeAssinatura(['title' => 'Termo da piscina'], ['name' => 'Maria de Souza']);
@@ -110,13 +125,13 @@ class SignatureDocumentSearchTest extends TestCase
         $this->criaDocumentoDeAssinatura(['title' => 'Termo comum']);
 
         foreach (['cte3/26', 'CT-e-3/26', 'ct-e 3', 'CT-e - 3/2026', 'CTE 3'] as $busca) {
-            $this->lista(['q' => $busca])->assertSee('CT-e - 3/26')->assertDontSee('CT-e - 13/26')->assertDontSee('Termo comum');
+            $this->listaContratos(['q' => $busca])->assertSee('CT-e - 3/26')->assertDontSee('CT-e - 13/26')->assertDontSee('Termo comum');
         }
 
-        $this->lista(['q' => 'Construções'])->assertSee('CT-e - 3/26')->assertDontSee('CT-e - 13/26');
-        $this->lista(['q' => '04.758.575/0001-29'])->assertSee('CT-e - 3/26')->assertDontSee('CT-e - 13/26');
-        $this->lista(['q' => 'cte 3 alfa'])->assertSee('CT-e - 3/26');
-        $this->lista(['q' => 'cte 3 beta'])->assertDontSee('CT-e - 3/26');
+        $this->listaContratos(['q' => 'Construções'])->assertSee('CT-e - 3/26')->assertDontSee('CT-e - 13/26');
+        $this->listaContratos(['q' => '04.758.575/0001-29'])->assertSee('CT-e - 3/26')->assertDontSee('CT-e - 13/26');
+        $this->listaContratos(['q' => 'cte 3 alfa'])->assertSee('CT-e - 3/26');
+        $this->listaContratos(['q' => 'cte 3 beta'])->assertDontSee('CT-e - 3/26');
     }
 
     public function test_numero_antigo_ctl_continua_sendo_achado(): void
@@ -125,20 +140,34 @@ class SignatureDocumentSearchTest extends TestCase
         $this->documentoDeContrato('CT-e - 3/27', 'Beta Serviços', '11222333000181');
 
         foreach (['ctl3/26', 'CTL-3/26', 'ctl 3'] as $busca) {
-            $this->lista(['q' => $busca])->assertSee('CTL - 3/26')->assertDontSee('CT-e - 3/27');
+            $this->listaContratos(['q' => $busca])->assertSee('CTL - 3/26')->assertDontSee('CT-e - 3/27');
         }
 
-        $this->lista(['q' => 'cte 3'])->assertSee('CT-e - 3/27')->assertDontSee('CTL - 3/26');
+        $this->listaContratos(['q' => 'cte 3'])->assertSee('CT-e - 3/27')->assertDontSee('CTL - 3/26');
     }
 
-    public function test_filtro_contratos_nao_se_mistura_com_pdf_enviado_pronto(): void
+    public function test_documento_de_contrato_so_aparece_no_modulo_contratos(): void
     {
         $this->documentoDeContrato('CT-e - 3/26', 'Alfa', '04758575000129');
         $avulso = $this->criaModeloDeAssinatura(['name' => 'PDF enviado', 'single_use' => true]);
         $this->criaDocumentoDeAssinatura(['title' => 'Arquivo pronto', 'template' => $avulso]);
 
-        $this->lista(['modelo' => 'contratos'])->assertSee('CT-e - 3/26 — Serviços')->assertDontSee('Arquivo pronto');
+        // O documento antigo que o contrato já soltou (reaberto/recusado):
+        // sem o vínculo atual, só com a origem gravada.
+        $solto = $this->criaDocumentoDeAssinatura([
+            'title' => 'CT-e - 9/26 — Recusado',
+            'template' => $this->criaModeloDeAssinatura(['name' => 'CT-e - 9/26', 'single_use' => true]),
+        ]);
+        $solto->forceFill(['signature_contract_id' => 999])->save();
+
+        // Assinaturas: nenhum documento de contrato, nem pelo filtro antigo.
+        $this->lista([])->assertSee('Arquivo pronto')->assertDontSee('CT-e - 3/26 — Serviços')->assertDontSee('CT-e - 9/26');
+        $this->lista(['modelo' => 'contratos'])->assertDontSee('CT-e - 3/26 — Serviços');
         $this->lista(['modelo' => 'avulso'])->assertSee('Arquivo pronto')->assertDontSee('CT-e - 3/26 — Serviços');
+        $this->lista([])->assertDontSee('<option value="contratos"', false);
+
+        // Contratos: os dois, e nada de Assinaturas.
+        $this->listaContratos([])->assertSee('CT-e - 3/26 — Serviços')->assertSee('CT-e - 9/26 — Recusado')->assertDontSee('Arquivo pronto');
     }
 
     public function test_lista_de_contratos_acha_numero_e_contratada_com_acento(): void

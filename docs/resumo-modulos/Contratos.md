@@ -107,6 +107,18 @@ Detalhes em [contratos.md](../funcionalidades/contratos.md), primeira seção.
   +/− linha/coluna, cabeçalho, colar tabela do Word/Excel; Tab anda entre células. Sem mesclar (o
   `HtmlSanitizer` tira colspan/rowspan). No Word sai como tabela (`ContractDocxExporter::table`).
 
+## Cada documento num módulo só (14/12/2026)
+
+- Origem gravada em `signature_documents.signature_contract_id` (pelo `ContractDocumentGenerator`; nunca apague).
+  Use `SignatureDocument::fromContracts()` / `outsideContracts()` / `contractsVisibleTo()` e `isContract()`.
+  **Não** use `has('contract')` para dizer "é de contrato": `contract` é só o documento atual, e o contrato
+  reaberto ou recusado o solta.
+- Web: Assinaturas › Documentos não lista contrato (`outsideContracts`); documento de contrato aberto por
+  `signature-documents.*` vai com 307 para `contract-signatures.*` (`RedirectContractDocument`).
+- Tablet da diretoria: abas Documentos × Contratos (`module` no payload de `pendentes`); lote de uma aba só
+  (422 no `openBatch` se misturar).
+- Detalhes em `docs/funcionalidades/contratos.md`, seção "Cada documento num módulo só".
+
 ## Separação de Assinaturas (04/11/2026)
 
 - **Separou o produto, não o motor.** Menu, permissões, URLs, guia e resumo são de Contratos; classes

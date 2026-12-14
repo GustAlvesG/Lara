@@ -40,6 +40,11 @@
     <section class="screen" id="tela-d-lista">
       <div class="pad grow">
         <h2 id="dOla">Seus documentos</h2>
+        <!-- Cada documento num módulo só (14/12/2026): Contratos × Documentos de Assinaturas. -->
+        <div class="abas" id="dModulos">
+          <button type="button" class="aba on" id="dModDocumentos">Documentos</button>
+          <button type="button" class="aba" id="dModContratos">Contratos</button>
+        </div>
         <div class="abas">
           <button type="button" class="aba on" id="dAbaPendentes">Pendentes</button>
           <button type="button" class="aba" id="dAbaAssinados">Já assinados</button>

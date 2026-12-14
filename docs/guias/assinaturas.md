@@ -294,7 +294,7 @@ Cada documento é assinado todo no tablet ou todo pelo gov.br. Se alguém já as
 ## Encontrar um documento assinado e baixar o PDF
 <!-- telas: signature-documents.index -->
 
-Em **Assinaturas › Documentos**, a busca aceita título, nome do modelo, nome ou e-mail do signatário, CPF (inteiro ou um pedaço), código de validação, o nome de quem gerou e, nos contratos, o número (cte3/26, CT-e-3/26 ou ct-e 3; os números antigos, como ctl 3, também), a contratada e o CNPJ. Várias palavras estreitam a busca: "maria piscina" acha o termo da piscina da Maria. Ao lado há filtros por **Situação** (inclui **Aguardando diretoria**), **Modelo** (inclusive inativos, **Contratos** e **Documento enviado pronto (PDF)**), período (**De** / **até**), **Gerados por mim** e **Arquivados**.
+Em **Assinaturas › Documentos**, a busca aceita título, nome do modelo, nome ou e-mail do signatário, CPF (inteiro ou um pedaço), código de validação e o nome de quem gerou. Várias palavras estreitam a busca: "maria piscina" acha o termo da piscina da Maria. Ao lado há filtros por **Situação** (inclui **Aguardando diretoria**), **Modelo** (inclusive inativos e **Documento enviado pronto (PDF)**), período (**De** / **até**), **Gerados por mim** e **Arquivados**.
 
 Abra o documento e use os botões do topo:
 
@@ -445,8 +445,8 @@ Quando quem assina tem usuário n'O Lara (um funcionário, um gerente, alguém d
 O diretor assina sem passar pelo atendente, no tablet do balcão:
 
 1. Na tela de espera do tablet, toque em **Assinatura da Diretoria** e entre com a **matrícula** e o **PIN** d'O Lara. Sem PIN? Cadastre no seu **Perfil**, n'O Lara.
-2. Aparece a lista dos documentos que esperam a sua assinatura. Cada um diz quem já assinou (com dia e hora) e quem ainda falta. Toque num deles, leia até o fim, aceite, assine, faça o visto (se o documento pedir) e tire a foto. Para o diretor, a foto é sempre obrigatória. Não há conferência de CPF: o PIN já identifica.
-3. Para assinar vários de uma vez, marque a caixa de cada documento (ou **Marcar todos**) e toque em **Assinar selecionados**. O tablet pergunta **"Deseja ver cada documento individualmente?"**: em **Sim, ver um por um**, mostra um documento de cada vez para leitura (role até o fim de cada um); em **Não, assinar**, pula direto para o aceite. Depois, um aceite, uma assinatura e uma foto valem para todos. Quando você escolhe não ver, o registro de cada documento diz que a leitura individual foi dispensada. Documento com perguntas a responder não entra no lote: assine sozinho.
+2. Aparece a lista do que espera a sua assinatura, separada em duas abas no alto: **Documentos** (os do módulo Assinaturas) e **Contratos** (os do módulo Contratos), cada uma com o número de pendentes. O tablet abre na que tem pendência. Cada documento diz quem já assinou (com dia e hora) e quem ainda falta. Toque num deles, leia até o fim, aceite, assine, faça o visto (se o documento pedir) e tire a foto. Para o diretor, a foto é sempre obrigatória. Não há conferência de CPF: o PIN já identifica.
+3. Para assinar vários de uma vez, marque a caixa de cada documento (ou **Marcar todos**) e toque em **Assinar selecionados**. O tablet pergunta **"Deseja ver cada documento individualmente?"**: em **Sim, ver um por um**, mostra um documento de cada vez para leitura (role até o fim de cada um); em **Não, assinar**, pula direto para o aceite. Depois, um aceite, uma assinatura e uma foto valem para todos. Quando você escolhe não ver, o registro de cada documento diz que a leitura individual foi dispensada. Documento com perguntas a responder não entra no lote: assine sozinho. O lote é de uma aba só: contratos e documentos são assinados em lotes separados (trocar de aba desmarca tudo).
 4. A aba **Já assinados** mostra o que você assinou nos últimos 90 dias e em que pé está (quem ainda falta, ou "Concluído").
 5. Toque em **Sair** ao terminar. Se esquecer, o tablet sai sozinho depois de um tempo parado.
 
@@ -455,7 +455,7 @@ Errar o PIN cinco vezes trava a matrícula por 15 minutos. O comprovante do PDF 
 ## Contratos (módulo próprio)
 <!-- telas: contracts.index -->
 
-Desde 04/11/2026, os contratos redigidos em cláusulas ficam no menu **Contratos**, com o guia próprio: redigir, validar na Gerência (também pelo tablet do balcão), a revisão pelo Claude, a biblioteca e a assinatura, na aba **Contratos › Assinaturas**. A assinatura de um contrato segue o processo deste guia (congelar, QR Code no balcão, link por e-mail, gov.br, diretoria), e o documento dele também aparece em **Assinaturas › Documentos** com o filtro **Contratos**. O cabeçalho e o rodapé (papel timbrado) e o presidente que assina continuam configurados aqui, em Assinaturas.
+Desde 04/11/2026, os contratos redigidos em cláusulas ficam no menu **Contratos**, com o guia próprio: redigir, validar na Gerência (também pelo tablet do balcão), a revisão pelo Claude, a biblioteca e a assinatura, na aba **Contratos › Assinaturas**. A assinatura de um contrato segue o processo deste guia (congelar, QR Code no balcão, link por e-mail, gov.br, diretoria), e, desde 14/12/2026, o documento de um contrato aparece **só** em **Contratos › Assinaturas**, e não mais em **Assinaturas › Documentos**. Um link antigo ou um e-mail que aponte para Assinaturas leva direto à aba de Contratos. O cabeçalho e o rodapé (papel timbrado) e o presidente que assina continuam configurados aqui, em Assinaturas.
 
 ## Contrato da reserva de espaço social
 <!-- telas: signature-documents.index -->

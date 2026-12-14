@@ -2022,7 +2022,11 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
         Route::post('/enviar', [SignatureDocumentController::class, 'storeUpload'])
             ->middleware('throttle:20,1')->name('upload.store');
 
-        Route::prefix('/{signatureDocument}')->whereNumber('signatureDocument')->group($rotasDoDocumento);
+        // Documento de contrato só aparece em Contratos (14/12/2026): pelo
+        // endereço de Assinaturas, vai para a aba de Contratos (307).
+        Route::prefix('/{signatureDocument}')->whereNumber('signatureDocument')
+            ->middleware(\App\Http\Middleware\RedirectContractDocument::class)
+            ->group($rotasDoDocumento);
     });
 
     // Aba Assinaturas do módulo Contratos (04/11/2026): os documentos gerados

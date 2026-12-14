@@ -191,7 +191,9 @@ Em **Contratos › Assinaturas** ficam os documentos de assinatura dos contratos
    Se o presidente ou a contratada **recusar**, o contrato volta para quem redigiu (veja "Recusado na assinatura", abaixo).
 4. Assinado por todos, o documento fica **Finalizado** e a via vai por e-mail. Contrato não passa pela revisão interna: a Gerência já validou o texto.
 
-A lista tem a mesma busca e os mesmos filtros de Assinaturas (situação, período, gerados por mim, arquivados). Quem tem a permissão de documentos do módulo Assinaturas também encontra esses documentos lá, com o filtro **Contratos**.
+A lista tem a mesma busca e os mesmos filtros de Assinaturas (situação, período, gerados por mim, arquivados), e acha também pelo número do contrato (cte3/26, CT-e-3/26 ou ct-e 3; os antigos, como ctl 3, também), pela contratada e pelo CNPJ. Desde 14/12/2026 os documentos de contrato aparecem **só aqui**: não estão mais em **Assinaturas › Documentos**. Um link antigo ou e-mail que aponte para Assinaturas abre o documento nesta aba. O documento antigo de um contrato reaberto ou recusado também continua aqui.
+
+No tablet da diretoria, os contratos ficam na aba **Contratos**, separados dos documentos de Assinaturas, e o lote é de uma aba só.
 
 ## Acompanhar a assinatura em Contratos
 <!-- telas: contracts.index -->

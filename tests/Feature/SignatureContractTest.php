@@ -886,14 +886,132 @@ class SignatureContractTest extends TestCase
 
     public function test_aba_assinaturas_so_abre_documento_de_contrato(): void
     {
-        $contrato = $this->contratoAprovado();
-        $documento = SignatureDocument::findOrFail($contrato->signature_document_id);
-        // Desligado do contrato, é um documento qualquer de Assinaturas.
-        $contrato->forceFill(['signature_document_id' => null])->save();
+        // Um documento de Assinaturas, que nunca veio de contrato.
+        $documento = $this->criaDocumentoDeAssinatura(['title' => 'Termo da piscina']);
 
         $atendente = $this->usuario([$this->compras->id], false, ['assinatura.documentos', 'contratos.assinatura']);
 
         $this->actingAs($atendente)->get(route('contract-signatures.show', $documento))->assertNotFound();
+        $this->actingAs($atendente)->get(route('signature-documents.show', $documento))->assertOk();
+    }
+
+    // ------------------------- cada documento num módulo só (14/12/2026)
+
+    public function test_documento_de_contrato_so_aparece_no_modulo_contratos(): void
+    {
+        $contrato = $this->contratoAprovado();
+        $documento = SignatureDocument::findOrFail($contrato->signature_document_id);
+        $this->criaDocumentoDeAssinatura(['title' => 'Termo da piscina']);
+
+        // A origem fica gravada no documento.
+        $this->assertSame($contrato->id, $documento->signature_contract_id);
+
+        $atendente = $this->usuario([$this->compras->id], false, ['assinatura.documentos', 'contratos.assinatura']);
+
+        // Assinaturas: só os documentos dele.
+        $this->actingAs($atendente)->get(route('signature-documents.index'))
+            ->assertOk()->assertSee('Termo da piscina')->assertDontSee($documento->title);
+        // Contratos: só os contratos.
+        $this->actingAs($atendente)->get(route('contract-signatures.index'))
+            ->assertOk()->assertSee($documento->title)->assertDontSee('Termo da piscina');
+
+        // O endereço de Assinaturas (e-mail, link antigo) leva à aba de Contratos,
+        // com o mesmo método (307) e a query.
+        $this->actingAs($atendente)->get(route('signature-documents.show', $documento) . '?aba=x')
+            ->assertStatus(307)
+            ->assertRedirect(route('contract-signatures.show', $documento) . '?aba=x');
+        $this->actingAs($atendente)->post(route('signature-documents.cancel', $documento), ['reason' => 'x'])
+            ->assertStatus(307)
+            ->assertRedirect(route('contract-signatures.cancel', $documento));
+    }
+
+    public function test_documento_que_o_contrato_soltou_continua_em_contratos(): void
+    {
+        $contrato = $this->contratoAprovado();
+        $documento = SignatureDocument::findOrFail($contrato->signature_document_id);
+        // Reaberto ou recusado: o contrato solta o documento (signature_document_id nulo).
+        $contrato->forceFill(['signature_document_id' => null])->save();
+
+        $compras = $this->usuario([$this->compras->id], false, ['contratos.assinatura']);
+        $doRh = $this->usuario([$this->rh->id], false, ['contratos.assinatura']);
+        $atendente = $this->usuario([$this->rh->id], false, ['assinatura.documentos']);
+
+        $this->actingAs($compras)->get(route('contract-signatures.index'))->assertOk()->assertSee($documento->title);
+        $this->actingAs($compras)->get(route('contract-signatures.show', $documento))->assertOk();
+        // O setor do contrato de origem continua valendo.
+        $this->actingAs($doRh)->get(route('contract-signatures.index'))->assertOk()->assertDontSee($documento->title);
+        $this->actingAs($doRh)->get(route('contract-signatures.show', $documento))->assertForbidden();
+        // E não volta para a lista de Assinaturas.
+        $this->actingAs($atendente)->get(route('signature-documents.index'))->assertOk()->assertDontSee($documento->title);
+        $this->actingAs($atendente)->get(route('signature-documents.show', $documento))->assertStatus(307);
+    }
+
+    public function test_migration_preenche_a_origem_dos_documentos_que_ja_existem(): void
+    {
+        $atual = $this->criaDocumentoDeAssinatura(['title' => 'Atual']);
+        $pelaTrilha = $this->criaDocumentoDeAssinatura(['title' => 'Pela trilha']);
+        $peloModelo = $this->criaDocumentoDeAssinatura([
+            'title' => 'Pelo modelo',
+            'template' => $this->criaModeloDeAssinatura([
+                'name' => 'CT-e - 1/26', 'single_use' => true,
+                'description' => 'Contrato redigido no módulo Contratos (contrato #77).',
+            ]),
+        ]);
+        $deAssinaturas = $this->criaDocumentoDeAssinatura(['title' => 'Termo comum']);
+
+        $contrato = $this->contrato();
+        $contrato->forceFill(['signature_document_id' => $atual->id])->save();
+        \App\Models\SignatureContractEvent::create([
+            'signature_contract_id' => $contrato->id,
+            'event' => 'document_generated',
+            'payload' => ['documento' => $pelaTrilha->id],
+        ]);
+
+        (require base_path('database/migrations/2026_12_14_100000_add_contract_origin_to_signature_documents.php'))->up();
+
+        $this->assertSame($contrato->id, $atual->fresh()->signature_contract_id);
+        $this->assertSame($contrato->id, $pelaTrilha->fresh()->signature_contract_id);
+        $this->assertSame(77, $peloModelo->fresh()->signature_contract_id);
+        $this->assertNull($deAssinaturas->fresh()->signature_contract_id);
+    }
+
+    public function test_tablet_da_diretoria_separa_contratos_dos_documentos(): void
+    {
+        $contrato = $this->contratoAprovado();
+        $documento = SignatureDocument::findOrFail($contrato->signature_document_id);
+        $doPresidente = $documento->signers()->whereNotNull('director_area_id')->firstOrFail();
+
+        $this->assertSame(SignatureDocument::STATUS_AWAITING_SIGNATURE, $documento->status);
+
+        // Um documento de Assinaturas para o mesmo diretor, já na vez dele.
+        $termo = $this->criaDocumentoDeAssinatura(['title' => 'Termo para a diretoria'], [
+            'name' => 'Alex Ribeiro da Silva',
+            'user_id' => $doPresidente->user_id,
+            'director_area_id' => $doPresidente->director_area_id,
+        ]);
+        $termo->forceFill(['status' => SignatureDocument::STATUS_AWAITING_SIGNATURE])->save();
+        $doTermo = $termo->signers()->firstOrFail();
+
+        $presidente = $this->usuarioComPermissoes([]);
+        $presidente->id = $doPresidente->user_id;
+
+        $kiosk = app(\App\Services\Signature\Directors\DirectorKioskService::class);
+        $modulos = collect($kiosk->pendingPayload($presidente))->pluck('module', 'signer_id');
+
+        $this->assertSame('contratos', $modulos[$doPresidente->id]);
+        $this->assertSame('assinaturas', $modulos[$doTermo->id]);
+
+        // O lote é de uma lista só.
+        try {
+            $kiosk->openBatch($presidente, [$doPresidente->id, $doTermo->id]);
+            $this->fail('O lote misturou contrato e documento.');
+        } catch (\App\Services\Signature\Directors\DirectorException $e) {
+            $this->assertSame(422, $e->status);
+            $this->assertStringContainsString('lotes separados', $e->getMessage());
+        }
+
+        // A tela do tablet tem as duas listas.
+        $this->get(route('quiosque.index'))->assertOk()->assertSee('dModContratos', false)->assertSee('dModDocumentos', false);
     }
 
     public function test_endereco_antigo_de_contratos_redireciona(): void

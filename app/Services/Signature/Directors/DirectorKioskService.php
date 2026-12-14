@@ -48,6 +48,11 @@ class DirectorKioskService
     /** Quantos documentos cabem numa assinatura em lote. */
     public const BATCH_MAX = 20;
 
+    /** As duas listas do tablet (14/12/2026): cada documento num módulo só. */
+    public const MODULE_DOCUMENTS = 'assinaturas';
+
+    public const MODULE_CONTRACTS = 'contratos';
+
     /** "Já assinados" no tablet: os deste período, no máximo SIGNED_LIMIT. */
     private const SIGNED_DAYS = 90;
 
@@ -161,7 +166,7 @@ class DirectorKioskService
      */
     public function pending(User $director): Collection
     {
-        return SignatureSigner::with(['document.signers', 'document.template'])
+        return SignatureSigner::with(['document.signers', 'document.template', 'document.contract'])
             ->where('user_id', $director->id)
             ->whereNotNull('director_area_id')
             ->where('status', SignatureSigner::STATUS_PENDING)
@@ -192,7 +197,7 @@ class DirectorKioskService
      */
     public function signedPayload(User $director): array
     {
-        return SignatureSigner::with(['document.signers'])
+        return SignatureSigner::with(['document.signers', 'document.contract'])
             ->where('user_id', $director->id)
             ->whereNotNull('director_area_id')
             ->where('status', SignatureSigner::STATUS_SIGNED)
@@ -202,6 +207,7 @@ class DirectorKioskService
             ->get()
             ->map(fn(SignatureSigner $s) => [
                 'signer_id' => $s->id,
+                'module' => $this->module($s->document),
                 'title' => $s->document->title,
                 'area' => $s->directorLabel(),
                 'signed_at' => $s->signed_at?->format('d/m/Y H:i'),
@@ -210,6 +216,15 @@ class DirectorKioskService
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * De que módulo é o documento (14/12/2026): o tablet separa os contratos
+     * (módulo Contratos) dos demais documentos (módulo Assinaturas).
+     */
+    public function module(SignatureDocument $document): string
+    {
+        return $document->isContract() ? self::MODULE_CONTRACTS : self::MODULE_DOCUMENTS;
     }
 
     /** Em que pé está o documento, na voz do tablet. */
@@ -237,6 +252,7 @@ class DirectorKioskService
     {
         return $this->pending($director)->map(fn(SignatureSigner $s) => [
             'signer_id' => $s->id,
+            'module' => $this->module($s->document),
             'title' => $s->document->title,
             'area' => $s->directorLabel(),
             'created_by' => $s->document->created_by_name,
@@ -356,6 +372,14 @@ class DirectorKioskService
             if (!$this->batchable($signer)) {
                 throw new DirectorException('"' . $signer->document->title . '" tem perguntas para responder: assine esse sozinho.', 422);
             }
+        }
+
+        // Contratos e documentos de Assinaturas não se misturam (14/12/2026):
+        // o tablet separa as listas, e o lote é de uma lista só.
+        $modulos = collect($ids)->map(fn(int $id) => $this->module($pendentes->get($id)->document))->unique();
+
+        if ($modulos->count() > 1) {
+            throw new DirectorException('Contratos e documentos são assinados em lotes separados. Marque só os de uma lista.', 422);
         }
 
         $abertos = [];

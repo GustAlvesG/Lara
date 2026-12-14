@@ -74,6 +74,8 @@ o mesmo das reservas), sem login — ver "Assinatura remota" abaixo — ou pelo 
 
 Menu **Assinaturas** (`app/View/Navigation.php`): Documentos, Revisão, Modelos, Termo de Menores, Diretoria, Guia. (Contratos tem menu próprio desde 04/11/2026 — [Contratos.md](Contratos.md).)
 
+**Cada documento num módulo só (14/12/2026):** documento gerado de contrato (`signature_documents.signature_contract_id`, `SignatureDocument::fromContracts()`) **não** aparece em Assinaturas › Documentos (`outsideContracts()`), e `signature-documents.*` de um documento de contrato redireciona (307, `RedirectContractDocument`) para `contract-signatures.*`. No tablet da diretoria, abas Documentos × Contratos (`module` no payload) e lote de uma aba só. Lista nova de documentos de Assinaturas: aplique `outsideContracts()`.
+
 | Permissão (`App\Authorization\Permissions`) | Uso |
 |---|---|
 | `assinatura.modelos` (`ASSINATURA_MODELOS`) | Modelos e papel timbrado |
@@ -111,7 +113,7 @@ Menu **Assinaturas** (`app/View/Navigation.php`): Documentos, Revisão, Modelos,
 | `assinatura/kiosk/menores` → `quiosque.menores.*` | **público**, só tablet pareado | Termo de Menores no tablet: `parear` dá o cookie `lara_minor_device`; o resto passa por `signature_minor_device`; `documento` dá o `lara_sign` |
 | `assinatura/termo-menores` → `minor-terms.*` | atendente | Termos (`gerenciar`), tablets (`parear`), histórico e foto (`historico`) |
 | `/validar/{codigo}` → `signature.validate(.verify)` | **público** | Mostra pouco; PDF enviado só é hasheado e descartado |
-| `assinatura/kiosk/diretoria` → `quiosque.diretoria.*` | **público** | `entrar` (matrícula + PIN → cookie `lara_director`), `pendentes` (pendentes + `signed`), `abrir/{signer}` (devolve o `lara_sign`), `lote/*` → `batch.*` (assinatura em lote), `sair`. `DirectorKioskController` |
+| `assinatura/kiosk/diretoria` → `quiosque.diretoria.*` | **público** | `entrar` (matrícula + PIN → cookie `lara_director`), `pendentes` (pendentes + `signed`, cada item com `module` assinaturas/contratos desde 14/12/2026), `abrir/{signer}` (devolve o `lara_sign`), `lote/*` → `batch.*` (assinatura em lote), `sair`. `DirectorKioskController` |
 | `assinatura/diretoria` → `signature-directors.*` | `assinatura.diretoria` | Áreas e mandatos. `DirectorAreaController` |
 | `.../{doc}/signatarios/{s}/link-remoto` (POST), `.../{doc}/links-remotos/{link}` (DELETE) → `signature-documents.remote-link.*` | atendente (`release`) | Enviar e revogar o link de assinatura remota. `RemoteLinkController` |
 | `/api/assinatura/remota/*` → `api.assinatura-remota.*` | **servidor do site** (token próprio) | `link`, `abrir` (token no corpo); `sessao`, `pdf`, `respostas`, `visualizado`, `identidade`, `assinar`, `recusar`, `encerrar` (header `X-Signature-Session`). `Api\RemoteSignatureApiController` |

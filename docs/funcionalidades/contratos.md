@@ -851,6 +851,38 @@ Pedido do usuário: o contrato produzido sai com o cabeçalho e o rodapé do pap
   tem acesso total e a alcança): Gate de cargo no menu consultaria o banco em toda tela.
 - `User::sectorIds()` e `isManagementMember()` são memorizados por requisição; nos testes, mocke os dois.
 
+## Cada documento num módulo só (14/12/2026)
+
+Pedido do usuário: "os contratos de um módulo devem aparecer apenas nele", na web e no tablet da diretoria.
+
+- **Origem gravada no documento:** `signature_documents.signature_contract_id` (migration
+  `2026_12_14_100000_add_contract_origin_to_signature_documents`, sem FK, índice `sig_docs_contract_idx`). O
+  `ContractDocumentGenerator` grava ao criar, e ninguém apaga. Antes, a única ligação era
+  `signature_contracts.signature_document_id`, que aponta só para o documento **atual**: reaberto ou recusado,
+  o contrato solta o documento, que caía em Assinaturas. A migration preenche os que já existem pelo documento
+  atual, pelo evento `document_generated` da trilha e pela descrição do modelo de uso único
+  ("… (contrato #N).").
+- **Model:** `SignatureDocument::originContract()` (belongsTo), `isContract()` (origem **ou** vínculo atual),
+  escopos `fromContracts()`, `outsideContracts()` e `contractsVisibleTo($setores, $gerencia)` (o setor do
+  contrato de origem; documento de contrato excluído só a Gerência vê). Revisão interna, busca por número e
+  contratada, `signature:reactivate-expired --contracts-only` e a policy (`conductsContract`) passam pela origem.
+- **Web:** `signature-documents.index` usa `outsideContracts()`: saiu a opção **Contratos** do filtro Modelo e
+  a busca por número de contrato. `contract-signatures.index` usa `contractsVisibleTo`. As rotas de um documento
+  em `signature-documents.*` têm o middleware `RedirectContractDocument`: documento de contrato vai para a
+  mesma rota em `contract-signatures.*` com **307** (mantém método e corpo; e-mail, notificação e link antigo
+  continuam funcionando). O `EnsureContractDocument` (o inverso, 404) também passou a olhar a origem.
+- **Tablet da diretoria:** `pendentes` traz `module` (`assinaturas` | `contratos`,
+  `DirectorKioskService::module`) em `documents` e em `signed`. A tela tem as abas **Documentos** e
+  **Contratos** acima de Pendentes/Já assinados, com o número de pendentes. Abre na que tem pendência (as duas
+  com pendência: Documentos). Trocar de aba desmarca o lote, e o servidor recusa lote misturado (422,
+  `openBatch`).
+- Testes: `SignatureContractTest` — `test_documento_de_contrato_so_aparece_no_modulo_contratos`,
+  `test_documento_que_o_contrato_soltou_continua_em_contratos`,
+  `test_migration_preenche_a_origem_dos_documentos_que_ja_existem`,
+  `test_tablet_da_diretoria_separa_contratos_dos_documentos`; `SignatureDocumentSearchTest` —
+  `test_documento_de_contrato_so_aparece_no_modulo_contratos` (a busca de contrato agora é testada na aba de
+  Contratos).
+
 ## Depois da assinatura e busca (30/10/2026)
 
 - **Fora da revisão interna:** documento que veio de contrato (`SignatureDocument::isContract()`, pelo
@@ -859,7 +891,9 @@ Pedido do usuário: o contrato produzido sai com o cabeçalho e o rodapé do pap
 - **Busca, nas listas de Contratos e de Documentos:** número em qualquer grafia (`cte3/26`, `CT-e-3/26`, `ct-e 3`, e os antigos `ctl 3`,
   com os aditivos; `SignatureContract::splitNumberSearch`), nome da contratada e do representante, CNPJ com ou
   sem pontuação. Na lista de Documentos, o filtro **Modelo** ganhou **Contratos**, e a opção **Documento enviado
-  pronto (PDF)** deixou de trazer contratos, que também usam modelo de uso único.
+  pronto (PDF)** deixou de trazer contratos, que também usam modelo de uso único. **Desde 14/12/2026** a
+  lista de Documentos não traz contrato nenhum (seção "Cada documento num módulo só"): a busca por contrato
+  vale na aba Assinaturas de Contratos.
 
 ## Modelagem
 
@@ -898,6 +932,10 @@ A revisão automática usa `config/claude.php` (`ANTHROPIC_API_KEY`, `CLAUDE_CON
 
 ## Deploy
 
+- Deploy de 14/12/2026 (cada documento num módulo só): migration `2026_12_14_100000` (coluna
+  `signature_documents.signature_contract_id` e o preenchimento dos que já existem; idempotente) e
+  `route:cache` (middleware novo nas rotas `signature-documents.*`). Sem permissão nova, sem `npm run build`
+  (o JS do tablet é inline).
 - Deploy de 11/12/2026, fim do dia (envio automático, visto em PNG, tablet sem PIN, NAS, tabelas):
   `route:cache` (rotas novas `contracts.initials.*`) e `npm run build` (editor e tablet). Sem migration, sem
   permissão nova, sem variável nova. **Antes de liberar**: cada gerente envia o PNG do visto em Contratos ›
