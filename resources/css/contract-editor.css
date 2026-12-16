@@ -62,6 +62,16 @@ body { margin: 0; background: rgb(var(--canvas)); color: rgb(var(--ink)); overfl
 .ce-menu button:hover, .ce-menu button.is-on { background: rgb(var(--grena-tint)); }
 .ce-menu small { display: block; color: rgb(var(--ink-2)); font-size: 11.5px; }
 .ce-menu p { margin: 4px 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: rgb(var(--ink-2)); }
+/* Cor do texto, realce e alinhamento (16/12/2026) */
+.ce-rb .ce-ico-a { font-weight: 800; border-bottom: 3px solid #c00000; line-height: 1; padding: 0 1px; }
+.ce-rb .ce-ico-hl { font-weight: 700; background: #fff2a8; color: #1f1819; border-radius: 2px; padding: 0 2px; }
+.ce-rb .ce-ico-align { display: block; }
+.ce-menu .ce-swatches { display: grid; grid-template-columns: repeat(8, 24px); gap: 5px; padding: 4px 10px 8px; }
+.ce-menu .ce-swatches button { width: 24px; height: 24px; padding: 0; border: 1px solid rgb(0 0 0 / .18); border-radius: 5px; }
+.ce-menu .ce-swatches button:hover { outline: 2px solid rgb(var(--grena)); outline-offset: 1px; }
+.ce-menu .ce-color-custom { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; color: rgb(var(--ink)); cursor: pointer; }
+.ce-menu .ce-color-custom:hover { background: rgb(var(--grena-tint)); }
+.ce-menu .ce-color-custom input { width: 34px; height: 24px; padding: 0; border: 1px solid rgb(var(--line)); border-radius: 4px; background: transparent; cursor: pointer; }
 
 /* ---------- Avisos de topo ---------- */
 .ce-banners:empty { display: none; }
@@ -104,7 +114,8 @@ body { margin: 0; background: rgb(var(--canvas)); color: rgb(var(--ink)); overfl
 .ce-page p { margin: 0 0 9px; text-align: justify; }
 .ce-page ul { list-style: disc; margin: 0 0 9px 22px; padding: 0; }
 .ce-page ol { list-style: decimal; margin: 0 0 9px 22px; padding: 0; }
-.ce-page table { border-collapse: collapse; margin: 4px 0 9px; }
+/* Largura total, como no PDF e no Word: a largura da coluna é em % dela (16/12/2026). */
+.ce-page table { width: 100%; border-collapse: collapse; margin: 4px 0 9px; }
 .ce-page td, .ce-page th { border: 1px solid #b9b0b2; padding: 3px 7px; min-width: 48px; vertical-align: top; text-align: left; }
 .ce-page th { background: #f2ecea; font-weight: 700; }
 .ce-page .ce-item td:focus-within, .ce-page .ce-item th:focus-within { outline: 2px solid rgb(var(--grena) / .35); outline-offset: -2px; }
@@ -112,6 +123,12 @@ body { margin: 0; background: rgb(var(--canvas)); color: rgb(var(--ink)); overfl
 .ce-menu .ce-tgrid { display: grid; grid-template-columns: repeat(8, 20px); gap: 3px; padding: 4px 10px 6px; }
 .ce-menu .ce-tgrid button { width: 20px; height: 20px; padding: 0; border: 1px solid rgb(var(--line)); border-radius: 3px; background: #fff; }
 .ce-menu .ce-tgrid button.is-on { background: rgb(var(--grena-tint)); border-color: rgb(var(--grena)); }
+/* Largura da coluna (16/12/2026) */
+.ce-menu .ce-widths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 2px 4px 4px; }
+.ce-menu .ce-widths button { text-align: center; padding: 5px 4px; border: 1px solid rgb(var(--line)); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+/* Quebra de página (16/12/2026): no contrato, <hr> é folha nova — na tela, uma linha tracejada com o nome. */
+.ce-page hr { position: relative; height: 0; margin: 22px 0; border: 0; border-top: 2px dashed #b9b0b2; overflow: visible; }
+.ce-page hr::after { content: 'Quebra de página'; position: absolute; left: 50%; top: -10px; transform: translateX(-50%); padding: 0 8px; background: #fff; font: 600 11px/18px Figtree, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #8b7f81; }
 .ce-page .ct-sigs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 28px; margin: 14px 0 6px; }
 .ce-page .ct-sig { font-size: 12.5px; }
 .ce-page .ct-sig span { color: #6d6062; }

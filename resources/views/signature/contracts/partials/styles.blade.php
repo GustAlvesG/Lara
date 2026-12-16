@@ -60,7 +60,10 @@
     .ct-sheet p { margin: 0 0 9px; text-align: justify; }
     .ct-sheet ul { list-style: disc; margin: 0 0 9px 22px; padding: 0; }
     .ct-sheet ol { list-style: decimal; margin: 0 0 9px 22px; padding: 0; }
-    .ct-sheet table { border-collapse: collapse; margin: 4px 0 9px; }
+    .ct-sheet table { width: 100%; border-collapse: collapse; margin: 4px 0 9px; }
+    {{-- Quebra de página do texto (16/12/2026): folha nova no PDF; na tela, linha tracejada. --}}
+    .ct-sheet .ct-pagebreak, .ct-paper .ct-pagebreak { position: relative; margin: 22px 0; border-top: 2px dashed #c9bfc1; }
+    .ct-sheet .ct-pagebreak::after, .ct-paper .ct-pagebreak::after { content: 'Quebra de página'; position: absolute; left: 50%; top: -10px; transform: translateX(-50%); padding: 0 8px; background: #fff; font: 600 11px/18px Figtree, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #8b7f81; }
     .ct-sheet td, .ct-sheet th { border: 1px solid #b9b0b2; padding: 3px 7px; vertical-align: top; text-align: left; }
     .ct-sheet th { background: #f2ecea; font-weight: 700; }
     .ct-sheet h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
@@ -112,4 +115,6 @@
     .ct-rich ul { list-style: disc; margin-left: 22px; }
     .ct-rich ol { list-style: decimal; margin-left: 22px; }
     .ct-rich p { margin: 0 0 6px; }
+    .ct-rich hr { position: relative; height: 0; margin: 18px 0; border: 0; border-top: 2px dashed #c9bfc1; overflow: visible; }
+    .ct-rich hr::after { content: 'Quebra de página'; position: absolute; left: 50%; top: -10px; transform: translateX(-50%); padding: 0 8px; background: rgb(var(--surface, 255 255 255)); font: 600 11px/18px Figtree, sans-serif; text-transform: uppercase; color: #8b7f81; }
 </style>

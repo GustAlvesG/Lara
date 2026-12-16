@@ -238,14 +238,76 @@ function toEditable(html) {
     return String(html || '')
         .replace(/\[\[\s*([^\[\]<>]{1,80}?)\s*\]\]/g, (m, t) => chipHtml(t))
         // Célula vazia sem <br> não recebe o cursor no navegador.
-        .replace(/<(td|th)>\s*<\/\1>/g, '<$1><br></$1>');
+        .replace(/<(td|th)(\s[^>]*)?>\s*<\/\1>/g, '<$1$2><br></$1>');
 }
 
-const BLOCKS = new Set(['P', 'DIV', 'UL', 'OL', 'LI', 'TABLE', 'TBODY', 'THEAD', 'TR', 'TD', 'TH', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE']);
+// HR = quebra de página (16/12/2026): no contrato, <hr> nunca é linha.
+const BLOCKS = new Set(['P', 'DIV', 'UL', 'OL', 'LI', 'TABLE', 'TBODY', 'THEAD', 'TR', 'TD', 'TH', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'HR']);
 const isAtom = (n) => n.nodeType === 1 && (n.classList.contains('vc') || n.classList.contains('rc'));
 
 function atomToken(n) {
     return n.classList.contains('rc') ? '[[ref:' + n.dataset.ref + ']]' : '[[' + n.dataset.var + ']]';
+}
+
+/* Cor e alinhamento (16/12/2026): o servidor aceita color/background-color
+   no span e text-align em p, li, td e th (ContractContent::HTML_STYLES). */
+const ALIGNS = new Set(['left', 'center', 'right', 'justify']);
+/** Cor que o "Automático" aplica e o serializador descarta. */
+const NO_COLOR = '#010203';
+
+function cssHex(v) {
+    v = String(v || '').trim().toLowerCase();
+    if (!v || v === 'transparent' || v === 'inherit' || v === 'initial') return '';
+    let m = /^#([0-9a-f]{3})$/.exec(v);
+    if (m) return '#' + m[1].split('').map((c) => c + c).join('');
+    if (/^#[0-9a-f]{6}$/.test(v)) return v;
+    m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(v);
+    if (!m || (m[4] !== undefined && +m[4] === 0)) return '';
+    return '#' + [m[1], m[2], m[3]].map((n) => Math.min(255, +n).toString(16).padStart(2, '0')).join('');
+}
+
+/** O estilo de cor de um trecho, já no formato guardado ('' = sem cor). */
+function colorStyle(el) {
+    const st = el.style || {};
+    const cor = cssHex(st.color || (el.nodeName === 'FONT' ? el.getAttribute('color') : ''));
+    const fundo = cssHex(st.backgroundColor);
+    const partes = [];
+    if (cor && cor !== NO_COLOR) partes.push('color: ' + cor);
+    if (fundo) partes.push('background-color: ' + fundo);
+    return partes.join('; ');
+}
+
+/** ' style="text-align: …"' do bloco, ou ''. */
+function alignAttr(a) {
+    return ALIGNS.has(a) ? ' style="text-align: ' + a + '"' : '';
+}
+
+/** Alinhamento da célula: o dela ou o do primeiro bloco dentro (o navegador às vezes põe num div). */
+function cellAlign(td) {
+    if (ALIGNS.has(td.style.textAlign)) return td.style.textAlign;
+    const b = td.querySelector('p, div');
+    return b && ALIGNS.has(b.style.textAlign) ? b.style.textAlign : '';
+}
+
+/** Largura da coluna pedida na célula, em % inteiro (0 = automática). */
+function cellWidth(td) {
+    const m = /^(\d+(?:\.\d+)?)%$/.exec(td.style.width || '');
+    return m ? Math.min(100, Math.max(1, Math.round(+m[1]))) : 0;
+}
+
+/**
+ * ' style="…"' da célula (16/12/2026): alinhamento, cor de fundo e — só na
+ * 1ª linha, que é onde a largura da coluna mora — a largura em %.
+ */
+function cellAttr(td, primeiraLinha) {
+    const p = [];
+    const a = cellAlign(td);
+    if (ALIGNS.has(a)) p.push('text-align: ' + a);
+    const f = cssHex(td.style.backgroundColor);
+    if (f) p.push('background-color: ' + f);
+    const w = primeiraLinha ? cellWidth(td) : 0;
+    if (w) p.push('width: ' + w + '%');
+    return p.length ? ' style="' + p.join('; ') + '"' : '';
 }
 
 function inlineHtml(node) {
@@ -263,6 +325,8 @@ function inlineHtml(node) {
             const negrito = tag === 'B' || tag === 'STRONG' || st.fontWeight === 'bold' || +st.fontWeight >= 600;
             const italico = tag === 'I' || tag === 'EM' || st.fontStyle === 'italic';
             const sublinhado = tag === 'U' || (st.textDecoration || st.textDecorationLine || '').includes('underline');
+            const cor = BLOCKS.has(tag) ? '' : colorStyle(ch);
+            if (cor) inner = '<span style="' + cor + '">' + inner + '</span>';
             if (sublinhado) inner = '<u>' + inner + '</u>';
             if (italico) inner = '<em>' + inner + '</em>';
             if (negrito) inner = '<strong>' + inner + '</strong>';
@@ -274,20 +338,24 @@ function inlineHtml(node) {
 
 function blockHtml(el) {
     const tag = el.nodeName;
+    if (tag === 'HR') return '<hr>';
     if (tag === 'UL' || tag === 'OL') {
-        const lis = Array.from(el.children).filter((c) => c.nodeName === 'LI').map((li) => inlineHtml(li).trim()).filter((t) => t !== '');
-        return lis.length ? '<' + tag.toLowerCase() + '>' + lis.map((t) => '<li>' + t + '</li>').join('') + '</' + tag.toLowerCase() + '>' : '';
+        const lis = Array.from(el.children).filter((c) => c.nodeName === 'LI').map((li) => ({ t: inlineHtml(li).trim(), a: li.style.textAlign })).filter((li) => li.t !== '');
+        return lis.length ? '<' + tag.toLowerCase() + '>' + lis.map((li) => '<li' + alignAttr(li.a) + '>' + li.t + '</li>').join('') + '</' + tag.toLowerCase() + '>' : '';
     }
     if (tag === 'TABLE' || tag === 'TBODY' || tag === 'THEAD') {
         // Tabela de grade simples (11/12/2026): o cabeçalho (th) fica; mesclar
         // células não existe — o saneador do servidor tira colspan/rowspan.
+        let primeira = true;
         const linhas = $$('tr', el).map((tr) => {
             const cels = Array.from(tr.children).filter((c) => c.nodeName === 'TD' || c.nodeName === 'TH');
             if (!cels.length) return '';
-            return '<tr>' + cels.map((td) => {
+            const html = '<tr>' + cels.map((td) => {
                 const t = td.nodeName === 'TH' ? 'th' : 'td';
-                return '<' + t + '>' + inlineHtml(td).replace(/(<br>\s*)+$/, '').trim() + '</' + t + '>';
+                return '<' + t + cellAttr(td, primeira) + '>' + inlineHtml(td).replace(/(<br>\s*)+$/, '').trim() + '</' + t + '>';
             }).join('') + '</tr>';
+            primeira = false;
+            return html;
         }).join('');
         return linhas ? '<table><tbody>' + linhas + '</tbody></table>' : '';
     }
@@ -297,7 +365,7 @@ function blockHtml(el) {
     }
     const inner = inlineHtml(el).replace(/(<br>\s*)+$/, '').trim();
     if (inner === '' || inner.replace(/<[^>]+>/g, '').trim() === '' && !inner.includes('[[')) return '';
-    return '<p>' + (/^H[1-6]$/.test(tag) ? '<strong>' + inner + '</strong>' : inner) + '</p>';
+    return '<p' + alignAttr(el.style.textAlign) + '>' + (/^H[1-6]$/.test(tag) ? '<strong>' + inner + '</strong>' : inner) + '</p>';
 }
 
 /** O que se edita → o HTML guardado (blocos <p>, listas e tabelas; fichas voltam a [[marcador]]). */
@@ -749,11 +817,25 @@ function renderShell() {
 
 /* ---------- Faixa de edição ---------- */
 
+/** Ícone de alinhamento: quatro linhas, como no Word. */
+function alignIcon(a) {
+    const larg = [14, 9, 14, 9];
+    const linhas = larg.map((w, i) => {
+        const cheia = a === 'justify' ? 14 : w;
+        const x = a === 'center' ? 1 + (14 - cheia) / 2 : (a === 'right' ? 15 - cheia : 1);
+        return `<rect x="${x}" y="${2 + i * 3.5}" width="${cheia}" height="1.6" rx=".8"/>`;
+    }).join('');
+    return `<svg class="ce-ico-align" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">${linhas}</svg>`;
+}
+
 const RIBBON = {
     inicio: [
         ['Histórico', [['undo', '↶ Desfazer', 'Ctrl+Z'], ['redo', '↷ Refazer', 'Ctrl+Y']]],
-        ['Fonte', [['bold', '<span class="b">N</span>', 'Ctrl+B'], ['italic', '<span class="i">I</span>', 'Ctrl+I'], ['underline', '<span class="u">S</span>', 'Ctrl+U'], ['removeFormat', 'Limpar', '']]],
-        ['Parágrafo', [['ul', '• Lista', ''], ['ol', '1. Lista', '']]],
+        // Cor do texto, realce e alinhamento (16/12/2026).
+        ['Fonte', [['bold', '<span class="b">N</span>', 'Ctrl+B'], ['italic', '<span class="i">I</span>', 'Ctrl+I'], ['underline', '<span class="u">S</span>', 'Ctrl+U'],
+            ['menu-color', '<span class="ce-ico-a">A</span> ▾', 'Cor do texto'], ['menu-highlight', '<span class="ce-ico-hl">ab</span> ▾', 'Cor de fundo (realce)'], ['removeFormat', 'Limpar', 'Tira negrito, itálico, sublinhado e cores do trecho']]],
+        ['Parágrafo', [['ul', '• Lista', ''], ['ol', '1. Lista', ''],
+            ['align-left', alignIcon('left'), 'Alinhar à esquerda'], ['align-center', alignIcon('center'), 'Centralizar'], ['align-right', alignIcon('right'), 'Alinhar à direita'], ['align-justify', alignIcon('justify'), 'Justificar']]],
         ['Itens', [['item-below', '+ Item abaixo', 'Enter'], ['indent', 'Subitem →', 'Tab'], ['outdent', '← Item', 'Shift+Tab']]],
         ['Cláusula', [['clause-new', '+ Nova cláusula', 'Ctrl+Enter'], ['clause-up', '↑', ''], ['clause-down', '↓', ''], ['clause-del', 'Excluir', '']]],
     ],
@@ -761,7 +843,11 @@ const RIBBON = {
         ['Do Lara', [['menu-var', 'Variável ▾', ''], ['menu-common', 'Variável comum ▾', ''], ['menu-ref', 'Remissão ▾', '']]],
         ['Texto', [['library', 'Cláusula da biblioteca', ''], ['clause-new', '+ Cláusula em branco', ''], ['cons-new', '+ Considerando', '']]],
         // Tabelas (11/12/2026): os botões agem na célula do cursor.
-        ['Tabela', [['menu-table', 'Tabela ▾', ''], ['table-row', '+ Linha', 'Tab na última célula'], ['table-col', '+ Coluna', ''], ['table-row-del', '− Linha', ''], ['table-col-del', '− Coluna', ''], ['table-head', 'Cabeçalho', '1ª linha em negrito'], ['table-del', 'Tirar tabela', '']]],
+        ['Tabela', [['menu-table', 'Tabela ▾', ''], ['table-row', '+ Linha', 'Tab na última célula'], ['table-col', '+ Coluna', ''], ['table-row-del', '− Linha', ''], ['table-col-del', '− Coluna', ''], ['table-head', 'Cabeçalho', '1ª linha em negrito'],
+            // Cor da célula e largura da coluna (16/12/2026).
+            ['menu-cellcolor', 'Cor da célula ▾', 'Cor de fundo das células selecionadas'], ['menu-colwidth', 'Largura ▾', 'Largura da coluna do cursor'], ['table-del', 'Tirar tabela', '']]],
+        // Quebra de página (16/12/2026): o que vem depois começa numa folha nova no PDF e no Word.
+        ['Página', [['page-break', 'Quebra de página', 'Depois do parágrafo do cursor']]],
     ],
     revisao: MODEL ? [
         ['Conferir', [['tab-conferencia', 'Conferência', '']]],
@@ -1840,7 +1926,8 @@ function insertTable(rows, cols) {
 
 function pasteTables(el, html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    $$('style, script, meta, link, title', doc).forEach((n) => n.remove());
+    // hr de página colada é linha, não quebra de página: fica de fora.
+    $$('style, script, meta, link, title, hr', doc).forEach((n) => n.remove());
     const limpo = serialize(doc.body);
     if (!/<table>/.test(limpo)) return false;
     checkpoint();
@@ -1886,6 +1973,10 @@ function tableCommand(cmd) {
         }
         case 'table-row-del': {
             const vizinha = tr.nextElementSibling || tr.previousElementSibling;
+            // A largura das colunas mora na 1ª linha: saindo ela, passa para a nova 1ª.
+            if (tr === linhas[0] && vizinha) {
+                Array.from(tr.children).forEach((c, i) => { if (vizinha.children[i] && c.style.width) vizinha.children[i].style.width = c.style.width; });
+            }
             tr.remove();
             if (!vizinha) { tabela.remove(); return tableEdited(el, null); }
             return tableEdited(el, vizinha.children[Math.min(col, vizinha.children.length - 1)]);
@@ -1901,6 +1992,7 @@ function tableCommand(cmd) {
             let foco = cel;
             Array.from(primeira.children).forEach((c) => {
                 const n = document.createElement(vira);
+                n.style.cssText = c.style.cssText; // alinhamento, cor e largura ficam
                 while (c.firstChild) n.appendChild(c.firstChild);
                 c.replaceWith(n);
                 if (c === cel) foco = n;
@@ -1930,6 +2022,103 @@ function menuTable(btn) {
     for (let i = 1; i <= 8; i++) for (let j = 1; j <= TABLE_MAX.cols; j++) h += `<button data-menu-table="${i}x${j}" aria-label="${i} linhas e ${j} colunas"></button>`;
     h += '</div><p style="text-transform:none;font-weight:400;letter-spacing:0">Mais linhas depois, com "+ Linha" ou Tab na última célula.</p>';
     openMenu(btn, h);
+}
+
+/* ---------- Cor da célula, largura da coluna e quebra de página (16/12/2026) ---------- */
+
+/** As células que a seleção toca (ou a do cursor), dentro de um item. */
+function selectedCells() {
+    const sel = getSelection();
+    if (!sel.rangeCount) return [];
+    const r = sel.getRangeAt(0);
+    const no = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
+    const item = no && no.closest('.ce-item');
+    if (!item) return [];
+    const cels = $$('td, th', item).filter((c) => r.intersectsNode(c));
+    if (cels.length) return cels;
+    const cel = cellOfCaret();
+    return cel ? [cel] : [];
+}
+
+function cellColor(cor) {
+    let cels = selectedCells();
+    if (!cels.length) { restoreCaret(S.lastCaret); cels = selectedCells(); }
+    if (!cels.length) { toast('Clique numa célula da tabela (ou selecione várias) primeiro.'); return; }
+    const el = cels[0].closest('.ce-item');
+    checkpoint();
+    cels.forEach((c) => { c.style.backgroundColor = cor || ''; });
+    tableEdited(el, null);
+}
+
+const COL_WIDTHS = [10, 15, 20, 25, 30, 40, 50, 60, 70];
+
+function menuColWidth(btn) {
+    let h = '<p>Largura da coluna do cursor</p>';
+    h += '<button data-menu-width="">Automática</button>';
+    h += '<div class="ce-widths">' + COL_WIDTHS.map((w) => `<button data-menu-width="${w}">${w}%</button>`).join('') + '</div>';
+    h += '<button data-menu-width="equal">Igualar todas as colunas</button>';
+    h += '<button data-menu-width="auto">Todas automáticas</button>';
+    h += '<p style="text-transform:none;font-weight:400;letter-spacing:0">Em % da largura da página. A coluna automática fica com o que sobra.</p>';
+    openMenu(btn, h);
+}
+
+/** v: '' (automática), número (%), 'equal' (todas iguais) ou 'auto' (todas automáticas). */
+function setColWidth(v) {
+    if (!cellOfCaret()) restoreCaret(S.lastCaret);
+    const cel = cellOfCaret();
+    if (!cel) { toast('Clique numa célula da coluna primeiro.'); return; }
+    const el = cel.closest('.ce-item');
+    const tabela = cel.closest('table');
+    const primeira = $$('tr', tabela)[0];
+    const cols = Array.from(primeira.children);
+    const col = Array.from(cel.parentElement.children).indexOf(cel);
+    checkpoint();
+    // A largura só fica na 1ª linha; as outras linhas não guardam.
+    $$('td, th', tabela).forEach((c) => { if (c.parentElement !== primeira) c.style.width = ''; });
+    if (v === 'equal' || v === 'auto') {
+        const w = v === 'equal' ? Math.floor(100 / cols.length) : 0;
+        cols.forEach((c) => { c.style.width = w ? w + '%' : ''; });
+        toast(v === 'equal' ? 'As colunas ficaram com a mesma largura.' : 'As colunas voltaram à largura automática.');
+        return tableEdited(el, cel);
+    }
+    const alvo = cols[Math.min(col, cols.length - 1)];
+    let w = v === '' ? 0 : +v;
+    if (w) {
+        const outras = cols.reduce((s, c) => s + (c === alvo ? 0 : cellWidth(c)), 0);
+        if (outras + w > 100) {
+            w = Math.max(5, 100 - outras);
+            toast('As colunas passariam de 100%: esta ficou com ' + w + '%.');
+        }
+    }
+    alvo.style.width = w ? w + '%' : '';
+    tableEdited(el, cel);
+}
+
+function insertPageBreak() {
+    if (!activeEditable()) restoreCaret(S.lastCaret);
+    const el = activeEditable();
+    if (!el || !el.classList.contains('ce-item')) { toast('Clique no texto de um item: a quebra entra depois do parágrafo do cursor.'); return; }
+    if (cellOfCaret()) { toast('A quebra de página não entra dentro de uma tabela: clique no texto fora dela.'); return; }
+    checkpoint();
+    // Texto solto, sem parágrafo: vira um parágrafo antes, para a quebra ficar depois dele inteiro.
+    if (!Array.from(el.childNodes).some((c) => c.nodeType === 1 && BLOCKS.has(c.nodeName))) {
+        const p = document.createElement('p');
+        while (el.firstChild) p.appendChild(el.firstChild);
+        el.appendChild(p);
+    }
+    const hr = document.createElement('hr');
+    const bloco = blockOfCaret(el);
+    if (bloco) el.insertBefore(hr, bloco.nextSibling); else el.appendChild(hr);
+    let depois = hr.nextElementSibling;
+    if (!depois) {
+        depois = document.createElement('p');
+        depois.appendChild(document.createElement('br'));
+        el.appendChild(depois);
+    }
+    cellCaret(depois.nodeName === 'TABLE' ? depois.querySelector('td, th') : depois, false);
+    syncFrom(el);
+    changed();
+    toast('Quebra de página inserida: o que vem depois começa numa folha nova no PDF e no Word.', true);
 }
 
 /* ================================================================== */
@@ -2063,6 +2252,91 @@ function menuVariables(btn) {
     openMenu(btn, '<p>Inserir no cursor</p>' + (lista.length ? lista.map((v) => `<button data-menu-token="${esc(v.key)}">${esc(v.label)}<small>${esc((S.values[v.key] || {}).text || 'a preencher')}</small></button>`).join('') : '<p>Nenhuma variável.</p>'));
 }
 
+/* ---------- Cor do texto, realce e alinhamento (16/12/2026) ---------- */
+
+const PALETTE = {
+    fore: [['Grená', '#8a1538'], ['Vermelho', '#c00000'], ['Laranja', '#c55a11'], ['Verde', '#2e7d32'], ['Azul', '#1f4e9a'], ['Roxo', '#6a3d9a'], ['Cinza', '#6b6b6b'], ['Preto', '#000000']],
+    back: [['Amarelo', '#fff2a8'], ['Verde-claro', '#d9f2d0'], ['Azul-claro', '#d6e8fb'], ['Rosa', '#fadbe6'], ['Laranja-claro', '#fde3c8'], ['Cinza-claro', '#e7e6e6']],
+};
+
+/** Guarda a seleção antes do menu de cor: o seletor "Outra cor…" tira o foco do texto. */
+function keepSelection() {
+    const sel = getSelection();
+    S.colorRange = sel.rangeCount && editableOf(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0).cloneRange() : null;
+}
+
+/** kind: 'fore' (cor do texto), 'back' (realce do trecho) ou 'cell' (fundo da célula, 16/12/2026). */
+function menuColor(btn, kind) {
+    keepSelection();
+    const fore = kind === 'fore';
+    const titulo = { fore: 'Cor do texto', back: 'Cor de fundo (realce)', cell: 'Cor de fundo da célula' }[kind];
+    const h = '<p>' + titulo + '</p><div class="ce-swatches">'
+        + PALETTE[fore ? 'fore' : 'back'].map(([nome, cor]) => `<button data-menu-color="${kind}" data-color="${cor}" title="${nome}" aria-label="${nome}" style="background:${cor}"></button>`).join('')
+        + '</div>'
+        + `<button data-menu-color="${kind}" data-color="">${fore ? 'Automático (sem cor)' : 'Sem fundo'}</button>`
+        + `<label class="ce-color-custom">Outra cor… <input type="color" data-menu-color-custom="${kind}" value="${fore ? '#8a1538' : '#fff2a8'}"></label>`;
+    openMenu(btn, h);
+}
+
+function applyColor(kind, cor) {
+    if (S.colorRange) {
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(S.colorRange);
+    }
+    if (kind === 'cell') return cellColor(cor);
+    const el = activeEditable();
+    if (!el) { toast('Selecione o trecho do texto primeiro.'); return; }
+    const fore = kind === 'fore';
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand(fore ? 'foreColor' : 'hiliteColor', false, cor || (fore ? NO_COLOR : 'transparent'));
+    document.execCommand('styleWithCSS', false, false);
+    if (!cor) {
+        // "Sem cor": tira a marca que o comando deixou, para a página mostrar o padrão.
+        $$('[style]', el).forEach((s) => {
+            if (fore && cssHex(s.style.color) === NO_COLOR) s.style.color = '';
+            if (!fore && s.style.backgroundColor === 'transparent') s.style.backgroundColor = '';
+        });
+    }
+    syncFrom(el);
+    startTyping();
+    changed();
+}
+
+/** Alinha o parágrafo (ou as células, ou os itens da lista) que o cursor ou a seleção tocam. */
+function setAlign(a) {
+    if (!activeEditable()) restoreCaret(S.lastCaret);
+    const el = activeEditable();
+    if (!el) { toast('Clique no texto primeiro.'); return; }
+    const sel = getSelection();
+    const r = sel.getRangeAt(0);
+    const toca = (n) => r.intersectsNode(n);
+    let alvos = [
+        ...$$('td, th', el).filter(toca),
+        ...$$('li', el).filter((li) => !li.closest('td, th') && toca(li)),
+        ...Array.from(el.children).filter((c) => (c.nodeName === 'P' || c.nodeName === 'DIV' || /^H[1-6]$/.test(c.nodeName)) && toca(c)),
+    ];
+    if (!alvos.length) {
+        // Texto solto, sem parágrafo (item novo): vira um parágrafo antes de alinhar.
+        if (!Array.from(el.childNodes).some((c) => c.nodeType === 1 && BLOCKS.has(c.nodeName))) {
+            const off = caretOffset(el);
+            const p = document.createElement('p');
+            while (el.firstChild) p.appendChild(el.firstChild);
+            el.appendChild(p);
+            setCaret(el, off);
+            alvos = [p];
+        }
+    }
+    if (!alvos.length) { toast('Clique num parágrafo, item de lista ou célula.'); return; }
+    alvos.forEach((b) => {
+        b.style.textAlign = a;
+        $$('[style]', b).forEach((d) => { d.style.textAlign = ''; });
+    });
+    syncFrom(el);
+    startTyping();
+    changed();
+}
+
 function menuCommon(btn) {
     openMenu(btn, '<p>Variável comum (cria e insere)</p>' + (C.common || []).map((c, i) => `<button data-menu-common="${i}">${esc(c.label)}<small>${esc((C.types || {})[c.type] || c.type)}</small></button>`).join(''));
 }
@@ -2138,6 +2412,10 @@ function run(cmd, btn) {
             document.execCommand(cmd);
             { const el = activeEditable(); if (el) { syncFrom(el); startTyping(); changed(); } }
             return;
+        case 'align-left': case 'align-center': case 'align-right': case 'align-justify':
+            return setAlign(cmd.slice(6));
+        case 'menu-color': return menuColor(btn, 'fore');
+        case 'menu-highlight': return menuColor(btn, 'back');
         case 'ul': case 'ol':
             if (!activeEditable()) restoreCaret(S.lastCaret);
             document.execCommand(cmd === 'ul' ? 'insertUnorderedList' : 'insertOrderedList');
@@ -2203,6 +2481,9 @@ function run(cmd, btn) {
         case 'menu-table': return menuTable(btn);
         case 'table-row': case 'table-col': case 'table-row-del': case 'table-col-del': case 'table-head': case 'table-del':
             return tableCommand(cmd);
+        case 'menu-cellcolor': return menuColor(btn, 'cell');
+        case 'menu-colwidth': return menuColWidth(btn);
+        case 'page-break': return insertPageBreak();
         case 'menu-var': return menuVariables(btn);
         case 'menu-common': return menuCommon(btn);
         case 'menu-ref': return menuRefs(btn);
@@ -2380,6 +2661,14 @@ function wire() {
         if (rot) rot.textContent = l + ' × ' + c;
     });
 
+    // "Outra cor…" no menu de cor: aplica na seleção guardada ao abrir o menu.
+    document.addEventListener('change', (e) => {
+        const inp = e.target.closest && e.target.closest('[data-menu-color-custom]');
+        if (!inp) return;
+        closeMenu();
+        applyColor(inp.dataset.menuColorCustom, inp.value);
+    });
+
     // A faixa não tira o cursor do texto.
     root.addEventListener('mousedown', (e) => {
         if (e.target.closest('.ce-ribbon [data-cmd], .ce-ctools button, [data-menu] button, [data-ac] button')) e.preventDefault();
@@ -2396,6 +2685,10 @@ function wire() {
         if (mt) { closeMenu(); insertToken(mt.dataset.menuToken); return; }
         const mtab = t.closest('[data-menu-table]');
         if (mtab) { closeMenu(); const [l, c] = mtab.dataset.menuTable.split('x').map(Number); insertTable(l, c); return; }
+        const mcor = t.closest('[data-menu-color]');
+        if (mcor) { closeMenu(); applyColor(mcor.dataset.menuColor, mcor.dataset.color); return; }
+        const mlarg = t.closest('[data-menu-width]');
+        if (mlarg) { closeMenu(); setColWidth(mlarg.dataset.menuWidth); return; }
         const mc = t.closest('[data-menu-common]');
         if (mc) {
             closeMenu();

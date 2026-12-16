@@ -40,6 +40,27 @@ o contrato vira um documento de assinatura **em rascunho** do motor de Assinatur
 contrato a diretoria **não** espera quem é de fora dela — o diretor assina antes ou depois (`SignatureDocument::pendingNonDirectors()`
 volta vazio para documento com `contract`).
 
+## Cor e alinhamento (16/12/2026)
+
+- Faixa › Fonte: cor do texto e realce (paleta + "Outra cor…"); Parágrafo: esquerda/centro/direita/justificado
+  (parágrafo, item de lista, célula). O serializador do `contract-editor.js` grava `span style="color/background-color"`
+  e `text-align` em p/li/td/th; o servidor só aceita isso por `ContractContent::HTML_STYLES` (terceiro argumento
+  do `HtmlSanitizer::clean` — o InfoClube não passa). Estilo novo no editor = entrada nova em `HTML_STYLES`,
+  no serializador (`inlineHtml`/`blockHtml`) e no `ContractDocxExporter`, senão some ao salvar ou no Word.
+- Detalhes em `docs/funcionalidades/contratos.md`, seção "Cor do texto, cor de fundo e alinhamento".
+
+## Cor da célula, largura da coluna, quebra de página e Word (16/12/2026)
+
+- **No texto do contrato, `<hr>` é QUEBRA DE PÁGINA**, não linha (`ContractContent::HTML_TAGS`). Na tela e no
+  PDF vira `div.ct-pagebreak` com `page-break-before` (`ContractRenderer::pageBreaks`; nunca deixe sair `<hr>`
+  no `body_html`, lá é linha); no Word, `DocxWriter::pageBreak()`.
+- Célula: `background-color` (fundo) e, só na 1ª linha, `width: N%` (largura da coluna; o saneador só aceita %).
+  Word: `DocxWriter::table(..., widths:)` e célula `['xml', 'fill']`.
+- Faixa › Inserir › Tabela: **Cor da célula ▾** e **Largura ▾**; Inserir › Página: **Quebra de página**.
+- Importação do Word traz cor/realce do run, alinhamento do parágrafo, fundo/alinhamento/largura das células e
+  quebras de página (`DocxParagraphReader` → `align`/`break`; `ImportBuilder` põe o `<hr>` no fim do item anterior).
+- Detalhes em `docs/funcionalidades/contratos.md`, seção "Cor da célula, largura da coluna, quebra de página…".
+
 ## Editor em tela cheia e Word (10/12/2026)
 
 - **Editor**: `contracts.edit` abre `signature/contracts/editor.blade.php` (página própria) com

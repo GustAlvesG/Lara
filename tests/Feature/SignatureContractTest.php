@@ -1492,6 +1492,103 @@ class SignatureContractTest extends TestCase
         $this->assertStringNotContainsString('ServiçoValor', $xml);
     }
 
+    // ------------------------------------- Cor e alinhamento (16/12/2026)
+
+    private function contratoColorido(): SignatureContract
+    {
+        $contrato = $this->contrato();
+        $conteudo = $contrato->content;
+        $conteudo['clauses'][1]['items'][0]['html'] = '<p style="text-align: center; margin: 9px">Valor <span style="color: rgb(192, 0, 0); background-color: #fff2a8; font-size: 40px">em destaque</span>'
+            . ' e <span style="color: url(javascript:alert(1))">sem cor</span>.</p>'
+            . '<ul><li style="text-align: right">um</li></ul>'
+            . '<table><tbody><tr><td style="text-align: center">meio</td><td style="text-align: middle">x</td></tr></tbody></table>'
+            . '<p style="text-align: right"></p>';
+        $this->service()->save($contrato, $conteudo, 7, 'Compradora');
+
+        return $contrato->fresh();
+    }
+
+    public function test_cor_e_alinhamento_sao_guardados_e_o_resto_do_estilo_nao(): void
+    {
+        $html = $this->contratoColorido()->content['clauses'][1]['items'][0]['html'];
+
+        $this->assertStringContainsString('<p style="text-align: center;">Valor', $html, 'alinhamento fica, margem sai');
+        $this->assertStringContainsString('<span style="color: rgb(192, 0, 0); background-color: #fff2a8;">em destaque</span>', $html, 'cor e realce ficam, tamanho sai');
+        $this->assertStringNotContainsString('javascript', $html);
+        $this->assertStringContainsString('<li style="text-align: right;">um</li>', $html);
+        $this->assertStringContainsString('<td style="text-align: center;">meio</td>', $html);
+        $this->assertStringContainsString('<td>x</td>', $html, 'alinhamento inválido sai');
+        $this->assertStringNotContainsString('<p style="text-align: right;"></p>', $html, 'parágrafo vazio alinhado também some');
+
+        // O número do item entra no parágrafo alinhado, e não num parágrafo à parte.
+        $folha = $this->renderer()->html($this->contratoColorido()->content, null);
+        $this->assertMatchesRegularExpression('#<p style="text-align: center;"><strong>2\.1</strong> - Valor#', $folha);
+    }
+
+    public function test_cor_e_alinhamento_saem_no_word(): void
+    {
+        $xml = $this->partesDoWord(app(ContractDocxExporter::class)->export($this->contratoColorido()))['word/document.xml'];
+
+        $this->assertMatchesRegularExpression('#<w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">2\.1 - </w:t></w:r>#', $xml);
+        $this->assertStringContainsString('<w:color w:val="C00000"/><w:shd w:val="clear" w:color="auto" w:fill="FFF2A8"/></w:rPr><w:t xml:space="preserve">em destaque</w:t>', $xml);
+        $this->assertMatchesRegularExpression('#<w:jc w:val="right"/></w:pPr><w:r><w:t xml:space="preserve">•\t?#u', $xml);
+        $this->assertMatchesRegularExpression('#<w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">meio</w:t>#', $xml, 'célula centralizada');
+        $this->assertMatchesRegularExpression('#<w:jc w:val="left"/></w:pPr><w:r><w:t xml:space="preserve">x</w:t>#', $xml, 'célula sem alinhamento: à esquerda');
+    }
+
+    public function test_infoclube_continua_sem_cor_do_texto_nem_alinhamento(): void
+    {
+        $limpo = \App\Support\HtmlSanitizer::clean('<p style="text-align:center">a <span style="color:red;background-color:#ff0">b</span></p><hr><table><tr><td style="width: 30%">c</td></tr></table>');
+
+        $this->assertSame('<p>a <span style="background-color: #ff0;">b</span></p><table><tr><td>c</td></tr></table>', $limpo, 'nem quebra de página nem largura de coluna');
+    }
+
+    // ------------------------- Cor da célula, largura da coluna e quebra de página (16/12/2026)
+
+    private function contratoComTabelaEQuebra(): SignatureContract
+    {
+        $contrato = $this->contrato();
+        $conteudo = $contrato->content;
+        $conteudo['clauses'][0]['items'][0]['html'] = '<hr><p>Começa em folha nova.</p>';
+        $conteudo['clauses'][1]['items'][0]['html'] = '<p>Antes.</p><hr class="x" style="color: red">'
+            . '<table><tbody><tr><td style="background-color: #d9e2f3; width: 30%">A</td><td style="width: 120px">B</td></tr>'
+            . '<tr><td>C</td><td style="background-color: url(x); width: 101%">D</td></tr></tbody></table>';
+        $this->service()->save($contrato, $conteudo, 7, 'Compradora');
+
+        return $contrato->fresh();
+    }
+
+    public function test_cor_da_celula_largura_e_quebra_de_pagina_sao_guardadas(): void
+    {
+        $conteudo = $this->contratoComTabelaEQuebra()->content;
+        $html = $conteudo['clauses'][1]['items'][0]['html'];
+
+        $this->assertStringContainsString('<p>Antes.</p><hr><table>', $html, 'a quebra fica, sem atributo');
+        $this->assertStringContainsString('<td style="background-color: #d9e2f3; width: 30%;">A</td>', $html);
+        $this->assertStringContainsString('<td>B</td>', $html, 'largura que não é % sai');
+        $this->assertStringContainsString('<td>D</td>', $html, 'cor inválida e largura acima de 100% saem');
+
+        // Na tela e no PDF, <hr> vira folha nova; a quebra no começo do item vem antes do número.
+        $folha = $this->renderer()->html($conteudo, null);
+        $this->assertStringNotContainsString('<hr', $folha);
+        $this->assertStringContainsString('Antes.</p><div class="ct-pagebreak" style="page-break-before: always;"></div><table>', $folha);
+        $this->assertMatchesRegularExpression('#<div class="ct-pagebreak" style="page-break-before: always;"></div><p><strong>1\.1</strong> - Começa em folha nova\.#u', $folha);
+    }
+
+    public function test_cor_da_celula_largura_e_quebra_de_pagina_saem_no_word(): void
+    {
+        $xml = $this->partesDoWord(app(ContractDocxExporter::class)->export($this->contratoComTabelaEQuebra()))['word/document.xml'];
+
+        // A quebra no começo do item: quebra de página e só depois o número.
+        $this->assertMatchesRegularExpression('#<w:p><w:r><w:br w:type="page"/></w:r></w:p><w:p><w:pPr>.*?</w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">1\.1 - </w:t></w:r><w:r><w:t xml:space="preserve">Começa em folha nova\.#u', $xml);
+        $this->assertMatchesRegularExpression('#Antes\.</w:t></w:r></w:p><w:p><w:r><w:br w:type="page"/></w:r></w:p><w:tbl>#', $xml);
+
+        // 30% na 1ª coluna; a 2ª, sem largura, fica com o resto. Grade fixa, como no editor.
+        $this->assertStringContainsString('<w:tblLayout w:type="fixed"/>', $xml);
+        $this->assertStringContainsString('<w:gridCol w:w="2806"/><w:gridCol w:w="6547"/>', $xml);
+        $this->assertStringContainsString('<w:tcW w:w="2806" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/></w:tcPr>', $xml);
+    }
+
     // ------------------------------------- NAS: cópia parcial (11/12/2026)
 
     public function test_nas_recebe_o_documento_na_aprovacao_e_troca_a_cada_assinatura(): void

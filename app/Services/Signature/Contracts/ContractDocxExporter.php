@@ -19,7 +19,10 @@ use DOMText;
  * O XML sai do `App\Support\DocxWriter` (sem biblioteca): o texto de
  * cláusula só tem parágrafo, negrito, itálico, sublinhado, quebra, lista e
  * tabela de grade simples (a allow-list do editor; tabela desde 11/12/2026,
- * com borda e o cabeçalho em negrito), e a numeração já vem calculada — não precisa da
+ * com borda e o cabeçalho em negrito; cor do texto, realce e alinhamento do
+ * parágrafo e da célula desde 16/12/2026; também desde 16/12/2026 a cor de
+ * fundo da célula, a largura da coluna e a quebra de página, que no texto do
+ * contrato é o `<hr>`), e a numeração já vem calculada — não precisa da
  * numeração automática do Word. Sem dependência nova no deploy.
  *
  * O Word é cópia de trabalho: a validade é do documento assinado no Lara.
@@ -129,15 +132,16 @@ class ContractDocxExporter
         $paragrafos = [];
         $atual = [];
 
-        $fecha = function (int $recuo = 0, ?string $marcador = null) use (&$paragrafos, &$atual, $indent) {
+        // $al = alinhamento do parágrafo (jc do Word) pedido no texto; null = o padrão ($jc).
+        $fecha = function (int $recuo = 0, ?string $marcador = null, ?string $al = null) use (&$paragrafos, &$atual, $indent) {
             if ($atual !== [] || $marcador !== null) {
-                $paragrafos[] = ['runs' => $atual, 'indent' => $indent + $recuo, 'bullet' => $marcador];
+                $paragrafos[] = ['runs' => $atual, 'indent' => $indent + $recuo, 'bullet' => $marcador, 'jc' => $al];
             }
 
             $atual = [];
         };
 
-        $anda = function (DOMNode $no, array $fmt) use (&$anda, &$atual, &$paragrafos, $fecha) {
+        $anda = function (DOMNode $no, array $fmt, ?string $al = null) use (&$anda, &$atual, &$paragrafos, $fecha) {
             foreach ($no->childNodes as $filho) {
                 if ($filho instanceof DOMText) {
                     $texto = (string) preg_replace('/\s+/u', ' ', $filho->wholeText);
@@ -158,45 +162,56 @@ class ContractDocxExporter
                 switch ($tag) {
                     case 'strong':
                     case 'b':
-                        $anda($filho, ['b' => true] + $fmt);
+                        $anda($filho, ['b' => true] + $fmt, $al);
                         break;
                     case 'em':
                     case 'i':
-                        $anda($filho, ['i' => true] + $fmt);
+                        $anda($filho, ['i' => true] + $fmt, $al);
                         break;
                     case 'u':
-                        $anda($filho, ['u' => true] + $fmt);
+                        $anda($filho, ['u' => true] + $fmt, $al);
+                        break;
+                    case 'span':
+                        // Cor do texto e realce (16/12/2026).
+                        $anda($filho, $this->spanFormat($filho) + $fmt, $al);
                         break;
                     case 'br':
                         $atual[] = DocxWriter::lineBreak();
                         break;
                     case 'p':
                     case 'div':
-                        $fecha();
-                        $anda($filho, $fmt);
-                        $fecha();
+                        $fecha(al: $al);
+                        $proprio = $this->alignment($filho) ?? $al;
+                        $anda($filho, $fmt, $proprio);
+                        $fecha(al: $proprio);
                         break;
                     case 'ul':
                     case 'ol':
-                        $fecha();
+                        $fecha(al: $al);
                         $n = 0;
 
                         foreach ($filho->childNodes as $li) {
                             if ($li instanceof DOMElement && strtolower($li->tagName) === 'li') {
                                 $n++;
-                                $anda($li, $fmt);
-                                $fecha(360, $tag === 'ol' ? $n . '.' : '•');
+                                $proprio = $this->alignment($li) ?? $al;
+                                $anda($li, $fmt, $proprio);
+                                $fecha(360, $tag === 'ol' ? $n . '.' : '•', $proprio);
                             }
                         }
                         break;
                     case 'table':
                         // Tabela do editor (11/12/2026): sai como tabela do Word,
                         // com borda, e não como texto emendado.
-                        $fecha();
+                        $fecha(al: $al);
                         $paragrafos[] = ['table' => $this->table($filho)];
                         break;
+                    case 'hr':
+                        // No contrato, <hr> é quebra de página (16/12/2026).
+                        $fecha(al: $al);
+                        $paragrafos[] = ['break' => true];
+                        break;
                     default:
-                        $anda($filho, $fmt);
+                        $anda($filho, $fmt, $al);
                 }
             }
         };
@@ -212,12 +227,21 @@ class ContractDocxExporter
         }
 
         $xml = '';
+        // O número do item entra no primeiro parágrafo ou tabela — depois da quebra de página, se o item começa por uma.
+        $semNumero = $prefix !== '';
 
-        foreach ($paragrafos as $i => $p) {
+        foreach ($paragrafos as $p) {
+            if (isset($p['break'])) {
+                $xml .= DocxWriter::pageBreak();
+
+                continue;
+            }
+
             if (isset($p['table'])) {
                 // Item que começa por tabela: o número vai num parágrafo antes dela.
-                if ($i === 0 && $prefix !== '') {
+                if ($semNumero) {
                     $xml .= DocxWriter::paragraph([DocxWriter::run(rtrim($prefix, ' -'), ['b' => true])], ['left' => $indent, 'keepNext' => true]);
+                    $semNumero = false;
                 }
 
                 $xml .= $p['table'];
@@ -231,14 +255,59 @@ class ContractDocxExporter
                 array_unshift($runs, DocxWriter::run($p['bullet'] . "\t"));
             }
 
-            if ($i === 0 && $prefix !== '') {
+            if ($semNumero) {
                 array_unshift($runs, DocxWriter::run($prefix, ['b' => true]));
+                $semNumero = false;
             }
 
-            $xml .= DocxWriter::paragraph($runs, ['left' => $p['indent'], 'hanging' => $p['bullet'] !== null ? 300 : 0, 'jc' => $jc]);
+            $xml .= DocxWriter::paragraph($runs, ['left' => $p['indent'], 'hanging' => $p['bullet'] !== null ? 300 : 0, 'jc' => $p['jc'] ?? $jc]);
+        }
+
+        // Item só com a quebra de página: o número fica na folha nova.
+        if ($semNumero) {
+            $xml .= DocxWriter::paragraph([DocxWriter::run(rtrim($prefix, ' -'), ['b' => true])], ['left' => $indent]);
         }
 
         return $xml;
+    }
+
+    /** Largura da coluna pedida na célula (`width: N%`), ou null. */
+    private function cellWidth(DOMElement $td): ?int
+    {
+        return preg_match('/(?:^|;)\s*width\s*:\s*(\d{1,3})%/i', $td->getAttribute('style'), $m) ? min(100, max(1, (int) $m[1])) : null;
+    }
+
+    /** Cor de fundo da célula, hex sem `#`, ou null. */
+    private function cellFill(DOMElement $td): ?string
+    {
+        return preg_match('/background-color\s*:\s*([^;]+)/i', $td->getAttribute('style'), $m) ? DocxWriter::hexColor($m[1]) : null;
+    }
+
+    /** `text-align` do elemento → o `jc` do Word; sem alinhamento: null. */
+    private function alignment(DOMElement $el): ?string
+    {
+        if (!preg_match('/text-align\s*:\s*(left|center|right|justify)/i', $el->getAttribute('style'), $m)) {
+            return null;
+        }
+
+        return ['left' => 'left', 'center' => 'center', 'right' => 'right', 'justify' => 'both'][strtolower($m[1])];
+    }
+
+    /** Cor do texto e realce de um span → formato do run do Word. */
+    private function spanFormat(DOMElement $span): array
+    {
+        $fmt = [];
+        $style = $span->getAttribute('style');
+
+        if (preg_match('/(?:^|;)\s*color\s*:\s*([^;]+)/i', $style, $m) && ($hex = DocxWriter::hexColor($m[1])) !== null) {
+            $fmt['color'] = $hex;
+        }
+
+        if (preg_match('/background-color\s*:\s*([^;]+)/i', $style, $m) && ($hex = DocxWriter::hexColor($m[1])) !== null) {
+            $fmt['shd'] = $hex;
+        }
+
+        return $fmt;
     }
 
     /**
@@ -249,6 +318,8 @@ class ContractDocxExporter
     private function table(DOMElement $tabela): string
     {
         $linhas = [];
+        // Largura das colunas (16/12/2026): a que a célula pede, a primeira que aparecer em cada coluna.
+        $larguras = [];
 
         foreach ($tabela->getElementsByTagName('tr') as $tr) {
             $celulas = [];
@@ -268,7 +339,13 @@ class ContractDocxExporter
                     $interno = '<strong>' . $interno . '</strong>';
                 }
 
-                $celulas[] = trim(strip_tags($interno)) === '' ? '' : $this->fromHtml($interno, jc: 'left');
+                $larguras[count($celulas)] ??= $this->cellWidth($td);
+
+                // Célula alinhada no editor (16/12/2026); sem alinhamento, à esquerda. Com cor de fundo, `fill`.
+                $celulas[] = [
+                    'xml' => trim(strip_tags($interno)) === '' ? '' : $this->fromHtml($interno, jc: $this->alignment($td) ?? 'left'),
+                    'fill' => $this->cellFill($td),
+                ];
             }
 
             if ($celulas !== []) {
@@ -282,7 +359,8 @@ class ContractDocxExporter
 
         // Linha com menos células que a maior: completa, senão o Word desalinha a grade.
         $colunas = max(array_map('count', $linhas));
+        $larguras = array_map(fn(int $c) => $larguras[$c] ?? null, range(0, $colunas - 1));
 
-        return DocxWriter::table(array_map(fn(array $l) => array_pad($l, $colunas, ''), $linhas));
+        return DocxWriter::table(array_map(fn(array $l) => array_pad($l, $colunas, ''), $linhas), widths: $larguras);
     }
 }

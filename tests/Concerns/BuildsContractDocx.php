@@ -11,6 +11,7 @@ use ZipArchive;
  *   ['text' => '…', 'bold' => true, 'style' => 'Heading1', 'num' => [ilvl], 'br' => true (Shift+Enter → "\n" no texto)]
  * `num` usa uma lista multinível decimal ("1.", "1.1.", "1.1.1.") com numId 1.
  * ['table' => [['a', 'b'], ['c', 'd']]] vira uma tabela.
+ * ['xml' => '<w:p>…</w:p>'] entra como está.
  */
 trait BuildsContractDocx
 {
@@ -21,6 +22,12 @@ trait BuildsContractDocx
 
         foreach ($paragrafos as $p) {
             $p = is_string($p) ? ['text' => $p] : $p;
+
+            // XML do Word pronto (16/12/2026: cor, alinhamento, quebra de página, tabela com grade).
+            if (isset($p['xml'])) {
+                $corpo .= $p['xml'];
+                continue;
+            }
 
             if (isset($p['table'])) {
                 $corpo .= '<w:tbl>';

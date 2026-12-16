@@ -14,6 +14,81 @@ Guia do usuário: [docs/guias/contratos.md](../guias/contratos.md) (a seção 13
 `resources/views/signature/guide/content.blade.php`, segue com o passo a passo).
 Resumo para agentes: [docs/resumo-modulos/Contratos.md](../resumo-modulos/Contratos.md).
 
+## Cor da célula, largura da coluna, quebra de página e formatação do Word (16/12/2026)
+
+Pedido do usuário, depois da cor e do alinhamento (seção abaixo): as sugestões 3 (cor de fundo da célula e
+largura das colunas), 6 (quebra de página manual) e 7 (trazer cor e alinhamento ao importar um Word).
+
+- **Como fica guardado** (o editor grava, o importador produz e o servidor aceita o mesmo HTML):
+  - cor de fundo da célula: `background-color` no `td`/`th` (já era do padrão do `HtmlSanitizer`);
+  - largura da coluna: `width: N%` (inteiro, 1–100) **só nas células da 1ª linha** — `ContractContent::HTML_STYLES`
+    aceita `width` em `td`/`th` e o `HtmlSanitizer` só deixa passar porcentagem (px, pt, auto saem);
+  - quebra de página: **`<hr>`** (`ContractContent::HTML_TAGS`). No texto do contrato `<hr>` nunca é linha
+    horizontal. Os atributos saem no saneamento.
+- **Editor em tela cheia**: em **Inserir › Tabela**, **Cor da célula ▾** (`menuColor(btn, 'cell')` → `cellColor`,
+  nas células que a seleção toca, `selectedCells`, ou na do cursor) e **Largura ▾** (`menuColWidth` →
+  `setColWidth`: automática, 10–70%, igualar, todas automáticas; passando de 100% a coluna mudada é reduzida).
+  Em **Inserir › Página**, **Quebra de página** (`insertPageBreak`): `<hr>` depois do bloco do cursor, só em item
+  e fora de tabela; texto solto vira `<p>` antes. Serializador: `HR` entrou em `BLOCKS` (`blockHtml` devolve
+  `<hr>`); a célula sai por `cellAttr` (alinhamento, fundo e, na 1ª linha, a largura). "Cabeçalho" copia o
+  `style` da célula; tirar a 1ª linha passa as larguras para a nova 1ª. Tabela colada não traz `<hr>`. CSS: a
+  tabela tem `width: 100%` no editor e no leitor (como no PDF e no Word); `hr` aparece como linha tracejada
+  "Quebra de página".
+- **Tela e PDF** (`ContractRenderer::pageBreaks`): `<hr>` vira `<div class="ct-pagebreak" style="page-break-before:
+  always;">` no item e no considerando — não pode sair `<hr>`, porque no documento de assinatura (`body_html`)
+  `<hr>` é linha. Item que começa por quebra: a quebra vem antes do número (`prefix`).
+- **Word** (`ContractDocxExporter`/`DocxWriter`): `<hr>` → `DocxWriter::pageBreak()` (`<w:br w:type="page"/>`;
+  o número do item vai para o primeiro parágrafo depois dela); `DocxWriter::table()` aceita célula
+  `['xml' => …, 'fill' => 'RRGGBB']` (`w:shd` no `w:tcPr`) e `widths` (% por coluna; com alguma largura, a grade
+  fica fixa, `w:tblLayout fixed`, e as colunas sem largura dividem o que sobra).
+- **Importação do Word** (`DocxParagraphReader` + `ImportBuilder`): cor do texto (`w:color`, menos preto/auto)
+  e realce (`w:highlight` pelo nome, ou `w:shd` menos branco) do run viram `<span style>` — o formato do
+  caractere continua inteiro, com o índice da cor em `$colors` acima dos 3 bits de negrito/itálico/sublinhado;
+  `w:jc` do parágrafo vira `align` (left/center/right; justificado é o padrão e não é marcado) e o
+  `ImportBuilder` escreve `<p style="text-align: …">` (menos no resto da linha do título da cláusula); na tabela
+  de dados, `w:shd` do `w:tcPr`, o `w:jc` do primeiro parágrafo da célula e a grade `w:tblGrid` em % (só se o
+  número de colunas bate — com célula mesclada, sem largura). Quebra de página: `w:br type=page` antes do texto
+  (ou parágrafo vazio), `w:pageBreakBefore` e `w:sectPr` não contínuo marcam `break` no parágrafo seguinte; o
+  `ImportBuilder` põe `<hr>` no fim do último item escrito (antes da 1ª cláusula, a quebra se perde). As junções
+  de linha (`joinBrokenLines`) não atravessam uma quebra. Estilos de caractere/parágrafo do Word não são lidos.
+- **Editor em passos**: botão **Quebra de página** (`insertHorizontalRule`); sem cor da célula nem largura.
+- O tablet da Gerência não ganhou os botões; `<hr>` aparece lá como linha e passa pelo mesmo `normalize`.
+- Testes: `SignatureContractTest` (`test_cor_da_celula_largura_e_quebra_de_pagina_*`, e o do InfoClube agora
+  confere que `<hr>` e `width` não passam lá); `ContractWordImportTest::test_cor_alinhamento_tabela_e_quebra_de_pagina_vem_do_word`
+  (o `BuildsContractDocx` aceita `['xml' => …]`).
+
+## Cor do texto, cor de fundo e alinhamento (16/12/2026)
+
+Pedido do usuário: editar a cor do texto e do fundo e alinhar à esquerda, ao centro, à direita e justificado,
+"para texto, tabelas etc.".
+
+- **Editor em tela cheia** (`resources/js/contract-editor.js`): em **Página inicial › Fonte**, **A ▾** (cor do
+  texto) e **ab ▾** (realce) abrem a paleta (`PALETTE`), **Automático/Sem fundo** e **Outra cor…** (`input
+  type=color`; a seleção é guardada ao abrir o menu, `keepSelection`, porque o seletor tira o foco). Aplica com
+  `execCommand('foreColor'|'hiliteColor')` com `styleWithCSS` ligado só durante o comando (ligado o tempo
+  todo, o negrito viraria `font-weight` e não `<strong>`). "Sem cor" aplica a cor-sentinela `NO_COLOR`
+  (#010203), que o serializador descarta. Em **Parágrafo**, quatro botões (`align-left|center|right|justify` →
+  `setAlign`) põem `text-align` direto no bloco: nas células (`td`/`th`) que a seleção toca, nos `li` e nos
+  parágrafos filhos do item; texto solto (item novo sem `<p>`) vira parágrafo antes. Sem atalho de teclado:
+  Ctrl+L/E/R/J são do navegador.
+- **Serializador**: `inlineHtml` grava a cor como `<span style="color: #rrggbb; background-color: #rrggbb">`
+  (rgb do navegador → hex, `cssHex`); `blockHtml` grava `text-align` em `p`, `li`, `td` e `th` (`alignAttr`;
+  na célula vale também o de um `div` dentro, `cellAlign`, que é onde o navegador às vezes põe).
+- **Servidor**: `ContractContent::HTML_STYLES` diz o que o `HtmlSanitizer` aceita além do padrão — `color` no
+  `span`, `text-align` (left/center/right/justify) em `p`, `div`, `li`, `td`, `th`. O realce
+  (`background-color` em span/td/th) já era padrão. Valores conferidos (cor em hex/rgb/nome; nada de `url()`),
+  o resto do `style` sai. O InfoClube não passa `$extraStyles` e continua só com o realce. Parágrafo vazio com
+  `style` também é limpo.
+- **Prévia, tela do contrato e PDF**: o HTML vai como está; o número do item (`ContractRenderer::prefix`) entra
+  também no `<p style="…">` alinhado.
+- **Word** (`ContractDocxExporter`): `text-align` → `w:jc` do parágrafo (justify = `both`) e da célula (sem
+  alinhamento, a célula segue à esquerda e o item justificado); cor → `w:color`; realce → `w:shd` no run
+  (`DocxWriter::run` ganhou `shd`; `DocxWriter::hexColor` converte a cor do CSS).
+- **Editor em passos** (`partials/rich.blade.php` + `editor-js`): `input type=color` para cor e fundo e os
+  `justifyLeft|Center|Right|Full`, com `styleWithCSS` ligado no comando.
+- O tablet da Gerência não ganhou botões de cor/alinhamento; o que ele grava passa pelo mesmo `normalize`.
+- Testes: `SignatureContractTest` (`test_cor_e_alinhamento_*`, `test_infoclube_continua_sem_cor_do_texto_nem_alinhamento`).
+
 ## Envio automático, visto em PNG, tablet sem PIN, NAS e tabelas (11/12/2026, fim do dia)
 
 Decisões do usuário, na `main`:

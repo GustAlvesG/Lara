@@ -18,6 +18,9 @@ use Illuminate\Support\Str;
  *    (`[[ref:uid]]`) pelo número ORIGINAL — se o Word numerava errado, ela
  *    aponta para o que o autor quis dizer e acompanha a renumeração.
  *  - Abertura e fecho não entram no texto: viram Partes (QualificationParser).
+ *  - Desde 16/12/2026: o alinhamento do parágrafo vem junto (o justificado é
+ *    o padrão e não é marcado) e a quebra de página do Word vira `<hr>` no
+ *    fim do item anterior.
  *
  * Nada aqui muda palavra do texto. Nada vira variável (decisão do usuário).
  */
@@ -48,6 +51,17 @@ class ImportBuilder
         foreach ($ps as $i => $p) {
             $r = $roles[$i] ?? ['role' => 'ignore'];
 
+            // Quebra de página do Word antes deste parágrafo (16/12/2026): entra no fim do
+            // último item escrito — o que vem depois (item, cláusula, assinaturas) começa em folha nova.
+            if (!empty($p['break'])) {
+                $this->breakAfterLastItem($clausulas);
+            }
+
+            // Alinhamento do parágrafo no Word (16/12/2026); sem ele, o justificado do contrato.
+            $abre = isset($p['align']) && in_array($p['align'], ['left', 'center', 'right'], true)
+                ? '<p style="text-align: ' . $p['align'] . '">'
+                : '<p>';
+
             switch ($r['role']) {
                 case 'title':
                     $titulo[] = $p['text'];
@@ -66,9 +80,9 @@ class ImportBuilder
                     $html = $this->stripConsiderando((string) $p['html']);
 
                     if (($r['cont'] ?? false) && $considerandos !== []) {
-                        $considerandos[count($considerandos) - 1] .= '<p>' . $html . '</p>';
+                        $considerandos[count($considerandos) - 1] .= $abre . $html . '</p>';
                     } elseif (trim(strip_tags($html)) !== '') {
-                        $considerandos[] = '<p>' . $html . '</p>';
+                        $considerandos[] = $abre . $html . '</p>';
                     }
                     break;
 
@@ -98,6 +112,7 @@ class ImportBuilder
 
                             if (trim(strip_tags($html)) !== '') {
                                 $uid = ContractContent::uid(null);
+                                // O resto da linha do título: o alinhamento era o do título (às vezes centralizado), não o do texto.
                                 $c['items'][] = ['uid' => $uid, 'level' => 1, 'html' => '<p>' . $html . '</p>'];
 
                                 if (!empty($r['carry_orig'])) {
@@ -114,7 +129,7 @@ class ImportBuilder
                             $html = e((string) $r['prefix']) . $html;
                         }
 
-                        $bloco = ($p['kind'] ?? 'p') === 'table' ? $html : '<p>' . $html . '</p>';
+                        $bloco = ($p['kind'] ?? 'p') === 'table' ? $html : $abre . $html . '</p>';
 
                         if ($r['role'] === 'continuation' && $c['items'] !== []) {
                             $ultimo = count($c['items']) - 1;
@@ -242,6 +257,28 @@ class ImportBuilder
         }
 
         return mb_substr(trim($titulo, " .:-–—"), 0, 200);
+    }
+
+    /**
+     * Quebra de página (`<hr>`, 16/12/2026) no fim do último item já escrito.
+     * Antes do primeiro item (título, partes, considerandos) não há onde pôr:
+     * a quebra se perde.
+     *
+     * @param  array<int, array<string, mixed>>  $clausulas
+     */
+    private function breakAfterLastItem(array &$clausulas): void
+    {
+        for ($k = count($clausulas) - 1; $k >= 0; $k--) {
+            if ($clausulas[$k]['items'] !== []) {
+                $ultimo = count($clausulas[$k]['items']) - 1;
+
+                if (!str_ends_with($clausulas[$k]['items'][$ultimo]['html'], '<hr>')) {
+                    $clausulas[$k]['items'][$ultimo]['html'] .= '<hr>';
+                }
+
+                return;
+            }
+        }
     }
 
     private function stripConsiderando(string $html): string

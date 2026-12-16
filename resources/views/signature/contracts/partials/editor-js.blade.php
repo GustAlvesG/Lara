@@ -136,12 +136,35 @@
         if (e.target.closest('[data-cmd]')) e.preventDefault();
     });
 
+    // Cor do texto e realce (16/12/2026): o seletor de cor tira o foco, então
+    // volta a seleção guardada antes de aplicar; com CSS (span style), que é
+    // o que o servidor guarda.
+    document.addEventListener('change', function (e) {
+        var inp = e.target.closest && e.target.closest('[data-color-cmd]');
+        if (!inp) return;
+        var ed = inp.closest('.ct-editor').querySelector('.ct-rich');
+        if (!ultima || ultima.ed !== ed) { focaNoFim(ed); } else {
+            ed.focus();
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(ultima.range);
+        }
+        document.execCommand('styleWithCSS', false, true);
+        document.execCommand(inp.dataset.colorCmd, false, inp.value);
+        document.execCommand('styleWithCSS', false, false);
+        marca();
+    });
+
     document.addEventListener('click', function (e) {
         var cmd = e.target.closest('[data-cmd]');
         if (cmd) {
             var ed = cmd.closest('.ct-editor').querySelector('.ct-rich');
             if (document.activeElement !== ed) focaNoFim(ed);
+            // Alinhamento com CSS (text-align), que é o que o servidor guarda.
+            var css = cmd.dataset.cmd.indexOf('justify') === 0;
+            if (css) document.execCommand('styleWithCSS', false, true);
             document.execCommand(cmd.dataset.cmd, false, null);
+            if (css) document.execCommand('styleWithCSS', false, false);
             marca();
             return;
         }

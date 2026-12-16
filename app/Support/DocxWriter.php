@@ -68,16 +68,18 @@ final class DocxWriter
     }
 
     /**
-     * @param  array{b?: bool, i?: bool, u?: bool, color?: string, sz?: int}  $fmt
-     *     `color` = hex sem `#`; `sz` = tamanho em meios-pontos (16 = 8 pt).
+     * @param  array{b?: bool, i?: bool, u?: bool, color?: string, sz?: int, shd?: string}  $fmt
+     *     `color` = hex sem `#`; `sz` = tamanho em meios-pontos (16 = 8 pt);
+     *     `shd` = cor de fundo do trecho (realce), hex sem `#`.
      */
     public static function run(string $texto, array $fmt = []): string
     {
-        // Ordem do esquema dentro de <w:rPr>: b, i, color, sz, u.
+        // Ordem do esquema dentro de <w:rPr>: b, i, color, sz, u, shd.
         $pr = (!empty($fmt['b']) ? '<w:b/>' : '') . (!empty($fmt['i']) ? '<w:i/>' : '')
             . (!empty($fmt['color']) ? '<w:color w:val="' . preg_replace('/[^0-9A-Fa-f]/', '', $fmt['color']) . '"/>' : '')
             . (!empty($fmt['sz']) ? '<w:sz w:val="' . (int) $fmt['sz'] . '"/><w:szCs w:val="' . (int) $fmt['sz'] . '"/>' : '')
-            . (!empty($fmt['u']) ? '<w:u w:val="single"/>' : '');
+            . (!empty($fmt['u']) ? '<w:u w:val="single"/>' : '')
+            . (!empty($fmt['shd']) ? '<w:shd w:val="clear" w:color="auto" w:fill="' . preg_replace('/[^0-9A-Fa-f]/', '', $fmt['shd']) . '"/>' : '');
 
         $partes = explode("\t", $texto);
         $xml = '';
@@ -150,22 +152,63 @@ final class DocxWriter
         return '<w:r><w:drawing>' . $desenho . '</w:drawing></w:r>';
     }
 
+    /**
+     * Cor de CSS (`#abc`, `#aabbcc`, `rgb(…)`) → hex de 6 dígitos sem `#`, como
+     * o Word quer. Nome de cor, transparente ou valor que não se entende: null.
+     */
+    public static function hexColor(string $css): ?string
+    {
+        $css = strtolower(trim($css));
+
+        if (preg_match('/^#([0-9a-f]{3})$/', $css, $m)) {
+            return strtoupper($m[1][0] . $m[1][0] . $m[1][1] . $m[1][1] . $m[1][2] . $m[1][2]);
+        }
+
+        if (preg_match('/^#([0-9a-f]{6})([0-9a-f]{2})?$/', $css, $m)) {
+            return isset($m[2]) && $m[2] === '00' ? null : strtoupper($m[1]);
+        }
+
+        if (preg_match('/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([0-9.]+)\s*)?\)$/', $css, $m)) {
+            if (isset($m[4]) && (float) $m[4] === 0.0) {
+                return null;
+            }
+
+            return sprintf('%02X%02X%02X', min(255, (int) $m[1]), min(255, (int) $m[2]), min(255, (int) $m[3]));
+        }
+
+        return null;
+    }
+
     /** Quebra de linha dentro do parágrafo. */
     public static function lineBreak(): string
     {
         return '<w:r><w:br/></w:r>';
     }
 
+    /** Quebra de página: o que vem depois começa numa folha nova. */
+    public static function pageBreak(): string
+    {
+        return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    }
+
+    /** Largura útil da página A4 com as margens do pacote, em twips. */
+    public const TEXT_WIDTH = 9354;
+
     /**
-     * Tabela com borda simples. Cada célula é o XML de um ou mais parágrafos.
+     * Tabela com borda simples. Cada célula é o XML de um ou mais parágrafos,
+     * ou `['xml' => …, 'fill' => 'RRGGBB']` para a célula com cor de fundo.
      *
      * `$layout` (05/11/2026): tabela só de diagramação — sem borda e com a
      * linha inteira na mesma folha (`cantSplit`), como as assinaturas em duas
      * colunas do contrato.
      *
-     * @param  array<int, array<int, string>>  $rows
+     * `$widths` (16/12/2026): a largura de cada coluna em % da largura útil;
+     * coluna sem largura (null) divide o que sobra com as outras sem largura.
+     *
+     * @param  array<int, array<int, string|array{xml: string, fill?: ?string}>>  $rows
+     * @param  array<int, ?int>  $widths
      */
-    public static function table(array $rows, bool $layout = false): string
+    public static function table(array $rows, bool $layout = false, array $widths = []): string
     {
         $tipo = $layout ? 'nil' : 'single';
         $borda = '';
@@ -175,24 +218,62 @@ final class DocxWriter
         }
 
         $colunas = max(array_map('count', $rows) ?: [1]);
-        $grade = str_repeat('<w:gridCol w:w="' . intdiv(9354, $colunas) . '"/>', $colunas);
+        $grade = self::columnWidths($colunas, $widths);
+        $fixas = array_filter(array_slice($widths, 0, $colunas)) !== [];
 
-        $xml = '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>' . $borda . '</w:tblBorders></w:tblPr>'
-            . '<w:tblGrid>' . $grade . '</w:tblGrid>';
+        $xml = '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>' . $borda . '</w:tblBorders>'
+            . ($fixas ? '<w:tblLayout w:type="fixed"/>' : '') . '</w:tblPr>'
+            . '<w:tblGrid>' . implode('', array_map(fn(int $w) => '<w:gridCol w:w="' . $w . '"/>', $grade)) . '</w:tblGrid>';
 
         foreach ($rows as $celulas) {
             $xml .= $layout ? '<w:tr><w:trPr><w:cantSplit/></w:trPr>' : '<w:tr>';
 
-            foreach ($celulas as $celula) {
-                // Célula sem parágrafo é XML inválido para o Word.
-                $xml .= '<w:tc><w:tcPr><w:tcW w:w="' . ($layout ? intdiv(9354, $colunas) . '" w:type="dxa' : '0" w:type="auto') . '"/></w:tcPr>'
-                    . ($celula !== '' ? $celula : '<w:p/>') . '</w:tc>';
+            foreach (array_values($celulas) as $c => $celula) {
+                $conteudo = is_array($celula) ? (string) ($celula['xml'] ?? '') : $celula;
+                $fundo = is_array($celula) ? preg_replace('/[^0-9A-Fa-f]/', '', (string) ($celula['fill'] ?? '')) : '';
+                $largura = $layout || $fixas
+                    ? '<w:tcW w:w="' . ($grade[$c] ?? intdiv(self::TEXT_WIDTH, $colunas)) . '" w:type="dxa"/>'
+                    : '<w:tcW w:w="0" w:type="auto"/>';
+
+                // Ordem do esquema dentro de <w:tcPr>: tcW … shd. Célula sem parágrafo é XML inválido para o Word.
+                $xml .= '<w:tc><w:tcPr>' . $largura
+                    . ($fundo !== '' ? '<w:shd w:val="clear" w:color="auto" w:fill="' . strtoupper($fundo) . '"/>' : '')
+                    . '</w:tcPr>'
+                    . ($conteudo !== '' ? $conteudo : '<w:p/>') . '</w:tc>';
             }
 
             $xml .= '</w:tr>';
         }
 
         return $xml . '</w:tbl>';
+    }
+
+    /**
+     * Largura de cada coluna em twips: as de % pedidas, e o que sobra
+     * dividido entre as sem largura (cada uma com pelo menos 5%).
+     *
+     * @param  array<int, ?int>  $widths
+     * @return array<int, int>
+     */
+    private static function columnWidths(int $colunas, array $widths): array
+    {
+        $pcts = [];
+
+        for ($c = 0; $c < $colunas; $c++) {
+            $w = $widths[$c] ?? null;
+            $pcts[$c] = $w !== null && $w > 0 ? min(100, (int) $w) : null;
+        }
+
+        $livres = count(array_filter($pcts, fn($w) => $w === null));
+        $sobra = max(0, 100 - array_sum(array_filter($pcts)));
+        $cada = $livres > 0 ? max(5, $sobra / $livres) : 0;
+        $pcts = array_map(fn($w) => $w ?? $cada, $pcts);
+
+        // Pediram mais de 100% no total: cabe na página, na mesma proporção.
+        $total = array_sum($pcts) ?: 1;
+        $escala = $total > 100 ? 100 / $total : 1;
+
+        return array_map(fn($w) => (int) floor(self::TEXT_WIDTH * $w * $escala / 100), $pcts);
     }
 
     /**

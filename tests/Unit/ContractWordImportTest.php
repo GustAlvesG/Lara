@@ -203,6 +203,44 @@ class ContractWordImportTest extends TestCase
         $this->assertSame(12, StructureDetector::ordinalToInt('décima segunda'));
     }
 
+    public function test_cor_alinhamento_tabela_e_quebra_de_pagina_vem_do_word(): void
+    {
+        $r = fn(string $t, string $rPr = '') => '<w:r>' . ($rPr !== '' ? '<w:rPr>' . $rPr . '</w:rPr>' : '') . '<w:t xml:space="preserve">' . $t . '</w:t></w:r>';
+        $tc = fn(string $t, string $tcPr = '', string $jc = '') => '<w:tc>' . ($tcPr !== '' ? '<w:tcPr>' . $tcPr . '</w:tcPr>' : '')
+            . '<w:p>' . ($jc !== '' ? '<w:pPr><w:jc w:val="' . $jc . '"/></w:pPr>' : '') . $r($t) . '</w:p></w:tc>';
+
+        [$ps, $deteccao] = $this->importa([
+            ['text' => 'CLÁUSULA PRIMEIRA - DO OBJETO', 'bold' => true],
+            'O objeto é a poda das árvores do clube.',
+            ['xml' => '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>' . $r('O serviço é ') . $r('urgente', '<w:color w:val="C00000"/>') . $r(' e ')
+                . $r('marcado', '<w:highlight w:val="yellow"/>') . $r(' e preto.', '<w:color w:val="000000"/>') . '</w:p>'],
+            ['xml' => '<w:p><w:pPr><w:jc w:val="both"/></w:pPr>' . $r('A poda segue a norma técnica.') . '<w:r><w:br w:type="page"/></w:r></w:p>'],
+            ['text' => 'CLÁUSULA SEGUNDA - DO PREÇO', 'bold' => true],
+            ['xml' => '<w:tbl><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="7000"/></w:tblGrid>'
+                . '<w:tr>' . $tc('Serviço', '<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/>', 'center') . $tc('Valor', '<w:shd w:val="clear" w:color="auto" w:fill="FFFFFF"/>') . '</w:tr>'
+                . '<w:tr>' . $tc('Poda') . $tc('R$ 100,00', '', 'right') . '</w:tr></w:tbl>'],
+            ['xml' => '<w:p><w:pPr><w:pageBreakBefore/></w:pPr>' . $r('O pagamento é mensal.') . '</w:p>'],
+        ]);
+
+        $conteudo = \App\Services\Signature\Contracts\ContractContent::normalize(app(ImportBuilder::class)->build($ps, $deteccao)['content']);
+        $objeto = implode('', array_column($conteudo['clauses'][0]['items'], 'html'));
+        $preco = implode('', array_column($conteudo['clauses'][1]['items'], 'html'));
+
+        // Cor e realce do trecho; preto não conta. Centralizado fica; justificado é o padrão e não é marcado.
+        $this->assertStringContainsString('<p style="text-align: center;">O serviço é <span style="color: #c00000;">urgente</span> e <span style="background-color: #ffff00;">marcado</span> e preto.</p>', $objeto);
+        $this->assertStringContainsString('<p>A poda segue a norma técnica.</p>', $objeto);
+
+        // Ctrl+Enter depois do texto: a quebra fica no fim da cláusula 1 (a 2 começa em folha nova).
+        $this->assertStringEndsWith('<hr>', $objeto);
+
+        // Tabela: fundo e alinhamento da célula, largura das colunas na 1ª linha; fundo branco não conta.
+        $this->assertStringContainsString('<td style="text-align: center; background-color: #d9e2f3; width: 30%;">Serviço</td><td style="width: 70%;">Valor</td>', $preco);
+        $this->assertStringContainsString('<td>Poda</td><td style="text-align: right;">R$ 100,00</td>', $preco);
+
+        // "Quebra de página antes": entre a tabela e o parágrafo.
+        $this->assertMatchesRegularExpression('#</table><hr>.*O pagamento é mensal\.#s', $preco);
+    }
+
     public function test_arquivo_que_nao_e_docx_e_recusado(): void
     {
         $caminho = tempnam(sys_get_temp_dir(), 'ctx');

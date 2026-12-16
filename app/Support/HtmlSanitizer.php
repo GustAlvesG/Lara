@@ -17,6 +17,10 @@ use DOMText;
  * abrisse a informação — XSS armazenado. Tags fora da lista são "desembrulhadas"
  * (mantém o texto, descarta só a tag) em vez de apagadas, pra não sumir com
  * conteúdo antigo gravado pelo CKEditor (ex: listas, títulos).
+ *
+ * Quem chama pode aceitar mais tags (`$extraTags`) e mais propriedades de
+ * CSS por tag (`$extraStyles`) — é assim que o contrato guarda cor do texto
+ * e alinhamento (ContractContent::HTML_STYLES, 16/12/2026).
  */
 class HtmlSanitizer
 {
@@ -50,16 +54,35 @@ class HtmlSanitizer
     private static array $extraAllowed = [];
 
     /**
+     * Propriedades de CSS aceitas por tag além do `background-color` padrão
+     * (span, td, th), válidas só durante a chamada que as pediu.
+     *
+     * Existe por causa do editor de contratos (16/12/2026): cor do texto
+     * (`color` no span) e alinhamento (`text-align` em parágrafo, item de
+     * lista e célula). O InfoClube não pede e continua como sempre.
+     *
+     * @var array<string, array<int, string>>
+     */
+    private static array $extraStyles = [];
+
+    /** Valores aceitos de `text-align`. */
+    private const ALIGNMENTS = ['left', 'center', 'right', 'justify'];
+
+    /**
      * @param  array<int, string>  $extraTags  tags adicionais aceitas por quem
      *                                         chama, além da allow-list padrão
+     * @param  array<string, array<int, string>>  $extraStyles  por tag, as
+     *     propriedades de CSS aceitas além do padrão — só `color`,
+     *     `background-color`, `text-align` e `width` (só em %) são entendidas
      */
-    public static function clean(?string $html, array $extraTags = []): string
+    public static function clean(?string $html, array $extraTags = [], array $extraStyles = []): string
     {
         if ($html === null || trim($html) === '') {
             return '';
         }
 
         self::$extraAllowed = array_map('strtolower', $extraTags);
+        self::$extraStyles = array_change_key_case($extraStyles, CASE_LOWER);
 
         $dom = new DOMDocument();
 
@@ -134,8 +157,14 @@ class HtmlSanitizer
         foreach (iterator_to_array($element->attributes) as $attribute) {
             $name = strtolower($attribute->name);
 
-            if ($name === 'style' && in_array(strtolower($element->tagName), ['span', 'td', 'th'], true)) {
-                $clean = self::cleanStyle($attribute->value);
+            $tag = strtolower($element->tagName);
+            $props = array_merge(
+                in_array($tag, ['span', 'td', 'th'], true) ? ['background-color'] : [],
+                self::$extraStyles[$tag] ?? [],
+            );
+
+            if ($name === 'style' && $props !== []) {
+                $clean = self::cleanStyle($attribute->value, $props);
 
                 if ($clean === '') {
                     $element->removeAttribute('style');
@@ -151,16 +180,46 @@ class HtmlSanitizer
     }
 
     /**
-     * Só o necessário para "alterar o fundo do texto": mantém apenas
-     * background-color com um valor hex/rgb/nome-de-cor simples, descarta o
-     * resto (evita url(), expression(), etc. dentro do style).
+     * Só as propriedades pedidas, cada uma com valor conferido: cor em
+     * hex/rgb/nome simples, alinhamento entre os quatro de sempre. O resto é
+     * descartado (evita url(), expression(), etc. dentro do style).
+     *
+     * @param  array<int, string>  $props
      */
-    private static function cleanStyle(string $style): string
+    private static function cleanStyle(string $style, array $props): string
     {
-        if (preg_match('/background-color\s*:\s*(#[0-9a-fA-F]{3,8}|rgb\([0-9,\s]+\)|[a-zA-Z]+)\s*;?/', $style, $matches)) {
-            return rtrim($matches[0], ';') . ';';
+        $out = [];
+
+        foreach (explode(';', $style) as $declaracao) {
+            if (!str_contains($declaracao, ':')) {
+                continue;
+            }
+
+            [$prop, $valor] = array_map('trim', explode(':', $declaracao, 2));
+            $prop = strtolower($prop);
+
+            if (!in_array($prop, $props, true) || isset($out[$prop])) {
+                continue;
+            }
+
+            if ($prop === 'width') {
+                // Largura de coluna (16/12/2026): só em porcentagem, inteira, de 1 a 100.
+                if (preg_match('/^\d{1,3}(\.\d+)?%$/', $valor) && (float) $valor > 0 && (float) $valor <= 100) {
+                    $out[$prop] = 'width: ' . max(1, (int) round((float) $valor)) . '%;';
+                }
+
+                continue;
+            }
+
+            $ok = $prop === 'text-align'
+                ? in_array(strtolower($valor), self::ALIGNMENTS, true)
+                : (bool) preg_match('/^(#[0-9a-fA-F]{3,8}|rgba?\(\s*[0-9.,\s%]+\)|[a-zA-Z]+)$/', $valor);
+
+            if ($ok) {
+                $out[$prop] = $prop . ': ' . ($prop === 'text-align' ? strtolower($valor) : $valor) . ';';
+            }
         }
 
-        return '';
+        return implode(' ', $out);
     }
 }

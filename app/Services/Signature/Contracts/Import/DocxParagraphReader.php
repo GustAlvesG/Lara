@@ -27,8 +27,14 @@ use ZipArchive;
  *  - tabela usada como moldura (uma coluna, ou células com texto corrido) vira
  *    parágrafos; tabela de verdade (preços, cronograma) fica tabela.
  *
- * Fonte, cor, tamanho, cabeçalho, rodapé e imagens ficam de fora: a
- * aparência é a do papel timbrado do Lara.
+ * Fonte, tamanho, cabeçalho, rodapé e imagens ficam de fora: a aparência é
+ * a do papel timbrado do Lara. Desde 16/12/2026 vêm junto, como o editor
+ * guarda: a cor do texto e o realce (formatação direta do trecho, não a do
+ * estilo; preto e branco não contam), o alinhamento do parágrafo (`align`;
+ * justificado é o padrão do contrato e não é marcado), a cor de fundo, o
+ * alinhamento e a largura das colunas da tabela, e a quebra de página
+ * (`break` = quebra ANTES do parágrafo; vale Ctrl+Enter, "quebra de página
+ * antes" e quebra de seção que não seja contínua).
  */
 class DocxParagraphReader
 {
@@ -41,6 +47,31 @@ class DocxParagraphReader
     private const BOLD = 1;
     private const ITALIC = 2;
     private const UNDERLINE = 4;
+
+    /**
+     * O formato de cada caractere é um inteiro: os 3 bits de cima são
+     * negrito/itálico/sublinhado e o resto (`>> COLOR_SHIFT`) é o índice da
+     * combinação de cores em `$colors` (0 = sem cor). Inteiro para continuar
+     * valendo a comparação `===` que agrupa os trechos.
+     */
+    private const COLOR_SHIFT = 3;
+
+    /** Nome do realce do Word → hex. */
+    private const HIGHLIGHTS = [
+        'yellow' => 'ffff00', 'green' => '00ff00', 'cyan' => '00ffff', 'magenta' => 'ff00ff',
+        'blue' => '0000ff', 'red' => 'ff0000', 'darkBlue' => '000080', 'darkCyan' => '008080',
+        'darkGreen' => '008000', 'darkMagenta' => '800080', 'darkRed' => '800000',
+        'darkYellow' => '808000', 'darkGray' => '808080', 'lightGray' => 'c0c0c0', 'black' => '000000',
+    ];
+
+    /** @var array<int, string> índice → o style do span ("color: #…; background-color: #…") */
+    private array $colors = [0 => ''];
+
+    /** Quebra de página esperando o próximo parágrafo (ou tabela) com texto. */
+    private bool $pendingBreak = false;
+
+    /** Quebra de página no meio/fim do parágrafo que está sendo lido: vale para o seguinte. */
+    private bool $breakAfter = false;
 
     /** @var array<string, array{name: string, outline: ?int, numId: ?string, ilvl: ?int}> */
     private array $styles = [];
@@ -69,6 +100,9 @@ class DocxParagraphReader
         $this->counters = [];
         $this->warnings = [];
         $this->out = [];
+        $this->colors = [0 => ''];
+        $this->pendingBreak = false;
+        $this->breakAfter = false;
 
         $zip = new ZipArchive();
 
@@ -159,9 +193,15 @@ class DocxParagraphReader
         $caracteres = [];
         $formatos = [];
 
+        $pPr = $this->child($p, 'pPr');
+
+        // "Quebra de página antes" do parágrafo.
+        if ($pPr && $this->isOn($this->child($pPr, 'pageBreakBefore'))) {
+            $this->pendingBreak = true;
+        }
+
         $this->collectRuns($p, $caracteres, $formatos);
 
-        $pPr = $this->child($p, 'pPr');
         $estiloId = $pPr ? $this->val($this->child($pPr, 'pStyle')) : null;
         $estilo = $estiloId !== null ? ($this->styles[$estiloId] ?? null) : null;
 
@@ -209,6 +249,7 @@ class DocxParagraphReader
             'outline' => $outline,
             'indent' => $recuo,
             'center' => in_array($jc, ['center'], true),
+            'align' => $this->alignment($jc),
             'table' => $inTable,
             'kind' => 'p',
         ];
@@ -226,6 +267,29 @@ class DocxParagraphReader
 
             $this->push($linha, $cs, $fs);
         }
+
+        // Fim de seção que não é contínua: o que vem depois começa em outra folha.
+        $secao = $pPr ? $this->child($pPr, 'sectPr') : null;
+
+        if ($secao && !in_array($this->val($this->child($secao, 'type')), ['continuous'], true)) {
+            $this->breakAfter = true;
+        }
+
+        if ($this->breakAfter) {
+            $this->pendingBreak = true;
+            $this->breakAfter = false;
+        }
+    }
+
+    /** `jc` do Word → alinhamento do contrato; justificado (o padrão) e o resto: null. */
+    private function alignment(?string $jc): ?string
+    {
+        return match ($jc) {
+            'left', 'start' => 'left',
+            'center' => 'center',
+            'right', 'end' => 'right',
+            default => null,
+        };
     }
 
     /**
@@ -268,7 +332,17 @@ class DocxParagraphReader
             'html' => $this->html($caracteres, $formatos),
             'bold' => $total > 0 && $negritas / $total >= 0.9,
             'caps' => $letras !== '' && mb_strtoupper($letras) === $letras && mb_strlen($letras) >= 3,
+            'break' => $this->takeBreak(),
         ];
+    }
+
+    /** A quebra de página pendente, que passa a ser deste parágrafo. */
+    private function takeBreak(): bool
+    {
+        $quebra = $this->pendingBreak;
+        $this->pendingBreak = false;
+
+        return $quebra;
     }
 
     /**
@@ -279,14 +353,17 @@ class DocxParagraphReader
     private function table(DOMElement $tbl): void
     {
         $linhas = [];
+        $estilos = [];
         $maxColunas = 0;
         $textoCorrido = false;
 
         foreach ($this->children($tbl, 'tr') as $tr) {
             $celulas = [];
+            $daLinha = [];
 
             foreach ($this->children($tr, 'tc') as $tc) {
                 $partes = [];
+                $alinhamento = null;
 
                 foreach ($this->elements($tc) as $no) {
                     if ($no->localName === 'p') {
@@ -298,16 +375,25 @@ class DocxParagraphReader
                         if ($texto !== '') {
                             $partes[] = ['text' => $texto, 'html' => $this->html($cs, $fs)];
                             $textoCorrido = $textoCorrido || mb_strlen($texto) > 140 || str_word_count(\Illuminate\Support\Str::ascii($texto)) > 22;
+
+                            // A célula fica com o alinhamento do primeiro parágrafo com texto.
+                            $pPr = $this->child($no, 'pPr');
+                            $alinhamento ??= $this->alignment($pPr ? $this->val($this->child($pPr, 'jc')) : null) ?? '';
                         }
                     }
                 }
 
                 $celulas[] = $partes;
+                $daLinha[] = ['align' => $alinhamento ?: null, 'fill' => $this->cellFill($tc)];
             }
 
             $maxColunas = max($maxColunas, count($celulas));
             $linhas[] = $celulas;
+            $estilos[] = $daLinha;
         }
+
+        // Quebra no meio do texto de uma célula não vale para o parágrafo seguinte.
+        $this->breakAfter = false;
 
         $assinaturas = false;
 
@@ -335,20 +421,39 @@ class DocxParagraphReader
 
         $html = '';
         $texto = [];
+        $larguras = $this->columnWidths($tbl, $maxColunas);
+        $primeira = true;
 
-        foreach ($linhas as $celulas) {
+        foreach ($linhas as $r => $celulas) {
             if ($celulas === []) {
                 continue;
             }
 
             $html .= '<tr>';
 
-            foreach ($celulas as $partes) {
-                $html .= '<td>' . implode('<br>', array_column($partes, 'html')) . '</td>';
+            foreach ($celulas as $c => $partes) {
+                // Como o editor guarda (16/12/2026): alinhamento e fundo na célula, largura na 1ª linha.
+                $estilo = [];
+
+                if (($estilos[$r][$c]['align'] ?? null) !== null) {
+                    $estilo[] = 'text-align: ' . $estilos[$r][$c]['align'];
+                }
+
+                if (($estilos[$r][$c]['fill'] ?? null) !== null) {
+                    $estilo[] = 'background-color: #' . $estilos[$r][$c]['fill'];
+                }
+
+                if ($primeira && isset($larguras[$c])) {
+                    $estilo[] = 'width: ' . $larguras[$c] . '%';
+                }
+
+                $html .= '<td' . ($estilo !== [] ? ' style="' . implode('; ', $estilo) . '"' : '') . '>'
+                    . implode('<br>', array_column($partes, 'html')) . '</td>';
                 $texto[] = implode(' ', array_column($partes, 'text'));
             }
 
             $html .= '</tr>';
+            $primeira = false;
         }
 
         if (trim(implode('', $texto)) === '') {
@@ -357,11 +462,58 @@ class DocxParagraphReader
 
         $this->out[] = [
             'num' => '', 'list' => null, 'ilvl' => null, 'style' => '', 'outline' => null, 'indent' => 0,
-            'center' => false, 'table' => true, 'kind' => 'table',
+            'center' => false, 'align' => null, 'table' => true, 'kind' => 'table',
             'text' => mb_substr(trim(implode(' | ', array_filter($texto, fn($t) => trim($t) !== ''))), 0, 4000),
             'html' => '<table><tbody>' . $html . '</tbody></table>',
             'bold' => false, 'caps' => false,
+            'break' => $this->takeBreak(),
         ];
+    }
+
+    /**
+     * Largura de cada coluna em % (a grade `tblGrid` do Word), só quando a
+     * grade tem o mesmo número de colunas das linhas — com célula mesclada,
+     * as larguras não batem e ficam de fora.
+     *
+     * @return array<int, int>
+     */
+    private function columnWidths(DOMElement $tbl, int $colunas): array
+    {
+        $grade = $this->child($tbl, 'tblGrid');
+        $ws = $grade ? array_map(fn(DOMElement $g) => (int) $this->attr($g, 'w'), $this->children($grade, 'gridCol')) : [];
+        $total = array_sum($ws);
+
+        if ($colunas < 2 || count($ws) !== $colunas || $total <= 0 || min($ws) <= 0) {
+            return [];
+        }
+
+        return array_map(fn(int $w) => max(1, min(100, (int) round($w * 100 / $total))), $ws);
+    }
+
+    /** Cor de fundo da célula (`w:shd` no `w:tcPr`), hex minúsculo sem `#`; branco e automático não contam. */
+    private function cellFill(DOMElement $tc): ?string
+    {
+        $tcPr = $this->child($tc, 'tcPr');
+        $shd = $tcPr ? $this->child($tcPr, 'shd') : null;
+
+        return $shd ? $this->hex($this->attr($shd, 'fill'), ['ffffff']) : null;
+    }
+
+    /**
+     * Valor de cor do Word ("1F4E9A", "auto") → hex minúsculo de 6 dígitos,
+     * ou null para automático, inválido ou um dos `$ignorar`.
+     *
+     * @param  array<int, string>  $ignorar
+     */
+    private function hex(?string $valor, array $ignorar): ?string
+    {
+        $valor = strtolower(trim((string) $valor));
+
+        if (!preg_match('/^[0-9a-f]{6}$/', $valor) || in_array($valor, $ignorar, true)) {
+            return null;
+        }
+
+        return $valor;
     }
 
     /* ------------------------------------------------------------------ */
@@ -424,6 +576,7 @@ class DocxParagraphReader
                 $proximo['num'] = $p['num'];
                 $proximo['list'] = $p['list'];
                 $proximo['ilvl'] = $p['ilvl'];
+                $proximo['break'] = !empty($p['break']) || !empty($proximo['break']);
                 $lista[$i + 1] = $proximo;
                 continue;
             }
@@ -451,6 +604,7 @@ class DocxParagraphReader
             $junta = $anterior !== null
                 && $anterior['kind'] === 'p' && $p['kind'] === 'p'
                 && $p['num'] === '' && $p['list'] === null
+                && empty($p['break'])
                 && $anterior['table'] === $p['table']
                 && !preg_match('/[.;:!?)\]"”»_]$/u', $anterior['text'])
                 && preg_match('/^\p{Ll}/u', $p['text'])
@@ -514,6 +668,13 @@ class DocxParagraphReader
             $trecho = str_replace("\n", '<br>', htmlspecialchars($trecho, ENT_QUOTES, 'UTF-8'));
 
             if (trim(strip_tags($trecho)) !== '') {
+                // Cor do trecho por dentro, como o editor guarda (16/12/2026).
+                $cor = $this->colors[$formato >> self::COLOR_SHIFT] ?? '';
+
+                if ($cor !== '') {
+                    $trecho = '<span style="' . $cor . '">' . $trecho . '</span>';
+                }
+
                 if ($formato & self::UNDERLINE) {
                     $trecho = '<u>' . $trecho . '</u>';
                 }
@@ -579,9 +740,21 @@ class DocxParagraphReader
             if ($this->isOn($this->child($rPr, 'vanish'))) {
                 return;
             }
+
+            $formato |= $this->runColor($rPr) << self::COLOR_SHIFT;
         }
 
         foreach ($this->elements($run) as $no) {
+            // Quebra de página (Ctrl+Enter, 16/12/2026): antes do texto do parágrafo, vale para
+            // ele; depois de algum texto, para o parágrafo seguinte.
+            if ($no->localName === 'br' && $this->attr($no, 'type') === 'page') {
+                if (trim(implode('', $caracteres)) === '') {
+                    $this->pendingBreak = true;
+                } else {
+                    $this->breakAfter = true;
+                }
+            }
+
             $texto = match ($no->localName) {
                 't' => $no->textContent,
                 'tab' => ' ',
@@ -606,6 +779,48 @@ class DocxParagraphReader
                 $formatos[] = $formato;
             }
         }
+    }
+
+    /**
+     * Cor do texto e realce do trecho (formatação direta) → índice em
+     * `$colors`; 0 = sem cor. Preto (o padrão) e fundo branco não contam; o
+     * realce (`w:highlight`) vence o sombreamento (`w:shd`).
+     */
+    private function runColor(DOMElement $rPr): int
+    {
+        $cor = $this->hex($this->val($this->child($rPr, 'color')), ['000000']);
+
+        $realce = $this->val($this->child($rPr, 'highlight'));
+        $fundo = $realce !== null ? (self::HIGHLIGHTS[$realce] ?? null) : null;
+
+        if ($fundo === null) {
+            $shd = $this->child($rPr, 'shd');
+            $fundo = $shd ? $this->hex($this->attr($shd, 'fill'), ['ffffff']) : null;
+        }
+
+        $partes = [];
+
+        if ($cor !== null) {
+            $partes[] = 'color: #' . $cor;
+        }
+
+        if ($fundo !== null) {
+            $partes[] = 'background-color: #' . $fundo;
+        }
+
+        if ($partes === []) {
+            return 0;
+        }
+
+        $estilo = implode('; ', $partes);
+        $indice = array_search($estilo, $this->colors, true);
+
+        if ($indice === false) {
+            $indice = count($this->colors);
+            $this->colors[$indice] = $estilo;
+        }
+
+        return (int) $indice;
     }
 
     /* ------------------------------------------------------------------ */

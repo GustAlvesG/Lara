@@ -105,12 +105,12 @@ class ContractRenderer
                 'number' => '<p><strong>' . e($bloco['text']) . '</strong></p>',
                 'html' => $bloco['html'],
                 'consideration' => '<div style="margin-left:24px;">'
-                    . $this->prefix($bloco['html'], $bloco['label'], false) . '</div>',
+                    . self::pageBreaks($this->prefix($bloco['html'], $bloco['label'], false)) . '</div>',
                 'clause' => ($documento ? '' : '<section class="ct-clause" id="ct-' . $bloco['uid'] . '" data-clause="' . $bloco['uid'] . '">')
                     . '<h3>' . e($bloco['text']) . '</h3>',
                 'item' => '<div' . ($documento ? '' : ' class="ct-item" data-item="' . $bloco['uid'] . '"')
                     . ($bloco['level'] === 2 ? ' style="margin-left:22px;"' : '') . '>'
-                    . $this->prefix($bloco['html'], $bloco['number'], true) . '</div>',
+                    . self::pageBreaks($this->prefix($bloco['html'], $bloco['number'], true)) . '</div>',
                 'clause_end' => $documento ? '' : '</section>',
                 'closing' => '<p style="margin-top:18px;">' . $bloco['html'] . '</p>',
                 'signatures' => $this->signaturesHtml($bloco, $documento),
@@ -976,13 +976,30 @@ class ContractRenderer
      */
     private function prefix(string $html, string $rotulo, bool $comHifen): string
     {
+        // Item que começa por quebra de página: a quebra vem antes do número.
+        if (preg_match('/^(\s*<hr\s*\/?>)+/i', $html, $m)) {
+            return $m[0] . $this->prefix(substr($html, strlen($m[0])), $rotulo, $comHifen);
+        }
+
         $marca = '<strong>' . e($rotulo) . '</strong>' . ($comHifen ? ' - ' : ' ');
 
-        if (preg_match('/^\s*<p>/i', $html)) {
-            return (string) preg_replace('/^\s*<p>/i', '<p>' . $marca, $html, 1);
+        // O parágrafo pode vir alinhado (<p style="text-align: …">, 16/12/2026).
+        if (preg_match('/^\s*<p(\s[^>]*)?>/i', $html)) {
+            return (string) preg_replace('/^\s*(<p(\s[^>]*)?>)/i', '$1' . str_replace(['\\', '$'], ['\\\\', '\\$'], $marca), $html, 1);
         }
 
         return '<p>' . rtrim($marca, ' -') . '</p>' . $html;
+    }
+
+    /**
+     * Quebra de página do texto (`<hr>`, 16/12/2026) → folha nova. No PDF
+     * vale o `page-break-before`; na tela, a classe `ct-pagebreak` desenha
+     * uma linha tracejada com "Quebra de página". Não pode sair `<hr>`: no
+     * documento de assinatura, `<hr>` é linha horizontal.
+     */
+    public static function pageBreaks(string $html): string
+    {
+        return (string) preg_replace('/<hr\s*\/?>/i', '<div class="ct-pagebreak" style="page-break-before: always;"></div>', $html);
     }
 
     /** A contratada principal (a primeira), ou null. */

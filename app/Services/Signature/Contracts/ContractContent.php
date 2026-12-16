@@ -27,7 +27,7 @@ use Illuminate\Support\Str;
  * O que falta para ir à Gerência é dito por ContractRenderer::problems().
  *
  * O texto das cláusulas é HTML saneado (a allow-list do InfoClube mais
- * listas); os `uid` são o que liga observação, remissão e comparação de
+ * listas, cor do texto e alinhamento — HTML_STYLES); os `uid` são o que liga observação, remissão e comparação de
  * versões a uma cláusula, mesmo depois de ela mudar de posição.
  */
 class ContractContent
@@ -52,8 +52,29 @@ class ContractContent
         self::SIGNER_TESTEMUNHA => 'Testemunha',
     ];
 
-    /** Tags do texto de cláusula além da allow-list padrão. */
-    public const HTML_TAGS = ['ul', 'ol', 'li'];
+    /**
+     * Tags do texto de cláusula além da allow-list padrão. No texto do
+     * contrato, `<hr>` é a QUEBRA DE PÁGINA (16/12/2026): o ContractRenderer
+     * a troca por uma folha nova no PDF e o ContractDocxExporter por uma
+     * quebra de página do Word — não é linha horizontal.
+     */
+    public const HTML_TAGS = ['ul', 'ol', 'li', 'hr'];
+
+    /**
+     * Estilos do texto de cláusula além do realce padrão (16/12/2026): cor
+     * do texto no trecho, alinhamento no parágrafo, no item de lista e na
+     * célula da tabela, e largura da coluna (em %, na célula). O realce
+     * (`background-color` em span) e a cor de fundo da célula
+     * (`background-color` em td/th) já são do padrão.
+     */
+    public const HTML_STYLES = [
+        'span' => ['color'],
+        'p' => ['text-align'],
+        'div' => ['text-align'],
+        'li' => ['text-align'],
+        'td' => ['text-align', 'width'],
+        'th' => ['text-align', 'width'],
+    ];
 
     public const MAX_CLAUSES = 60;
     public const MAX_ITEMS = 80;
@@ -487,10 +508,10 @@ class ContractContent
             $html = '<p>' . nl2br(e($html), false) . '</p>';
         }
 
-        $limpo = HtmlSanitizer::clean($html, self::HTML_TAGS);
+        $limpo = HtmlSanitizer::clean($html, self::HTML_TAGS, self::HTML_STYLES);
 
         // O editor do navegador deixa <p><br></p> e <div><br></div> no fim.
-        $limpo = (string) preg_replace('#<(p|div)>\s*(<br\s*/?>)?\s*</\1>#i', '', $limpo);
+        $limpo = (string) preg_replace('#<(p|div)(\s[^>]*)?>\s*(<br\s*/?>)?\s*</\1>#i', '', $limpo);
 
         return mb_substr(trim($limpo), 0, 20000);
     }
