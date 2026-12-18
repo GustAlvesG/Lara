@@ -1,6 +1,6 @@
 ---
 modulo: Assinaturas
-palavras: assinatura, assinar, assinatura eletrônica, tablet, balcão, QR Code, termo, contrato, documento, PDF assinado, modelo, Word, docx, gov.br, link por e-mail, assinatura remota, revisão, termo de menores, pulseira, diretoria, diretor, usuário do Lara, funcionário assina, PIN, Gerência, cláusula, anexo, via
+palavras: assinatura, assinar, assinatura eletrônica, tablet, balcão, QR Code, termo, contrato, documento, PDF assinado, modelo, Word, docx, gov.br, link por e-mail, assinatura remota, revisão, termo de menores, pulseira, acompanhante, comprovante, entrada do evento, diretoria, diretor, usuário do Lara, funcionário assina, PIN, Gerência, cláusula, anexo, via
 ---
 
 # Assinaturas — guia de uso
@@ -9,7 +9,7 @@ O módulo Assinaturas d'O Lara colhe a assinatura eletrônica de sócios, fornec
 
 O trabalho se divide em duas partes. Os **modelos** (o texto-padrão de cada tipo de documento) são cadastrados uma vez, a partir de um arquivo do Word. Os **documentos** são um modelo preenchido para uma pessoa, e são eles que vão para assinatura. Depois de assinado, o documento vira um PDF com o comprovante (manifesto) e um código de validação.
 
-O módulo também tem o Termo de Menores (autorização de entrada de menor em evento, assinada pelo próprio sócio num tablet de autoatendimento) e a assinatura da Diretoria (o diretor entra no tablet com matrícula e PIN). Quem tem usuário n'O Lara pode ser escolhido como signatário pelo cadastro, sem digitar os dados. Os contratos redigidos em cláusulas têm módulo próprio no menu desde 04/11/2026, **Contratos**, com guia próprio; a assinatura deles segue o mesmo processo descrito aqui.
+O módulo também tem o Termo de Menores (autorização de entrada de menor em evento, assinada pelo pai ou pela mãe num tablet de autoatendimento, no balcão ou de casa pelo site, e conferida na entrada do evento por um celular pareado) e a assinatura da Diretoria (o diretor entra no tablet com matrícula e PIN). Quem tem usuário n'O Lara pode ser escolhido como signatário pelo cadastro, sem digitar os dados. Os contratos redigidos em cláusulas têm módulo próprio no menu desde 04/11/2026, **Contratos**, com guia próprio; a assinatura deles segue o mesmo processo descrito aqui.
 
 Há um guia ilustrado completo dentro d'O Lara, em **Assinaturas › Guia**, que também pode ser baixado em PDF.
 
@@ -28,6 +28,8 @@ Cada tela do menu Assinaturas depende de uma permissão. Quem libera é a TI ou 
 | Cadastrar o termo de cada evento | Termo de Menores: cadastrar o termo de cada evento |
 | Parear o tablet de autoatendimento | Termo de Menores: parear o tablet de autoatendimento |
 | Consultar os menores autorizados (pulseira) | Termo de Menores: consultar o histórico de autorizações |
+| Emitir o termo no balcão | Termo de Menores: emitir no balcão (conferindo os documentos originais) |
+| Parear o celular da entrada do evento | Termo de Menores: parear o aparelho da entrada do evento (conferência pelo site) |
 | Cadastrar áreas da diretoria, titulares e substitutos | Diretoria: áreas da diretoria, titulares e substitutos que assinam documentos |
 
 Todas ficam no grupo **Assinaturas** da tela Setores. As permissões de contratos ficam no grupo **Contratos** (veja o guia do módulo Contratos). O item **Guia** aparece para quem tem qualquer uma das permissões de documentos, modelos ou Termo de Menores.
@@ -274,7 +276,7 @@ O que vale saber:
 - Preparar o documento para o gov.br cancela os links enviados.
 - O diretor também pode receber o link (desde 09/11/2026), com as mesmas regras: CPF completo e foto. Num documento de Assinaturas com outros signatários, o link do diretor só sai depois que eles assinarem; num contrato, sai a qualquer hora.
 - Quem assina pelo link também vê quem já assinou e a assinatura dessas pessoas no documento.
-- O Termo de Menores não usa link.
+- O Termo de Menores não sai por link pelo painel: quem preenche pelo site do evento recebe o link sozinho, e o acompanhante assina na entrada.
 - Se o quadro **Assinatura remota** não aparece, a assinatura remota não está configurada: fale com a TI.
 
 ## Assinatura pelo gov.br
@@ -362,14 +364,52 @@ Regras:
 ## Termo de Menores: cadastrar o termo do evento
 <!-- telas: minor-terms.index -->
 
-O Termo de Menores autoriza a entrada de um menor de idade num evento. O próprio sócio responsável assina num tablet de autoatendimento, sem atendente. Só para sócios: responsável e menor são do mesmo título.
+O Termo de Menores autoriza a entrada de um menor de idade num evento. Só o **pai ou a mãe** assina. O termo pode ser feito de quatro jeitos: no **tablet de autoatendimento** do evento (sócio), **de casa pelo site** (pelo link do evento: o sócio com o login do site; quem não é sócio, ou não tem login, pelo formulário, anexando o documento dele e o do menor), ou no **balcão** (o atendente confere os documentos originais). O pai ou a mãe também pode autorizar o menor a vir com **outro adulto** (um vizinho, uma amiga): é o termo **com acompanhante**, que o acompanhante assina na entrada do evento, com um documento com foto.
 
 Antes do evento:
 
-1. Crie o modelo do texto em **Assinaturas › Modelos**. Os dados da pessoa entram sozinhos pelos campos `[[nome_responsavel]]`, `[[e_mail_responsavel]]`, `[[cpf_responsavel]]`, `[[rg_responsavel]]`, `[[endereco_responsavel]]`, `[[nome_menor]]`, `[[idade_menor]]`, `[[cpf_menor]]` e `[[rg_menor]]`, todos do tipo **Texto**. A data vai num campo do tipo **Data da assinatura**. Exija a foto e use a conferência "CPF completo". Sem visto, sem partes e sem código por e-mail.
-2. Em **Assinaturas › Termo de Menores › Termos dos eventos**, clique em **Novo termo**. Informe o **Nome do evento** (aparece no tablet, na tela verde e no histórico), o **Modelo do termo** e o período em **Disponível a partir de** e **Disponível até** (dias inteiros). Clique em **Cadastrar termo**.
+1. Crie o modelo do texto em **Assinaturas › Modelos**. Os dados da pessoa entram sozinhos pelos campos `[[nome_responsavel]]`, `[[parentesco_responsavel]]` (pai ou mãe), `[[e_mail_responsavel]]`, `[[cpf_responsavel]]`, `[[rg_responsavel]]`, `[[endereco_responsavel]]`, `[[nome_menor]]`, `[[idade_menor]]`, `[[cpf_menor]]` e `[[rg_menor]]`, todos do tipo **Texto**. A data vai num campo do tipo **Data da assinatura**. Exija a foto e use a conferência "CPF completo". Sem visto, sem partes e sem código por e-mail.
+2. Para oferecer acompanhante, crie um segundo modelo com o mesmo jeito e mais o campo `[[nome_acompanhante]]` (e, se quiser, `[[cpf_acompanhante]]`). O pai ou a mãe e o acompanhante assinam no mesmo lugar do texto.
+3. Em **Assinaturas › Termo de Menores › Termos dos eventos**, clique em **Novo termo**. Informe o **Nome do evento** (aparece no tablet, na tela verde e no histórico), o **Modelo do termo**, o **Modelo com acompanhante** (opcional) e o período em **Disponível a partir de** e **Disponível até** (dias inteiros).
+4. Para aceitar pelo site, marque **Aceitar pelo site (link fixo do evento)** e, se quiser, a data em **O link abre em** (em branco, abre no primeiro dia do evento; fecha no último). Clique em **Cadastrar termo**. Abra o termo em **Editar** para ver o **Link fixo do evento**: ele não muda, e pode ir para cartaz e redes sociais.
 
-Só um termo fica disponível por vez: o Lara recusa período que cruza o de outro. Modelos que não servem aparecem bloqueados com "não serve ao autoatendimento", e o link **Por que alguns modelos estão bloqueados?** explica. A lista mostra a situação (Vigente, Agendado, Desativado) e quantos menores já foram autorizados. Revisar o modelo durante o evento vale para os termos seguintes.
+Só um termo fica disponível por vez: o Lara recusa período que cruza o de outro. Modelos que não servem aparecem bloqueados com "não serve ao autoatendimento" (ou "não serve ao termo com acompanhante"), e o link **Por que alguns modelos estão bloqueados?** explica. A lista mostra a situação (Vigente, Agendado, Desativado), o link do site e quantos menores já foram autorizados. Revisar o modelo durante o evento vale para os termos seguintes.
+
+## Termo de Menores: emitir no balcão
+<!-- telas: minor-terms.index -->
+
+Use o balcão para quem não é sócio, para o sócio que o tablet não atende (neto, enteado, filho sem cadastro, pai ou mãe que não é titular nem cônjuge do título) e para o termo com acompanhante.
+
+1. Peça os **documentos originais**: o documento com foto do pai ou da mãe e o do menor (certidão de nascimento ou RG), que mostra a filiação.
+2. Abra **Assinaturas › Termo de Menores › Balcão**. Escolha o termo do evento e se o menor entra **com o pai ou a mãe** ou **com um acompanhante autorizado** (só aparece se o evento oferece).
+3. Preencha os dados do pai ou da mãe (nome, "pai" ou "mãe", CPF, e-mail para o comprovante, título se for sócio), do menor (nome e nascimento) e, se for o caso, do acompanhante (nome e CPF).
+4. Marque **Conferi os documentos originais** e clique em **Gerar termo**.
+5. O Lara abre o documento: libere a assinatura do pai ou da mãe no tablet do balcão, como qualquer documento. Depois da assinatura, o comprovante com o QR Code da entrada vai para o e-mail informado. O acompanhante assina na entrada do evento.
+
+Se o menor já está autorizado no evento, o Lara avisa e não gera outro termo. Fazer um termo novo para um menor cujo termo ainda não foi assinado (por exemplo, para trocar o acompanhante) cancela o anterior.
+
+## Termo de Menores: o link do evento no site
+<!-- telas: minor-terms.index -->
+
+Com **Aceitar pelo site** ligado, o pai ou a mãe preenche de casa pelo link fixo do evento:
+
+- **Sócio com login do site**: entra com a conta do site. Só o titular ou o cônjuge do título consegue; escolhe o filho ou a filha menor e diz se é o pai ou a mãe.
+- **Sem login ou quem não é sócio**: informa o e-mail e recebe um código de 6 números; preenche os dados dele e do menor; na assinatura, **anexa o documento dele com foto e o do menor com a filiação** (pode ser foto do celular), confirma o CPF, tira uma foto de si e assina.
+
+Depois da assinatura, o comprovante com o QR Code e o código de 8 letras e números chega por e-mail. Na entrada, a equipe confere o termo, os documentos anexados e a foto.
+
+## Termo de Menores: parear o celular da entrada do evento
+<!-- telas: minor-terms.index -->
+
+A conferência na entrada do evento é feita pelo **site do clube**, num celular ou tablet da equipe, que precisa ser pareado:
+
+1. Abra **Assinaturas › Termo de Menores › Entrada**, dê um nome ao aparelho se quiser (por exemplo "Portão principal") e clique em **Gerar QR de pareamento**.
+2. Aponte a câmera do celular para o QR: ele abre a página de pareamento do site. Sem câmera, abra no celular o endereço mostrado na tela e digite o código de 8 caracteres. O QR vale 5 minutos.
+3. No celular, quem vai conferir digita o **próprio nome e CPF**. Esse nome fica registrado em cada "Conferido". Para trocar de pessoa, use **Trocar** no celular.
+
+O aparelho fica pareado por 12 horas. Para tirar de uso antes, clique em **Desparear** na lista.
+
+No celular da entrada: leia o **QR do comprovante** (ou digite o código, o nome ou o CPF). O cartão mostra o menor, o pai ou a mãe, de onde veio o termo, a foto de quem assinou e **cada documento anexado, um por página**. Termo autorizado: confira e toque em **Conferido**. Termo com acompanhante ainda sem a assinatura dele: toque em **Colher assinatura do acompanhante**; ele digita o CPF, fotografa o documento dele, lê, assina e tira a foto no próprio celular. Depois, toque em **Conferido**.
 
 ## Termo de Menores: parear o tablet de autoatendimento
 <!-- telas: minor-terms.index -->
@@ -382,7 +422,7 @@ O tablet do evento precisa ser pareado para aceitar termos. No dia:
 
 O tablet fica pareado por 12 horas; depois disso, pede o pareamento de novo. A lista mostra cada tablet, quando foi pareado, até quando vale e o último acesso. Para tirar um tablet de uso antes, clique em **Desparear**: ele para de gerar termos na próxima tela.
 
-O que o sócio faz no tablet: digita o número do título e toca no nome do responsável (só maiores de 18 anos); confirma com o CPF completo (5 tentativas); completa e-mail ou RG se faltarem (dá para pular, e o termo sai "não informado"); escolhe o menor (aparecem os menores do título com sobrenome em comum; quem já tem termo aparece como "Já autorizado ✓"); lê, aceita, assina e tira a foto. O tablet volta sozinho ao início depois de 2 minutos parado, menos na tela verde.
+O que o sócio faz no tablet: digita o número do título e toca no seu nome (só o pai ou a mãe assina: aparecem o titular e o cônjuge do título, maiores de 18 anos); confirma com o CPF completo (5 tentativas); completa e-mail ou RG se faltarem (dá para pular, e o termo sai "não informado"); confirma "Sou o pai" ou "Sou a mãe" e escolhe o filho ou a filha (aparecem os filhos e filhas menores do título; quem já tem termo aparece como "Já autorizado ✓"). Neto, sobrinho, filho de quem não é titular nem cônjuge e outros casos não passam pelo tablet: a pessoa procura a organização do evento; lê, aceita, assina e tira a foto. O tablet volta sozinho ao início depois de 2 minutos parado, menos na tela verde.
 
 ## Termo de Menores: conferir na entrada e colocar a pulseira
 <!-- telas: minor-terms.index -->
@@ -391,11 +431,12 @@ Ao terminar, o tablet mostra a **tela verde**: "Apresente ao Representante do Cl
 
 Na entrada, confira na tela verde o nome do menor e a foto de quem assinou, e coloque a pulseira.
 
-Se a tela verde já saiu, abra **Assinaturas › Termo de Menores › Histórico**. Cada cartão repete a tela verde: menor, idade, responsável, foto, evento e título. Busque pelo nome do menor, do responsável ou pelo número do título, e filtre por **Evento** e **Situação** (**Só os autorizados** ou **Todos (inclui não concluídos)**). **Abrir documento** mostra o termo assinado.
+Se a tela verde já saiu, abra **Assinaturas › Termo de Menores › Histórico**. Cada cartão repete a tela verde: menor, idade, responsável, foto, evento e título, e também de onde veio o termo (tablet, balcão, site), o acompanhante, o código do comprovante e quem conferiu na entrada. Busque pelo nome do menor, do responsável, do acompanhante, pelo número do título ou pelo código do comprovante, e filtre por **Evento** e **Situação** (**Só os autorizados** ou **Todos (inclui não concluídos)**). **Abrir documento** mostra o termo assinado.
 
 O que vale saber:
 
 - Um termo por menor. Dois filhos, dois termos: o segundo sai pelo **Autorizar outro menor**.
+- Termo com acompanhante só vale com as duas assinaturas: até o acompanhante assinar na entrada, aparece "Aguardando a assinatura do acompanhante".
 - Cada termo é um documento como os outros, com PDF, comprovante e via por e-mail (se houver e-mail).
 - Nada que o sócio digita no tablet muda o cadastro do clube.
 - "Não há termo disponível hoje" no tablet: não há termo cadastrado para a data, ou ele foi desativado.
@@ -536,7 +577,7 @@ O convite do gov.br ou o link remoto não saíram. Confira o e-mail digitado e t
 ### O quadro "Assinatura remota" não aparece, ou não deixa enviar
 <!-- telas: signature-documents.index -->
 
-O quadro só aparece com o documento em **Aguardando assinatura** e fora do gov.br. O Termo de Menores não usa link. No cartão do diretor, em vez do botão, pode aparecer "Este documento vai para a diretoria depois da assinatura de…": o link dele sai quando os demais assinarem (só nos documentos de Assinaturas; nos contratos, não há essa espera). Se o quadro não existe em nenhum documento, a assinatura remota não está configurada: fale com a TI.
+O quadro só aparece com o documento em **Aguardando assinatura** e fora do gov.br. O Termo de Menores não sai por link pelo painel (o site manda o link sozinho). No cartão do diretor, em vez do botão, pode aparecer "Este documento vai para a diretoria depois da assinatura de…": o link dele sai quando os demais assinarem (só nos documentos de Assinaturas; nos contratos, não há essa espera). Se o quadro não existe em nenhum documento, a assinatura remota não está configurada: fale com a TI.
 
 ### O link remoto foi bloqueado ou venceu
 <!-- telas: signature-documents.index -->
@@ -572,6 +613,16 @@ A lista **Assinaturas › Revisão** mostra o motivo: "Disponível para revisão
 <!-- telas: minor-terms.index -->
 
 Não há termo vigente na data, ou ele foi desativado. Confira em **Assinaturas › Termo de Menores › Termos dos eventos** o período do termo. Se o tablet pede pareamento, gere um novo QR na aba **Tablet**: o pareamento vale 12 horas.
+
+### O link do evento no site diz que o termo ainda não abriu ou não está disponível
+<!-- telas: minor-terms.index -->
+
+O link abre na data de **O link abre em** (ou no primeiro dia do evento) e fecha no último dia. Confira em **Termos dos eventos** se o termo está ativo e com **Aceitar pelo site** marcado. Se o sócio entrou com o login e o site diz que ele não pode autorizar, é porque ele não é titular nem cônjuge do título, ou o menor não é filho dele no cadastro: o termo sai pelo formulário (sem login) ou no balcão.
+
+### O celular da entrada pede pareamento de novo
+<!-- telas: minor-terms.index -->
+
+O pareamento vale 12 horas e cai se alguém clicar em **Desparear**. Gere um novo QR em **Assinaturas › Termo de Menores › Entrada**. O celular pareado como entrada não serve de tablet de autoatendimento, nem o contrário.
 
 ### O usuário do Lara aparece "sem CPF válido" e não dá para escolher
 <!-- telas: signature-documents.index -->

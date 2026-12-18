@@ -27,6 +27,13 @@ final class ApiScopes
      * `signature_remote_api` (EnsureSignatureRemoteClient), não o `api_token`.
      */
     public const ASSINATURA_REMOTA = 'assinatura-remota';
+    /**
+     * Desde 18/12/2026: o Termo de Menores no site — o link fixo do evento
+     * (sócio com login e formulário declarado) e a conferência na entrada
+     * (/api/termo-menores/*). A assinatura em si continua no escopo
+     * `assinatura-remota`.
+     */
+    public const TERMO_MENORES = 'termo-menores';
 
     /** escopo => [rótulo, o que libera] */
     private const CATALOG = [
@@ -37,6 +44,7 @@ final class ApiScopes
         self::TELEGRAM => ['Telegram', 'Bot do Telegram: contatos, login por matrícula e cadastro de freelancers'],
         self::WEBHOOK_WHATSAPP => ['Webhook WhatsApp (Poli)', 'Mensagens recebidas pela Poli: bot do WhatsApp e pedidos de acesso do Uber'],
         self::ASSINATURA_REMOTA => ['Assinatura remota (site)', 'Tela de quem assina pelo link do e-mail no site (/api/assinatura/remota/*). Use um token só com este escopo, separado do token do site'],
+        self::TERMO_MENORES => ['Termo de Menores (site)', 'Link fixo do Termo de Menores do evento (sócio com login e formulário declarado) e a conferência na entrada do evento (/api/termo-menores/*)'],
     ];
 
     /** @return list<string> */

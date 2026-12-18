@@ -16,6 +16,12 @@ use Illuminate\Support\Carbon;
  *
  * O banco guarda só hashes — do QR, do código digitado e do cookie.
  *
+ * Desde 18/12/2026 a mesma tabela guarda o APARELHO DA ENTRADA (`kind` =
+ * `entrada`): o celular ou tablet de quem confere os termos na porta do
+ * evento, pelo site Next.js (o Lara é só rede interna). O segredo dele vai no
+ * header `X-Entry-Device`, repassado pelo servidor do site. Um não vale pelo
+ * outro: o tablet não abre a entrada, e a entrada não gera termo.
+ *
  * @property int $id
  * @property ?Carbon $pairing_expires_at
  * @property ?Carbon $paired_at
@@ -27,8 +33,16 @@ class SignatureKioskDevice extends Model
     /** Prefixo do QR de pareamento. O tablet ignora QR que não começa com ele. */
     public const PAIRING_PREFIX = 'LARA-PAIR:v1:';
 
+    public const KIND_TABLET = 'tablet';
+    public const KIND_ENTRY = 'entrada';
+
+    protected $attributes = [
+        'kind' => self::KIND_TABLET,
+    ];
+
     protected $fillable = [
         'name',
+        'kind',
         'pairing_token_hash',
         'pairing_code_hash',
         'pairing_expires_at',
@@ -41,6 +55,8 @@ class SignatureKioskDevice extends Model
         'revoked_by_name',
         'last_seen_at',
         'last_ip',
+        'operator_name',
+        'operator_cpf',
     ];
 
     protected $hidden = [
@@ -89,7 +105,12 @@ class SignatureKioskDevice extends Model
 
     public function label(): string
     {
-        return $this->name ?: 'Tablet #' . $this->id;
+        return $this->name ?: ($this->isEntry() ? 'Entrada #' : 'Tablet #') . $this->id;
+    }
+
+    public function isEntry(): bool
+    {
+        return $this->kind === self::KIND_ENTRY;
     }
 
     public static function pairingPayload(string $token): string

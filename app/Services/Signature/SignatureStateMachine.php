@@ -286,6 +286,20 @@ class SignatureStateMachine
                     $signer->document()->firstOrFail(),
                     ['signer' => $signer->id],
                 );
+
+                // Termo de Menores do site ou do balcão (18/12/2026): o pai
+                // ou a mãe assinou — o comprovante com o QR da entrada vai por
+                // e-mail. Depois do commit; a falha não desfaz a assinatura.
+                DB::afterCommit(function () use ($signer) {
+                    try {
+                        app(\App\Services\Signature\MinorTerms\MinorTermReceiptService::class)->signerSigned($signer);
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('Termo de Menores: comprovante não enviado.', [
+                            'signatario' => $signer->id,
+                            'erro' => $e->getMessage(),
+                        ]);
+                    }
+                });
             }
 
             return $signer;

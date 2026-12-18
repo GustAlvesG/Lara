@@ -54,7 +54,11 @@
                                         <div class="text-xs text-ink-2">
                                             {{ $term->currentTemplate()?->name ?? 'Modelo não encontrado' }}
                                             @if($term->currentTemplate()) (v{{ $term->currentTemplate()->version }}) @endif
+                                            @if($term->offersCompanion()) · com acompanhante @endif
                                         </div>
+                                        @if($term->online_enabled && $term->onlineUrl())
+                                            <div class="mt-1 break-all font-mono text-xs text-ink-2">Site: {{ $term->onlineUrl() }}</div>
+                                        @endif
                                     </td>
                                     <td class="whitespace-nowrap px-5 py-3.5 font-mono text-xs text-ink-2">{{ $term->periodLabel() }}</td>
                                     <td class="px-5 py-3.5">

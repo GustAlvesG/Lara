@@ -1794,6 +1794,24 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
                 ->whereNumber('signatureKioskDevice')->name('devices.revoke');
         });
 
+        // Balcão (18/12/2026): o atendente confere os originais e emite.
+        Route::middleware('can:' . P::ASSINATURA_TERMO_MENORES_EMITIR)->group(function () {
+            Route::get('/balcao', [MinorTermController::class, 'counter'])->name('counter');
+            Route::post('/balcao', [MinorTermController::class, 'issueCounter'])
+                ->middleware('throttle:30,1')->name('counter.issue');
+        });
+
+        // Aparelhos da entrada do evento (conferência pelo site, 18/12/2026).
+        Route::middleware('can:' . P::ASSINATURA_TERMO_MENORES_ENTRADA)->group(function () {
+            Route::get('/entrada', [MinorTermController::class, 'entryDevices'])->name('entry-devices');
+            Route::post('/entrada', [MinorTermController::class, 'startEntryPairing'])
+                ->middleware('throttle:20,1')->name('entry-devices.pair');
+            Route::get('/entrada/{signatureKioskDevice}/status', [MinorTermController::class, 'entryDeviceStatus'])
+                ->whereNumber('signatureKioskDevice')->middleware('throttle:120,1')->name('entry-devices.status');
+            Route::delete('/entrada/{signatureKioskDevice}', [MinorTermController::class, 'revokeEntry'])
+                ->whereNumber('signatureKioskDevice')->name('entry-devices.revoke');
+        });
+
         Route::middleware('can:' . P::ASSINATURA_TERMO_MENORES_HISTORICO)->group(function () {
             Route::get('/historico', [MinorTermController::class, 'history'])->name('history');
             Route::get('/historico/{signatureMinorAuthorization}/foto', [MinorTermController::class, 'photo'])

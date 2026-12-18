@@ -159,5 +159,22 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('signature-remote', fn (Request $request) => Limit::perMinute(120)->by($chaveRemota($request)));
         RateLimiter::for('signature-remote-open', fn (Request $request) => Limit::perMinute(20)->by($chaveRemota($request)));
+
+        /**
+         * Termo de Menores no site (18/12/2026, routes/api.php `termo-menores`).
+         * Mesma lógica da assinatura remota: tudo chega do IP do servidor do
+         * site, então a chave é o IP de quem usa (`X-Signer-Ip`) + rota. Na
+         * entrada, a chave é o aparelho (`X-Entry-Device`, em hash). Os
+         * limites finos (código por e-mail, tentativas) ficam no serviço.
+         */
+        $chaveTermo = fn (Request $request) => 'minor-online|'
+            . ($request->header('X-Signer-Ip') ?: $request->ip())
+            . '|' . ($request->route()?->getName() ?? $request->path());
+
+        RateLimiter::for('minor-term-online', fn (Request $request) => Limit::perMinute(60)->by($chaveTermo($request)));
+        RateLimiter::for('minor-term-online-code', fn (Request $request) => Limit::perMinute(6)->by($chaveTermo($request)));
+        RateLimiter::for('minor-term-entry', fn (Request $request) => Limit::perMinute(300)->by(
+            'minor-entry|' . hash('sha256', (string) $request->header('X-Entry-Device')),
+        ));
     }
 }

@@ -36,6 +36,10 @@
       respEmail: null,
       respRg: null,
       dadosRespVistos: false,
+      // "pai" | "mae": a declaração de quem assina. Sugerida pelo sexo do
+      // cadastro, confirmada (ou trocada) na tela dos filhos; vale para todos
+      // os menores deste atendimento.
+      parentesco: null,
       menor: null,
       menorCpf: null,
       menorRg: null,
@@ -337,6 +341,7 @@
         $('#mCpf').value = '';
         M.lista = r;
         M.termo = r.term;
+        M.parentesco = r.responsible.relationship || null;
 
         var falta = r.responsible.missing || [];
 
@@ -383,11 +388,28 @@
     mMontaMenores(M.lista);
   });
 
+  /* ---- Pai ou mãe ---- */
+
+  function mMarcaParentesco() {
+    document.querySelectorAll('#mParentesco [data-parentesco]').forEach(function (b) {
+      b.setAttribute('aria-checked', b.dataset.parentesco === M.parentesco ? 'true' : 'false');
+    });
+    $('#mParentesco').classList.remove('falta');
+  }
+
+  document.querySelectorAll('#mParentesco [data-parentesco]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      M.parentesco = b.dataset.parentesco;
+      mMarcaParentesco();
+    });
+  });
+
   /* ---- Menores ---- */
 
   function mMontaMenores(r) {
     var alvo = $('#mMenores');
     alvo.innerHTML = '';
+    mMarcaParentesco();
 
     $('#mSemMenores').classList.toggle('hidden', r.minors.length > 0);
 
@@ -401,6 +423,12 @@
       b.addEventListener('click', function () {
         if (menor.authorized) {
           erro(menor.name + ' já está autorizado(a) neste evento. Está tudo certo.', 'Já autorizado');
+          return;
+        }
+
+        if (!M.parentesco) {
+          $('#mParentesco').classList.add('falta');
+          erro('Toque em "Sou o pai" ou "Sou a mãe" antes de escolher o menor.', 'Pai ou mãe?');
           return;
         }
 
@@ -473,6 +501,7 @@
 
     api('POST', mRotas.documento, {
       minor: M.menor.id,
+      relationship: M.parentesco,
       responsible_email: M.respEmail,
       responsible_rg: M.respRg,
       minor_cpf: M.menorCpf,

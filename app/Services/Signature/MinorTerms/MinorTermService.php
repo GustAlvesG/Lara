@@ -23,9 +23,10 @@ use Illuminate\Support\Facades\RateLimiter;
 /**
  * O autoatendimento do Termo de Menores, no tablet pareado.
  *
- *   título → responsável (adulto do título) → CPF completo → menor (do título,
- *   com sobrenome em comum) → documento gerado, congelado e liberado → o resto
- *   é o quiosque de sempre (leitura, aceite, traço, foto).
+ *   título → pai ou mãe (titular ou cônjuge, maior de idade) → CPF completo →
+ *   "sou o pai / sou a mãe" + filho ou filha menor do título → documento
+ *   gerado, congelado e liberado → o resto é o quiosque de sempre (leitura,
+ *   aceite, traço, foto). Quem pode o quê: MinorTermRules.
  *
  * O estado do atendimento (título, responsável confirmado) fica no CACHE do
  * servidor, por tablet, e morre com `flow_ttl_minutes` de inatividade. Nada
@@ -46,6 +47,7 @@ class MinorTermService
         private SignatureRequestService $requests,
         private SignatureSigningDataService $signingData,
         private SignatureStateMachine $states,
+        private MinorTermIssuer $issuer,
     ) {
     }
 
@@ -66,8 +68,8 @@ class MinorTermService
     }
 
     /**
-     * Passo 1 — o título digitado. Devolve os maiores de idade para a pessoa
-     * escolher o responsável.
+     * Passo 1 — o título digitado. Devolve quem pode assinar como pai ou mãe
+     * (titular e cônjuge maiores de idade) para a pessoa tocar no nome.
      *
      * @return array{term: string, title: string, adults: list<array{id: int, name: string}>}
      *
@@ -86,11 +88,14 @@ class MinorTermService
         $hoje = now();
 
         $adultos = collect($titulo['people'])
-            ->filter(fn(array $p) => $p['birth_date'] !== null && MinorTermRules::isAdult($p['birth_date'], $hoje))
+            ->filter(fn(array $p) => MinorTermRules::isParent($p, $hoje))
             ->values();
 
         if ($adultos->isEmpty()) {
-            throw new MinorTermException('Não há maior de idade ativo neste título. Procure a secretaria do clube.');
+            throw new MinorTermException(
+                'Neste título não há pai ou mãe (titular ou cônjuge) maior de idade para assinar. '
+                . 'Procure a organização do evento.'
+            );
         }
 
         $this->saveFlow($device, [
@@ -133,7 +138,7 @@ class MinorTermService
         }
 
         $titulo = $this->title($fluxo['title']);
-        $pessoa = $this->adult($titulo, $personId);
+        $pessoa = $this->parent($titulo, $personId);
 
         if ($pessoa['cpf'] === '') {
             throw new MinorTermException('Não há CPF cadastrado para esta pessoa no clube. Procure a secretaria.');
@@ -173,9 +178,12 @@ class MinorTermService
      * Passo 3 — os menores que este responsável pode autorizar. Também é o
      * "Autorizar outro menor", depois da tela verde.
      *
+     * `responsible.relationship` é a sugestão de "pai"/"mae" pelo sexo do
+     * cadastro (null = sem sexo): a tela marca, a pessoa confirma ou troca.
+     *
      * @return array{
      *     term: string,
-     *     responsible: array{name: string, missing: list<string>},
+     *     responsible: array{name: string, relationship: ?string, missing: list<string>},
      *     minors: list<array{id: int, name: string, age: int, authorized: bool, missing: list<string>}>
      * }
      *
@@ -200,6 +208,7 @@ class MinorTermService
             'term' => $termo->name,
             'responsible' => [
                 'name' => $responsavel['name'],
+                'relationship' => MinorTermRules::suggestedRelationship($responsavel['sex'] ?? null),
                 'missing' => array_values(array_filter([
                     $responsavel['email'] === null ? 'email' : null,
                     $responsavel['rg'] === null ? 'rg' : null,
@@ -228,15 +237,27 @@ class MinorTermService
      * Menor já autorizado neste termo: não gera nada — devolve
      * `already_authorized`, e a tela diz que está tudo certo.
      *
+     * `relationship` é a declaração de quem assina: 'pai' ou 'mae'
+     * (MinorTermRules::RELATIONSHIPS). Vai para o termo e para o histórico.
+     *
      * @param  array<string, ?string>  $extras
      * @param  array{ip?: ?string, user_agent?: ?string}  $context
      * @return array{already_authorized: bool, request?: SignatureRequest, session_token?: string, authorization?: SignatureMinorAuthorization}
      *
      * @throws MinorTermException
      */
-    public function createDocument(SignatureKioskDevice $device, int $minorId, array $extras, array $context = []): array
-    {
+    public function createDocument(
+        SignatureKioskDevice $device,
+        int $minorId,
+        string $relationship,
+        array $extras,
+        array $context = [],
+    ): array {
         [$fluxo, $termo, $titulo, $responsavel] = $this->confirmedContext($device);
+
+        if (!isset(MinorTermRules::RELATIONSHIPS[$relationship])) {
+            throw new MinorTermException('Diga se você é o pai ou a mãe antes de escolher o menor.');
+        }
 
         $menor = $this->eligibleMinors($titulo, $responsavel)->firstWhere('id', $minorId);
 
@@ -244,12 +265,12 @@ class MinorTermService
             throw new MinorTermException('Este menor não pode ser autorizado por este responsável.');
         }
 
-        $ja = SignatureMinorAuthorization::authorized()
-            ->where('signature_minor_term_id', $termo->id)
-            ->where('minor_member_id', $menor['id'])
-            ->exists();
+        $chave = MinorTermIssuer::minorKey($menor['id'], $menor['cpf'], $menor['name'], $menor['birth_date']);
+        $cpfMenor = $menor['cpf'] !== '' ? $menor['cpf'] : null;
 
-        if ($ja) {
+        // Pela chave do MultiClubes e pelo CPF: autorizado no balcão ou no
+        // site também conta (18/12/2026).
+        if ($this->issuer->alreadyAuthorized($termo, $chave, $cpfMenor)) {
             return ['already_authorized' => true];
         }
 
@@ -266,13 +287,17 @@ class MinorTermService
             throw new MinorTermException('O termo deste evento está mal configurado. Procure a organização do evento.', 409, true);
         }
 
-        $this->cancelAbandoned($termo, $menor['id']);
+        // Termo do mesmo menor que ficou no meio (a pessoa saiu antes de
+        // assinar, ou um termo com acompanhante do site): o do tablet o
+        // substitui, para não sobrar um "Aguardando assinatura" pendurado.
+        $this->issuer->cancelOpen($termo, $chave, $cpfMenor, 'Substituído por novo atendimento no autoatendimento.');
 
         $emitente = 'Autoatendimento — ' . $device->label();
         $email = $responsavel['email'] ?? $extras['responsible_email'];
 
         $dados = MinorTermFields::data($modelo, [
             MinorTermFields::RESPONSIBLE_NAME => $responsavel['name'],
+            MinorTermFields::RESPONSIBLE_RELATIONSHIP => MinorTermRules::RELATIONSHIPS[$relationship],
             MinorTermFields::RESPONSIBLE_EMAIL => $email,
             MinorTermFields::RESPONSIBLE_CPF => Cpf::format($responsavel['cpf']),
             MinorTermFields::RESPONSIBLE_RG => $responsavel['rg'] ?? $extras['responsible_rg'],
@@ -284,7 +309,7 @@ class MinorTermService
         ]);
 
         [$autorizacao, $liberacao] = DB::transaction(function () use (
-            $device, $termo, $titulo, $responsavel, $menor, $modelo, $dados, $email, $emitente,
+            $device, $termo, $titulo, $responsavel, $menor, $modelo, $dados, $email, $emitente, $relationship, $chave, $extras,
         ) {
             $documento = $this->documents->create($modelo, [
                 'title' => mb_substr($termo->name . ' - ' . $menor['name'], 0, 200),
@@ -303,11 +328,20 @@ class MinorTermService
                 'signature_document_id' => $documento->id,
                 'signature_kiosk_device_id' => $device->id,
                 'title_code' => $titulo['code'],
+                'kind' => SignatureMinorAuthorization::KIND_RESPONSIBLE,
+                'origin' => SignatureMinorAuthorization::ORIGIN_TABLET,
                 'minor_member_id' => $menor['id'],
+                'minor_key' => $chave,
+                'minor_cpf' => $menor['cpf'] !== '' ? $menor['cpf'] : $extras['minor_cpf'],
                 'minor_name' => $menor['name'],
                 'minor_birth_date' => $menor['birth_date']->toDateString(),
                 'responsible_member_id' => $responsavel['id'],
                 'responsible_name' => $responsavel['name'],
+                'responsible_cpf' => $responsavel['cpf'],
+                'responsible_email' => $email,
+                'responsible_relationship' => $relationship,
+                'receipt_code' => SignatureMinorAuthorization::generateReceiptCode(),
+                'issued_by_name' => $emitente,
             ]);
 
             // Sem nome nem CPF na trilha: os ids bastam para achar o resto.
@@ -417,24 +451,6 @@ class MinorTermService
     }
 
     /**
-     * Documento deste menor, neste termo, que ficou no meio (a pessoa saiu
-     * antes de assinar): é cancelado para não sobrar um "Aguardando
-     * assinatura" pendurado ao lado do novo.
-     */
-    private function cancelAbandoned(SignatureMinorTerm $termo, int $minorId): void
-    {
-        $abertos = SignatureMinorAuthorization::with('document')
-            ->where('signature_minor_term_id', $termo->id)
-            ->where('minor_member_id', $minorId)
-            ->whereHas('document', fn($q) => $q->where('status', SignatureDocument::STATUS_AWAITING_SIGNATURE))
-            ->get();
-
-        foreach ($abertos as $autorizacao) {
-            $this->documents->cancel($autorizacao->document, 'Substituído por novo atendimento no autoatendimento.');
-        }
-    }
-
-    /**
      * @return array{0: array<string, mixed>, 1: SignatureMinorTerm, 2: array<string, mixed>, 3: array<string, mixed>}
      *
      * @throws MinorTermException
@@ -457,12 +473,15 @@ class MinorTermService
         }
 
         $titulo = $this->title($fluxo['title']);
-        $responsavel = $this->adult($titulo, (int) $fluxo['responsible_id']);
+        $responsavel = $this->parent($titulo, (int) $fluxo['responsible_id']);
 
         return [$fluxo, $termo, $titulo, $responsavel];
     }
 
     /**
+     * Os filhos e filhas menores do título. Titular e cônjuge veem os mesmos:
+     * o MultiClubes não diz de qual dos dois o filho é.
+     *
      * @param  array<string, mixed>  $titulo
      * @param  array<string, mixed>  $responsavel
      * @return \Illuminate\Support\Collection<int, array<string, mixed>>
@@ -472,10 +491,7 @@ class MinorTermService
         $hoje = now();
 
         return collect($titulo['people'])
-            ->filter(fn(array $p) => $p['id'] !== $responsavel['id']
-                && $p['birth_date'] !== null
-                && !MinorTermRules::isAdult($p['birth_date'], $hoje)
-                && MinorTermRules::shareSurname($responsavel['name'], $p['name']))
+            ->filter(fn(array $p) => $p['id'] !== $responsavel['id'] && MinorTermRules::isChild($p, $hoje))
             ->values();
     }
 
@@ -485,12 +501,12 @@ class MinorTermService
      *
      * @throws MinorTermException
      */
-    private function adult(array $titulo, int $personId): array
+    private function parent(array $titulo, int $personId): array
     {
         $pessoa = collect($titulo['people'])->firstWhere('id', $personId);
 
-        if (!$pessoa || $pessoa['birth_date'] === null || !MinorTermRules::isAdult($pessoa['birth_date'], now())) {
-            throw new MinorTermException('Escolha um responsável maior de idade deste título.');
+        if (!$pessoa || !MinorTermRules::isParent($pessoa, now())) {
+            throw new MinorTermException('Escolha o pai ou a mãe (titular ou cônjuge, maior de idade) deste título.');
         }
 
         return $pessoa;

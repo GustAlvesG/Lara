@@ -87,12 +87,14 @@ Menu **Assinaturas** (`app/View/Navigation.php`): Documentos, Revisão, Modelos,
 | `assinatura.termo-menores.gerenciar` (`ASSINATURA_TERMO_MENORES_GERENCIAR`) | Termo de Menores: cadastrar o termo de cada evento |
 | `assinatura.termo-menores.parear` (`ASSINATURA_TERMO_MENORES_PAREAR`) | Termo de Menores: parear o tablet de autoatendimento |
 | `assinatura.termo-menores.historico` (`ASSINATURA_TERMO_MENORES_HISTORICO`) | Termo de Menores: histórico (quem põe a pulseira) |
+| `assinatura.termo-menores.emitir` (`ASSINATURA_TERMO_MENORES_EMITIR`) | Termo de Menores: emitir no balcão (documentos originais conferidos) |
+| `assinatura.termo-menores.entrada` (`ASSINATURA_TERMO_MENORES_ENTRADA`) | Termo de Menores: parear o aparelho da entrada do evento (site) |
 | `assinatura.diretoria` (`ASSINATURA_DIRETORIA`) | Diretoria: áreas, titulares e substitutos (escolher o diretor no documento é de `assinatura.documentos`) |
 | `assinatura.contratos` (`ASSINATURA_CONTRATOS`) | Grupo **Contratos** desde 04/11/2026 (com `contratos.biblioteca` e `contratos.assinatura`) — ver [Contratos.md](Contratos.md) |
 
 - Gates compostos em `AppServiceProvider`: `acessar-documentos-assinatura` (documentos **ou** consultar) e
   `acessar-guia-assinatura` (qualquer das três, mais o Termo de Menores), `acessar-termo-menores`
-  (qualquer das três do Termo de Menores). O menu usa Gate, nunca método de model.
+  (qualquer das cinco do Termo de Menores, desde 18/12/2026). O menu usa Gate, nunca método de model.
 - O recorte fino por documento (editar só rascunho, ver evidência, baixar) é da `SignatureDocumentPolicy`.
 - Permissão nova: só no catálogo (`CATALOG`); o `PermissionCatalogSeeder` cria no deploy, sem setor.
   (A migration `2026_09_22_120600` é histórica — não repita o padrão.)
@@ -111,7 +113,8 @@ Menu **Assinaturas** (`app/View/Navigation.php`): Documentos, Revisão, Modelos,
 | `assinatura/guia` → `signature-guide.*` | `acessar-guia-assinatura` | Página e PDF |
 | `assinatura/kiosk` → `quiosque.*` | **público** | `consumir` (throttle 10/min) dá o cookie `lara_sign`; o resto passa pelo middleware `signature_kiosk` |
 | `assinatura/kiosk/menores` → `quiosque.menores.*` | **público**, só tablet pareado | Termo de Menores no tablet: `parear` dá o cookie `lara_minor_device`; o resto passa por `signature_minor_device`; `documento` dá o `lara_sign` |
-| `assinatura/termo-menores` → `minor-terms.*` | atendente | Termos (`gerenciar`), tablets (`parear`), histórico e foto (`historico`) |
+| `assinatura/termo-menores` → `minor-terms.*` | atendente | Termos (`gerenciar`), tablets (`parear`), histórico e foto (`historico`), balcão (`emitir`), aparelhos da entrada (`entrada`) |
+| `api/termo-menores` → `api.termo-menores.*` | `api_token:termo-menores` (+ `login_token` no sócio, `minor_entry_device` na entrada) | Site Next.js: link fixo do evento e conferência na entrada |
 | `/validar/{codigo}` → `signature.validate(.verify)` | **público** | Mostra pouco; PDF enviado só é hasheado e descartado |
 | `assinatura/kiosk/diretoria` → `quiosque.diretoria.*` | **público** | `entrar` (matrícula + PIN → cookie `lara_director`), `pendentes` (pendentes + `signed`, cada item com `module` assinaturas/contratos desde 14/12/2026), `abrir/{signer}` (devolve o `lara_sign`), `lote/*` → `batch.*` (assinatura em lote), `sair`. `DirectorKioskController` |
 | `assinatura/diretoria` → `signature-directors.*` | `assinatura.diretoria` | Áreas e mandatos. `DirectorAreaController` |
@@ -529,8 +532,11 @@ Doc completa: [docs/funcionalidades/termo-de-menores.md](../funcionalidades/term
   `@endverbatim … @verbatim`). Ganchos no JS do quiosque, todos atrás de `CFG.menores`: `prefixoEntrada`/
   `rotaEntrada`/`aoEntrar` (no modo menores o QR PAREIA o tablet), `identity_confirmed` pula a identidade,
   via automática, `menoresTelaVerde` no sucesso, `menoresDepoisDoAtendimento` no fim. O balcão não muda.
-- **Fluxo** (`MinorTerms\MinorTermService`): título → adultos (18+) → CPF **completo** (RateLimiter por
-  tablet+título, 5/15 min) → menores do título com sobrenome em comum (`MinorTermRules`) → `createDocument`:
+- **Fluxo** (`MinorTerms\MinorTermService`): título → pai ou mãe (titular ou cônjuge 18+) → CPF **completo**
+  (RateLimiter por tablet+título, 5/15 min) → filhos e filhas menores do título (`MinorTermRules`; parentesco
+  do MultiClubes é em relação ao titular, ids em `signature.minor_terms.parentages`) → `createDocument`
+  (exige `relationship` = `pai`|`mae`, declarado na tela; vai para `[[parentesco_responsavel]]` e
+  `responsible_relationship`):
   `SignatureDocumentService::create` + `freeze` + `SignatureMinorAuthorization` + `issue` →
   `SignatureRequestService::consumeIssued` (novo; abre a sessão sem QR) → `identity_confirmed_at` +
   evento `identity_confirmed` (`modo = cpf_autoatendimento`). Estado do fluxo em `Cache`, chave por tablet,
@@ -554,6 +560,38 @@ Doc completa: [docs/funcionalidades/termo-de-menores.md](../funcionalidades/term
   (não devolve vazio como a busca do atendente). Nos testes, substitua no container.
 - **Modelo do OKTOBERPET 2026:** `MinorTermTemplateSeeder` (idempotente, fora do deploy).
 - Testes: `SignatureMinorTermKioskTest`, `SignatureMinorTermPanelTest`, `Unit\MinorTermRulesTest`.
+
+### Termo de Menores: balcão, site, acompanhante e entrada (18/12/2026)
+
+Só **pai ou mãe** assina. Origens (`SignatureMinorAuthorization::origin`): `tablet`, `balcao`, `site_socio`,
+`site_declarado`. Tipo (`kind`): `responsavel` ou `acompanhante` (o pai/mãe autoriza outro adulto; duas
+assinaturas no mesmo documento: pai/mãe = `ROLE_GUARDIAN`, acompanhante = `ROLE_SIGNER`).
+
+- **Emissão única fora do tablet:** `MinorTerms\MinorTermIssuer::issue` (balcão e site). Identidade do menor
+  em `minor_key` (`mc:<id>`, `cpf:<cpf>` ou `nb:<hash nome|nascimento>`), "já autorizado" = 409, documento
+  aberto do mesmo menor é cancelado (assim se troca o acompanhante). Formulário declarado exige os anexos
+  `documento_responsavel` e `documento_menor` (`attachment_requirements`); o do acompanhante
+  (`documento_acompanhante`) entra quando ele assina na entrada.
+- **Termo do evento:** `companion_template_id` (modelo com `[[nome_acompanhante]]`, validado por
+  `MinorTermFields::companionTemplateProblems`), `online_enabled`, `online_code` (fixo, gerado uma vez),
+  `online_opens_on`. Link = `SIGNATURE_REMOTE_SITE_URL` + `/termo-menores/{codigo}`.
+- **Site (Next.js):** `MinorTermOnlineService` + `Api\MinorTermOnlineApiController`, sócio pelo `login_token`
+  (só titular/cônjuge pai/mãe), declarado com código de 6 dígitos por e-mail (cache, 15 min, 5 tentativas).
+  Assinatura pelo link remoto: `RemoteSignatureService::issueForMinorTerm` (o painel continua sem mandar link
+  de termo de menores).
+- **Comprovante:** `receipt_code` (8 caracteres, QR `LARA-TM:<codigo>`) por e-mail quando o pai/mãe assina
+  fora do tablet — gancho em `SignatureStateMachine::signerTo` → `MinorTermReceiptService::signerSigned`.
+- **Entrada do evento (no site):** aparelho `SignatureKioskDevice` com `kind = entrada`, pareado em
+  `minor-terms.entry-devices` (QR com a URL do site + `#LARA-PAIR:v1:`), header `X-Entry-Device`, middleware
+  `minor_entry_device`. Operador por nome + CPF digitados (`operator_name`/`operator_cpf`). `MinorTermEntryService`:
+  buscar, cartão com anexos paginados e fotos (proxy), **Conferido** (`checked_*`, evento
+  `minor_entry_checked`) e colher o acompanhante (`startCompanion` → link remoto na hora).
+- **API:** `/api/termo-menores/*`, escopo `termo-menores` (`ApiScopes::TERMO_MENORES`), rate limiters
+  `minor-term-online`, `minor-term-online-code`, `minor-term-entry`. Prompt do site:
+  `docs/prompts/NextJS/termo-menores-site-prompt.md`.
+- **Permissões novas:** `assinatura.termo-menores.emitir` (balcão) e `assinatura.termo-menores.entrada`
+  (parear o aparelho da entrada).
+- Teste: `SignatureMinorTermOnlineTest`.
 ## Assinatura Diretoria (20/10/2026)
 
 Diretor do clube assina no tablet do balcão entrando com **matrícula + PIN do Lara** e vê a lista dos documentos

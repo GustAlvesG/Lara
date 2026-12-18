@@ -373,6 +373,16 @@ return [
         'flow_ttl_minutes' => (int) env('SIGNATURE_MINOR_FLOW_TTL_MINUTES', 10),
         'max_cpf_attempts' => (int) env('SIGNATURE_MINOR_MAX_CPF_ATTEMPTS', 5),
         'adult_age' => 18,
+
+        // Só pai e mãe assinam (decisão de 18/12/2026). O MultiClubes guarda o
+        // parentesco EM RELAÇÃO AO TITULAR (dbo.Parentages): o pai ou a mãe é
+        // o titular ou o cônjuge dele; o menor, o FILHO ou a FILHA do título.
+        // Os "FILHO 40%/60%…", NETO, ESPECIAL e o resto ficam de fora — esses
+        // vão para o balcão. Ids de dbo.Parentages, sem variável de ambiente.
+        'parentages' => [
+            'spouse' => [267],          // CONJUGE
+            'child' => [268, 276],      // FILHO, FILHA
+        ],
     ],
 
     /*

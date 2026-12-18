@@ -92,26 +92,29 @@ class SignatureMinorTermKioskTest extends TestCase
     /** @return array<string, mixed> */
     private function tituloPadrao(): array
     {
-        $pessoa = fn(int $id, string $nome, ?Carbon $nascimento, string $cpf = '', ?string $rg = null, ?string $email = null) => [
+        // Parentesco em relação ao titular (dbo.Parentages): 267 cônjuge,
+        // 268 filho, 276 filha, 278 neta. Sexo: 'M' | 'F'.
+        $pessoa = fn(int $id, string $nome, ?Carbon $nascimento, ?int $parentesco, ?string $sexo, string $cpf = '', ?string $rg = null, ?string $email = null) => [
             'id' => $id, 'name' => $nome, 'birth_date' => $nascimento, 'cpf' => $cpf, 'rg' => $rg,
-            'email' => $email, 'titular' => $id === 1,
+            'email' => $email, 'titular' => $id === 1, 'parentage' => $parentesco, 'sex' => $sexo,
         ];
 
         return [
             'code' => self::TITULO,
             'address' => 'Rua das Flores, 10 - Centro - Volta Redonda/RJ',
             'people' => [
-                $pessoa(1, 'João Carlos da Silva', now()->subYears(45), self::CPF_JOAO, '1234567', 'joao@exemplo.com.br'),
-                // Sem e-mail e sem RG no cadastro.
-                $pessoa(2, 'Maria de Souza Silva', now()->subYears(40), self::CPF_MARIA),
-                // Menor, sem CPF nem RG no cadastro.
-                $pessoa(3, 'Pedro Henrique Silva', now()->subYears(12)),
-                // Menor sem sobrenome em comum com João.
-                $pessoa(4, 'Ana Clara Pereira', now()->subYears(10), '', 'RG-4'),
-                // Faz 18 amanhã: ainda é menor.
-                $pessoa(5, 'Lucas Silva', now()->subYears(18)->addDay(), '39053344705', 'RG-5'),
-                // Fez 18 hoje: já é adulto.
-                $pessoa(6, 'Bruno dos Santos Silva', now()->subYears(18), '74682489070'),
+                // Titular.
+                $pessoa(1, 'João Carlos da Silva', now()->subYears(45), null, 'M', self::CPF_JOAO, '1234567', 'joao@exemplo.com.br'),
+                // Cônjuge, sem e-mail e sem RG no cadastro.
+                $pessoa(2, 'Maria de Souza Silva', now()->subYears(40), 267, 'F', self::CPF_MARIA),
+                // Filho menor, sem CPF nem RG no cadastro.
+                $pessoa(3, 'Pedro Henrique Silva', now()->subYears(12), 268, 'M'),
+                // Neta: menor do título, mas não é filha — vai para o balcão.
+                $pessoa(4, 'Ana Clara Pereira', now()->subYears(10), 278, 'F', '', 'RG-4'),
+                // Filho que faz 18 amanhã: ainda é menor.
+                $pessoa(5, 'Lucas Silva', now()->subYears(18)->addDay(), 268, 'M', '39053344705', 'RG-5'),
+                // Filho que fez 18 hoje: adulto, mas não é pai nem mãe — não assina.
+                $pessoa(6, 'Bruno dos Santos Silva', now()->subYears(18), 268, 'M', '74682489070'),
             ],
         ];
     }
@@ -223,7 +226,7 @@ class SignatureMinorTermKioskTest extends TestCase
         $this->comTablet($outro)->getJson(route('quiosque.menores.state'))->assertStatus(401);
     }
 
-    public function test_titulo_lista_so_os_maiores_de_idade(): void
+    public function test_titulo_lista_so_pai_e_mae_titular_e_conjuge(): void
     {
         $tablet = $this->pareia();
 
@@ -231,12 +234,38 @@ class SignatureMinorTermKioskTest extends TestCase
             ->postJson(route('quiosque.menores.title'), ['title' => self::TITULO])
             ->assertOk();
 
+        // Bruno é maior de idade, mas é filho: não assina como pai ou mãe.
         $this->assertSame(
-            ['João Carlos da Silva', 'Maria de Souza Silva', 'Bruno dos Santos Silva'],
+            ['João Carlos da Silva', 'Maria de Souza Silva'],
             array_column($resposta->json('adults'), 'name'),
         );
         // Nem CPF nem nascimento vão à tela.
         $this->assertStringNotContainsString(self::CPF_JOAO, $resposta->getContent());
+    }
+
+    public function test_filho_maior_de_idade_nao_assina_como_responsavel(): void
+    {
+        $tablet = $this->pareia();
+        $this->comTablet($tablet)->postJson(route('quiosque.menores.title'), ['title' => self::TITULO])->assertOk();
+
+        $this->comTablet($tablet)
+            ->postJson(route('quiosque.menores.responsible'), ['person' => 6, 'cpf' => '74682489070'])
+            ->assertStatus(422);
+    }
+
+    public function test_titulo_sem_pai_nem_mae_maior_de_idade_e_recusado(): void
+    {
+        $tablet = $this->pareia();
+
+        // Só o filho adulto e os menores: sem titular nem cônjuge maiores.
+        $this->titulo['people'] = array_values(array_filter(
+            $this->titulo['people'],
+            fn(array $p) => !in_array($p['id'], [1, 2], true),
+        ));
+
+        $this->comTablet($tablet)->postJson(route('quiosque.menores.title'), ['title' => self::TITULO])
+            ->assertStatus(422)
+            ->assertJsonPath('error', 'Neste título não há pai ou mãe (titular ou cônjuge) maior de idade para assinar. Procure a organização do evento.');
     }
 
     public function test_titulo_inexistente_e_multiclubes_fora_dao_mensagens_diferentes(): void
@@ -296,12 +325,15 @@ class SignatureMinorTermKioskTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_menores_sao_os_do_titulo_com_sobrenome_em_comum(): void
+    public function test_menores_sao_os_filhos_e_filhas_do_titulo(): void
     {
         $tablet = $this->pareia();
         $lista = $this->confirmaJoao($tablet);
 
+        // A neta (Ana) não aparece; o filho adulto (Bruno) também não.
         $this->assertSame(['Pedro Henrique Silva', 'Lucas Silva'], array_column($lista['minors'], 'name'));
+        // Sugestão pelo sexo do cadastro; quem assina confirma na tela.
+        $this->assertSame('pai', $lista['responsible']['relationship']);
         $this->assertSame(['cpf', 'rg'], $lista['minors'][0]['missing']);
         $this->assertSame([], $lista['minors'][1]['missing']);
         $this->assertSame([], $lista['responsible']['missing']);
@@ -320,6 +352,46 @@ class SignatureMinorTermKioskTest extends TestCase
             ->json();
 
         $this->assertSame(['email', 'rg'], $lista['responsible']['missing']);
+        // O cônjuge vê os mesmos filhos que o titular.
+        $this->assertSame(['Pedro Henrique Silva', 'Lucas Silva'], array_column($lista['minors'], 'name'));
+        $this->assertSame('mae', $lista['responsible']['relationship']);
+    }
+
+    public function test_documento_sem_a_declaracao_de_pai_ou_mae_e_recusado(): void
+    {
+        $tablet = $this->pareia();
+        $this->confirmaJoao($tablet);
+
+        $this->comTablet($tablet)
+            ->postJson(route('quiosque.menores.document'), ['minor' => 3])
+            ->assertStatus(422);
+
+        $this->comTablet($tablet)
+            ->postJson(route('quiosque.menores.document'), ['minor' => 3, 'relationship' => 'avo'])
+            ->assertStatus(422);
+
+        $this->assertSame(0, SignatureDocument::count());
+    }
+
+    public function test_mae_declarada_vai_para_o_termo_e_para_o_historico(): void
+    {
+        $tablet = $this->pareia();
+        $this->comTablet($tablet)->postJson(route('quiosque.menores.title'), ['title' => self::TITULO])->assertOk();
+        $this->comTablet($tablet)
+            ->postJson(route('quiosque.menores.responsible'), ['person' => 2, 'cpf' => self::CPF_MARIA])
+            ->assertOk();
+
+        $id = $this->comTablet($tablet)
+            ->postJson(route('quiosque.menores.document'), ['relationship' => 'mae', 'minor' => 3])
+            ->assertOk()
+            ->json('document.id');
+
+        $this->assertSame('mãe', SignatureDocument::findOrFail($id)->data['parentesco_responsavel']);
+        $this->assertStringContainsString('na qualidade de mãe', SignatureDocument::findOrFail($id)->body_snapshot);
+
+        $autorizacao = SignatureMinorAuthorization::firstOrFail();
+        $this->assertSame('mae', $autorizacao->responsible_relationship);
+        $this->assertSame('Mãe', $autorizacao->relationshipLabel());
     }
 
     public function test_fluxo_completo_gera_documento_assina_e_marca_autorizado(): void
@@ -328,7 +400,7 @@ class SignatureMinorTermKioskTest extends TestCase
         $this->confirmaJoao($tablet);
 
         $resposta = $this->comTablet($tablet)
-            ->postJson(route('quiosque.menores.document'), ['minor' => 3, 'minor_cpf' => '390.533.447-05'])
+            ->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>3, 'minor_cpf' => '390.533.447-05'])
             ->assertOk()
             ->assertJsonPath('already_authorized', false)
             ->assertJsonPath('rules.identity_confirmed', true)
@@ -340,6 +412,7 @@ class SignatureMinorTermKioskTest extends TestCase
         $this->assertSame(SignatureDocument::STATUS_AWAITING_SIGNATURE, $documento->status);
         $this->assertSame('Autoatendimento — Tablet da entrada', $documento->created_by_name);
         $this->assertSame('Pedro Henrique Silva', $documento->data['nome_menor']);
+        $this->assertSame('pai', $documento->data['parentesco_responsavel']);
         $this->assertSame('390.533.447-05', $documento->data['cpf_menor']);
         // RG do menor pulado.
         $this->assertSame('não informado', $documento->data['rg_menor']);
@@ -375,7 +448,7 @@ class SignatureMinorTermKioskTest extends TestCase
 
         // Já autorizado: não gera outro documento.
         $this->comTablet($tablet)
-            ->postJson(route('quiosque.menores.document'), ['minor' => 3])
+            ->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>3])
             ->assertOk()
             ->assertJsonPath('already_authorized', true);
 
@@ -390,6 +463,7 @@ class SignatureMinorTermKioskTest extends TestCase
             ->assertSee('Pedro Henrique Silva')
             ->assertSee('12 anos')
             ->assertSee('João Carlos da Silva')
+            ->assertSee('(Pai)')
             ->assertSee(route('minor-terms.history.photo', $autorizacao));
 
         $this->actingAs($portaria)->get(route('minor-terms.history.photo', $autorizacao))->assertOk();
@@ -398,13 +472,13 @@ class SignatureMinorTermKioskTest extends TestCase
         $this->actingAs($semPermissao)->get(route('minor-terms.history.photo', $autorizacao))->assertForbidden();
     }
 
-    public function test_menor_de_outro_sobrenome_e_recusado(): void
+    public function test_menor_que_nao_e_filho_do_titulo_e_recusado(): void
     {
         $tablet = $this->pareia();
         $this->confirmaJoao($tablet);
 
         $this->comTablet($tablet)
-            ->postJson(route('quiosque.menores.document'), ['minor' => 4])
+            ->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>4])
             ->assertStatus(422);
 
         $this->assertSame(0, SignatureDocument::count());
@@ -419,11 +493,11 @@ class SignatureMinorTermKioskTest extends TestCase
             ->assertOk();
 
         $this->comTablet($tablet)
-            ->postJson(route('quiosque.menores.document'), ['minor' => 3, 'responsible_email' => 'nao-e-email'])
+            ->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>3, 'responsible_email' => 'nao-e-email'])
             ->assertStatus(422);
 
         $this->comTablet($tablet)
-            ->postJson(route('quiosque.menores.document'), ['minor' => 3, 'minor_cpf' => '11111111111'])
+            ->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>3, 'minor_cpf' => '11111111111'])
             ->assertStatus(422);
 
         $this->assertSame(0, SignatureDocument::count());
@@ -438,7 +512,7 @@ class SignatureMinorTermKioskTest extends TestCase
             ->assertOk();
 
         $resposta = $this->comTablet($tablet)
-            ->postJson(route('quiosque.menores.document'), ['minor' => 3])
+            ->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>3])
             ->assertOk()
             ->assertJsonPath('signer.has_email', false);
 
@@ -452,8 +526,8 @@ class SignatureMinorTermKioskTest extends TestCase
         $tablet = $this->pareia();
         $this->confirmaJoao($tablet);
 
-        $primeiro = $this->comTablet($tablet)->postJson(route('quiosque.menores.document'), ['minor' => 5])->json('document.id');
-        $segundo = $this->comTablet($tablet)->postJson(route('quiosque.menores.document'), ['minor' => 5])->json('document.id');
+        $primeiro = $this->comTablet($tablet)->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>5])->json('document.id');
+        $segundo = $this->comTablet($tablet)->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>5])->json('document.id');
 
         $this->assertNotSame($primeiro, $segundo);
         $this->assertSame(SignatureDocument::STATUS_CANCELED, SignatureDocument::find($primeiro)->status);
@@ -466,7 +540,7 @@ class SignatureMinorTermKioskTest extends TestCase
         $this->comTablet($tablet)->postJson(route('quiosque.menores.title'), ['title' => self::TITULO])->assertOk();
 
         $this->comTablet($tablet)->getJson(route('quiosque.menores.minors'))->assertStatus(409);
-        $this->comTablet($tablet)->postJson(route('quiosque.menores.document'), ['minor' => 3])->assertStatus(409);
+        $this->comTablet($tablet)->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>3])->assertStatus(409);
     }
 
     public function test_concluir_esquece_o_atendimento(): void
@@ -486,7 +560,7 @@ class SignatureMinorTermKioskTest extends TestCase
         $tablet = $this->pareia();
         $this->confirmaJoao($tablet);
 
-        $id = $this->comTablet($tablet)->postJson(route('quiosque.menores.document'), ['minor' => 5])->json('document.id');
+        $id = $this->comTablet($tablet)->postJson(route('quiosque.menores.document'), ['relationship' => 'pai', 'minor' =>5])->json('document.id');
         $documento = SignatureDocument::findOrFail($id);
         $documento->forceFill(['status' => SignatureDocument::STATUS_FINALIZED, 'finalized_at' => now()->subDays(3)])->save();
 

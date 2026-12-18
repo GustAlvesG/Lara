@@ -349,6 +349,14 @@ valer, ou recomece pela entrada).
   TI gera em Administração › Integrações com o escopo `assinatura-remota`; antes, o mesmo valor de
   `SIGNATURE_REMOTE_API_TOKEN` no Lara, ainda aceito por um tempo). No Lara, a TI também preenche `SIGNATURE_REMOTE_SITE_URL`
   com o endereço público deste site e `SIGNATURE_REMOTE_ALLOWED_IPS` com o IP deste servidor.
+- **Termo de Menores (desde 18/12/2026):** o mesmo `/assinar/{token}` também é aberto pelo **link fixo
+  do evento** (o pai ou a mãe acabou de preencher o termo em `/termo-menores/{codigo}` e o site o leva
+  direto para cá com o `sign_token`) e pela **entrada do evento** (a assinatura do acompanhante, aberta
+  no próprio aparelho da entrada). Nada muda nesta API: o termo declarado chega com dois anexos
+  obrigatórios (documento do pai/mãe e do menor) e o do acompanhante com um ("Documento do acompanhante
+  (com foto)"), e a etapa de anexos deve aceitar **foto tirada na hora** (`<input type="file"
+  accept="image/*,application/pdf" capture="environment">`). Ver
+  `docs/prompts/NextJS/termo-menores-site-prompt.md`.
 
 Ao terminar, me diga o que foi feito, o que ficou de fora e como testar de ponta a ponta contra a
 homologação do Lara.

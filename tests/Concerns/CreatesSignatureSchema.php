@@ -83,6 +83,9 @@ trait CreatesSignatureSchema
             '2026_12_14_100000_add_contract_origin_to_signature_documents.php',
             // Anexo de contrato dentro do PDF do documento (16/12/2026).
             '2026_12_16_100000_add_appendix_to_contract_attachments.php',
+            // Termo de Menores só para pai e mãe: a declaração de quem assina (18/12/2026).
+            '2026_12_18_100000_add_relationship_to_signature_minor_authorizations.php',
+            '2026_12_18_110000_add_online_and_companion_to_signature_minor_terms.php',
         ];
 
         foreach ($migrations as $arquivo) {

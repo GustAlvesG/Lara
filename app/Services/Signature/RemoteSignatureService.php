@@ -72,8 +72,11 @@ class RemoteSignatureService
 
         $document = $signer->document;
 
+        // O Termo de Menores tem o link dele (issueForMinorTerm): aberto pelo
+        // link fixo do site ou na entrada do evento, nunca pelo painel.
         if ($document?->isMinorTerm()) {
-            return 'O Termo de Menores é assinado no tablet do evento, não por link.';
+            return 'O Termo de Menores não é enviado por link pelo painel: o pai ou a mãe preenche pelo link fixo do evento '
+                . 'no site, no tablet do evento ou no balcão, e o acompanhante assina na entrada.';
         }
 
         if ($motivo = $signer->releaseBlockReason(false, true)) {
@@ -176,6 +179,92 @@ class RemoteSignatureService
 
             return $link;
         });
+    }
+
+    /**
+     * O link do Termo de Menores (18/12/2026): o mesmo link remoto, criado
+     * pelo próprio fluxo do termo, sem o atendente.
+     *
+     *  - site (pai ou mãe): o termo acabou de ser gerado pelo link fixo do
+     *    evento; o token volta ao servidor do site, que leva a pessoa direto
+     *    para `/assinar/{token}`. Com `$mail`, o mesmo link vai por e-mail —
+     *    para retomar se a pessoa fechar a página. Falha de e-mail não
+     *    desfaz nada: a pessoa já está na tela.
+     *  - entrada (acompanhante): sem e-mail; o aparelho da entrada abre a tela
+     *    ali mesmo.
+     *
+     * O resto das travas é o de sempre: CPF completo, foto, anexos
+     * obrigatórios antes de assinar, 5 tentativas no link.
+     *
+     * @return array{link: SignatureRemoteLink, token: string, url: string}
+     *
+     * @throws SignatureDocumentLockedException
+     */
+    public function issueForMinorTerm(SignatureSigner $signer, ?string $email, string $byName, bool $mail = false): array
+    {
+        if (!$this->enabled()) {
+            throw new SignatureDocumentLockedException('A assinatura remota não está configurada: falta o endereço do site (SIGNATURE_REMOTE_SITE_URL).');
+        }
+
+        if (!$signer->document?->isMinorTerm()) {
+            throw new SignatureDocumentLockedException('Este documento não é um Termo de Menores.');
+        }
+
+        if ($motivo = $signer->releaseBlockReason(false, true)) {
+            throw new SignatureDocumentLockedException($motivo);
+        }
+
+        if (!Cpf::isValid($signer->cpf)) {
+            throw new SignatureDocumentLockedException('O CPF de ' . $signer->name . ' não é válido: a assinatura remota confere o CPF completo.');
+        }
+
+        $email = $email !== null && filter_var(trim($email), FILTER_VALIDATE_EMAIL) ? mb_strtolower(trim($email)) : null;
+        $token = Str::random(64);
+
+        $link = DB::transaction(function () use ($signer, $email, $byName, $token) {
+            $substituidos = $this->supersedeActive($signer, null, $byName);
+            $vence = now()->addDays(max(1, (int) config('signature.remote.link_ttl_days', 7)));
+
+            $link = SignatureRemoteLink::create([
+                'signature_signer_id' => $signer->id,
+                'token_hash' => $this->hash($token),
+                // A coluna é obrigatória: sem e-mail (a entrada), fica vazia.
+                'email' => $email ?? '',
+                'expires_at' => $vence,
+                'sent_by' => null,
+                'sent_by_name' => mb_substr($byName, 0, 150),
+            ]);
+
+            $this->states->note($signer->signature_document_id, SignatureAuditEvent::EVENT_REMOTE_LINK_SENT, [
+                'signer' => $signer->id,
+                'actor_type' => SignatureAuditEvent::ACTOR_SYSTEM,
+                'payload' => [
+                    'link' => $link->id,
+                    'origem' => 'Termo de Menores',
+                    'email' => $email === null ? 'sem e-mail (aberto na hora)' : $link->maskedEmail(),
+                    'vale_ate' => $vence->toDateTimeString(),
+                    'substituiu' => $substituidos,
+                    'enviado_por' => $byName,
+                ],
+            ]);
+
+            return $link;
+        });
+
+        $link->plainUrl = $this->url($token);
+
+        if ($mail && $email !== null) {
+            try {
+                Mail::to($email)->send(new SignatureRemoteLinkMail($link->setRelation('signer', $signer), $link->plainUrl));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Termo de Menores: e-mail com o link de assinatura não enviado.', [
+                    'documento' => $signer->signature_document_id,
+                    'erro' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return ['link' => $link, 'token' => $token, 'url' => $link->plainUrl];
     }
 
     /** Revoga o link: deixa de abrir, e a sessão aberta por ele cai. */

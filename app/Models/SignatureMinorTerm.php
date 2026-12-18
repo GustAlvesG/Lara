@@ -26,19 +26,27 @@ class SignatureMinorTerm extends Model
     protected $fillable = [
         'name',
         'signature_template_id',
+        'companion_template_id',
         'starts_on',
         'ends_on',
         'active',
+        'online_enabled',
+        'online_code',
+        'online_opens_on',
         'created_by',
         'created_by_name',
     ];
 
     protected $attributes = [
         'active' => true,
+        'online_enabled' => false,
     ];
 
     protected $casts = [
         'signature_template_id' => 'integer',
+        'companion_template_id' => 'integer',
+        'online_enabled' => 'boolean',
+        'online_opens_on' => 'date',
         'starts_on' => 'date',
         'ends_on' => 'date',
         'active' => 'boolean',
@@ -60,6 +68,89 @@ class SignatureMinorTerm extends Model
     public function currentTemplate(): ?SignatureTemplate
     {
         return $this->template?->currentVersion();
+    }
+
+    /**
+     * O modelo do termo com ACOMPANHANTE autorizado (18/12/2026): o pai ou a
+     * mãe autoriza o menor a vir com outro adulto, e o documento tem duas
+     * assinaturas. Sem ele, o termo do evento não oferece acompanhante.
+     *
+     * @return BelongsTo<SignatureTemplate, SignatureMinorTerm>
+     */
+    public function companionTemplate(): BelongsTo
+    {
+        return $this->belongsTo(SignatureTemplate::class, 'companion_template_id');
+    }
+
+    /** A versão do modelo de acompanhante que o próximo documento usa. */
+    public function currentCompanionTemplate(): ?SignatureTemplate
+    {
+        return $this->companionTemplate?->currentVersion();
+    }
+
+    public function offersCompanion(): bool
+    {
+        return $this->companion_template_id !== null;
+    }
+
+    /**
+     * O link fixo do evento no site (o Lara é só rede interna). Vazio sem o
+     * endereço do site configurado ou sem o código.
+     */
+    public function onlineUrl(): ?string
+    {
+        $site = (string) config('signature.remote.site_url', '');
+
+        return ($site === '' || !$this->online_code) ? null : $site . '/termo-menores/' . $this->online_code;
+    }
+
+    /** O dia em que o link do site começa a aceitar termos (padrão: o início da vigência). */
+    public function onlineStartsOn(): Carbon
+    {
+        return ($this->online_opens_on ?? $this->starts_on)->copy()->startOfDay();
+    }
+
+    /**
+     * O link do site aceita termos novos hoje? Ativo, com o online ligado, do
+     * dia em que abre até o último dia do evento.
+     */
+    public function isOpenOnline(?Carbon $day = null): bool
+    {
+        $dia = ($day ?? now())->copy()->startOfDay();
+
+        return $this->active
+            && $this->online_enabled
+            && $this->online_code !== null
+            && $this->onlineStartsOn()->lte($dia)
+            && $this->ends_on->gte($dia);
+    }
+
+    /** O termo do link fixo, pelo código (sem conferir se está aberto). */
+    public static function findByOnlineCode(?string $code): ?self
+    {
+        $code = trim((string) $code);
+
+        if ($code === '' || preg_match('/^[A-Za-z0-9]{4,16}$/', $code) !== 1) {
+            return null;
+        }
+
+        return static::where('online_code', $code)->first();
+    }
+
+    /** Código novo do link fixo: 10 caracteres sem ambiguidade (sem 0/O, 1/I/L). */
+    public static function generateOnlineCode(): string
+    {
+        $alfabeto = '23456789abcdefghjkmnpqrstuvwxyz';
+
+        do {
+            $codigo = '';
+
+            for ($i = 0; $i < 10; $i++) {
+                $codigo .= $alfabeto[random_int(0, strlen($alfabeto) - 1)];
+            }
+        } while (static::where('online_code', $codigo)->exists());
+
+        return $codigo;
     }
 
     /**

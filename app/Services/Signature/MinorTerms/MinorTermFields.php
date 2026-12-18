@@ -20,6 +20,8 @@ use App\Services\Signature\SignatureFieldTypes;
 class MinorTermFields
 {
     public const RESPONSIBLE_NAME = 'nome_responsavel';
+    /** "pai" ou "mãe", declarado na tela (18/12/2026). Opcional no modelo. */
+    public const RESPONSIBLE_RELATIONSHIP = 'parentesco_responsavel';
     public const RESPONSIBLE_EMAIL = 'e_mail_responsavel';
     public const RESPONSIBLE_EMAIL_ALT = 'email_responsavel';
     public const RESPONSIBLE_CPF = 'cpf_responsavel';
@@ -29,6 +31,9 @@ class MinorTermFields
     public const MINOR_AGE = 'idade_menor';
     public const MINOR_CPF = 'cpf_menor';
     public const MINOR_RG = 'rg_menor';
+    /** Termo com acompanhante (18/12/2026): o adulto que vem com o menor. */
+    public const COMPANION_NAME = 'nome_acompanhante';
+    public const COMPANION_CPF = 'cpf_acompanhante';
 
     /** O que sai escrito no termo quando o dado falta e a pessoa pulou. */
     public const NOT_INFORMED = 'não informado';
@@ -36,6 +41,7 @@ class MinorTermFields
     /** Chave => o que é, para as mensagens e a documentação. */
     public const LABELS = [
         self::RESPONSIBLE_NAME => 'Nome do responsável',
+        self::RESPONSIBLE_RELATIONSHIP => 'Pai ou mãe (declarado por quem assina)',
         self::RESPONSIBLE_EMAIL => 'E-mail do responsável',
         self::RESPONSIBLE_EMAIL_ALT => 'E-mail do responsável',
         self::RESPONSIBLE_CPF => 'CPF do responsável',
@@ -45,10 +51,27 @@ class MinorTermFields
         self::MINOR_AGE => 'Idade do menor',
         self::MINOR_CPF => 'CPF do menor',
         self::MINOR_RG => 'RG do menor',
+        self::COMPANION_NAME => 'Nome do acompanhante',
+        self::COMPANION_CPF => 'CPF do acompanhante',
     ];
 
     /** Sem estes dois, o termo não diz quem autoriza quem. */
     public const REQUIRED = [self::RESPONSIBLE_NAME, self::MINOR_NAME];
+
+    /** No termo com acompanhante, também quem acompanha. */
+    public const COMPANION_REQUIRED = [self::RESPONSIBLE_NAME, self::MINOR_NAME, self::COMPANION_NAME];
+
+    /**
+     * Por que este modelo não serve ao termo com ACOMPANHANTE. As regras do
+     * termo comum, com o nome do acompanhante obrigatório e duas assinaturas
+     * (o pai ou a mãe e o acompanhante) no lugar de uma.
+     *
+     * @return array<int, string>
+     */
+    public static function companionTemplateProblems(SignatureTemplate $template): array
+    {
+        return self::problems($template, self::COMPANION_REQUIRED, true);
+    }
 
     /**
      * Por que este modelo não serve ao Termo de Menores. Lista vazia = serve.
@@ -57,10 +80,19 @@ class MinorTermFields
      */
     public static function templateProblems(SignatureTemplate $template): array
     {
+        return self::problems($template, self::REQUIRED, false);
+    }
+
+    /**
+     * @param  array<int, string>  $required
+     * @return array<int, string>
+     */
+    private static function problems(SignatureTemplate $template, array $required, bool $companion): array
+    {
         $problemas = [];
         $campos = collect($template->declaredVariables())->keyBy('key');
 
-        foreach (self::REQUIRED as $chave) {
+        foreach ($required as $chave) {
             if (!$campos->has($chave)) {
                 $problemas[] = 'O modelo não tem o campo [[' . $chave . ']] (' . self::LABELS[$chave] . ').';
             }
@@ -102,7 +134,9 @@ class MinorTermFields
         }
 
         if ($template->declaredParties() !== []) {
-            $problemas[] = 'O modelo declara partes; o Termo de Menores tem um signatário só (o responsável), no [[assinatura]].';
+            $problemas[] = $companion
+                ? 'O modelo declara partes; o termo com acompanhante tem as duas assinaturas (pai ou mãe e acompanhante) no [[assinatura]], sem partes.'
+                : 'O modelo declara partes; o Termo de Menores tem um signatário só (o responsável), no [[assinatura]].';
         }
 
         if ($template->declaredLinks() !== []) {

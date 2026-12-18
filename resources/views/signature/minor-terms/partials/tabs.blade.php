@@ -7,8 +7,10 @@
 
     $abas = array_filter([
         auth()->user()->can(P::ASSINATURA_TERMO_MENORES_HISTORICO) ? ['history', 'Histórico', route('minor-terms.history')] : null,
+        auth()->user()->can(P::ASSINATURA_TERMO_MENORES_EMITIR) ? ['counter', 'Balcão', route('minor-terms.counter')] : null,
         auth()->user()->can(P::ASSINATURA_TERMO_MENORES_GERENCIAR) ? ['terms', 'Termos dos eventos', route('minor-terms.terms')] : null,
         auth()->user()->can(P::ASSINATURA_TERMO_MENORES_PAREAR) ? ['devices', 'Tablet', route('minor-terms.devices')] : null,
+        auth()->user()->can(P::ASSINATURA_TERMO_MENORES_ENTRADA) ? ['entry', 'Entrada', route('minor-terms.entry-devices')] : null,
     ]);
 @endphp
 @if(count($abas) > 1)

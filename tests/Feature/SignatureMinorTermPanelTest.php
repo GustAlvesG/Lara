@@ -194,7 +194,7 @@ class SignatureMinorTermPanelTest extends TestCase
 
         $this->actingAs($usuario)->get(route('signature-guide.content'))
             ->assertOk()
-            ->assertSee('Termo de Menores (autoatendimento nos eventos)')
+            ->assertSee('Termo de Menores (tablet, balcão, site e entrada dos eventos)')
             ->assertSee('<code>/assinatura/kiosk/menores</code>', false)
             ->assertDontSee('%%ENDERECO_DO_TABLET_MENORES%%', false);
     }

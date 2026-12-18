@@ -41,6 +41,8 @@ use App\Http\Controllers\Api\MemberLightingController;
 use App\Http\Controllers\Api\SocialBookingApiController;
 use App\Http\Controllers\Api\SocialShowcaseApiController;
 use App\Http\Controllers\Api\RemoteSignatureApiController;
+use App\Http\Controllers\Api\MinorTermEntryApiController;
+use App\Http\Controllers\Api\MinorTermOnlineApiController;
 use App\Http\Controllers\Api\DashboardApiController;
 use App\Http\Controllers\Api\SalesDashboardApiController;
 use App\Http\Controllers\Api\TicketApiController;
@@ -300,6 +302,64 @@ Route::prefix('assinatura/remota')
             Route::post('/assinar', [RemoteSignatureApiController::class, 'sign'])->name('sign');
             Route::post('/recusar', [RemoteSignatureApiController::class, 'refuse'])->name('refuse');
             Route::post('/encerrar', [RemoteSignatureApiController::class, 'leave'])->name('leave');
+        });
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Termo de Menores — site externo (Next.js), desde 18/12/2026
+|--------------------------------------------------------------------------
+|
+| O link fixo do evento (`eventos/{codigo}`): o pai ou a mãe preenche de
+| casa — sócio com o login do site (`login_token`, header `Session`) ou pelo
+| formulário declarado (código no e-mail, documentos anexados). A assinatura
+| é a da assinatura remota (`/api/assinatura/remota/*`, com o `sign_token`).
+|
+| A entrada do evento (`entrada/*`): o aparelho pareado por QR gerado no Lara
+| confere os termos e colhe a assinatura do acompanhante. O segredo do
+| aparelho vai em `X-Entry-Device`. Ver MinorTermOnlineApiController e
+| MinorTermEntryApiController; o IP de quem usa vem em `X-Signer-Ip`.
+|
+*/
+Route::prefix('termo-menores')
+    ->middleware('api_token:' . ApiScopes::TERMO_MENORES)
+    ->name('api.termo-menores.')
+    ->group(function () {
+        Route::middleware('throttle:minor-term-online')->group(function () {
+            Route::get('/eventos/{codigo}', [MinorTermOnlineApiController::class, 'show'])
+                ->where('codigo', '[A-Za-z0-9]{4,16}')->name('show');
+            Route::post('/eventos/{codigo}/codigo', [MinorTermOnlineApiController::class, 'sendCode'])
+                ->where('codigo', '[A-Za-z0-9]{4,16}')->middleware('throttle:minor-term-online-code')->name('code');
+            Route::post('/eventos/{codigo}/declarado', [MinorTermOnlineApiController::class, 'declared'])
+                ->where('codigo', '[A-Za-z0-9]{4,16}')->name('declared');
+
+            Route::middleware('login_token')->group(function () {
+                Route::get('/eventos/{codigo}/socio', [MinorTermOnlineApiController::class, 'member'])
+                    ->where('codigo', '[A-Za-z0-9]{4,16}')->name('member');
+                Route::post('/eventos/{codigo}/socio', [MinorTermOnlineApiController::class, 'memberIssue'])
+                    ->where('codigo', '[A-Za-z0-9]{4,16}')->name('member.issue');
+            });
+        });
+
+        Route::prefix('entrada')->name('entry.')->group(function () {
+            Route::post('/parear', [MinorTermEntryApiController::class, 'pair'])
+                ->middleware('throttle:minor-term-online-code')->name('pair');
+
+            Route::middleware(['minor_entry_device', 'throttle:minor-term-entry'])->group(function () {
+                Route::get('/estado', [MinorTermEntryApiController::class, 'state'])->name('state');
+                Route::post('/operador', [MinorTermEntryApiController::class, 'operator'])->name('operator');
+                Route::get('/buscar', [MinorTermEntryApiController::class, 'search'])->name('search');
+                Route::get('/termos/{comprovante}', [MinorTermEntryApiController::class, 'show'])
+                    ->where('comprovante', '[A-Za-z0-9]{8}')->name('show');
+                Route::get('/termos/{comprovante}/foto/{quem}', [MinorTermEntryApiController::class, 'photo'])
+                    ->where('comprovante', '[A-Za-z0-9]{8}')->whereIn('quem', ['responsavel', 'acompanhante'])->name('photo');
+                Route::get('/termos/{comprovante}/anexos/{anexo}', [MinorTermEntryApiController::class, 'attachment'])
+                    ->where('comprovante', '[A-Za-z0-9]{8}')->whereNumber('anexo')->name('attachment');
+                Route::post('/termos/{comprovante}/conferir', [MinorTermEntryApiController::class, 'check'])
+                    ->where('comprovante', '[A-Za-z0-9]{8}')->name('check');
+                Route::post('/termos/{comprovante}/acompanhante', [MinorTermEntryApiController::class, 'companion'])
+                    ->where('comprovante', '[A-Za-z0-9]{8}')->name('companion');
+            });
         });
     });
 

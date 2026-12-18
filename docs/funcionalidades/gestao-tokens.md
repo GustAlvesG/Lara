@@ -33,6 +33,7 @@ Catálogo em `App\Support\ApiTokens\ApiScopes`. A rota declara o escopo no middl
 | `telegram` | Bot do Telegram | `/api/telegram/*` e o comando manual do Home Assistant (a rota aceita `home-assistant` ou `telegram`) |
 | `webhook-whatsapp` | Poli | `POST /api/webhooks/whatsapp` |
 | `assinatura-remota` | Site Next.js (área `/assinar`) | `/api/assinatura/remota/*` — middleware próprio `signature_remote_api`, ver "Assinatura remota" abaixo |
+| `termo-menores` | Site Next.js (link fixo do Termo de Menores e entrada do evento, desde 18/12/2026) | `/api/termo-menores/*` — `api_token:termo-menores`; as rotas do sócio somam `login_token`, as da entrada `minor_entry_device`. Ver `docs/funcionalidades/termo-de-menores.md` |
 
 Fora da gestão (cada um com a sua autenticação, sem mudança): `/api/placar/*` e `/api/replay/*`
 da captura (Sanctum, `placar:token`/`replay:token`), `/api/aprovacao/*` (JWT próprio). Abertas, como antes:

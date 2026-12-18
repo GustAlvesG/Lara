@@ -80,6 +80,10 @@ class SignatureAuditEvent extends Model
     public const EVENT_REVIEWED = 'reviewed';
     /** Documento gerado pelo próprio sócio no tablet do Termo de Menores. */
     public const EVENT_SELF_SERVICE = 'self_service_started';
+    // Termo de Menores fora do tablet e a entrada do evento (18/12/2026).
+    public const EVENT_MINOR_TERM_ISSUED = 'minor_term_issued';
+    public const EVENT_MINOR_ENTRY_CHECKED = 'minor_entry_checked';
+    public const EVENT_MINOR_COMPANION_STARTED = 'minor_companion_started';
     /* Assinatura remota — o link enviado por e-mail (ver RemoteSignatureService). */
     public const EVENT_REMOTE_LINK_SENT = 'remote_link_sent';
     public const EVENT_REMOTE_LINK_REVOKED = 'remote_link_revoked';
@@ -133,6 +137,9 @@ class SignatureAuditEvent extends Model
         self::EVENT_ATTACHMENT_REMOVED => 'Anexo removido do rascunho',
         self::EVENT_REVIEWED => 'Revisão interna registrada',
         self::EVENT_SELF_SERVICE => 'Gerado no autoatendimento (Termo de Menores)',
+        self::EVENT_MINOR_TERM_ISSUED => 'Termo de Menores gerado (balcão ou site)',
+        self::EVENT_MINOR_ENTRY_CHECKED => 'Conferido na entrada do evento (Termo de Menores)',
+        self::EVENT_MINOR_COMPANION_STARTED => 'Assinatura do acompanhante aberta na entrada do evento',
         self::EVENT_REMOTE_LINK_SENT => 'Link de assinatura remota enviado por e-mail',
         self::EVENT_REMOTE_LINK_REVOKED => 'Link de assinatura remota revogado',
         self::EVENT_REMOTE_LINK_LOCKED => 'Link de assinatura remota bloqueado (tentativas de CPF esgotadas)',

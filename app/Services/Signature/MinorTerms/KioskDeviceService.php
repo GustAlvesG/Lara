@@ -15,6 +15,12 @@ use Illuminate\Support\Str;
  *
  * No modo sem HTTPS (`signature.manual_code.enabled`) o pareamento aceita
  * também um código de 8 caracteres digitado, como a liberação do documento.
+ *
+ * O aparelho da ENTRADA (18/12/2026, `kind` = entrada) pareia pelo site
+ * Next.js: o QR é o endereço `{site}/termo-menores/entrada/parear#<conteúdo>`
+ * — o conteúdo vai depois do `#`, que o navegador não manda a servidor
+ * nenhum — e o código digitado vale sempre (o site é HTTPS, mas a câmera do
+ * aparelho pode falhar). O segredo devolvido vai no header `X-Entry-Device`.
  */
 class KioskDeviceService
 {
@@ -33,12 +39,18 @@ class KioskDeviceService
      *
      * @return array{device: SignatureKioskDevice, payload: string, manual_code: ?string}
      */
-    public function startPairing(?string $name, ?int $userId, ?string $userName): array
-    {
+    public function startPairing(
+        ?string $name,
+        ?int $userId,
+        ?string $userName,
+        string $kind = SignatureKioskDevice::KIND_TABLET,
+    ): array {
+        $entrada = $kind === SignatureKioskDevice::KIND_ENTRY;
         $token = Str::random(self::TOKEN_LENGTH);
-        $codigo = config('signature.manual_code.enabled') ? $this->generateCode() : null;
+        $codigo = ($entrada || config('signature.manual_code.enabled')) ? $this->generateCode() : null;
 
         $device = SignatureKioskDevice::create([
+            'kind' => $entrada ? SignatureKioskDevice::KIND_ENTRY : SignatureKioskDevice::KIND_TABLET,
             'name' => $name !== null && trim($name) !== '' ? mb_substr(trim($name), 0, 80) : null,
             'pairing_token_hash' => $this->hash($token),
             'pairing_code_hash' => $codigo === null ? null : $this->hash($codigo),
@@ -47,11 +59,19 @@ class KioskDeviceService
             'paired_by_name' => $userName,
         ]);
 
+        $conteudo = SignatureKioskDevice::pairingPayload($token);
+
         return [
             'device' => $device,
-            'payload' => SignatureKioskDevice::pairingPayload($token),
+            'payload' => $entrada ? $this->entryPairingUrl($conteudo) : $conteudo,
             'manual_code' => $codigo,
         ];
+    }
+
+    /** O endereço do QR da entrada: a página de pareamento do site, com o conteúdo depois do `#`. */
+    public function entryPairingUrl(string $payload): string
+    {
+        return rtrim((string) config('signature.remote.site_url', ''), '/') . '/termo-menores/entrada/parear#' . $payload;
     }
 
     /**
@@ -62,9 +82,19 @@ class KioskDeviceService
      *
      * @throws MinorTermException
      */
-    public function pair(?string $payload, ?string $code, ?string $ip): array
-    {
+    public function pair(
+        ?string $payload,
+        ?string $code,
+        ?string $ip,
+        string $kind = SignatureKioskDevice::KIND_TABLET,
+    ): array {
         $device = null;
+        $entrada = $kind === SignatureKioskDevice::KIND_ENTRY;
+
+        // O site pode repassar o endereço inteiro lido pela câmera.
+        if ($entrada && is_string($payload) && str_contains($payload, '#')) {
+            $payload = substr($payload, strrpos($payload, '#') + 1);
+        }
 
         if ($payload !== null && $payload !== '') {
             $token = SignatureKioskDevice::tokenFromPairingPayload($payload);
@@ -74,7 +104,7 @@ class KioskDeviceService
             }
 
             $device = SignatureKioskDevice::where('pairing_token_hash', $this->hash($token))->first();
-        } elseif ($code !== null && config('signature.manual_code.enabled')) {
+        } elseif ($code !== null && ($entrada || config('signature.manual_code.enabled'))) {
             $limpo = mb_strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code) ?? '');
 
             if (strlen($limpo) === self::CODE_LENGTH) {
@@ -83,6 +113,11 @@ class KioskDeviceService
                     ->latest('id')
                     ->first();
             }
+        }
+
+        // O QR do tablet não pareia a entrada, nem o contrário.
+        if ($device && $device->kind !== ($entrada ? SignatureKioskDevice::KIND_ENTRY : SignatureKioskDevice::KIND_TABLET)) {
+            $device = null;
         }
 
         if (!$device || !$device->isAwaitingPairing()) {
@@ -105,16 +140,19 @@ class KioskDeviceService
         return ['device' => $device->fresh(), 'cookie' => $segredo];
     }
 
-    /** O tablet pareado e vivo deste cookie, ou null. */
-    public function fromCookie(?string $cookie, ?string $ip = null): ?SignatureKioskDevice
-    {
+    /** O aparelho pareado e vivo deste segredo (cookie do tablet ou header da entrada), ou null. */
+    public function fromCookie(
+        ?string $cookie,
+        ?string $ip = null,
+        string $kind = SignatureKioskDevice::KIND_TABLET,
+    ): ?SignatureKioskDevice {
         if (!$cookie) {
             return null;
         }
 
         $device = SignatureKioskDevice::where('token_hash', $this->hash($cookie))->first();
 
-        if (!$device || !$device->isActive()) {
+        if (!$device || !$device->isActive() || $device->kind !== $kind) {
             return null;
         }
 

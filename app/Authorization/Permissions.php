@@ -112,6 +112,11 @@ final class Permissions
     public const ASSINATURA_TERMO_MENORES_GERENCIAR = 'assinatura.termo-menores.gerenciar';
     public const ASSINATURA_TERMO_MENORES_PAREAR = 'assinatura.termo-menores.parear';
     public const ASSINATURA_TERMO_MENORES_HISTORICO = 'assinatura.termo-menores.historico';
+    // Termo de Menores fora do tablet (18/12/2026): emitir no balcão, com os
+    // documentos originais conferidos, e parear o aparelho da entrada do
+    // evento (a conferência roda no site Next.js).
+    public const ASSINATURA_TERMO_MENORES_EMITIR = 'assinatura.termo-menores.emitir';
+    public const ASSINATURA_TERMO_MENORES_ENTRADA = 'assinatura.termo-menores.entrada';
     // Assinatura Diretoria: cadastrar as áreas da diretoria e quem responde
     // por cada uma (titular e substitutos). Escolher o diretor num documento
     // é parte de `assinatura.documentos`.
@@ -286,6 +291,8 @@ final class Permissions
         self::ASSINATURA_TERMO_MENORES_GERENCIAR => ['Assinaturas', 'Termo de Menores: cadastrar o termo de cada evento'],
         self::ASSINATURA_TERMO_MENORES_PAREAR => ['Assinaturas', 'Termo de Menores: parear o tablet de autoatendimento'],
         self::ASSINATURA_TERMO_MENORES_HISTORICO => ['Assinaturas', 'Termo de Menores: consultar o histórico de autorizações'],
+        self::ASSINATURA_TERMO_MENORES_EMITIR => ['Assinaturas', 'Termo de Menores: emitir no balcão (conferindo os documentos originais)'],
+        self::ASSINATURA_TERMO_MENORES_ENTRADA => ['Assinaturas', 'Termo de Menores: parear o aparelho da entrada do evento (conferência pelo site)'],
         self::ASSINATURA_DIRETORIA => ['Assinaturas', 'Diretoria: áreas da diretoria, titulares e substitutos que assinam documentos'],
         self::ASSINATURA_CONTRATOS => ['Contratos', 'Redigir os contratos do próprio setor (validar é da Gerência)'],
         self::CONTRATOS_BIBLIOTECA => ['Contratos', 'Biblioteca de cláusulas e modelos do setor: cadastrar, editar e excluir'],
@@ -400,7 +407,8 @@ final class Permissions
         // Termo de Menores: termos, tablet ou histórico; cada tela confere a sua.
         'acessar-termo-menores' => [
             self::ASSINATURA_TERMO_MENORES_GERENCIAR, self::ASSINATURA_TERMO_MENORES_PAREAR,
-            self::ASSINATURA_TERMO_MENORES_HISTORICO,
+            self::ASSINATURA_TERMO_MENORES_HISTORICO, self::ASSINATURA_TERMO_MENORES_EMITIR,
+            self::ASSINATURA_TERMO_MENORES_ENTRADA,
         ],
 
         // Biblioteca de cláusulas e modelos (Contratos): quem redige consulta
@@ -415,6 +423,7 @@ final class Permissions
             self::ASSINATURA_REVISAR, self::ASSINATURA_REVISAR_COORDENACAO, self::ASSINATURA_DIRETORIA,
             self::ASSINATURA_CONTRATOS, self::CONTRATOS_ASSINATURA, self::ASSINATURA_TERMO_MENORES_GERENCIAR,
             self::ASSINATURA_TERMO_MENORES_PAREAR, self::ASSINATURA_TERMO_MENORES_HISTORICO,
+            self::ASSINATURA_TERMO_MENORES_EMITIR, self::ASSINATURA_TERMO_MENORES_ENTRADA,
         ],
     ];
 

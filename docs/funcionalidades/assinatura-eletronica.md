@@ -2107,12 +2107,19 @@ arquivo preso ao documento, permissão, manifesto com o hash e o servidor de arq
 gastando tentativa, código vencido, espera e teto de reenvio, código substituído, falha de SMTP, modelo
 de CPF que não envia, signatário sem e-mail travando o congelamento e o manifesto.
 `SignatureMinorTermKioskTest` cobre o Termo de Menores no tablet: pareamento (uso único, prazo do QR,
-12 h, revogação), tablet sem pareamento, só adultos como responsável, menor como responsável recusado,
-CPF errado contando por título, MultiClubes fora do ar, sem termo vigente, menores por sobrenome,
+12 h, revogação), tablet sem pareamento, só titular e cônjuge maiores como pai ou mãe (filho adulto e
+menor recusados), CPF errado contando por título, MultiClubes fora do ar, sem termo vigente, só filhos e
+filhas menores (neta fora), declaração "pai"/"mãe" obrigatória e levada ao termo e ao histórico,
 dados que faltam (digitados, inválidos e pulados), fluxo completo até assinado com a via, "já
 autorizado", documento abandonado cancelado, "Concluir", histórico com a foto e a revisão de fora.
 `SignatureMinorTermPanelTest` cobre as telas do computador (permissões, cadastro, vigência que cruza,
-modelo que não serve, desativar, QR de pareamento) e `Unit\MinorTermRulesTest`, sobrenome e maioridade.
+modelo que não serve, desativar, QR de pareamento) e `Unit\MinorTermRulesTest`, pai/mãe, filho/filha e maioridade.
+`SignatureMinorTermOnlineTest` (18/12/2026) cobre o balcão, o link fixo do site e a entrada do evento:
+escopo `termo-menores`, link fechado/inexistente, código por e-mail errado (429 depois de 5), formulário
+declarado com anexos e comprovante, "já autorizado", menor adulto e acompanhante igual ao pai/mãe recusados,
+acompanhante colhido na entrada até o Conferido, troca de acompanhante cancelando o termo não assinado,
+aparelho da entrada e tablet que não se misturam, operador obrigatório, sócio pelo login do site, painel
+sem link de termo de menores, tela do balcão, tela da entrada e validação do termo (site e acompanhante).
 `SignatureRemoteLinkTest` cobre a assinatura remota: envio (só o hash no banco, e-mail corrigido,
 prazo do documento estendido, trilha sem o token), site não configurado, SMTP fora do ar, token
 próprio e origem da API, fluxo completo (CPF completo mesmo em modelo de quatro dígitos, foto

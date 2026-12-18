@@ -149,7 +149,7 @@
         <tr><td class="n">8</td><td><a href="#depois">Depois de assinado: onde está o documento e a revisão</a></td><td class="who">todos</td></tr>
         <tr><td class="n">9</td><td><a href="#govbr">Assinatura pelo gov.br (quem não vem ao balcão)</a></td><td class="who">atendimento</td></tr>
         <tr><td class="n">10</td><td><a href="#remota">Assinatura a distância por link (sem gov.br)</a></td><td class="who">atendimento</td></tr>
-        <tr><td class="n">11</td><td><a href="#menores">Termo de Menores (autoatendimento nos eventos)</a></td><td class="who">organização dos eventos, entrada</td></tr>
+        <tr><td class="n">11</td><td><a href="#menores">Termo de Menores (tablet, balcão, site e entrada dos eventos)</a></td><td class="who">organização dos eventos, entrada</td></tr>
         <tr><td class="n">12</td><td><a href="#diretoria">Assinatura da Diretoria (diretores no tablet)</a></td><td class="who">atendimento, diretoria</td></tr>
         <tr><td class="n">13</td><td><a href="#contratos">Contratos: redigir, validar na Gerência e mandar assinar</a></td><td class="who">quem redige contratos, Gerência</td></tr>
         <tr><td class="n">14</td><td><a href="#problemas">Problemas comuns</a></td><td class="who">todos</td></tr>
@@ -1075,7 +1075,8 @@
             a ser assinado só pelo gov.br.</li>
         <li>O <b>diretor</b> também pode receber o link (desde 09/11/2026), com CPF completo e foto. Num documento com
             outros signatários, o link dele só sai depois que eles assinarem (nos contratos, a qualquer hora). O
-            <b>Termo de Menores</b> é assinado no tablet do evento.</li>
+            <b>Termo de Menores</b> não sai por link pelo painel: quem preenche pelo site do evento recebe o link
+            sozinho, e o acompanhante assina na entrada.</li>
         <li>Quem assina pelo link vê quem já assinou, e no documento que lê já aparece a assinatura dessas pessoas.</li>
         <li>O manifesto do PDF assinado diz que foi <b>assinatura remota</b>, para qual e-mail o link foi, quem enviou e
             de qual endereço de internet a pessoa assinou.</li>
@@ -1086,12 +1087,14 @@
 
 <!-- ====================================================== 11 -->
 <div class="section" id="menores">
-    <h2>11. Termo de Menores (autoatendimento nos eventos)</h2>
+    <h2>11. Termo de Menores (tablet, balcão, site e entrada dos eventos)</h2>
 
-    <p>Nos eventos, o <b>responsável</b> autoriza a entrada de um <b>menor de idade</b> sozinho, num tablet de
-        autoatendimento — sem papel e sem atendente. É só para <b>sócios</b>: responsável e menor são do
-        <b>mesmo título</b>. Cada termo assinado é um documento como os outros: PDF com comprovante, via por e-mail
-        e cópia na pasta de rede.</p>
+    <p>Nos eventos, o <b>pai ou a mãe</b> autoriza a entrada de um <b>menor de idade</b>. O termo sai de quatro
+        jeitos: no <b>tablet de autoatendimento</b> (sócio, sem atendente), <b>de casa pelo site</b> (o sócio com o
+        login do site; quem não é sócio pelo formulário, anexando o documento dele e o do menor), ou no
+        <b>balcão</b>, com os documentos originais. O pai ou a mãe também pode autorizar o menor a vir com
+        <b>outro adulto</b> (o <b>acompanhante</b>), que assina na entrada do evento. Cada termo assinado é um
+        documento como os outros: PDF com comprovante, via por e-mail e cópia na pasta de rede.</p>
 
     <h3>Antes do evento: cadastrar o termo</h3>
     <table class="steps">
@@ -1099,7 +1102,7 @@
             <td class="n"><span class="num">1</span></td>
             <td>O texto do evento (nome, local, datas) fica num <b>modelo</b>, em <span class="menu">Assinaturas →
                 Modelos</span>. Os dados da pessoa entram sozinhos, pelos campos <code>[[nome_responsavel]]</code>,
-                <code>[[e_mail_responsavel]]</code>, <code>[[cpf_responsavel]]</code>, <code>[[rg_responsavel]]</code>,
+                <code>[[parentesco_responsavel]]</code>, <code>[[e_mail_responsavel]]</code>, <code>[[cpf_responsavel]]</code>, <code>[[rg_responsavel]]</code>,
                 <code>[[endereco_responsavel]]</code>, <code>[[nome_menor]]</code>, <code>[[idade_menor]]</code>,
                 <code>[[cpf_menor]]</code> e <code>[[rg_menor]]</code> — todos do tipo <b>Texto</b>. A data vai num
                 campo do tipo <b>Data da assinatura</b>. Exija a foto e use a conferência "CPF completo".</td>
@@ -1110,7 +1113,41 @@
                 evento, o modelo e o período em que o tablet aceita termos novos. Só um termo fica disponível por
                 vez: o sistema recusa período que cruza o de outro. Se o modelo não servir, a tela diz por quê.</td>
         </tr>
+        <tr>
+            <td class="n"><span class="num">3</span></td>
+            <td>Para oferecer <b>acompanhante</b>, escolha também o <b>Modelo com acompanhante</b>: o mesmo texto com
+                o campo <code>[[nome_acompanhante]]</code> (e, se quiser, <code>[[cpf_acompanhante]]</code>).</td>
+        </tr>
+        <tr>
+            <td class="n"><span class="num">4</span></td>
+            <td>Para aceitar pelo site, marque <b>Aceitar pelo site</b> e, se quiser, a data em que o link abre. Em
+                <span class="btn2">Editar</span> aparece o <b>link fixo do evento</b>: ele não muda e pode ir para
+                cartaz e redes sociais.</td>
+        </tr>
     </table>
+
+    <h3>No balcão</h3>
+    <p>Para quem não é sócio, para o caso que o tablet não atende (neto, enteado, filho sem cadastro) e para o termo
+        com acompanhante. Peça os <b>documentos originais</b> do pai ou da mãe e do menor (que mostra a filiação).
+        Em <span class="menu">Assinaturas → Termo de Menores → Balcão</span>, escolha o evento, se o menor vem com o
+        pai ou a mãe ou com acompanhante, preencha os dados, marque <b>Conferi os documentos originais</b> e clique
+        em <span class="btn">Gerar termo</span>. Libere a assinatura no tablet do balcão como qualquer documento. O
+        comprovante com o QR Code vai para o e-mail informado.</p>
+
+    <h3>De casa, pelo site</h3>
+    <p>O pai ou a mãe abre o link do evento. O <b>sócio</b> entra com o login do site (só titular ou cônjuge, para
+        o filho ou a filha). <b>Sem login ou não sócio</b>: confirma o e-mail com um código de 6 números, preenche os
+        dados, anexa o documento dele e o do menor (pode ser foto do celular), confirma o CPF, tira a foto e assina.
+        Depois de assinar, recebe o <b>comprovante</b> por e-mail, com QR Code e um código de 8 letras e números.</p>
+
+    <h3>Na entrada do evento: o celular da equipe</h3>
+    <p>A conferência é feita <b>pelo site do clube</b>, num celular pareado em
+        <span class="menu">Assinaturas → Termo de Menores → Entrada</span> (<span class="btn">Gerar QR de
+        pareamento</span>; vale 5 minutos, o aparelho fica pareado por 12 horas). Quem confere digita o <b>próprio
+        nome e CPF</b>. Leia o QR do comprovante (ou digite o código, o nome ou o CPF): o cartão mostra o menor, o pai
+        ou a mãe, a foto de quem assinou e <b>cada documento anexado, uma página por vez</b>. Confira e toque em
+        <span class="btn">Conferido</span>. No termo com acompanhante, toque em <span class="btn2">Colher assinatura
+        do acompanhante</span>: ele fotografa o documento dele, assina e tira a foto no próprio celular.</p>
 
     <h3>No dia: parear o tablet</h3>
     <table class="steps">
@@ -1134,12 +1171,15 @@
 
     <h3>O que o sócio faz no tablet</h3>
     <ol>
-        <li>Digita o <b>número do título</b> e toca no nome do responsável (só aparecem os maiores de 18 anos).</li>
+        <li>Digita o <b>número do título</b> e toca no seu nome. Só o <b>pai ou a mãe</b> assina: aparecem o
+            titular e o cônjuge do título, maiores de 18 anos.</li>
         <li>Confirma com o <b>CPF completo</b>. São 5 tentativas.</li>
         <li>Se faltar e-mail ou RG no cadastro do clube, o tablet pede — dá para <b>pular</b>, e o termo sai com
             "não informado". Sem e-mail, não há via.</li>
-        <li>Escolhe o <b>menor</b>. Aparecem os menores do título com algum sobrenome igual ao do responsável. Quem
-            já tem termo no evento aparece como <b>Já autorizado ✓</b>.</li>
+        <li>Confirma <span class="btn2">Sou o pai</span> ou <span class="btn2">Sou a mãe</span> e escolhe o
+            <b>filho ou a filha</b>. Aparecem os filhos e filhas menores de idade do título. Quem já tem termo no
+            evento aparece como <b>Já autorizado ✓</b>. Neto, sobrinho e outros casos não passam pelo tablet:
+            a pessoa procura a organização do evento.</li>
         <li>Lê o termo, aceita, assina na tela e tira a foto.</li>
         <li>Aparece a <b>tela verde</b>: "Apresente ao Representante do Clube", com o nome e a idade do menor e o
             nome e a foto do responsável. Ela só sai quando alguém toca em <span class="btn2">Concluir</span> ou em
@@ -1158,6 +1198,8 @@
     <ul>
         <li><b>Um termo por menor.</b> Dois filhos, dois termos — o segundo sai pelo
             <span class="btn2">Autorizar outro menor</span>.</li>
+        <li>Termo novo para um menor cujo termo ainda não foi assinado cancela o anterior (é assim que se troca o
+            acompanhante).</li>
         <li>O termo de menores <b>não passa pela revisão interna</b>.</li>
         <li>Nada do que o sócio digita no tablet muda o cadastro do clube.</li>
         <li>O tablet volta sozinho ao início depois de 2 minutos parado (menos na tela verde).</li>

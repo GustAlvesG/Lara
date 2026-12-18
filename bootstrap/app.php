@@ -36,6 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Tablet de autoatendimento do Termo de Menores: só responde ao
             // aparelho pareado (cookie `lara_minor_device`, 12 h).
             'signature_minor_device' => \App\Http\Middleware\EnsureMinorTermDevice::class,
+            // Termo de Menores: o aparelho da entrada do evento, pelo site (18/12/2026).
+            'minor_entry_device' => \App\Http\Middleware\EnsureMinorTermEntryDevice::class,
             // Assinatura remota: o servidor do site externo (token próprio +
             // origem) e a sessão aberta pelo link do e-mail (header).
             'signature_remote_api' => \App\Http\Middleware\EnsureSignatureRemoteClient::class,

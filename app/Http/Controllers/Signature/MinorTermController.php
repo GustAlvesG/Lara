@@ -9,7 +9,9 @@ use App\Models\SignatureMinorAuthorization;
 use App\Models\SignatureMinorTerm;
 use App\Models\SignatureTemplate;
 use App\Services\Signature\MinorTerms\KioskDeviceService;
+use App\Services\Signature\MinorTerms\MinorTermException;
 use App\Services\Signature\MinorTerms\MinorTermFields;
+use App\Services\Signature\MinorTerms\MinorTermIssuer;
 use App\Services\Signature\SignatureQrCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -28,8 +30,10 @@ use Illuminate\Validation\ValidationException;
  */
 class MinorTermController extends Controller
 {
-    public function __construct(private KioskDeviceService $devices)
-    {
+    public function __construct(
+        private KioskDeviceService $devices,
+        private MinorTermIssuer $issuer,
+    ) {
     }
 
     /** O item do menu: cai na primeira tela que a pessoa alcança. */
@@ -39,8 +43,10 @@ class MinorTermController extends Controller
 
         return match (true) {
             $usuario->can(P::ASSINATURA_TERMO_MENORES_HISTORICO) => redirect()->route('minor-terms.history'),
+            $usuario->can(P::ASSINATURA_TERMO_MENORES_EMITIR) => redirect()->route('minor-terms.counter'),
             $usuario->can(P::ASSINATURA_TERMO_MENORES_GERENCIAR) => redirect()->route('minor-terms.terms'),
-            default => redirect()->route('minor-terms.devices'),
+            $usuario->can(P::ASSINATURA_TERMO_MENORES_PAREAR) => redirect()->route('minor-terms.devices'),
+            default => redirect()->route('minor-terms.entry-devices'),
         };
     }
 
@@ -106,17 +112,47 @@ class MinorTermController extends Controller
         $dados = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'signature_template_id' => ['required', 'integer', 'exists:signature_templates,id'],
+            'companion_template_id' => ['nullable', 'integer', 'exists:signature_templates,id'],
             'starts_on' => ['required', 'date'],
             'ends_on' => ['required', 'date', 'after_or_equal:starts_on'],
             'active' => ['nullable', 'boolean'],
+            'online_enabled' => ['nullable', 'boolean'],
+            'online_opens_on' => ['nullable', 'date', 'before_or_equal:ends_on'],
         ], [
             'ends_on.after_or_equal' => 'O fim da vigência não pode ser antes do início.',
+            'online_opens_on.before_or_equal' => 'O link do site precisa abrir até o último dia do evento.',
         ], [
             'name' => 'nome do evento',
             'signature_template_id' => 'modelo',
+            'companion_template_id' => 'modelo com acompanhante',
             'starts_on' => 'início da vigência',
             'ends_on' => 'fim da vigência',
+            'online_opens_on' => 'abertura do link no site',
         ]);
+
+        $acompanhante = null;
+
+        if (!empty($dados['companion_template_id'])) {
+            $acompanhante = SignatureTemplate::findOrFail($dados['companion_template_id']);
+
+            if ($acompanhante->single_use) {
+                throw ValidationException::withMessages(['companion_template_id' => 'Escolha um modelo da lista de Modelos.']);
+            }
+
+            $problemas = MinorTermFields::companionTemplateProblems($acompanhante->currentVersion());
+
+            if ($problemas !== []) {
+                throw ValidationException::withMessages(['companion_template_id' => $problemas]);
+            }
+        }
+
+        $online = $request->boolean('online_enabled');
+
+        if ($online && config('signature.remote.site_url', '') === '') {
+            throw ValidationException::withMessages([
+                'online_enabled' => 'O link do site precisa do endereço do site configurado (SIGNATURE_REMOTE_SITE_URL).',
+            ]);
+        }
 
         $modelo = SignatureTemplate::findOrFail($dados['signature_template_id']);
 
@@ -147,9 +183,15 @@ class MinorTermController extends Controller
             'name' => trim($dados['name']),
             // A raiz das versões: o documento sai sempre da versão vigente.
             'signature_template_id' => $modelo->root_id ?? $modelo->id,
+            'companion_template_id' => $acompanhante ? ($acompanhante->root_id ?? $acompanhante->id) : null,
             'starts_on' => $dados['starts_on'],
             'ends_on' => $dados['ends_on'],
             'active' => $ativo,
+            'online_enabled' => $online,
+            'online_opens_on' => $dados['online_opens_on'] ?? null,
+            // O link fixo nasce na primeira vez que o online é ligado e não
+            // muda mais: já pode estar impresso em cartaz.
+            'online_code' => $term?->online_code ?? ($online ? SignatureMinorTerm::generateOnlineCode() : null),
         ];
     }
 
@@ -165,7 +207,11 @@ class MinorTermController extends Controller
             ->where('single_use', false)
             ->orderBy('name')
             ->get()
-            ->map(fn(SignatureTemplate $t) => ['template' => $t, 'problems' => MinorTermFields::templateProblems($t)]);
+            ->map(fn(SignatureTemplate $t) => [
+                'template' => $t,
+                'problems' => MinorTermFields::templateProblems($t),
+                'companion_problems' => MinorTermFields::companionTemplateProblems($t),
+            ]);
     }
 
     /* ------------------------------------------------------------------
@@ -175,6 +221,7 @@ class MinorTermController extends Controller
     public function devices()
     {
         $tablets = SignatureKioskDevice::whereNotNull('paired_at')
+            ->where('kind', SignatureKioskDevice::KIND_TABLET)
             ->orderByDesc('paired_at')
             ->limit(30)
             ->get();
@@ -219,10 +266,177 @@ class MinorTermController extends Controller
 
     public function revoke(Request $request, SignatureKioskDevice $signatureKioskDevice): RedirectResponse
     {
+        abort_if($signatureKioskDevice->isEntry(), 404);
+
         $this->devices->revoke($signatureKioskDevice, $request->user()->name);
 
         return redirect()->route('minor-terms.devices')
             ->with('success', $signatureKioskDevice->label() . ' despareado: ele para de gerar termos na próxima tela.');
+    }
+
+    /* ------------------------------------------------------------------
+     | Aparelhos da entrada (conferência pelo site, 18/12/2026)
+     |------------------------------------------------------------------*/
+
+    public function entryDevices()
+    {
+        $aparelhos = SignatureKioskDevice::whereNotNull('paired_at')
+            ->where('kind', SignatureKioskDevice::KIND_ENTRY)
+            ->orderByDesc('paired_at')
+            ->limit(30)
+            ->get();
+
+        return view('signature.minor-terms.entry-devices', [
+            'devices' => $aparelhos,
+            'ttlHours' => $this->devices->ttlHours(),
+            'pairingSeconds' => (int) config('signature.minor_terms.pairing_ttl_seconds', 300),
+            'siteConfigured' => config('signature.remote.site_url', '') !== '',
+            'entryUrl' => rtrim((string) config('signature.remote.site_url', ''), '/') . '/termo-menores/entrada',
+        ]);
+    }
+
+    /**
+     * O QR de pareamento da entrada: o endereço da página de pareamento do
+     * site, com o segredo depois do `#`. O código digitado vale sempre.
+     */
+    public function startEntryPairing(Request $request, SignatureQrCode $qr): JsonResponse
+    {
+        abort_if(config('signature.remote.site_url', '') === '', 409, 'Falta o endereço do site (SIGNATURE_REMOTE_SITE_URL).');
+
+        $dados = $request->validate(['name' => ['nullable', 'string', 'max:80']]);
+
+        $pareamento = $this->devices->startPairing(
+            $dados['name'] ?? null,
+            $request->user()->id,
+            $request->user()->name,
+            SignatureKioskDevice::KIND_ENTRY,
+        );
+
+        return response()->json([
+            'device' => $pareamento['device']->id,
+            'qr_src' => $qr->dataUri($pareamento['payload'], 260),
+            'manual_code' => $pareamento['manual_code'],
+            'expires_in' => (int) config('signature.minor_terms.pairing_ttl_seconds', 300),
+            'status_url' => route('minor-terms.entry-devices.status', $pareamento['device']),
+        ]);
+    }
+
+    public function entryDeviceStatus(SignatureKioskDevice $signatureKioskDevice): JsonResponse
+    {
+        abort_unless($signatureKioskDevice->isEntry(), 404);
+
+        return $this->deviceStatus($signatureKioskDevice);
+    }
+
+    public function revokeEntry(Request $request, SignatureKioskDevice $signatureKioskDevice): RedirectResponse
+    {
+        abort_unless($signatureKioskDevice->isEntry(), 404);
+
+        $this->devices->revoke($signatureKioskDevice, $request->user()->name);
+
+        return redirect()->route('minor-terms.entry-devices')
+            ->with('success', $signatureKioskDevice->label() . ' despareado: a conferência para nele na próxima consulta.');
+    }
+
+    /* ------------------------------------------------------------------
+     | Balcão (18/12/2026)
+     |------------------------------------------------------------------*/
+
+    /**
+     * Emitir no balcão: o atendente confere os documentos ORIGINAIS (do pai
+     * ou da mãe e do menor, com a filiação), digita os dados e gera o termo.
+     * A assinatura é no tablet de assinatura comum, pela tela do documento.
+     */
+    public function counter()
+    {
+        return view('signature.minor-terms.counter', [
+            'terms' => $this->counterTerms(),
+            'current' => SignatureMinorTerm::current(),
+        ]);
+    }
+
+    public function issueCounter(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'signature_minor_term_id' => ['required', 'integer'],
+            'kind' => ['required', 'in:responsavel,acompanhante'],
+            'title_code' => ['nullable', 'string', 'max:20'],
+            'responsible_name' => ['required', 'string', 'max:150'],
+            'responsible_cpf' => ['required', 'string', 'max:20'],
+            'responsible_email' => ['nullable', 'email', 'max:150'],
+            'responsible_rg' => ['nullable', 'string', 'max:20'],
+            'responsible_address' => ['nullable', 'string', 'max:255'],
+            'responsible_relationship' => ['required', 'in:pai,mae'],
+            'minor_name' => ['required', 'string', 'max:150'],
+            'minor_birth_date' => ['required', 'date', 'before_or_equal:today'],
+            'minor_cpf' => ['nullable', 'string', 'max:20'],
+            'minor_rg' => ['nullable', 'string', 'max:20'],
+            'companion_name' => ['nullable', 'required_if:kind,acompanhante', 'string', 'max:150'],
+            'companion_cpf' => ['nullable', 'required_if:kind,acompanhante', 'string', 'max:20'],
+            'originals_checked' => ['accepted'],
+        ], [
+            'originals_checked.accepted' => 'Confira os documentos originais (do pai ou da mãe e do menor, com a filiação) antes de emitir.',
+            'companion_name.required_if' => 'Informe o nome do acompanhante.',
+            'companion_cpf.required_if' => 'Informe o CPF do acompanhante.',
+        ]);
+
+        $termo = $this->counterTerms()->firstWhere('id', (int) $dados['signature_minor_term_id']);
+
+        if (!$termo) {
+            throw ValidationException::withMessages(['signature_minor_term_id' => 'Escolha um termo ativo.']);
+        }
+
+        try {
+            $autorizacao = $this->issuer->issue([
+                'term' => $termo,
+                'kind' => $dados['kind'],
+                'origin' => SignatureMinorAuthorization::ORIGIN_COUNTER,
+                'title_code' => $dados['title_code'] ?? null,
+                'responsible' => [
+                    'name' => $dados['responsible_name'],
+                    'cpf' => $dados['responsible_cpf'],
+                    'email' => $dados['responsible_email'] ?? null,
+                    'rg' => $dados['responsible_rg'] ?? null,
+                    'address' => $dados['responsible_address'] ?? null,
+                    'relationship' => $dados['responsible_relationship'],
+                ],
+                'minor' => [
+                    'name' => $dados['minor_name'],
+                    'birth_date' => \Illuminate\Support\Carbon::parse($dados['minor_birth_date']),
+                    'cpf' => $dados['minor_cpf'] ?? null,
+                    'rg' => $dados['minor_rg'] ?? null,
+                ],
+                'companion' => $dados['kind'] === SignatureMinorAuthorization::KIND_COMPANION
+                    ? ['name' => $dados['companion_name'] ?? '', 'cpf' => $dados['companion_cpf'] ?? '']
+                    : null,
+                'issued_by' => $request->user()->id,
+                'issued_by_name' => $request->user()->name,
+            ]);
+        } catch (MinorTermException $e) {
+            return back()->withInput()->withErrors(['minor_term' => $e->getMessage()]);
+        }
+
+        $mensagem = 'Termo de ' . $autorizacao->minor_name . ' gerado (comprovante ' . $autorizacao->receipt_code . '). '
+            . 'Libere a assinatura do pai ou da mãe no tablet do balcão.'
+            . ($autorizacao->isCompanion() ? ' O acompanhante assina na entrada do evento.' : '');
+
+        return $request->user()->can('acessar-documentos-assinatura')
+            ? redirect()->route('signature-documents.show', $autorizacao->signature_document_id)->with('success', $mensagem)
+            : redirect()->route('minor-terms.counter')->with('success', $mensagem);
+    }
+
+    /**
+     * Os termos que o balcão emite: ativos e ainda não encerrados (o balcão
+     * pode adiantar o termo de um evento que começa depois).
+     *
+     * @return \Illuminate\Support\Collection<int, SignatureMinorTerm>
+     */
+    private function counterTerms()
+    {
+        return SignatureMinorTerm::where('active', true)
+            ->whereDate('ends_on', '>=', now()->toDateString())
+            ->orderBy('starts_on')
+            ->get();
     }
 
     /* ------------------------------------------------------------------
@@ -249,7 +463,12 @@ class MinorTermController extends Controller
                 $q->where(function ($q) use ($busca) {
                     $q->where('minor_name', 'like', '%' . $busca . '%')
                         ->orWhere('responsible_name', 'like', '%' . $busca . '%')
+                        ->orWhere('companion_name', 'like', '%' . $busca . '%')
                         ->orWhere('title_code', $busca);
+
+                    if ($codigo = SignatureMinorAuthorization::receiptCodeFrom($busca)) {
+                        $q->orWhere('receipt_code', $codigo);
+                    }
                 });
             })
             ->orderByDesc('id')

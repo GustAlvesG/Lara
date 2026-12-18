@@ -34,8 +34,8 @@
     <!-- M2. Quem é o responsável -->
     <section class="screen" id="tela-m-responsavel">
       <div class="pad grow">
-        <h2>Quem é o responsável?</h2>
-        <p class="lead">Toque no seu nome. O responsável precisa ser maior de idade.</p>
+        <h2>Quem vai assinar?</h2>
+        <p class="lead">Toque no seu nome. Só o pai ou a mãe (titular ou cônjuge do título) pode autorizar.</p>
         <div class="lista" id="mAdultos"></div>
       </div>
       <div class="foot">
@@ -88,11 +88,21 @@
     <!-- M5. Qual menor -->
     <section class="screen" id="tela-m-menores">
       <div class="pad grow">
-        <h2>Qual menor você vai autorizar?</h2>
-        <p class="lead" id="mMenoresLead">Aparecem os menores do seu título com sobrenome em comum com o seu. Um termo por menor.</p>
+        <h2>Qual filho ou filha você vai autorizar?</h2>
+
+        <div class="q">
+          <span class="q-title">Você é:</span>
+          <div class="parentesco" id="mParentesco" role="radiogroup" aria-label="Pai ou mãe">
+            <button type="button" class="btn btn-ghost" data-parentesco="pai" role="radio" aria-checked="false">Sou o pai</button>
+            <button type="button" class="btn btn-ghost" data-parentesco="mae" role="radio" aria-checked="false">Sou a mãe</button>
+          </div>
+        </div>
+
+        <p class="lead" id="mMenoresLead">Aparecem os filhos e filhas menores de idade do seu título. Um termo por menor.</p>
         <div class="lista" id="mMenores"></div>
         <p class="note note-warn hidden" id="mSemMenores">
-          Não há menor deste título com sobrenome em comum com o seu. Procure a organização do evento.
+          Não há filho ou filha menor de idade neste título. Se o menor é seu filho e não aparece aqui,
+          procure a organização do evento.
         </p>
       </div>
       <div class="foot">

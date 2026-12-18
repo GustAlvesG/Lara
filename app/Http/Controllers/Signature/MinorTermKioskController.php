@@ -116,6 +116,8 @@ class MinorTermKioskController extends Controller
     {
         $dados = $request->validate([
             'minor' => ['required', 'integer'],
+            // A declaração de quem assina: só pai e mãe (18/12/2026).
+            'relationship' => ['required', 'string', 'in:pai,mae'],
             'responsible_email' => ['nullable', 'string', 'max:150'],
             'responsible_rg' => ['nullable', 'string', 'max:40'],
             'minor_cpf' => ['nullable', 'string', 'max:20'],
@@ -126,6 +128,7 @@ class MinorTermKioskController extends Controller
             $resultado = $this->terms->createDocument(
                 $this->device($request),
                 (int) $dados['minor'],
+                $dados['relationship'],
                 [
                     'responsible_email' => $dados['responsible_email'] ?? null,
                     'responsible_rg' => $dados['responsible_rg'] ?? null,

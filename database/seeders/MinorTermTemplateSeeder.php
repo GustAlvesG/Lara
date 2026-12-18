@@ -24,8 +24,13 @@ class MinorTermTemplateSeeder extends Seeder
 {
     public const NAME = 'Termo de Menores — OKTOBERPET 2026';
 
+    /** O termo com acompanhante autorizado (18/12/2026): duas assinaturas. */
+    public const COMPANION_NAME = 'Termo de Menores com acompanhante — OKTOBERPET 2026';
+
     public function run(): void
     {
+        $this->companion();
+
         if (SignatureTemplate::where('name', self::NAME)->exists()) {
             $this->command?->line('  Já existe, mantido: ' . self::NAME);
 
@@ -47,6 +52,73 @@ class MinorTermTemplateSeeder extends Seeder
     }
 
     /**
+     * O modelo com acompanhante: o pai ou a mãe autoriza o menor a vir com
+     * outro adulto, que assina na entrada do evento. Os dois assinam no
+     * [[assinatura]] (sem partes).
+     */
+    private function companion(): void
+    {
+        if (SignatureTemplate::where('name', self::COMPANION_NAME)->exists()) {
+            $this->command?->line('  Já existe, mantido: ' . self::COMPANION_NAME);
+
+            return;
+        }
+
+        $texto = fn(string $key, string $label) => [
+            'key' => $key, 'label' => $label, 'required' => false, 'type' => SignatureFieldTypes::TEXT,
+        ];
+
+        $variaveis = $this->variables();
+        array_splice($variaveis, count($variaveis) - 1, 0, [
+            $texto(F::COMPANION_NAME, 'Nome do acompanhante'),
+            $texto(F::COMPANION_CPF, 'CPF do acompanhante'),
+        ]);
+
+        SignatureTemplate::create([
+            'name' => self::COMPANION_NAME,
+            'description' => 'Autorização de entrada de menor no evento com acompanhante indicado pelo pai ou pela mãe. O acompanhante assina na entrada.',
+            'body_html' => HtmlSanitizer::clean($this->companionBody(), SignatureDocumentRenderer::EXTRA_HTML_TAGS),
+            'variables' => $variaveis,
+            'requires_photo' => true,
+            'requires_initials' => false,
+            'identity_check' => SignatureTemplate::IDENTITY_FULL,
+            'retention_months' => 60,
+        ]);
+
+        $this->command?->info('  Modelo criado: ' . self::COMPANION_NAME);
+    }
+
+    private function companionBody(): string
+    {
+        return <<<'HTML'
+<h1>Autorização para entrada de menor de idade com acompanhante no evento OKTOBERPET 2026</h1>
+
+<p>Eu, <strong>[[nome_responsavel]]</strong>, na qualidade de [[parentesco_responsavel]] do menor abaixo,
+e-mail [[e_mail_responsavel]], portador (a) do CPF nº [[cpf_responsavel]], e RG nº [[rg_responsavel]], residente na
+[[endereco_responsavel]], autorizo o menor <strong>[[nome_menor]]</strong>, de [[idade_menor]] anos de idade, portador
+(a) do CPF nº [[cpf_menor]], e RG nº [[rg_menor]], a entrar e permanecer no evento “OKTOBERPET”, realizado nas
+dependências da Praça de Esportes Tabajaras – PET, em Volta Redonda/RJ, em companhia de
+<strong>[[nome_acompanhante]]</strong>, portador (a) do CPF nº [[cpf_acompanhante]], maior de idade.</p>
+
+<p>O acompanhante acima, ao assinar este termo, declara-se responsável pelo menor durante todo o evento, nos termos da
+Portaria nº 01/2026 da Vara da Infância, Juventude e Idoso da Comarca de Volta Redonda/RJ, comprometendo-se, sob as
+penas da lei, a permanecer com o menor durante toda a permanência no evento.</p>
+
+<p>Declaramos estar cientes de que o adolescente deverá portar documento oficial com foto durante toda a permanência
+no evento, e de que é expressamente proibido o fornecimento, consumo ou acesso de menores de idade a bebidas
+alcoólicas, produtos fumígenos ou quaisquer substâncias ilícitas, nos termos da legislação vigente.</p>
+
+<p>Autorizo, de forma gratuita, a captação e utilização da imagem do adolescente em fotografias e vídeos institucionais
+do evento “OKTOBERPET”, sem finalidade comercial, e que o CFCSN armazene por tempo indeterminado e sem fins
+comerciais cópias físicas e digitais dos documentos pessoais apresentados pelas partes.</p>
+
+<p>Volta Redonda, [[data]].</p>
+
+[[assinatura]]
+HTML;
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     private function variables(): array
@@ -57,6 +129,7 @@ class MinorTermTemplateSeeder extends Seeder
 
         return [
             $texto(F::RESPONSIBLE_NAME, 'Nome do responsável'),
+            $texto(F::RESPONSIBLE_RELATIONSHIP, 'Pai ou mãe'),
             $texto(F::RESPONSIBLE_EMAIL, 'E-mail do responsável'),
             $texto(F::RESPONSIBLE_CPF, 'CPF do responsável'),
             $texto(F::RESPONSIBLE_RG, 'RG do responsável'),
@@ -74,7 +147,7 @@ class MinorTermTemplateSeeder extends Seeder
         return <<<'HTML'
 <h1>Autorização para entrada de menores de idade no evento OKTOBERPET 2026</h1>
 
-<p>Eu, <strong>[[nome_responsavel]]</strong> (nome do pai, da mãe, ou responsável legal),
+<p>Eu, <strong>[[nome_responsavel]]</strong>, na qualidade de [[parentesco_responsavel]] do menor abaixo,
 e-mail [[e_mail_responsavel]], portador (a) do CPF nº [[cpf_responsavel]], e RG nº [[rg_responsavel]], residente na
 [[endereco_responsavel]] me responsabilizo por entrar e permanecer em companhia do menor <strong>[[nome_menor]]</strong>
 (nome da criança ou adolescente), de [[idade_menor]] anos de idade, portador (a) do CPF nº [[cpf_menor]], e RG nº

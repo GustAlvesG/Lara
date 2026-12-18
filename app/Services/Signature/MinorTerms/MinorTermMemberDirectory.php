@@ -35,7 +35,7 @@ class MinorTermMemberDirectory
      *
      * @return array{code: string, address: ?string, people: list<array{
      *     id: int, name: string, birth_date: ?Carbon, cpf: string, rg: ?string,
-     *     email: ?string, titular: bool
+     *     email: ?string, titular: bool, parentage: ?int, sex: ?string
      * }>}|null
      *
      * @throws MinorTermDirectoryUnavailable  MultiClubes fora do ar
@@ -57,7 +57,8 @@ class MinorTermMemberDirectory
             }
 
             $linhas = DB::connection('mc_sqlsrv')->select(
-                'SELECT TOP ' . self::LIMIT . ' m.Id, m.Name, m.BirthDate, m.DocumentUnmasked, m.Rg, m.Email, m.Titular
+                'SELECT TOP ' . self::LIMIT . ' m.Id, m.Name, m.BirthDate, m.DocumentUnmasked, m.Rg, m.Email, m.Titular,
+                    m.Parentage, m.Sex
                 FROM dbo.Members m
                 WHERE m.Title = ?
                     AND m.Status = 0
@@ -81,6 +82,14 @@ class MinorTermMemberDirectory
                 'rg' => trim((string) $linha->Rg) ?: null,
                 'email' => trim((string) $linha->Email) ?: null,
                 'titular' => (bool) $linha->Titular,
+                // Parentesco em relação ao TITULAR (dbo.Parentages.Id).
+                'parentage' => $linha->Parentage === null ? null : (int) $linha->Parentage,
+                // dbo.Members.Sex: 0 = masculino, 1 = feminino (conferido em 18/12/2026).
+                'sex' => match ((string) $linha->Sex) {
+                    '0' => 'M',
+                    '1' => 'F',
+                    default => null,
+                },
             ], $linhas),
         ];
     }
