@@ -361,7 +361,7 @@ Como foi feito (o "motor" não mudou: classes `Signature\Contract*`, tabelas `si
 | Signatários | Fornecedor, diretoria e testemunhas, declarados por quem redige ou pela Gerência. |
 | Data | A do fecho é a **data automática da assinatura**. |
 | Visto | Rubrica em **todas as páginas**. |
-| Anexos | Seguem junto para a assinatura. |
+| Anexos | Fazem parte do documento: entram no PDF depois do texto, com ou sem visto de página (16/12/2026). |
 | Aprovado | Gerava o documento **em rascunho, sem congelar**. Desde 11/12/2026: **congela e envia** — o Clube na aprovação, a contratada depois do presidente (ver o topo). |
 | Biblioteca e modelos | Cláusulas e modelos completos, **por setor**; qualquer usuário do módulo cria (desde 04/11/2026, cadastrar pede `contratos.biblioteca`). |
 | Aditivo | Nasce do contrato original, herdando partes e variáveis. |
@@ -820,7 +820,8 @@ de fora sem e-mail (não recebe o link remoto).
 - Signatários: o **presidente** primeiro (diretor, área da Presidência), depois os do clube, contratada,
   fiadores e testemunhas. Diretor passa por `DirectorAreaService::signerData`; mandato encerrado vira
   aviso e fica de fora — o `freeze` recusa até alguém ser escolhido para a parte.
-- Anexos do contrato são copiados com `SignatureAttachmentService::store` (sem chave, com o rótulo).
+- Anexos do contrato são copiados com `SignatureAttachmentService::store` (sem chave, com o rótulo) e, desde
+  16/12/2026, entram nas páginas do PDF (`appendix`; ver "Cabeçalho livre e anexos dentro do documento").
 - Daí em diante é o circuito de sempre (balcão, link remoto, gov.br, Assinatura Diretoria). **Sem ordem**
   (decisão do usuário, 09/11/2026): no contrato o presidente e os diretores **não** esperam quem é de fora da
   diretoria; a regra da ordem é só do módulo Assinaturas (`SignatureDocument::pendingNonDirectors()` volta vazio
@@ -958,6 +959,43 @@ Pedido do usuário: "os contratos de um módulo devem aparecer apenas nele", na 
   `test_documento_de_contrato_so_aparece_no_modulo_contratos` (a busca de contrato agora é testada na aba de
   Contratos).
 
+## Cabeçalho livre e anexos dentro do documento (16/12/2026)
+
+Pedidos do usuário: o cabeçalho "CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: …" passa a ser editável, e
+os anexos aparecem na validação da Gerência como parte do documento, com a opção de receberem o visto de página.
+
+**Cabeçalho**
+- `content.qualification.heading` ('' = padrão), no mesmo esquema do texto-base da qualificação
+  (`ContractQualification::HEADING` e `HEADING_ADDENDUM`, campos `{contratada}` e `{aditivo}`, `fillPlain`).
+  Igual a um dos padrões é gravado em branco. Sai como digitado (sem `mb_strtoupper`); só a contratada vai em
+  maiúsculas. O padrão gera o mesmo texto de antes.
+- Editor: cartão **Cabeçalho do contrato** na aba Partes (`qualBox('qualification.heading', …)`). Campo
+  desconhecido vira aviso na Conferência; mudança aparece no "o que mudou" (`ContractDiff`). O aditivo nasce com
+  o cabeçalho padrão (`inheritedContent` zera `heading`).
+
+**Anexos dentro do documento**
+- `signature_contract_attachments.with_initials` (padrão `true`): marcado no envio, trocado por
+  `PATCH contracts/{c}/anexos/{a}` (`contracts.attachments.update`, policy `manage`, só até a aprovação,
+  evento `attachment_initials`).
+- No envio, `SignatureAppendixComposer::inspect` confere que o arquivo pode ser costurado (PDF que o FPDI lê,
+  imagem que o GD abre); senão `ContractException` com o motivo.
+- Na geração do documento (`ContractDocumentGenerator::copyAttachments`) a cópia ganha
+  `signature_attachments.appendix = true` e `appendix_initials` = `with_initials`. Anexo antigo ilegível fica
+  como arquivo à parte, com aviso.
+- `SignatureDocumentRenderer::pdf`: com apêndices, o texto sai do dompdf sem manifesto (`bodyPdf`) e o
+  `SignatureAppendixComposer` (FPDI) monta texto → páginas de cada anexo → manifesto (só no final). Com visto, a
+  página do anexo é encolhida para caber acima de uma faixa de 26 mm, com "Visto — Gerência" e uma caixa por
+  signatário (rubrica no final e no andamento), como nas folhas do contrato. Imagem vira folha A4 (deitada se
+  larga) com o nome no alto. Toda página leva a linha de validação. O `original_sha256` cobre o PDF todo.
+- Servidor de arquivos: o anexo que está dentro do PDF não é copiado de novo ao lado (`archiveAttachments`).
+- Leitura e validação: `partials/annexes` depois da folha do leitor (e no Sumário, `#ct-annex-N`); no tablet,
+  `quiosque-gerencia.js` acrescenta os anexos depois do texto (`detail()` devolve `initials`). PDF é desenhado
+  pelo pdf.js 3.11 do CDN (`partials/annexes-script`, `window.ctRenderAnnexes`), o mesmo do tablet de
+  assinatura; sem ele, fica o link.
+- Testes: `SignatureContractTest` (`test_anexo_entra_nas_paginas_do_documento_com_ou_sem_visto`,
+  `test_anexo_que_o_sistema_nao_le_e_recusado_no_envio`,
+  `test_visto_do_anexo_liga_e_desliga_e_a_validacao_mostra_os_anexos`, `test_cabecalho_do_contrato_e_editavel`).
+
 ## Pasta Contratos no servidor de arquivos (14/12/2026)
 
 Pedido: o contrato não vai mais para "Documentos avulsos", e a pasta leva o nome do contratado que está no
@@ -1053,6 +1091,10 @@ A revisão automática usa `config/claude.php` (`ANTHROPIC_API_KEY`, `CLAUDE_CON
 
 ## Deploy
 
+- Deploy de 16/12/2026 (cabeçalho livre e anexos dentro do documento): migration `2026_12_16_100000`
+  (idempotente), `route:cache` (rota `contracts.attachments.update`) e `npm run build` (editor e tablet da
+  Gerência). Sem permissão nova. Documentos já congelados não mudam; os anexos dos contratos em andamento passam a
+  entrar no PDF quando o contrato for aprovado.
 - Deploy de 15/12/2026 (PDF atual na web e cópia parcial que se recupera): nada além do deploy normal. Sem
   migration, sem rota nova, sem permissão nova, sem `npm run build`. A rotina `signature:archive` (de hora em
   hora) regrava sozinha as cópias parciais atrasadas; para não esperar: `php artisan signature:archive`.

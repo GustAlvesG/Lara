@@ -171,13 +171,22 @@
             }).join('');
         avisos += '<details class="box warn ct-diff" open><summary>O que mudou desde a versão ' + c.diff.since + ' (devolvida)</summary><ul class="plain">' + linhas + '</ul></details>';
       }
+      var urlAnexo = function (a) { return URLS.attachment.replace('__ID__', c.id).replace('__ANEXO__', a.id); };
       if (c.attachments.length) {
-        avisos += '<div class="box soft"><b>Anexos</b><ul class="plain">' + c.attachments.map(function (a) {
-          return '<li><a target="_blank" rel="noopener" href="' + URLS.attachment.replace('__ID__', c.id).replace('__ANEXO__', a.id) + '">' + esc(a.label) + '</a></li>';
+        avisos += '<div class="box soft"><b>Anexos</b> — fazem parte do documento e estão no fim do texto.<ul class="plain">' + c.attachments.map(function (a, k) {
+          return '<li><a href="#ct-annex-' + (k + 1) + '">' + esc(a.label) + '</a> · ' + (a.initials ? 'com visto em todas as páginas' : 'sem visto de página') + '</li>';
         }).join('') + '</ul></div>';
       }
       $('#cAvisos').innerHTML = avisos;
-      $('#cTexto').innerHTML = c.html;
+      // Os anexos depois do texto, como no PDF de assinatura (16/12/2026).
+      $('#cTexto').innerHTML = c.html + (c.attachments.length ? '<div class="ct-annexes">' + c.attachments.map(function (a, k) {
+        var corpo = /^image\//.test(a.mime || '')
+          ? '<img class="ct-annex-img" src="' + urlAnexo(a) + '" alt="' + esc(a.label) + '">'
+          : '<div class="ct-annex-pdf" data-ct-pdf="' + urlAnexo(a) + '"><a target="_blank" rel="noopener" href="' + urlAnexo(a) + '">Abrir o PDF do anexo</a></div>';
+        return '<section class="ct-annex" id="ct-annex-' + (k + 1) + '"><header class="ct-annex-head"><b>' + esc(a.label) + '</b>'
+          + '<span class="ct-annex-tag' + (a.initials ? ' is-on' : '') + '">' + (a.initials ? 'Com visto em todas as páginas' : 'Sem visto de página') + '</span></header>' + corpo + '</section>';
+      }).join('') + '</div>' : '');
+      if (window.ctRenderAnnexes) window.ctRenderAnnexes($('#cTexto'));
       $('#btnAprovar').disabled = c.errors.length > 0;
       $('#btnIA').style.display = c.ai && c.ai.enabled ? '' : 'none';
       if (c.ai && c.ai.review) {

@@ -29,6 +29,8 @@
   <link rel="preconnect" href="https://fonts.bunny.net">
   <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800|unbounded:500,600,700|jetbrains-mono:500,600&display=swap" rel="stylesheet" />
   @include('signature.contracts.partials.styles')
+  {{-- Anexos em PDF desenhados depois do texto (16/12/2026). --}}
+  @include('signature.contracts.partials.annexes-script')
   <script>window.GERENCIA = {
     urls: @json($urls),
     ociosoSegundos: {{ (int) $idleSeconds }},

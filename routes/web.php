@@ -1923,6 +1923,9 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
                 ->middleware('throttle:30,1')->name('attachments.store');
             Route::get('/anexos/{signatureContractAttachment}', [SignatureContractController::class, 'showAttachment'])
                 ->whereNumber('signatureContractAttachment')->name('attachments.show');
+            // O visto de página do anexo (16/12/2026).
+            Route::patch('/anexos/{signatureContractAttachment}', [SignatureContractController::class, 'updateAttachment'])
+                ->whereNumber('signatureContractAttachment')->name('attachments.update');
             Route::delete('/anexos/{signatureContractAttachment}', [SignatureContractController::class, 'destroyAttachment'])
                 ->whereNumber('signatureContractAttachment')->name('attachments.destroy');
             // As cláusulas da biblioteca do setor do contrato, para "Da biblioteca".

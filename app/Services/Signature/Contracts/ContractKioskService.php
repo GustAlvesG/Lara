@@ -191,6 +191,8 @@ class ContractKioskService
                 'id' => $a->id,
                 'label' => $a->label,
                 'mime' => $a->mime,
+                // Parte do documento (16/12/2026): o tablet mostra depois do texto.
+                'initials' => (bool) $a->with_initials,
             ])->values(),
             // Editar no tablet (04/11/2026): título e o texto das cláusulas.
             'edit' => $this->editable($contrato),

@@ -43,6 +43,9 @@ class SignatureAttachment extends Model
         'uploaded_by_name',
         // Enviado pelo próprio signatário, na tela do link remoto.
         'uploaded_by_signer_id',
+        // Dentro do PDF do documento, depois do texto (anexo de contrato, 16/12/2026).
+        'appendix',
+        'appendix_initials',
     ];
 
     protected $casts = [
@@ -50,6 +53,8 @@ class SignatureAttachment extends Model
         'bytes' => 'integer',
         'uploaded_by' => 'integer',
         'uploaded_by_signer_id' => 'integer',
+        'appendix' => 'boolean',
+        'appendix_initials' => 'boolean',
     ];
 
     /**

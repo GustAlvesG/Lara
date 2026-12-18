@@ -431,15 +431,142 @@ class SignatureContractTest extends TestCase
         $this->assertNotNull($contrato->fresh()->number);
     }
 
+    /** Um PDF de verdade, com N páginas, para os anexos (16/12/2026). */
+    private function pdfDeTeste(int $paginas = 2): string
+    {
+        $pdf = new \FPDF();
+        $pdf->SetFont('Helvetica', '', 12);
+
+        for ($n = 1; $n <= $paginas; $n++) {
+            $pdf->AddPage();
+            $pdf->Text(20, 20, 'Proposta - pagina ' . $n);
+        }
+
+        return $pdf->Output('S');
+    }
+
+    private function pngDeTeste(): string
+    {
+        $img = imagecreatetruecolor(300, 200);
+        imagefill($img, 0, 0, imagecolorallocate($img, 200, 30, 30));
+        ob_start();
+        imagepng($img);
+
+        return (string) ob_get_clean();
+    }
+
+    private function paginas(string $pdf): int
+    {
+        return (new \setasign\Fpdi\Fpdi())->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($pdf));
+    }
+
     public function test_anexo_segue_para_o_documento_de_assinatura(): void
     {
         $contrato = $this->contrato();
-        $this->service()->addAttachment($contrato, UploadedFile::fake()->createWithContent('proposta.pdf', "%PDF-1.4\n%%EOF\n"), 'Anexo I — Proposta', 7, 'Compradora');
+        $this->service()->addAttachment($contrato, UploadedFile::fake()->createWithContent('proposta.pdf', $this->pdfDeTeste(2)), 'Anexo I — Proposta', 7, 'Compradora');
 
         $this->service()->submit($contrato, null, 7, 'Compradora');
         $documento = $this->service()->approve($contrato->fresh(), null, 9, 'Gerente')['document'];
 
         $this->assertSame(['Anexo I — Proposta'], $documento->attachments()->pluck('label')->all());
+    }
+
+    public function test_anexo_entra_nas_paginas_do_documento_com_ou_sem_visto(): void
+    {
+        $contrato = $this->contrato();
+        $this->service()->addAttachment($contrato, UploadedFile::fake()->createWithContent('proposta.pdf', $this->pdfDeTeste(2)), 'Anexo I — Proposta', 7, 'Compradora');
+        $this->service()->addAttachment($contrato, UploadedFile::fake()->createWithContent('planta.png', $this->pngDeTeste()), 'Anexo II — Planta', 7, 'Compradora', false);
+
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+        $documento = $this->service()->approve($contrato->fresh(), null, 9, 'Gerente')['document']->fresh();
+
+        $anexos = $documento->attachments()->get();
+        $this->assertSame([true, true], $anexos->pluck('appendix')->all());
+        $this->assertSame([true, false], $anexos->pluck('appendix_initials')->all());
+
+        // O PDF congelado: o texto, as 2 páginas da proposta e a folha da planta.
+        $renderer = app(\App\Services\Signature\SignatureDocumentRenderer::class);
+        $original = Storage::disk(config('signature.disk'))->get($documento->original_path);
+        // Sem os anexos: só o texto.
+        \App\Models\SignatureAttachment::where('signature_document_id', $documento->id)->update(['appendix' => false]);
+        $soTexto = $this->paginas($renderer->pdf($documento->fresh()));
+        \App\Models\SignatureAttachment::where('signature_document_id', $documento->id)->update(['appendix' => true]);
+        $this->assertSame($soTexto + 3, $this->paginas($original));
+
+        // O final: o manifesto vem depois dos anexos.
+        $final = $renderer->pdf($documento->fresh(), \App\Services\Signature\SignatureDocumentRenderer::MODE_FINAL);
+        $this->assertGreaterThan($soTexto + 3, $this->paginas($final));
+
+        // Na via à parte do servidor de arquivos o anexo não se repete: já está no PDF.
+        config(['signature.archive.enabled' => true]);
+        Storage::fake('signature_archive');
+        $documento->forceFill([
+            'status' => SignatureDocument::STATUS_FINALIZED,
+            'final_path' => $documento->original_path,
+            'final_sha256' => $documento->original_sha256,
+            'finalized_at' => now(),
+        ])->save();
+        app(\App\Services\Signature\SignatureArchiver::class)->archive($documento->fresh());
+        $this->assertCount(1, Storage::disk('signature_archive')->allFiles());
+    }
+
+    public function test_anexo_que_o_sistema_nao_le_e_recusado_no_envio(): void
+    {
+        $contrato = $this->contrato();
+
+        $this->expectException(\App\Exceptions\ContractException::class);
+
+        $this->service()->addAttachment($contrato, UploadedFile::fake()->createWithContent('proposta.pdf', "%PDF-1.4\n%%EOF\n"), 'Proposta', 7, 'Compradora');
+    }
+
+    public function test_visto_do_anexo_liga_e_desliga_e_a_validacao_mostra_os_anexos(): void
+    {
+        $contrato = $this->contrato();
+        $anexo = $this->service()->addAttachment($contrato, UploadedFile::fake()->createWithContent('proposta.pdf', $this->pdfDeTeste(1)), 'Anexo I — Proposta', 7, 'Compradora');
+        $this->assertTrue($anexo->with_initials, 'nasce com visto');
+        $this->service()->submit($contrato, null, 7, 'Compradora');
+        $gerente = $this->usuario([999], true);
+
+        $this->actingAs($gerente)
+            ->patch(route('contracts.attachments.update', [$contrato, $anexo]), [])
+            ->assertSessionHas('success');
+        $this->assertFalse($anexo->fresh()->with_initials);
+
+        // Na validação, o anexo vem depois do texto, como parte do documento.
+        $this->actingAs($gerente)->get(route('contracts.show', $contrato))->assertOk()
+            ->assertSee('id="ct-annex-1"', false)
+            ->assertSee('data-ct-pdf="' . route('contracts.attachments.show', [$contrato, $anexo]) . '"', false)
+            ->assertSee('Sem visto de página');
+
+        // E no tablet.
+        $detalhe = app(\App\Services\Signature\Contracts\ContractKioskService::class)->detail($contrato->id);
+        $this->assertFalse($detalhe['attachments'][0]['initials']);
+
+        // Aprovado, não muda mais.
+        $this->service()->approve($contrato->fresh(), null, 9, 'Gerente');
+        $this->actingAs($gerente)
+            ->patch(route('contracts.attachments.update', [$contrato, $anexo]), ['with_initials' => 1])
+            ->assertSessionHas('warning');
+        $this->assertFalse($anexo->fresh()->with_initials);
+    }
+
+    public function test_cabecalho_do_contrato_e_editavel(): void
+    {
+        $padrao = $this->renderer()->html($this->conteudoCompleto(), null);
+        $this->assertStringContainsString('CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E A.C.S TRADING LTDA.', $padrao);
+
+        $conteudo = \App\Services\Signature\Contracts\ContractContent::normalize(array_merge($this->conteudoCompleto(), [
+            'qualification' => ['heading' => 'Contrato de locação de equipamentos entre o Clube e {contratada} {sede}'],
+        ]));
+        $html = $this->renderer()->html($conteudo, null);
+
+        $this->assertStringContainsString('Contrato de locação de equipamentos entre o Clube e A.C.S TRADING LTDA {sede}', $html);
+        $this->assertStringNotContainsString('QUE ENTRE SI FAZEM', $html);
+        $this->assertContains('Cabeçalho do contrato: {sede} não é um campo conhecido e sai como está escrito.', collect($this->renderer()->problems($conteudo))->pluck('message')->all());
+
+        // Escrito igual ao padrão, volta a acompanhar o padrão.
+        $igual = \App\Services\Signature\Contracts\ContractContent::normalize(['qualification' => ['heading' => \App\Services\Signature\Contracts\ContractQualification::HEADING]]);
+        $this->assertSame('', $igual['qualification']['heading']);
     }
 
     public function test_guarda_a_contratada_para_o_proximo_contrato(): void

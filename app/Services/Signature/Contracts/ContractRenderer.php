@@ -756,6 +756,12 @@ class ContractRenderer
             $avisaCampos($q['club'], 'club', 'do clube');
         }
 
+        if (($q['heading'] ?? '') !== '') {
+            foreach (ContractQualification::unknownFields($q['heading'], 'heading') as $campo) {
+                $aviso('Cabeçalho do contrato: {' . $campo . '} não é um campo conhecido e sai como está escrito.');
+            }
+        }
+
         foreach ($partes as $i => $parte) {
             $quem = ($parte['name'] ?: ContractContent::PARTY_ROLES[$parte['role']] . ' ' . ($i + 1));
 
@@ -916,26 +922,23 @@ class ContractRenderer
             ->all();
 
         // Várias contratadas: "A E B E C" (decisão do usuário, 05/11/2026); fiador não entra.
-        $outra = $nomes === [] ? '…' : implode(' E ', $nomes);
+        $outra = $nomes === [] ? '…' : mb_strtoupper(implode(' E ', $nomes));
 
         // Texto FIXO para todo contrato (decisão do usuário, 05/11/2026): o título digitado
         // é só o nome interno (listas, busca). Aditivo: "1º TERMO ADITIVO AO CONTRATO CT-e - 12/26 DE …".
         // O número do original sai como foi dado: "CT-e" não vira "CT-E" (11/12/2026).
+        // Desde 16/12/2026 o texto se edita na aba Partes (`qualification.heading`);
+        // em branco, o padrão acima, com {contratada} e {aditivo}.
         $aditivo = $content['addendum'] ?? null;
-        $inicio = $aditivo
-            ? trim(($aditivo['ordinal'] ? $aditivo['ordinal'] . 'º ' : '') . 'TERMO ADITIVO AO CONTRATO ' . $aditivo['parent_number'])
-                . ' DE PRESTAÇÃO DE SERVIÇO'
-            : 'CONTRATO DE PRESTAÇÃO DE SERVIÇO';
-        $resto = mb_strtoupper(' QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E ' . $outra) . '.';
+        $prefixo = $aditivo
+            ? mb_strtoupper(trim(($aditivo['ordinal'] ? $aditivo['ordinal'] . 'º ' : '') . 'TERMO ADITIVO AO CONTRATO')) . ' ' . $aditivo['parent_number']
+            : '';
+        $editado = (string) ($content['qualification']['heading'] ?? '');
 
-        $numero = (string) ($aditivo['parent_number'] ?? '');
-        $pos = $numero !== '' ? mb_strrpos($inicio, $numero) : false;
-
-        if ($pos !== false) {
-            return mb_strtoupper(mb_substr($inicio, 0, $pos)) . $numero . mb_strtoupper(mb_substr($inicio, $pos + mb_strlen($numero))) . $resto;
-        }
-
-        return mb_strtoupper($inicio) . $resto;
+        return ContractQualification::fillPlain(
+            $editado !== '' ? $editado : ($aditivo ? ContractQualification::HEADING_ADDENDUM : ContractQualification::HEADING),
+            ['contratada' => $outra, 'aditivo' => $prefixo],
+        );
     }
 
     private function signaturesHtml(array $bloco, bool $documento): string

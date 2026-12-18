@@ -123,6 +123,10 @@ class ContractDiff
             $mudou[] = 'Texto da qualificação das partes alterado';
         }
 
+        if (($antes['qualification']['heading'] ?? '') !== ($depois['qualification']['heading'] ?? '')) {
+            $mudou[] = 'Cabeçalho do contrato alterado';
+        }
+
         $valoresAntes = collect($antes['variables'] ?? [])->mapWithKeys(fn($v) => [$v['key'] => $v]);
 
         foreach ($depois['variables'] ?? [] as $variavel) {

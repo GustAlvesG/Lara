@@ -81,6 +81,7 @@
                             {{-- Frase de abertura e texto do clube (11/12/2026): editáveis só no editor em tela cheia; aqui viajam ocultos para não se perder. --}}
                             <input type="hidden" name="qualification[intro]" value="{{ $content['qualification']['intro'] ?? '' }}">
                             <input type="hidden" name="qualification[club]" value="{{ $content['qualification']['club'] ?? '' }}">
+                            <input type="hidden" name="qualification[heading]" value="{{ $content['qualification']['heading'] ?? '' }}">
                         </div>
                     </div>
                 </section>

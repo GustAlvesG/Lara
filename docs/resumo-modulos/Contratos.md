@@ -128,6 +128,14 @@ Detalhes em [contratos.md](../funcionalidades/contratos.md), primeira seção.
   +/− linha/coluna, cabeçalho, colar tabela do Word/Excel; Tab anda entre células. Sem mesclar (o
   `HtmlSanitizer` tira colspan/rowspan). No Word sai como tabela (`ContractDocxExporter::table`).
 
+## Cabeçalho livre e anexos no documento (16/12/2026)
+
+- Cabeçalho: `content.qualification.heading` ('' = padrão `ContractQualification::HEADING`/`HEADING_ADDENDUM`,
+  campos `{contratada}` e `{aditivo}`); `headingText` no `ContractRenderer`.
+- Anexos: `with_initials` no anexo do contrato; a cópia no documento tem `appendix`/`appendix_initials` e o
+  `SignatureAppendixComposer` (FPDI) costura texto → anexos → manifesto, com a faixa de visto nas páginas do anexo.
+  Leitor e tablet mostram os anexos depois do texto (`partials/annexes`, pdf.js).
+
 ## Pasta no servidor de arquivos (14/12/2026)
 
 - `Lara/Contratos/<CONTRATADA>/<data> - <número> - <título> - <código>.pdf` (`SignatureArchiver::contractPathFor`): a
@@ -201,7 +209,7 @@ Detalhes em [contratos.md](../funcionalidades/contratos.md), primeira seção.
 
 Detalhes em [contratos.md › Cabeçalho fixo e aditivos](../funcionalidades/contratos.md#cabeçalho-fixo-e-aditivos-05112026).
 
-- Cabeçalho FIXO "CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E <PRESTADOR>"
+- Cabeçalho (padrão; editável desde 16/12/2026) "CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E <PRESTADOR>"
   (`headingText`; o título é só nome interno); aditivo "1º TERMO ADITIVO AO CONTRATO CT-e - … DE PRESTAÇÃO…". O PDF
   de contrato não imprime o título do documento; o Word não leva título no cabeçalho de texto.
 - Aditivo só de contrato **assinado** (`isSigned`), pelo botão ou pelo Novo contrato (`kind=addendum`). Base =

@@ -30,6 +30,7 @@ class SignatureContractEvent extends Model
         'comment_resolved' => 'Observação marcada como resolvida',
         'attachment_added' => 'Anexo incluído',
         'attachment_removed' => 'Anexo removido',
+        'attachment_initials' => 'Visto de página do anexo alterado',
         'ai_reviewed' => 'Revisão automática pelo Claude',
         'signature_refused' => 'Assinatura recusada',
         'linked_addendum' => 'Marcado como aditivo',

@@ -792,12 +792,30 @@ class ContractController extends Controller
         ], ['label.required' => 'Diga o que é o anexo (ex.: Anexo I — Proposta nº 3653498).']);
 
         try {
-            $this->contracts->addAttachment($signatureContract, $request->file('file'), $request->input('label'), $request->user()->id, $request->user()->name);
+            $this->contracts->addAttachment($signatureContract, $request->file('file'), $request->input('label'), $request->user()->id, $request->user()->name, $request->boolean('with_initials'));
         } catch (ContractException $e) {
             return back()->with('warning', $e->getMessage());
         }
 
-        return back()->with('success', 'Anexo incluído. Ele segue junto para a assinatura.');
+        return back()->with('success', 'Anexo incluído. Ele entra no documento de assinatura, depois do texto do contrato.');
+    }
+
+    /** O visto de página do anexo (16/12/2026): liga ou desliga. */
+    public function updateAttachment(Request $request, SignatureContract $signatureContract, SignatureContractAttachment $signatureContractAttachment)
+    {
+        $this->authorize('manage', $signatureContract);
+
+        abort_unless($signatureContractAttachment->signature_contract_id === $signatureContract->id, 404);
+
+        try {
+            $this->contracts->setAttachmentInitials($signatureContractAttachment, $request->boolean('with_initials'), $request->user()->id, $request->user()->name);
+        } catch (ContractException $e) {
+            return back()->with('warning', $e->getMessage());
+        }
+
+        return back()->with('success', $request->boolean('with_initials')
+            ? 'As páginas do anexo vão receber o visto.'
+            : 'As páginas do anexo vão sem visto.');
     }
 
     public function showAttachment(SignatureContract $signatureContract, SignatureContractAttachment $signatureContractAttachment)

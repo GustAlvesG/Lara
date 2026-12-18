@@ -17,7 +17,13 @@ use Illuminate\Support\Str;
  * {detalhes} e {inscrição estadual} já trazem a vírgula antes e somem quando
  * não há o dado — assim o padrão sai igual ao de antes.
  *
- *     content.qualification {intro, club}  — '' = padrão
+ *     content.qualification {intro, club, heading}  — '' = padrão
+ *
+ * `heading` (16/12/2026, decisão do usuário) é o cabeçalho no alto do
+ * contrato, "CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: …", livre.
+ * {contratada} vira o nome da(s) contratada(s) em maiúsculas; no aditivo,
+ * {aditivo} vira "1º TERMO ADITIVO AO CONTRATO CT-e - 12/26". O texto sai
+ * como foi digitado (não é passado para maiúsculas).
  *     content.parties[].text               — '' = padrão
  */
 class ContractQualification
@@ -34,6 +40,10 @@ class ContractQualification
 
     public const PF_F = '{nome}{detalhes}, residente à {endereço}, inscrita no CPF sob o nº {documento};';
 
+    public const HEADING = 'CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E {contratada}.';
+
+    public const HEADING_ADDENDUM = '{aditivo} DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E {contratada}.';
+
     public const MAX = 1500;
 
     /** Os campos de cada texto, na ordem em que a tela oferece. */
@@ -41,6 +51,7 @@ class ContractQualification
         'club' => ['nome', 'endereço', 'cnpj', 'inscrição estadual', 'presidente'],
         'pj' => ['nome', 'endereço', 'documento', 'representante', 'cpf do representante', 'detalhes'],
         'pf' => ['nome', 'endereço', 'documento', 'detalhes'],
+        'heading' => ['contratada', 'aditivo'],
     ];
 
     /** Outros jeitos de escrever o mesmo campo. */
@@ -71,6 +82,8 @@ class ContractQualification
             'pj' => self::PJ,
             'pf_m' => self::PF_M,
             'pf_f' => self::PF_F,
+            'heading' => self::HEADING,
+            'heading_addendum' => self::HEADING_ADDENDUM,
             'fields' => self::FIELDS,
         ];
     }
@@ -100,6 +113,21 @@ class ContractQualification
         }
 
         return $saida;
+    }
+
+    /**
+     * Como `fill`, mas para texto simples (o cabeçalho): nada é escapado aqui,
+     * quem desenha escapa.
+     *
+     * @param  array<string, string>  $valores
+     */
+    public static function fillPlain(string $texto, array $valores): string
+    {
+        return (string) preg_replace_callback('/\{([^{}]{1,40})\}/u', function ($m) use ($valores) {
+            $chave = self::key($m[1]);
+
+            return array_key_exists($chave, $valores) ? $valores[$chave] : $m[0];
+        }, $texto);
     }
 
     /**

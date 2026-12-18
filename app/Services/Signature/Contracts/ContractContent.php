@@ -330,6 +330,11 @@ class ContractContent
         return [
             'intro' => self::qualificationText($valor['intro'] ?? '', ContractQualification::INTRO),
             'club' => self::qualificationText($valor['club'] ?? '', ContractQualification::CLUB),
+            // O cabeçalho (16/12/2026): igual a um dos dois padrões = em branco.
+            'heading' => self::qualificationText(
+                self::qualificationText($valor['heading'] ?? '', ContractQualification::HEADING),
+                ContractQualification::HEADING_ADDENDUM,
+            ),
         ];
     }
 

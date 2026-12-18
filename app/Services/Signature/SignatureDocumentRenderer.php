@@ -208,12 +208,14 @@ class SignatureDocumentRenderer
         SignatureDocument $document,
         string $mode = self::MODE_ORIGINAL,
         bool $withManifest = true,
+        bool $withBody = true,
     ): string {
         return view('signature.pdf.document', [
             'document' => $document,
             // Documento enviado em PDF não tem corpo aqui: as páginas dele são
-            // as do arquivo. Deste HTML só sai o manifesto.
-            'body' => $document->isUploaded()
+            // as do arquivo. Deste HTML só sai o manifesto. O mesmo para o
+            // manifesto do documento com anexos (16/12/2026), costurado à parte.
+            'body' => $document->isUploaded() || !$withBody
                 ? null
                 : $this->placeSignatures($this->resolved($document), $document, $mode),
             'mode' => $mode,
@@ -468,7 +470,31 @@ class SignatureDocumentRenderer
             );
         }
 
-        $pdf = $this->newPdf($this->html($document, $mode));
+        /*
+         | Anexos do contrato dentro do documento (16/12/2026): o texto sai
+         | daqui sem o manifesto, e o SignatureAppendixComposer põe depois
+         | dele as páginas de cada anexo e, no final, o manifesto.
+         */
+        $anexos = app(SignatureAppendixComposer::class)->appendices($document)->isNotEmpty();
+
+        $corpo = $this->bodyPdf($document, $mode, !$anexos);
+
+        if (!$anexos) {
+            return $corpo;
+        }
+
+        return app(SignatureAppendixComposer::class)->compose(
+            $document,
+            $corpo,
+            $mode,
+            $mode === self::MODE_FINAL ? $this->newPdf($this->html($document, $mode, true, false))->output() : null,
+        );
+    }
+
+    /** O texto do documento, com o visto nas folhas dele, e o manifesto se pedido. */
+    private function bodyPdf(SignatureDocument $document, string $mode, bool $withManifest): string
+    {
+        $pdf = $this->newPdf($this->html($document, $mode, $withManifest));
         $geometry = $this->geometry($document);
 
         if (!$geometry->initials) {
@@ -481,7 +507,7 @@ class SignatureDocumentRenderer
          | começa sempre em folha nova, basta saber quantas páginas o documento
          | tem sem ele — e a forma de saber é montá-lo sem ele.
          */
-        $ultimaPagina = $mode === self::MODE_FINAL
+        $ultimaPagina = $mode === self::MODE_FINAL && $withManifest
             ? $this->pageCount($this->html($document, $mode, false))
             : null;
 

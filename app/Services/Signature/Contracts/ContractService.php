@@ -1210,7 +1210,8 @@ class ContractService
         return ContractContent::normalize(array_merge([
             'establishment' => $base['establishment'] ?? null,
             'contractor_term' => $base['contractor_term'] ?? null,
-            'qualification' => $base['qualification'] ?? null,
+            // O cabeçalho do original não serve ao aditivo (16/12/2026): começa no padrão.
+            'qualification' => ['heading' => ''] + ($base['qualification'] ?? []),
             'parties' => array_map($semUid, $base['parties'] ?? []),
             'variables' => $base['variables'] ?? [],
             'signers' => array_map($semUid, $this->contractorSigners($base)),
@@ -1411,7 +1412,7 @@ class ContractService
      *
      * @throws ContractException
      */
-    public function addAttachment(SignatureContract $contract, UploadedFile $file, string $label, ?int $userId, ?string $userName): SignatureContractAttachment
+    public function addAttachment(SignatureContract $contract, UploadedFile $file, string $label, ?int $userId, ?string $userName, bool $withInitials = true): SignatureContractAttachment
     {
         $this->ensureAttachmentsOpen($contract);
 
@@ -1421,6 +1422,14 @@ class ContractService
 
         if (!isset($extensoes[$mime])) {
             throw new ContractException('Envie PDF, JPG ou PNG.');
+        }
+
+        // O anexo entra nas páginas do documento (16/12/2026): tem de abrir aqui,
+        // e não só na aprovação, com a Gerência esperando.
+        try {
+            app(\App\Services\Signature\SignatureAppendixComposer::class)->inspect($bytes, $mime);
+        } catch (\App\Exceptions\UnreadablePdfException $e) {
+            throw new ContractException($e->getMessage());
         }
 
         $hash = hash('sha256', $bytes);
@@ -1436,6 +1445,7 @@ class ContractService
             'mime' => $mime,
             'bytes' => strlen($bytes),
             'sha256' => $hash,
+            'with_initials' => $withInitials,
             'uploaded_by' => $userId,
             'uploaded_by_name' => $userName,
         ]);
@@ -1443,6 +1453,28 @@ class ContractService
         $this->event($contract, 'attachment_added', $userId, $userName, ['anexo' => $anexo->label]);
 
         return $anexo;
+    }
+
+    /**
+     * Liga ou desliga o visto de página do anexo (16/12/2026), enquanto os
+     * anexos podem mudar.
+     *
+     * @throws ContractException
+     */
+    public function setAttachmentInitials(SignatureContractAttachment $attachment, bool $withInitials, ?int $userId, ?string $userName): void
+    {
+        $this->ensureAttachmentsOpen($attachment->contract);
+
+        if ($attachment->with_initials === $withInitials) {
+            return;
+        }
+
+        $attachment->forceFill(['with_initials' => $withInitials])->save();
+
+        $this->event($attachment->contract, 'attachment_initials', $userId, $userName, [
+            'anexo' => $attachment->label,
+            'visto' => $withInitials ? 'sim' : 'não',
+        ]);
     }
 
     /**

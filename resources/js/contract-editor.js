@@ -121,7 +121,7 @@ function normalizeDoc(d) {
     d.parties = Array.isArray(d.parties) ? d.parties : [];
     d.parties.forEach((p) => { p.text = p.text || ''; });
     // Texto-base da qualificação (11/12/2026): '' = o padrão do Lara.
-    d.qualification = Object.assign({ intro: '', club: '' }, d.qualification || {});
+    d.qualification = Object.assign({ intro: '', club: '', heading: '' }, d.qualification || {});
     d.variables = Array.isArray(d.variables) ? d.variables : [];
     d.considerations = Array.isArray(d.considerations) ? d.considerations : [];
     d.clauses = Array.isArray(d.clauses) ? d.clauses : [];
@@ -1439,7 +1439,7 @@ function partyCard(p, i) {
 }
 
 /* Texto-base da qualificação (11/12/2026): as palavras em volta dos dados também se editam. */
-const Q = () => C.qualification || { intro: '', club: '', pj: '', pf_m: '', pf_f: '', fields: {} };
+const Q = () => C.qualification || { intro: '', club: '', pj: '', pf_m: '', pf_f: '', heading: '', heading_addendum: '', fields: {} };
 
 function partyDefault(p) {
     if (p.kind !== 'pf') return Q().pj;
@@ -1477,6 +1477,9 @@ function panelParties(body) {
     const val = d.validity || {};
     body.innerHTML = `<h3>Partes e quem assina</h3>
         <p class="ce-help">${MODEL ? 'No modelo, cada parte tem o papel, o tipo, o termo e o texto da qualificação; os dados das pessoas são preenchidos em cada contrato. ' : 'O Lara escreve a qualificação no alto e as assinaturas no fim com estes dados. '}O texto em volta dos dados também se edita, em cada cartão. O presidente${C.president ? ' (' + esc(C.president) + ')' : ''} assina pelo clube sem precisar ser incluído.</p>
+        <div class="ce-card"><div class="ce-card-head"><b>Cabeçalho do contrato</b></div>
+            ${qualBox('qualification.heading', d.qualification.heading, d.addendum ? Q().heading_addendum : Q().heading, 'heading', 'Texto no alto, à direita')}
+        </div>
         <div class="ce-card"><div class="ce-card-head"><b>Contratante</b></div>
             <div class="ce-field"><label>CNPJ do clube</label><select class="ce-input" data-bind="establishment">${Object.entries(C.establishments || {}).map(([k, l]) => `<option value="${k}" ${d.establishment === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
             <div class="ce-field"><label>Termo do clube</label><input class="ce-input" data-bind="contractor_term" value="${esc(d.contractor_term || 'CONTRATANTE')}" maxlength="40" style="text-transform:uppercase"></div>

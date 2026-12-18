@@ -351,10 +351,24 @@
                 {{-- Anexos --}}
                 <div class="{{ $card }}">
                     <p class="{{ $h }}">Anexos</p>
-                    <p class="text-xs text-ink-3">Propostas, projetos: seguem junto para a assinatura quando o contrato é aprovado.</p>
+                    <p class="text-xs text-ink-3">Propostas, projetos: fazem parte do documento. Aparecem depois do texto, na leitura e na validação, e entram nas páginas do documento de assinatura.</p>
                     @forelse($contract->attachments as $anexo)
                         <div class="flex items-center justify-between gap-2 text-sm">
-                            <a href="{{ route('contracts.attachments.show', [$contract, $anexo]) }}" target="_blank" class="min-w-0 truncate font-bold text-grena-ink hover:underline">{{ $anexo->label }}</a>
+                            <div class="min-w-0">
+                                <a href="{{ route('contracts.attachments.show', [$contract, $anexo]) }}" target="_blank" class="block truncate font-bold text-grena-ink hover:underline">{{ $anexo->label }}</a>
+                                @if($anexosAbertos && $podeGerir)
+                                    <form method="POST" action="{{ route('contracts.attachments.update', [$contract, $anexo]) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <label class="inline-flex items-center gap-1.5 text-xs text-ink-2">
+                                            <input type="checkbox" name="with_initials" value="1" @checked($anexo->with_initials) onchange="this.form.submit()" class="rounded border-line-strong text-grena focus:ring-grena-tint">
+                                            Visto em todas as páginas
+                                        </label>
+                                    </form>
+                                @else
+                                    <span class="text-xs text-ink-3">{{ $anexo->with_initials ? 'Com visto em todas as páginas' : 'Sem visto de página' }}</span>
+                                @endif
+                            </div>
                             @if($anexosAbertos && $podeGerir)
                                 <form method="POST" action="{{ route('contracts.attachments.destroy', [$contract, $anexo]) }}" onsubmit="return confirm('Remover o anexo?')">
                                     @csrf
@@ -371,6 +385,10 @@
                             @csrf
                             <input type="text" name="label" maxlength="120" class="{{ $f }}" placeholder="Anexo I — Proposta nº 3653498" required>
                             <input type="file" name="file" accept="application/pdf,image/jpeg,image/png" class="block w-full text-sm" required>
+                            <label class="flex items-center gap-1.5 text-xs text-ink-2">
+                                <input type="checkbox" name="with_initials" value="1" checked class="rounded border-line-strong text-grena focus:ring-grena-tint">
+                                Visto em todas as páginas do anexo
+                            </label>
                             <x-secondary-button type="submit" size="sm">Incluir anexo</x-secondary-button>
                         </form>
                     @endif

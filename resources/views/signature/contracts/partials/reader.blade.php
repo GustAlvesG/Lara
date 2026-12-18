@@ -108,6 +108,9 @@
                         <p class="ct-toc-empty">Nenhuma cláusula.</p>
                     @endforelse
                     <a href="#ct-end" class="ct-toc-item is-fixed"><span class="n">✎</span><span class="t">Fecho e assinaturas</span></a>
+                    @foreach($contract->attachments as $k => $anexo)
+                        <a href="#ct-annex-{{ $k + 1 }}" class="ct-toc-item is-fixed"><span class="n">📎</span><span class="t">{{ $anexo->label }}</span></a>
+                    @endforeach
                 </nav>
             </div>
             @if($podeDecidir)
@@ -138,6 +141,15 @@
             <div class="ct-letterhead"><span>Clube dos Funcionários da CSN</span><span>papel timbrado</span></div>
             {!! $folha !!}
         </article>
+        {{-- Os anexos fazem parte do documento (16/12/2026): vêm depois do texto, como no PDF de assinatura. --}}
+        @include('signature.contracts.partials.annexes', [
+            'annexes' => $contract->attachments->map(fn($a) => [
+                'label' => $a->label,
+                'mime' => $a->mime,
+                'initials' => (bool) $a->with_initials,
+                'url' => route('contracts.attachments.show', [$contract, $a]),
+            ])->values()->all(),
+        ])
     </div>
 </div>
 

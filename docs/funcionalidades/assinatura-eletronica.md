@@ -1357,6 +1357,14 @@ e o tamanho do que chegou é conferido depois do envio.
 | `archived_at` / `archive_path` | Quando e onde a cópia foi gravada; aparecem na tela do documento |
 | Eventos `archived` / `archive_failed` | O arquivamento e a falha dele ficam na trilha |
 
+### Anexos de contrato dentro do PDF (16/12/2026)
+
+Documento gerado por um contrato pode ter anexos **dentro** do PDF (`signature_attachments.appendix`). O
+`SignatureDocumentRenderer::pdf` monta o texto sem o manifesto e o `SignatureAppendixComposer` (FPDI) acrescenta as
+páginas de cada anexo e, no final, o manifesto. `appendix_initials` põe nas páginas do anexo a mesma faixa de vistos
+(Gerência + uma caixa por signatário). Esses anexos não são removíveis depois do congelamento (regra de sempre) e não
+são copiados de novo ao lado no servidor de arquivos. Detalhes em `contratos.md`.
+
 ### Cópia parcial durante a assinatura (11/12/2026)
 
 Pedido para os contratos: o documento vai para o servidor de arquivos **já na aprovação** e é

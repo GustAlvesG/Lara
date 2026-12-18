@@ -8,6 +8,8 @@ use App\Models\SignatureDocument;
 use App\Models\SignatureTemplate;
 use App\Services\Signature\Directors\DirectorAreaService;
 use App\Services\Signature\Directors\DirectorException;
+use App\Exceptions\UnreadablePdfException;
+use App\Services\Signature\SignatureAppendixComposer;
 use App\Services\Signature\SignatureAttachmentService;
 use App\Services\Signature\SignatureDocumentService;
 use App\Services\Signature\SignatureFieldTypes;
@@ -137,6 +139,11 @@ class ContractDocumentGenerator
      * Os anexos do contrato seguem para o documento de assinatura (decisão do
      * usuário): mesmo arquivo, hash próprio no módulo de assinatura.
      *
+     * Desde 16/12/2026 entram DENTRO do PDF, depois do texto, com o visto de
+     * página se o anexo pede (`appendix`, `appendix_initials`). O que não dá
+     * para costurar (PDF que o sistema não lê, enviado antes da conferência
+     * no envio) segue como antes, como arquivo à parte, com aviso.
+     *
      * @return array<int, string> avisos de anexo que não foi copiado
      */
     private function copyAttachments(SignatureContract $contract, SignatureDocument $documento, ?int $userId, ?string $userName): array
@@ -154,7 +161,7 @@ class ContractDocumentGenerator
 
                 file_put_contents($temporario, $disk->get($anexo->path));
 
-                $this->attachments->store(
+                $copia = $this->attachments->store(
                     $documento,
                     new UploadedFile($temporario, $anexo->original_name, $anexo->mime, null, true),
                     null,
@@ -162,6 +169,14 @@ class ContractDocumentGenerator
                     $userId,
                     $userName,
                 );
+
+                try {
+                    app(SignatureAppendixComposer::class)->inspect((string) file_get_contents($temporario), (string) $anexo->mime);
+                    $copia->forceFill(['appendix' => true, 'appendix_initials' => (bool) $anexo->with_initials])->save();
+                } catch (UnreadablePdfException $e) {
+                    $avisos[] = 'O anexo "' . $anexo->label . '" não entrou nas páginas do documento (' . $e->getMessage()
+                        . ') Ele segue como arquivo à parte.';
+                }
             } catch (\Throwable $e) {
                 Log::warning('Contrato: anexo não copiado para o documento de assinatura.', [
                     'contrato' => $contract->id,

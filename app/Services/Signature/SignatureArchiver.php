@@ -459,7 +459,8 @@ class SignatureArchiver
         $base = preg_replace('/\.pdf$/', '', $destino);
         $caminhos = [];
 
-        foreach ($document->attachments()->get() as $n => $anexo) {
+        // Anexo de contrato que está DENTRO do PDF (16/12/2026) já foi junto.
+        foreach ($document->attachments()->where('appendix', false)->get()->values() as $n => $anexo) {
             $bytes = $origem->get($anexo->path);
 
             if ($bytes === null || hash('sha256', $bytes) !== $anexo->sha256) {

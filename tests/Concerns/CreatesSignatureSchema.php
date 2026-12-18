@@ -81,6 +81,8 @@ trait CreatesSignatureSchema
             '2026_11_13_100000_add_identity_fallback_to_signature_requests.php',
             // Origem do documento no módulo Contratos: cada documento num módulo só (14/12/2026).
             '2026_12_14_100000_add_contract_origin_to_signature_documents.php',
+            // Anexo de contrato dentro do PDF do documento (16/12/2026).
+            '2026_12_16_100000_add_appendix_to_contract_attachments.php',
         ];
 
         foreach ($migrations as $arquivo) {
