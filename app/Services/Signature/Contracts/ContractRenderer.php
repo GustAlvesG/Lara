@@ -72,6 +72,29 @@ class ContractRenderer
         'presidente' => 'Nome do presidente',
     ];
 
+    /**
+     * Os rótulos dos dados prontos. Com o clube contratado (18/12/2026),
+     * [[contratante]] e [[contratada]] seguem o papel e os `contratada_*`
+     * continuam sendo da outra parte — que aí é a contratante.
+     *
+     * @return array<string, string>
+     */
+    private function builtinLabels(array $content): array
+    {
+        if (!ContractContent::clubIsContracted($content)) {
+            return self::BUILTIN_LABELS;
+        }
+
+        return [
+            'contratante' => 'Termo da contratante, a outra parte (ex.: CONTRATANTE), em negrito',
+            'contratada' => 'Termo do clube, o contratado (ex.: CONTRATADO), em negrito',
+            'contratada_nome' => 'Nome da outra parte (a contratante)',
+            'contratada_documento' => 'CNPJ/CPF da outra parte (a contratante)',
+            'contratada_endereco' => 'Endereço da outra parte (a contratante)',
+            'contratada_representante' => 'Representante da outra parte (a contratante)',
+        ] + self::BUILTIN_LABELS;
+    }
+
     public function __construct(private ContractClub $club)
     {
     }
@@ -331,7 +354,7 @@ class ContractRenderer
     {
         $lista = [];
 
-        foreach (self::BUILTIN_LABELS as $chave => $rotulo) {
+        foreach ($this->builtinLabels($content) as $chave => $rotulo) {
             $lista[] = ['token' => '[[' . $chave . ']]', 'label' => $rotulo];
         }
 
@@ -571,9 +594,14 @@ class ContractRenderer
 
         $negrito = fn(?string $texto) => filled($texto) ? '<strong>' . e($texto) . '</strong>' : '';
 
+        // [[contratante]]/[[contratada]] seguem o papel (18/12/2026): com o clube contratado, trocam.
+        $termoClube = [$negrito($content['contractor_term'] ?? 'CONTRATANTE'), null];
+        $termoParte = [$negrito($parte['term'] ?? null), $parte ? null : 'o contrato não tem a outra parte'];
+        $contratado = ContractContent::clubIsContracted($content);
+
         $valores = [
-            'contratante' => [$negrito($content['contractor_term'] ?? 'CONTRATANTE'), null],
-            'contratada' => [$negrito($parte['term'] ?? null), $parte ? null : 'o contrato não tem contratada'],
+            'contratante' => $contratado ? $termoParte : $termoClube,
+            'contratada' => $contratado ? $termoClube : $termoParte,
             'contratada_nome' => [e($parte['name'] ?? ''), null],
             'contratada_documento' => [e($this->formatDocument($parte['kind'] ?? 'pj', $parte['document'] ?? '')), null],
             'contratada_endereco' => [e($parte['address'] ?? ''), null],
@@ -741,7 +769,7 @@ class ContractRenderer
         $partes = $content['parties'] ?? [];
 
         if (!collect($partes)->contains('role', ContractContent::ROLE_CONTRATADA)) {
-            $erro('Informe a contratada (a outra parte do contrato).');
+            $erro('Informe a ' . ContractContent::otherPartyName($content) . ' (a outra parte do contrato).');
         }
 
         // Texto-base editado (11/12/2026): campo escrito errado sairia como foi digitado.
@@ -762,15 +790,17 @@ class ContractRenderer
             }
         }
 
+        $papeis = ContractContent::partyRoles($content);
+
         foreach ($partes as $i => $parte) {
-            $quem = ($parte['name'] ?: ContractContent::PARTY_ROLES[$parte['role']] . ' ' . ($i + 1));
+            $quem = ($parte['name'] ?: $papeis[$parte['role']] . ' ' . ($i + 1));
 
             if (($parte['text'] ?? '') !== '') {
                 $avisaCampos($parte['text'], $parte['kind'] === 'pf' ? 'pf' : 'pj', 'de ' . $quem);
             }
 
             if ($parte['name'] === '') {
-                $erro('Falta o nome de ' . mb_strtolower(ContractContent::PARTY_ROLES[$parte['role']]) . ' (parte ' . ($i + 1) . ').');
+                $erro('Falta o nome de ' . mb_strtolower($papeis[$parte['role']]) . ' (parte ' . ($i + 1) . ').');
             }
 
             $campo = ['type' => $parte['kind'] === 'pf' ? SignatureFieldTypes::CPF : SignatureFieldTypes::CNPJ];
@@ -827,7 +857,7 @@ class ContractRenderer
         $signers = $content['signers'] ?? [];
 
         if (!collect($signers)->contains('party', ContractContent::SIGNER_CONTRATADA)) {
-            $erro('Informe quem assina pela contratada.');
+            $erro('Informe quem assina pela ' . ContractContent::otherPartyName($content) . '.');
         }
 
         if (!collect($signers)->contains('party', ContractContent::SIGNER_TESTEMUNHA)) {
@@ -882,7 +912,7 @@ class ContractRenderer
         $q = $content['qualification'] ?? [];
         $paragrafos = ['<p>' . e(($q['intro'] ?? '') !== '' ? $q['intro'] : ContractQualification::INTRO) . '</p>'];
 
-        $paragrafos[] = '<p><strong>' . e($content['contractor_term'] ?? 'CONTRATANTE') . ':</strong> '
+        $clubeParagrafo = '<p><strong>' . e($content['contractor_term'] ?? 'CONTRATANTE') . ':</strong> '
             . ContractQualification::fill(($q['club'] ?? '') !== '' ? $q['club'] : ContractQualification::CLUB, [
                 'nome' => '<strong>' . $ou($clube['name'] ?? null) . '</strong>',
                 'endereco' => $ou($clube['address'] ?? null),
@@ -891,10 +921,12 @@ class ContractRenderer
                 'presidente' => $ou($presidente['name'] ?? null),
             ]) . '</p>';
 
-        foreach ($content['parties'] ?? [] as $parte) {
+        // Quem contrata vem primeiro (18/12/2026): com o clube contratado, a outra parte abre
+        // a qualificação, depois o clube, depois os fiadores.
+        $paragrafoParte = function (array $parte) use ($ou): string {
             $texto = ($parte['text'] ?? '') !== '' ? $parte['text'] : ContractQualification::partyDefault($parte);
 
-            $paragrafos[] = '<p><strong>' . e($parte['term']) . ':</strong> ' . ContractQualification::fill($texto, [
+            return '<p><strong>' . e($parte['term']) . ':</strong> ' . ContractQualification::fill($texto, [
                 'nome' => '<strong>' . $ou($parte['name']) . '</strong>',
                 'endereco' => $ou($parte['address']),
                 'documento' => $ou($this->formatDocument($parte['kind'], $parte['document'])),
@@ -902,9 +934,17 @@ class ContractRenderer
                 'representante' => $ou($parte['rep_name']),
                 'cpf do representante' => $ou($parte['rep_cpf'] !== '' ? Cpf::format($parte['rep_cpf']) : null),
             ]) . '</p>';
+        };
+
+        $partes = collect($content['parties'] ?? []);
+
+        if (ContractContent::clubIsContracted($content)) {
+            [$fiadores, $outras] = $partes->partition(fn(array $p) => $p['role'] === ContractContent::ROLE_FIADOR);
+
+            return [...$paragrafos, ...$outras->map($paragrafoParte)->values()->all(), $clubeParagrafo, ...$fiadores->map($paragrafoParte)->values()->all()];
         }
 
-        return $paragrafos;
+        return [...$paragrafos, $clubeParagrafo, ...$partes->map($paragrafoParte)->values()->all()];
     }
 
     /**
@@ -935,9 +975,17 @@ class ContractRenderer
             : '';
         $editado = (string) ($content['qualification']['heading'] ?? '');
 
+        // Clube contratado (18/12/2026): {contratante} é a outra parte e {contratada} o clube.
+        $contratado = ContractContent::clubIsContracted($content);
+        $clube = ContractQualification::CLUB_HEADING_NAME;
+
         return ContractQualification::fillPlain(
-            $editado !== '' ? $editado : ($aditivo ? ContractQualification::HEADING_ADDENDUM : ContractQualification::HEADING),
-            ['contratada' => $outra, 'aditivo' => $prefixo],
+            $editado !== '' ? $editado : ContractQualification::headingDefault($contratado, (bool) $aditivo),
+            [
+                'contratante' => $contratado ? $outra : $clube,
+                'contratada' => $contratado ? $clube : $outra,
+                'aditivo' => $prefixo,
+            ],
         );
     }
 

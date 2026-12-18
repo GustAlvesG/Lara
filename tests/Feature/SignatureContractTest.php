@@ -569,6 +569,85 @@ class SignatureContractTest extends TestCase
         $this->assertSame('', $igual['qualification']['heading']);
     }
 
+    // ---------------------------------------------------------- clube contratado (18/12/2026)
+
+    public function test_clube_contratado_troca_termos_cabecalho_ordem_e_marcadores(): void
+    {
+        $CC = \App\Services\Signature\Contracts\ContractContent::class;
+
+        // O padrão continua o de sempre: o clube contrata.
+        $padrao = $CC::normalize($this->conteudoCompleto());
+        $this->assertSame('contratante', $padrao['club_role']);
+        $this->assertFalse($CC::clubIsContracted($padrao));
+
+        // Trocar o papel troca os termos que estão no padrão; o considerando com [[contratada]]
+        // passa a falar do clube.
+        $conteudo = $CC::withClubRole($this->conteudoCompleto(), 'contratada');
+        $this->assertSame('contratada', $conteudo['club_role']);
+        $this->assertSame('CONTRATADO', $conteudo['contractor_term']);
+        $this->assertSame('CONTRATANTE', $conteudo['parties'][0]['term']);
+
+        $html = $this->renderer()->html($conteudo, null);
+
+        $this->assertStringContainsString('CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: A.C.S TRADING LTDA E CLUBE DOS FUNCIONÁRIOS DA CSN.', $html);
+        // Quem contrata vem primeiro na qualificação.
+        $this->assertLessThan(strpos($html, '<strong>CONTRATADO:</strong>'), strpos($html, '<strong>CONTRATANTE:</strong>'));
+        $this->assertStringContainsString('A <strong>CONTRATADO</strong> é pessoa jurídica', $html);
+
+        // Os erros falam da contratante (a outra parte).
+        $semParte = $CC::withClubRole($this->conteudoCompleto(['parties' => [], 'signers' => []]), 'contratada');
+        $mensagens = collect($this->renderer()->problems($semParte))->pluck('message')->all();
+        $this->assertContains('Informe a contratante (a outra parte do contrato).', $mensagens);
+        $this->assertContains('Informe quem assina pela contratante.', $mensagens);
+
+        // Termo próprio não é trocado; voltar ao contratante devolve os padrões.
+        $locacao = $CC::withClubRole($this->conteudoCompleto(['contractor_term' => 'LOCADOR']), 'contratada');
+        $this->assertSame('LOCADOR', $locacao['contractor_term']);
+        $volta = $CC::withClubRole($conteudo, 'contratante');
+        $this->assertSame('CONTRATANTE', $volta['contractor_term']);
+        $this->assertSame('CONTRATADA', $volta['parties'][0]['term']);
+
+        // Rótulos de quem assina.
+        $this->assertSame('Pela contratante', $CC::signerParties($conteudo)['contratada']);
+        $this->assertSame('Pelo clube (Contratado)', $CC::signerParties($conteudo)['contratante']);
+    }
+
+    public function test_criar_com_o_clube_contratado_e_salvar_sem_o_campo_mantem_o_papel(): void
+    {
+        $compradora = $this->usuario([$this->compras->id]);
+
+        $this->actingAs($compradora)->get(route('contracts.create'))->assertOk()->assertSee('name="club_role"', false);
+
+        $this->actingAs($compradora)
+            ->post(route('contracts.store'), ['sector_id' => $this->compras->id, 'club_role' => 'qualquer', 'party' => $this->contratadoDoPasso()])
+            ->assertSessionHasErrors('club_role');
+
+        $this->actingAs($compradora)
+            ->post(route('contracts.store'), ['sector_id' => $this->compras->id, 'club_role' => 'contratada', 'party' => $this->contratadoDoPasso()])
+            ->assertSessionHasNoErrors();
+
+        $contrato = SignatureContract::latest('id')->first();
+        $this->assertTrue($contrato->clubIsContracted());
+        $this->assertSame('CONTRATADO', $contrato->content['contractor_term']);
+        $this->assertSame('CONTRATANTE', $contrato->content['parties'][0]['term']);
+
+        // Quem grava sem mandar o campo (tablet da Gerência, formulário antigo) não volta o clube a contratante.
+        $semCampo = $contrato->content;
+        unset($semCampo['club_role']);
+        $this->service()->save($contrato, $semCampo, $compradora->id, $compradora->name);
+        $this->assertTrue($contrato->fresh()->clubIsContracted());
+
+        // Trocado na gravação, os termos padrão acompanham.
+        $this->service()->save($contrato->fresh(), ['club_role' => 'contratante'] + $contrato->fresh()->content, $compradora->id, $compradora->name);
+        $this->assertSame('CONTRATANTE', $contrato->fresh()->content['contractor_term']);
+        $this->assertSame('CONTRATADA', $contrato->fresh()->content['parties'][0]['term']);
+
+        // O editor recebe os rótulos dos dois papéis.
+        $this->actingAs($compradora)->get(route('contracts.edit', $contrato))
+            ->assertOk()
+            ->assertSee('signerPartiesContracted', false);
+    }
+
     public function test_guarda_a_contratada_para_o_proximo_contrato(): void
     {
         $contrato = $this->contrato();
@@ -810,7 +889,7 @@ class SignatureContractTest extends TestCase
 
         $this->actingAs($compradora)->get(route('contracts.create'))
             ->assertOk()
-            ->assertSee('data-step="Contratado"', false);
+            ->assertSee('data-step="Outra parte"', false);
 
         $this->actingAs($compradora)
             ->post(route('contracts.store'), ['sector_id' => $this->compras->id])

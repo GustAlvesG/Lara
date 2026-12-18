@@ -40,6 +40,17 @@ o contrato vira um documento de assinatura **em rascunho** do motor de Assinatur
 contrato a diretoria **não** espera quem é de fora dela — o diretor assina antes ou depois (`SignatureDocument::pendingNonDirectors()`
 volta vazio para documento com `contract`).
 
+## Clube contratado (18/12/2026)
+
+- `content.club_role` = `contratante` (padrão) | `contratada`. **Códigos internos iguais**: parte/signatário
+  `contratada` = a outra parte; `contratante` = o clube. Mudam termos padrão, rótulos, cabeçalho, ordem da
+  qualificação e os marcadores [[contratante]]/[[contratada]] (seguem o papel).
+- Use `ContractContent::clubIsContracted()`, `partyRoles($c)`, `signerParties($c)`, `otherPartyName($c)` e
+  `withClubRole()` (idempotente) — **nunca** `PARTY_ROLES`/`SIGNER_PARTIES` direto numa tela nova.
+- Gravação passa por `ContractService::keepClubRole` (save/updateModel); aditivo e modelo copiam o papel.
+- Rótulo novo de parte ou mensagem nova que diga "contratada" para a outra parte: use `otherPartyName()`.
+- Detalhes em `docs/funcionalidades/contratos.md`, seção "Clube contratado".
+
 ## Cor e alinhamento (16/12/2026)
 
 - Faixa › Fonte: cor do texto e realce (paleta + "Outra cor…"); Parágrafo: esquerda/centro/direita/justificado
@@ -276,7 +287,7 @@ Guia do usuário: [docs/guias/contratos.md](../guias/contratos.md) (e a seção 
 - **Decisões do usuário:** qualquer usuário com `assinatura.contratos` redige, no próprio setor (cada setor só
   vê os seus); **só a Gerência valida** (setor Gerência, qualquer papel; pode validar o próprio; pode ajustar
   direto); e-mail de "para validar" só ao **coordenador** da Gerência; número `CT-e - X/AA` único para todos os
-  setores; contratante = um dos 2 CNPJs do clube, representado **sempre pelo presidente**; contratada digitada
+  setores; o clube = um dos 2 CNPJs, representado **sempre pelo presidente** (contratante, ou contratado desde 18/12/2026); contratada digitada
   (sem Questor) e guardada; data = data automática da assinatura; visto em todas as páginas; anexos seguem;
   biblioteca e modelos por setor; aditivos; exporta Word.
 - **Peças:** `app/Services/Signature/Contracts/` — `ContractContent` (forma e normalização do `content`; única

@@ -105,7 +105,7 @@
                 {{-- A revisão do texto que esta tela abriu: o salvar confere se ninguém gravou depois. --}}
                 <input type="hidden" name="revision" value="{{ (int) $contract->content_revision }}" data-revision>
 
-                <div class="space-y-6" data-step="Contratado" data-step-keys="title,establishment,contractor_term,parties,validity">
+                <div class="space-y-6" data-step="Contratado" data-step-keys="title,club_role,establishment,contractor_term,parties,validity">
                 {{-- 1. Dados gerais --}}
                 <section class="{{ $card }}">
                     <p class="{{ $h }}">Dados gerais</p>
@@ -133,8 +133,17 @@
                         Quem redigiu e o setor são avisados a 60, 30 e 15 dias do fim. Em branco, o contrato fica sem vigência e sem aviso.
                     </p>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        {{-- Papel do clube (18/12/2026): trocado, os termos ainda no padrão acompanham ao salvar. --}}
+                        <div class="sm:col-span-3">
+                            <label class="{{ $l }}" for="club_role">Neste contrato, o clube é</label>
+                            <select id="club_role" name="club_role" class="{{ $f }} pr-10 sm:w-auto">
+                                @foreach(\App\Services\Signature\Contracts\ContractContent::CLUB_ROLES as $valor => $rotulo)
+                                    <option value="{{ $valor }}" @selected(($content['club_role'] ?? 'contratante') === $valor)>{{ $rotulo }}{{ $valor === 'contratada' ? ' (presta o serviço; a outra parte é a contratante)' : '' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                         <div class="sm:col-span-2">
-                            <label class="{{ $l }}" for="establishment">Contratante (CNPJ do clube)</label>
+                            <label class="{{ $l }}" for="establishment">CNPJ do clube</label>
                             <select id="establishment" name="establishment" class="{{ $f }} pr-10">
                                 @foreach($establishments as $valor => $rotulo)
                                     <option value="{{ $valor }}" @selected(($content['establishment'] ?? '') === $valor)>{{ $rotulo }}</option>
@@ -143,7 +152,7 @@
                         </div>
                         <div>
                             <label class="{{ $l }}" for="contractor_term">Termo do clube</label>
-                            <input type="text" id="contractor_term" name="contractor_term" value="{{ $content['contractor_term'] ?? 'CONTRATANTE' }}" class="{{ $f }} uppercase" maxlength="40" placeholder="CONTRATANTE, LOCADOR…">
+                            <input type="text" id="contractor_term" name="contractor_term" value="{{ $content['contractor_term'] ?? 'CONTRATANTE' }}" class="{{ $f }} uppercase" maxlength="40" placeholder="CONTRATANTE, CONTRATADO, LOCADOR…">
                             {{-- Frase de abertura e texto do clube (11/12/2026): editáveis só no editor em tela cheia; aqui viajam ocultos para não se perder. --}}
                             <input type="hidden" name="qualification[intro]" value="{{ $content['qualification']['intro'] ?? '' }}">
                             <input type="hidden" name="qualification[club]" value="{{ $content['qualification']['club'] ?? '' }}">
@@ -160,7 +169,7 @@
                 {{-- 2. Partes --}}
                 <section class="{{ $card }}">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="{{ $h }}">Contratada e fiadores</p>
+                        <p class="{{ $h }}">{{ \App\Services\Signature\Contracts\ContractContent::clubIsContracted($content) ? 'Contratante' : 'Contratada' }} e fiadores</p>
                         <button type="button" data-add="party" class="{{ $add }}">+ Parte</button>
                     </div>
                     <p class="text-xs text-ink-3">Salvar guarda a contratada em Prestadores: no próximo contrato, é só buscar.</p>
@@ -256,7 +265,7 @@
                         <button type="button" data-add="signer" class="{{ $add }}">+ Signatário</button>
                     </div>
                     <p class="text-xs text-ink-3">
-                        O presidente assina pelo clube automaticamente. Inclua quem assina pela contratada, os fiadores, outros
+                        O presidente assina pelo clube automaticamente. Inclua quem assina pela {{ \App\Services\Signature\Contracts\ContractContent::otherPartyName($content) }}, os fiadores, outros
                         diretores e as testemunhas. Diretores assinam no tablet com matrícula e PIN, depois de quem é de fora da diretoria.
                     </p>
                     <div class="space-y-3" data-list="signer">

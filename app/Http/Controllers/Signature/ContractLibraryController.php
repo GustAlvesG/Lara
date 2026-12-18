@@ -94,7 +94,7 @@ class ContractLibraryController extends Controller
 
     private function modelInput(Request $request): array
     {
-        return $request->only(['title', 'establishment', 'contractor_term', 'qualification', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']);
+        return $request->only(['title', 'establishment', 'club_role', 'contractor_term', 'qualification', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']);
     }
 
     /**

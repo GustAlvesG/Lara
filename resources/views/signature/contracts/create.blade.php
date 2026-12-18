@@ -1,7 +1,7 @@
 {{--
     Novo contrato, em passos como o documento comum (signature.documents.
-    partials.steps): 1. Contrato (setor, modelo, título); 2. Contratado (a
-    outra parte, com busca no cadastro). Ao criar, o contratado já entra como
+    partials.steps): 1. Contrato (setor, modelo, papel do clube, título); 2. Outra parte (a
+    contratada — ou a contratante, com o clube contratado —, com busca no cadastro). Ao criar, ela já entra como
     parte e como quem assina pela contratada; o editor abre nas variáveis,
     cláusulas e signatários (04/11/2026, pedido do usuário).
 
@@ -39,7 +39,7 @@
             {{-- O que redigir: cartões com o que cada opção faz (UX, 11/11/2026). --}}
             @php
                 $opcoesNovo = [
-                    'contract' => ['Contrato novo', 'Do zero ou de um modelo da Biblioteca. Você informa o contratado e segue para as cláusulas.', 'doc'],
+                    'contract' => ['Contrato novo', 'Do zero ou de um modelo da Biblioteca. Você diz se o clube contrata ou é contratado, informa a outra parte e segue para as cláusulas.', 'doc'],
                     'addendum' => ['Aditivo de contrato assinado', 'Parte de um contrato já assinado: partes, CNPJ e variáveis vêm prontos dele.', 'plus'],
                     'word' => ['A partir de um Word', 'Envie um .docx, mesmo mal formatado: o Lara separa cláusulas e itens, ou você marca onde começa e termina cada parte.', 'download'],
                 ];
@@ -145,7 +145,7 @@
                 @csrf
 
                 {{-- 1. Contrato --}}
-                <section class="{{ $card }}" data-step="Contrato" data-step-keys="sector_id,model_id,title">
+                <section class="{{ $card }}" data-step="Contrato" data-step-keys="sector_id,model_id,club_role,title">
                     <div>
                         <label for="sector_id" class="{{ $label }}">Setor</label>
                         <select name="sector_id" id="sector_id" class="{{ $field }}" required>
@@ -162,12 +162,27 @@
                         <select name="model_id" id="model_id" class="{{ $field }}">
                             <option value="">Em branco</option>
                             @foreach($models as $model)
-                                <option value="{{ $model->id }}" data-sector="{{ $model->sector_id }}" @selected((int) old('model_id') === $model->id)>
+                                <option value="{{ $model->id }}" data-sector="{{ $model->sector_id }}" data-club-role="{{ $model->content['club_role'] ?? 'contratante' }}" @selected((int) old('model_id') === $model->id)>
                                     {{ $model->name }} — {{ $model->sector_name }}
                                 </option>
                             @endforeach
                         </select>
                         <p class="mt-1 text-xs text-ink-3">O modelo traz título, termos das partes, variáveis (sem valor), considerandos e cláusulas.</p>
+                    </div>
+
+                    {{-- O clube contrata ou é contratado (18/12/2026). O modelo escolhido marca o dele. --}}
+                    <div>
+                        <span class="{{ $label }}" id="club_role_label">Neste contrato, o clube é</span>
+                        <div class="inline-flex w-fit gap-1 rounded-full bg-subtle p-1" role="radiogroup" aria-labelledby="club_role_label">
+                            @foreach(\App\Services\Signature\Contracts\ContractContent::CLUB_ROLES as $valor => $rotulo)
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="club_role" value="{{ $valor }}" class="peer sr-only" data-club-role @checked(old('club_role', 'contratante') === $valor)>
+                                    <span class="inline-flex h-10 items-center rounded-full px-4 text-sm font-bold text-ink-2 transition peer-checked:bg-surface peer-checked:text-ink peer-checked:shadow-card peer-focus-visible:ring-4 peer-focus-visible:ring-grena-tint">{{ $rotulo === 'Contratado' ? 'Contratado (presta o serviço)' : 'Contratante (contrata o serviço)' }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <p class="mt-1 text-xs text-ink-3">Contratado: o clube presta o serviço, cede o espaço ou vende o patrocínio, e a outra parte é a CONTRATANTE. Dá para trocar depois, no editor (aba Partes).</p>
+                        @error('club_role')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
                     </div>
 
                     <div>
@@ -178,11 +193,11 @@
                     </div>
                 </section>
 
-                {{-- 2. Contratado --}}
-                <section class="{{ $card }}" data-step="Contratado" data-step-keys="party">
+                {{-- 2. A outra parte (a contratada ou, com o clube contratado, a contratante) --}}
+                <section class="{{ $card }}" data-step="Outra parte" data-step-keys="party">
                     <div class="rounded-2xl border border-dashed border-line-strong bg-subtle/60 p-4">
                         <label for="party_search" class="mb-1 block text-sm font-bold text-ink">Já contratou antes? Busque nos Prestadores</label>
-                        <p class="mb-2 text-xs text-ink-3">Achando, os campos abaixo se preenchem sozinhos. Senão, preencha: ao criar, o contratado fica guardado.</p>
+                        <p class="mb-2 text-xs text-ink-3">Achando, os campos abaixo se preenchem sozinhos. Senão, preencha: ao criar, a outra parte fica guardada.</p>
                         <div class="relative">
                             <x-icon name="search" class="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-3" />
                             <input type="search" id="party_search" data-member-search data-party-search class="{{ $field }} pl-10" placeholder="Nome, CNPJ ou CPF" autocomplete="off">
@@ -190,7 +205,7 @@
                         <div data-party-results class="mt-2 grid gap-1.5" aria-live="polite"></div>
                     </div>
 
-                    <div class="inline-flex w-fit gap-1 rounded-full bg-subtle p-1" role="radiogroup" aria-label="Tipo do contratado">
+                    <div class="inline-flex w-fit gap-1 rounded-full bg-subtle p-1" role="radiogroup" aria-label="Tipo da outra parte">
                         @foreach(['pj' => 'Empresa (CNPJ)', 'pf' => 'Pessoa física (CPF)'] as $valor => $rotulo)
                             <label class="cursor-pointer">
                                 <input type="radio" name="party[kind]" value="{{ $valor }}" class="peer sr-only" data-party-kind @checked($tipo === $valor)>
@@ -242,7 +257,7 @@
                         <div class="sm:col-span-2">
                             <label for="party_email" class="{{ $label }}">E-mail</label>
                             <input type="email" id="party_email" name="party[email]" value="{{ old('party.email') }}" class="{{ $field }}" maxlength="150">
-                            <p class="mt-1 text-xs text-ink-3">Para mandar o link de assinatura a distância a quem assina pela contratada.</p>
+                            <p class="mt-1 text-xs text-ink-3">Para mandar o link de assinatura a distância a quem assina pela outra parte.</p>
                             @error('party.email')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
                         </div>
                         <div class="sm:col-span-2">
@@ -252,12 +267,12 @@
                         </div>
                     </div>
                     <p class="text-xs text-ink-3">
-                        O contratado fica guardado em Prestadores para os próximos contratos e já entra em "Quem assina".
+                        A outra parte fica guardada em Prestadores para os próximos contratos e já entra em "Quem assina".
                         Fiadores e outras partes se incluem no editor.
                     </p>
                 </section>
 
-                {{-- Numa tela só (10/12/2026): sem os passos, contrato e contratado aparecem juntos. --}}
+                {{-- Numa tela só (10/12/2026): sem os passos, contrato e outra parte aparecem juntos. --}}
                 <div class="flex flex-wrap justify-end gap-2" data-step-actions>
                     <x-primary-button>Criar e abrir o documento</x-primary-button>
                 </div>
@@ -299,6 +314,14 @@
             }
             setor.addEventListener('change', filtra);
             filtra();
+
+            // O modelo diz o papel do clube (18/12/2026); a pessoa ainda pode trocar.
+            modelo.addEventListener('change', function () {
+                var op = modelo.options[modelo.selectedIndex];
+                var papel = (op && op.dataset.clubRole) || 'contratante';
+                var radio = form.querySelector('[data-club-role][value="' + papel + '"]');
+                if (radio) radio.checked = true;
+            });
 
             // Empresa × pessoa física: troca os campos do representante e o rótulo do documento.
             function tipo() {

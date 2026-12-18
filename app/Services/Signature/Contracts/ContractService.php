@@ -74,8 +74,14 @@ class ContractService
         ?int $userId,
         ?string $userName,
         ?array $party = null,
+        ?string $clubRole = null,
     ): SignatureContract {
         $conteudo = $model ? $this->modelContent($model) : ContractContent::blank();
+
+        // O clube como contratante ou contratado (18/12/2026). Sem escolha, vale o do modelo.
+        if ($clubRole !== null) {
+            $conteudo = ContractContent::withClubRole($conteudo, $clubRole);
+        }
 
         if (filled($title)) {
             $conteudo['title'] = mb_substr(trim((string) $title), 0, 200);
@@ -190,6 +196,8 @@ class ContractService
             throw new ContractException('Contrato ' . mb_strtolower($contract->statusLabel()) . ': o texto não muda mais.'
                 . ($contract->status === SignatureContract::STATUS_APPROVED ? ' Para alterar, reabra o contrato.' : ''));
         }
+
+        $input = self::keepClubRole($contract->content ?? [], $input);
 
         // O formulário não manda o retrato do original: ele é refeito aqui (aditivo, 05/11/2026).
         $conteudo = $this->withAddendumContext($contract, $input);
@@ -1196,6 +1204,29 @@ class ContractService
     }
 
     /**
+     * Papel do clube na gravação (18/12/2026): quem não manda o campo (tablet
+     * da Gerência, formulário antigo) mantém o que está gravado; trocado, os
+     * termos ainda no padrão acompanham (ContractContent::withClubRole, que é
+     * idempotente — o editor já trocou na tela, e trocar de novo dá o mesmo).
+     *
+     * @param  array<string, mixed>  $antes
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private static function keepClubRole(array $antes, array $input): array
+    {
+        $anterior = $antes['club_role'] ?? ContractContent::CLUB_CONTRATANTE;
+
+        if (!array_key_exists('club_role', $input) || $input['club_role'] === null || $input['club_role'] === '') {
+            return ['club_role' => $anterior] + $input;
+        }
+
+        return $input['club_role'] === $anterior
+            ? $input
+            : ContractContent::withClubRole(['club_role' => $anterior] + array_diff_key($input, ['club_role' => true]), (string) $input['club_role']);
+    }
+
+    /**
      * O conteúdo de um aditivo novo a partir da base: partes, CNPJ, termos e
      * variáveis; dos signatários, só quem assina pela contratada.
      *
@@ -1209,6 +1240,8 @@ class ContractService
 
         return ContractContent::normalize(array_merge([
             'establishment' => $base['establishment'] ?? null,
+            // O aditivo mantém o papel do clube no original (18/12/2026).
+            'club_role' => $base['club_role'] ?? null,
             'contractor_term' => $base['contractor_term'] ?? null,
             // O cabeçalho do original não serve ao aditivo (16/12/2026): começa no padrão.
             'qualification' => ['heading' => ''] + ($base['qualification'] ?? []),
@@ -1347,7 +1380,7 @@ class ContractService
     {
         $model->update([
             'name' => mb_substr(trim($name), 0, 150),
-            'content' => $this->modelOnly(ContractContent::normalize($input)),
+            'content' => $this->modelOnly(ContractContent::normalize(self::keepClubRole($model->content ?? [], $input))),
             'updated_by_name' => $userName !== null ? mb_substr($userName, 0, 120) : null,
         ]);
 
@@ -1366,6 +1399,7 @@ class ContractService
         return ContractContent::normalize([
             'title' => $conteudo['title'] ?? '',
             'establishment' => $conteudo['establishment'] ?? null,
+            'club_role' => $conteudo['club_role'] ?? null,
             'contractor_term' => $conteudo['contractor_term'] ?? null,
             // O texto-base da qualificação é texto do modelo, não dado da parte (11/12/2026).
             'qualification' => $conteudo['qualification'] ?? null,
@@ -1527,7 +1561,7 @@ class ContractService
         ]));
 
         if ($indice === false) {
-            array_unshift($partes, ['role' => ContractContent::ROLE_CONTRATADA, 'term' => 'CONTRATADA'] + $dados);
+            array_unshift($partes, ['role' => ContractContent::ROLE_CONTRATADA, 'term' => ''] + $dados);
         } else {
             $partes[$indice] = array_merge($partes[$indice], $dados);
         }

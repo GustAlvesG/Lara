@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
  * A forma do conteúdo de um contrato — a cópia de trabalho, o retrato de cada
  * versão, o modelo do setor.
  *
- *     title, establishment, contractor_term,
+ *     title, establishment, club_role: contratante|contratada, contractor_term,
  *     qualification   {intro, club} — texto-base editado ('' = padrão; ContractQualification)
  *     parties[]       {uid, role: contratada|fiador, term, kind: pj|pf, gender: m|f,
  *                      name, document, address, details, rep_name, rep_cpf, email, phone,
@@ -32,6 +32,36 @@ use Illuminate\Support\Str;
  */
 class ContractContent
 {
+    /*
+     | O papel do clube (18/12/2026, decisão do usuário): o clube pode ser o
+     | CONTRATANTE (o padrão, de sempre) ou o CONTRATADO — quando ele presta o
+     | serviço, cede o espaço, vende o patrocínio. Os códigos internos NÃO
+     | mudam: a parte `contratada` e o signatário `contratada` são sempre "a
+     | outra parte" e `contratante` é sempre o clube. Muda o que se lê: os
+     | termos padrão, os rótulos (partyRoles/signerParties), o cabeçalho, a
+     | ordem da qualificação (quem contrata vem primeiro) e os marcadores
+     | [[contratante]]/[[contratada]], que seguem o papel.
+     */
+    public const CLUB_CONTRATANTE = 'contratante';
+    public const CLUB_CONTRATADA = 'contratada';
+
+    public const CLUB_ROLES = [
+        self::CLUB_CONTRATANTE => 'Contratante',
+        self::CLUB_CONTRATADA => 'Contratado',
+    ];
+
+    /** Termo padrão do clube, por papel. */
+    public const CLUB_TERMS = [
+        self::CLUB_CONTRATANTE => 'CONTRATANTE',
+        self::CLUB_CONTRATADA => 'CONTRATADO',
+    ];
+
+    /** Termo padrão da outra parte, por papel do clube. */
+    public const PARTY_TERMS = [
+        self::CLUB_CONTRATANTE => 'CONTRATADA',
+        self::CLUB_CONTRATADA => 'CONTRATANTE',
+    ];
+
     public const ROLE_CONTRATADA = 'contratada';
     public const ROLE_FIADOR = 'fiador';
 
@@ -83,6 +113,82 @@ class ContractContent
     public const MAX_VARIABLES = 60;
     public const MAX_CONSIDERATIONS = 20;
 
+    /** O clube é o contratado neste conteúdo? */
+    public static function clubIsContracted(?array $content): bool
+    {
+        return ($content['club_role'] ?? null) === self::CLUB_CONTRATADA;
+    }
+
+    /** Os papéis das partes, com o rótulo do papel do clube ("Contratante", quando o clube é o contratado). */
+    public static function partyRoles(?array $content = null): array
+    {
+        return self::clubIsContracted($content)
+            ? [self::ROLE_CONTRATADA => 'Contratante', self::ROLE_FIADOR => 'Fiador']
+            : self::PARTY_ROLES;
+    }
+
+    /** "Assina como", com o rótulo do papel do clube. */
+    public static function signerParties(?array $content = null): array
+    {
+        return self::clubIsContracted($content)
+            ? [
+                self::SIGNER_CONTRATANTE => 'Pelo clube (Contratado)',
+                self::SIGNER_CONTRATADA => 'Pela contratante',
+                self::SIGNER_FIADOR => 'Fiador',
+                self::SIGNER_TESTEMUNHA => 'Testemunha',
+            ]
+            : self::SIGNER_PARTIES;
+    }
+
+    /** Como o texto chama a outra parte: "a contratada" ou "a contratante". */
+    public static function otherPartyName(?array $content = null): string
+    {
+        return self::clubIsContracted($content) ? 'contratante' : 'contratada';
+    }
+
+    /**
+     * Troca o papel do clube. Os termos que ainda estão no padrão do papel
+     * antigo passam ao padrão do novo (CONTRATANTE ↔ CONTRATADO no clube,
+     * CONTRATADA/CONTRATADO ↔ CONTRATANTE na outra parte); termo próprio
+     * ("LOCADOR", "PATROCINADA") fica como está. O editor faz o mesmo na tela.
+     *
+     * @param  array<string, mixed>  $content
+     * @return array<string, mixed>
+     */
+    public static function withClubRole(array $content, ?string $role): array
+    {
+        $novo = $role === self::CLUB_CONTRATADA ? self::CLUB_CONTRATADA : self::CLUB_CONTRATANTE;
+        $antigo = self::clubIsContracted($content) ? self::CLUB_CONTRATADA : self::CLUB_CONTRATANTE;
+
+        if ($novo === $antigo) {
+            return self::normalize(['club_role' => $novo] + $content);
+        }
+
+        $padroes = ['CONTRATANTE', 'CONTRATADO', 'CONTRATADA'];
+
+        $termo = mb_strtoupper((string) ($content['contractor_term'] ?? ''));
+
+        if ($termo === '' || in_array($termo, $padroes, true)) {
+            $content['contractor_term'] = self::CLUB_TERMS[$novo];
+        }
+
+        foreach ($content['parties'] ?? [] as $i => $parte) {
+            if (($parte['role'] ?? self::ROLE_CONTRATADA) !== self::ROLE_CONTRATADA) {
+                continue;
+            }
+
+            $termoParte = mb_strtoupper((string) ($parte['term'] ?? ''));
+
+            if ($termoParte === '' || in_array($termoParte, $padroes, true)) {
+                $content['parties'][$i]['term'] = self::PARTY_TERMS[$novo];
+            }
+        }
+
+        $content['club_role'] = $novo;
+
+        return self::normalize($content);
+    }
+
     /** Um contrato vazio, como nasce sem modelo. */
     public static function blank(string $title = 'Contrato de prestação de serviços'): array
     {
@@ -110,15 +216,17 @@ class ContractContent
     {
         $estabelecimentos = array_keys(config('signature.contracts.establishments', []));
         $estabelecimento = (string) ($input['establishment'] ?? '');
+        $papelClube = ($input['club_role'] ?? '') === self::CLUB_CONTRATADA ? self::CLUB_CONTRATADA : self::CLUB_CONTRATANTE;
 
         return [
             'title' => self::line($input['title'] ?? '', 200),
             'establishment' => in_array($estabelecimento, $estabelecimentos, true)
                 ? $estabelecimento
                 : ($estabelecimentos[0] ?? ''),
-            'contractor_term' => self::term($input['contractor_term'] ?? '', 'CONTRATANTE'),
+            'club_role' => $papelClube,
+            'contractor_term' => self::term($input['contractor_term'] ?? '', self::CLUB_TERMS[$papelClube]),
             'qualification' => self::qualification($input['qualification'] ?? null),
-            'parties' => self::parties($input['parties'] ?? []),
+            'parties' => self::parties($input['parties'] ?? [], $papelClube),
             'variables' => self::variables($input['variables'] ?? []),
             'considerations' => self::considerations($input['considerations'] ?? []),
             'clauses' => self::clauses($input['clauses'] ?? []),
@@ -283,7 +391,7 @@ class ContractContent
     /**
      * @return array<int, array<string, mixed>>
      */
-    private static function parties(mixed $parties): array
+    private static function parties(mixed $parties, string $papelClube = self::CLUB_CONTRATANTE): array
     {
         $saida = [];
 
@@ -298,7 +406,7 @@ class ContractContent
             $saida[] = [
                 'uid' => self::uid($parte['uid'] ?? null),
                 'role' => $papel,
-                'term' => self::term($parte['term'] ?? '', $papel === self::ROLE_FIADOR ? 'FIADOR' : 'CONTRATADA'),
+                'term' => self::term($parte['term'] ?? '', $papel === self::ROLE_FIADOR ? 'FIADOR' : self::PARTY_TERMS[$papelClube]),
                 'kind' => $tipo,
                 'gender' => ($parte['gender'] ?? '') === 'f' ? 'f' : 'm',
                 'name' => self::line($parte['name'] ?? '', 200),

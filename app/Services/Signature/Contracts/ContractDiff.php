@@ -102,6 +102,11 @@ class ContractDiff
             $mudou[] = 'Estabelecimento (CNPJ do clube) trocado';
         }
 
+        if (($antes['club_role'] ?? 'contratante') !== ($depois['club_role'] ?? 'contratante')) {
+            $mudou[] = 'Papel do clube: ' . (ContractContent::CLUB_ROLES[$antes['club_role'] ?? 'contratante'] ?? 'Contratante')
+                . ' → ' . (ContractContent::CLUB_ROLES[$depois['club_role'] ?? 'contratante'] ?? 'Contratante');
+        }
+
         if (($antes['contractor_term'] ?? '') !== ($depois['contractor_term'] ?? '')) {
             $mudou[] = 'Termo do clube: ' . ($antes['contractor_term'] ?? '') . ' → ' . ($depois['contractor_term'] ?? '');
         }
@@ -109,7 +114,7 @@ class ContractDiff
         $semTexto = fn(array $partes) => array_map(fn($p) => array_diff_key($p, ['text' => true]), $this->comparable($partes));
 
         if ($semTexto($antes['parties'] ?? []) !== $semTexto($depois['parties'] ?? [])) {
-            $mudou[] = 'Dados das partes (contratada/fiador) alterados';
+            $mudou[] = 'Dados das partes (outra parte/fiador) alterados';
         }
 
         // Texto-base da qualificação (11/12/2026), do clube e de cada parte.

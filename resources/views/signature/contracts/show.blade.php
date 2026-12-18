@@ -85,7 +85,7 @@
                 <div class="flex flex-wrap items-end justify-between gap-6">
                     <div class="min-w-0">
                         <p class="text-xs font-bold uppercase tracking-[0.18em] text-white/60">
-                            {{ $contract->isAddendum() ? 'Aditivo' : 'Contrato' }}{{ $contract->counterpartyName() ? ' · ' . $contract->counterpartyName() : '' }}
+                            {{ $contract->isAddendum() ? 'Aditivo' : 'Contrato' }}{{ $contract->counterpartyName() ? ' · ' . $contract->counterpartyName() : '' }}{{ $contract->clubIsContracted() ? ' · clube contratado' : '' }}
                         </p>
                         <p class="mt-2 font-display text-[26px] font-semibold leading-tight tracking-tight sm:text-[32px]">
                             {{ $progresso && $contract->status === C::STATUS_APPROVED ? $progresso['label'] : $contract->statusLabel() }}

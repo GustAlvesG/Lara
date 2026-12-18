@@ -127,7 +127,7 @@
                         <thead>
                             <tr class="border-b border-line">
                                 <th class="{{ $th }}">Contrato</th>
-                                <th class="{{ $th }}">Contratada</th>
+                                <th class="{{ $th }}">Outra parte</th>
                                 <th class="{{ $th }}">Setor</th>
                                 <th class="{{ $th }}">Situação</th>
                                 <th class="{{ $th }}">Assinatura</th>
@@ -145,7 +145,7 @@
                                             · por {{ $contract->created_by_name ?? '—' }}
                                         </div>
                                     </td>
-                                    <td class="px-5 py-3.5 text-ink">{{ $contract->counterpartyName() ?? '—' }}</td>
+                                    <td class="px-5 py-3.5 text-ink">{{ $contract->counterpartyName() ?? '—' }}@if($contract->clubIsContracted())<span class="block text-xs text-ink-3">clube contratado</span>@endif</td>
                                     <td class="px-5 py-3.5 text-ink-2">{{ $contract->sector_name ?? '—' }}</td>
                                     <td class="px-5 py-3.5">
                                         <x-pill :kind="$kind($contract->status)">{{ $contract->statusLabel() }}</x-pill>

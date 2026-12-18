@@ -455,7 +455,13 @@ class SignatureContract extends Model
         return $this->number ?: 'Sem número (sai na aprovação)';
     }
 
-    /** O nome da parte principal (a primeira contratada), para listas e títulos. */
+    /** O clube é o CONTRATADO neste contrato (18/12/2026)? A outra parte é aí a contratante. */
+    public function clubIsContracted(): bool
+    {
+        return ($this->content['club_role'] ?? null) === 'contratada';
+    }
+
+    /** O nome da outra parte principal (a primeira contratada — ou contratante, com o clube contratado), para listas e títulos. */
     public function counterpartyName(): ?string
     {
         foreach ($this->content['parties'] ?? [] as $parte) {

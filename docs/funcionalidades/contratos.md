@@ -14,6 +14,51 @@ Guia do usuário: [docs/guias/contratos.md](../guias/contratos.md) (a seção 13
 `resources/views/signature/guide/content.blade.php`, segue com o passo a passo).
 Resumo para agentes: [docs/resumo-modulos/Contratos.md](../resumo-modulos/Contratos.md).
 
+## Clube contratado (18/12/2026)
+
+Pedido do usuário: até aqui o clube era sempre o CONTRATANTE (`ContractClub`, "representado sempre pelo
+presidente"). Agora o contrato diz o **papel do clube**: `content.club_role` = `contratante` (padrão, o de sempre)
+ou `contratada` (o clube presta o serviço, cede o espaço, vende o patrocínio).
+
+- **Os códigos não mudam.** A parte `role: contratada` e o signatário `party: contratada` continuam sendo **a outra
+  parte**, e `party: contratante` continua sendo o clube (presidente, diretores). Nada de migration: contrato sem o
+  campo é `contratante`. `counterpartyName()`, a pasta do NAS (`Contratos/<outra parte>/`), o
+  `ContractSigningDispatcher::EXTERNAL_PARTIES` (a outra parte e o fiador recebem o link depois do presidente) e a
+  recusa (`refusalRole`) seguem iguais.
+- **O que muda** (`ContractContent`):
+  - `CLUB_ROLES`, `CLUB_TERMS` (CONTRATANTE / CONTRATADO), `PARTY_TERMS` (CONTRATADA / CONTRATANTE) — termos padrão
+    por papel; `normalize()` usa o padrão do papel quando o termo vem em branco.
+  - `clubIsContracted()`, `partyRoles($content)` e `signerParties($content)` (rótulos: "Contratante", "Pelo clube
+    (Contratado)", "Pela contratante"), `otherPartyName()` (contratada/contratante, para as mensagens).
+  - `withClubRole($content, $role)`: troca o papel e passa ao padrão novo **só** os termos que estão em
+    CONTRATANTE/CONTRATADO/CONTRATADA (LOCADOR, PATROCINADA ficam). É idempotente — o editor troca na tela e o
+    servidor pode trocar de novo sem estragar.
+- **Renderer** (`ContractRenderer`): qualificação com quem contrata primeiro (outra parte → clube → fiadores);
+  cabeçalho padrão `ContractQualification::headingDefault()` (`HEADING_CLUB_CONTRACTED`, "… ENTRE SI FAZEM:
+  {contratante} E CLUBE DOS FUNCIONÁRIOS DA CSN."); campo novo **{contratante}** no cabeçalho ({contratante} e
+  {contratada} são o nome de quem tem o papel; o clube sai como `CLUB_HEADING_NAME`). Marcadores
+  **[[contratante]]/[[contratada]] seguem o papel** (com o clube contratado, [[contratada]] é o termo do clube); os
+  `contratada_*` continuam da outra parte (rótulos em `builtinLabels()`). Mensagens da Conferência falam "da
+  contratante" quando é o caso.
+- **Gravação**: `ContractService::keepClubRole` no `save` e no `updateModel` — quem não manda o campo (tablet da
+  Gerência, formulário antigo) mantém o gravado; trocado, aplica `withClubRole`. Criação: `create(..., $clubRole)`
+  (campo `club_role` em `contracts.store`, validado em `CLUB_ROLES`; em branco = o do modelo). Aditivo
+  (`inheritedContent`) e modelo (`modelOnly`) levam o `club_role`. `ContractDiff` mostra "Papel do clube".
+- **Telas**: Novo contrato ganha "Neste contrato, o clube é" no passo Contrato (o modelo marca o dele, por
+  `data-club-role`) e o passo 2 passou a se chamar **Outra parte**. Editor em tela cheia: cartão **O clube** na aba
+  Partes com o seletor (`setClubRole` no `contract-editor.js`, mesma régua do `withClubRole`; rótulos por
+  `partyRolesContracted`/`signerPartiesContracted` do `ContractEditorOptions`). Editor em passos e de modelo
+  (`?classico=1`): select `club_role`. Lista: coluna **Outra parte** com "clube contratado"; tela do contrato idem
+  na faixa.
+- **Importação do Word** (`ImportBuilder`): clube chamado de CONTRATADO/CONTRATADA, ou a outra parte de
+  CONTRATANTE, → `club_role = contratada`.
+- **Revisão do Claude** (`ContractAiReviewer`): com o clube contratado, o prompt diz isso e a revisão jurídica
+  olha "do ponto de vista do clube (aqui, o CONTRATADO)".
+- Os modelos-base (`ContractBaseModels`) continuam com o clube contratante.
+- Testes: `SignatureContractTest::test_clube_contratado_*` e `test_criar_com_o_clube_contratado_*`,
+  `ContractWordImportTest::test_word_com_o_clube_contratado_*`.
+- Nenhuma API externa: nenhum prompt para outro agente.
+
 ## Cor da célula, largura da coluna, quebra de página e formatação do Word (16/12/2026)
 
 Pedido do usuário, depois da cor e do alinhamento (seção abaixo): as sugestões 3 (cor de fundo da célula e

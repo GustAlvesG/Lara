@@ -21,7 +21,8 @@ use Illuminate\Support\Str;
  *
  * `heading` (16/12/2026, decisão do usuário) é o cabeçalho no alto do
  * contrato, "CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: …", livre.
- * {contratada} vira o nome da(s) contratada(s) em maiúsculas; no aditivo,
+ * {contratada} vira o nome da(s) contratada(s) em maiúsculas ({contratante},
+ * o de quem contrata — desde 18/12/2026 o clube pode ser o contratado); no aditivo,
  * {aditivo} vira "1º TERMO ADITIVO AO CONTRATO CT-e - 12/26". O texto sai
  * como foi digitado (não é passado para maiúsculas).
  *     content.parties[].text               — '' = padrão
@@ -44,6 +45,18 @@ class ContractQualification
 
     public const HEADING_ADDENDUM = '{aditivo} DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: CLUBE DOS FUNCIONÁRIOS DA CSN E {contratada}.';
 
+    /**
+     * O clube como CONTRATADO (18/12/2026): quem contrata vem primeiro.
+     * {contratante} e {contratada} são o nome de quem tem aquele papel — com
+     * o clube contratado, {contratante} é a outra parte.
+     */
+    /** Como o cabeçalho chama o clube ({contratante} ou {contratada}, conforme o papel). */
+    public const CLUB_HEADING_NAME = 'CLUBE DOS FUNCIONÁRIOS DA CSN';
+
+    public const HEADING_CLUB_CONTRACTED = 'CONTRATO DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: {contratante} E CLUBE DOS FUNCIONÁRIOS DA CSN.';
+
+    public const HEADING_ADDENDUM_CLUB_CONTRACTED = '{aditivo} DE PRESTAÇÃO DE SERVIÇO QUE ENTRE SI FAZEM: {contratante} E CLUBE DOS FUNCIONÁRIOS DA CSN.';
+
     public const MAX = 1500;
 
     /** Os campos de cada texto, na ordem em que a tela oferece. */
@@ -51,7 +64,7 @@ class ContractQualification
         'club' => ['nome', 'endereço', 'cnpj', 'inscrição estadual', 'presidente'],
         'pj' => ['nome', 'endereço', 'documento', 'representante', 'cpf do representante', 'detalhes'],
         'pf' => ['nome', 'endereço', 'documento', 'detalhes'],
-        'heading' => ['contratada', 'aditivo'],
+        'heading' => ['contratante', 'contratada', 'aditivo'],
     ];
 
     /** Outros jeitos de escrever o mesmo campo. */
@@ -62,6 +75,17 @@ class ContractQualification
         'cpf representante' => 'cpf do representante',
         'ie' => 'inscricao estadual',
     ];
+
+    /** O cabeçalho padrão, pelo papel do clube e por ser aditivo. */
+    public static function headingDefault(bool $clubeContratado, bool $aditivo): string
+    {
+        return match (true) {
+            $clubeContratado && $aditivo => self::HEADING_ADDENDUM_CLUB_CONTRACTED,
+            $clubeContratado => self::HEADING_CLUB_CONTRACTED,
+            $aditivo => self::HEADING_ADDENDUM,
+            default => self::HEADING,
+        };
+    }
 
     /** O padrão de uma parte, pelo tipo e pela concordância. */
     public static function partyDefault(array $parte): string
@@ -84,6 +108,8 @@ class ContractQualification
             'pf_f' => self::PF_F,
             'heading' => self::HEADING,
             'heading_addendum' => self::HEADING_ADDENDUM,
+            'heading_club_contracted' => self::HEADING_CLUB_CONTRACTED,
+            'heading_addendum_club_contracted' => self::HEADING_ADDENDUM_CLUB_CONTRACTED,
             'fields' => self::FIELDS,
         ];
     }

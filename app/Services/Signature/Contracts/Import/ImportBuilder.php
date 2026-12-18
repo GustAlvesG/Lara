@@ -214,11 +214,25 @@ class ImportBuilder
             $signers[] = ['party' => ContractContent::SIGNER_TESTEMUNHA, 'source' => 'person', 'name' => $t['name'], 'cpf' => $t['cpf']];
         }
 
+        // O Word chama o clube de CONTRATADO (ou a outra parte de CONTRATANTE)? O clube é o
+        // contratado (18/12/2026); os termos padrão seguem o papel.
+        $termoClube = mb_strtoupper((string) ($qualificacao['contractor_term'] ?? ''));
+        $termoParte = mb_strtoupper((string) ($qualificacao['party']['term'] ?? ''));
+        $papelClube = preg_match('/^CONTRATAD[OA]$/u', $termoClube) || $termoParte === 'CONTRATANTE'
+            ? ContractContent::CLUB_CONTRATADA
+            : ContractContent::CLUB_CONTRATANTE;
+
+        // Com a outra parte na frente, o leitor da abertura pode dar ao clube o termo dela.
+        if ($papelClube === ContractContent::CLUB_CONTRATADA && $termoClube === $termoParte) {
+            $termoClube = '';
+        }
+
         $conteudo = [
             'title' => $this->title($titulo),
             'establishment' => $qualificacao['establishment'] ?? array_key_first((array) config('signature.contracts.establishments', [])),
-            'contractor_term' => $qualificacao['contractor_term'] ?: 'CONTRATANTE',
-            'parties' => [['role' => ContractContent::ROLE_CONTRATADA, 'term' => $qualificacao['party']['term'] ?? 'CONTRATADA', 'kind' => $qualificacao['party']['kind'] ?? 'pj']],
+            'club_role' => $papelClube,
+            'contractor_term' => $termoClube !== '' ? $termoClube : ContractContent::CLUB_TERMS[$papelClube],
+            'parties' => [['role' => ContractContent::ROLE_CONTRATADA, 'term' => $termoParte !== '' ? $termoParte : ContractContent::PARTY_TERMS[$papelClube], 'kind' => $qualificacao['party']['kind'] ?? 'pj']],
             'variables' => [],
             'considerations' => $considerandos,
             'clauses' => $clausulas,

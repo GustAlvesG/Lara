@@ -91,6 +91,20 @@ class ContractWordImportTest extends TestCase
         $this->assertSame('Contrato de prestação de serviços de paisagismo', $montado['content']['title']);
     }
 
+    public function test_word_com_o_clube_contratado_nasce_com_o_clube_contratado(): void
+    {
+        // 18/12/2026: a outra parte na frente, como CONTRATANTE; o clube como CONTRATADO.
+        $paragrafos = $this->contratoBaguncado();
+        $paragrafos[1] = 'Pelo presente instrumento particular, de um lado VERDE VIVO PAISAGISMO LTDA, inscrita no CNPJ sob o nº 11.222.333/0001-81, com sede na Rua das Flores, nº 10, Centro, Volta Redonda/RJ, neste ato representada por MARINA DUARTE COUTO, inscrita no CPF sob o nº 123.456.789-09, doravante denominada CONTRATANTE; e de outro lado o CLUBE DOS FUNCIONÁRIOS DA CSN, inscrito no CNPJ sob o nº 32.500.951/0005-40, doravante denominado CONTRATADO, têm entre si justo e contratado o seguinte:';
+
+        [$ps, $deteccao] = $this->importa($paragrafos);
+        $conteudo = \App\Services\Signature\Contracts\ContractContent::normalize(app(ImportBuilder::class)->build($ps, $deteccao)['content']);
+
+        $this->assertSame('contratada', $conteudo['club_role']);
+        $this->assertSame('CONTRATANTE', $conteudo['parties'][0]['term']);
+        $this->assertNotSame('CONTRATANTE', $conteudo['contractor_term']);
+    }
+
     public function test_numeracao_automatica_do_word_e_tabela(): void
     {
         [$ps, $deteccao] = $this->importa([

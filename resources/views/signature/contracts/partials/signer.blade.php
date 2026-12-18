@@ -18,7 +18,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
             <select name="{{ $n('party') }}" class="{{ $f }} !w-auto pr-10" aria-label="Assina como">
-                @foreach(\App\Services\Signature\Contracts\ContractContent::SIGNER_PARTIES as $valor => $rotulo)
+                @foreach(\App\Services\Signature\Contracts\ContractContent::signerParties($content ?? null) as $valor => $rotulo)
                     <option value="{{ $valor }}" @selected(($s['party'] ?? 'contratada') === $valor)>{{ $rotulo }}</option>
                 @endforeach
             </select>

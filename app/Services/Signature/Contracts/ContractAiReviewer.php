@@ -60,6 +60,24 @@ Revisão jurídica (pedida pela Gerência):
 - Isto não é parecer jurídico: não afirme que o contrato é válido ou seguro.
 TXT;
 
+    /**
+     * O clube pode ser o CONTRATADO (18/12/2026): a revisão jurídica olha do
+     * lado do clube no papel que ele tem no contrato.
+     */
+    private function clubRoleNote(array $conteudo): string
+    {
+        return ContractContent::clubIsContracted($conteudo)
+            ? "\n\nNeste contrato o clube é o CONTRATADO (presta o serviço, cede o espaço ou vende o patrocínio); a outra parte é a CONTRATANTE."
+            : '';
+    }
+
+    private function legalSystem(array $conteudo): string
+    {
+        return ContractContent::clubIsContracted($conteudo)
+            ? str_replace('do ponto de vista do clube (o CONTRATANTE)', 'do ponto de vista do clube (aqui, o CONTRATADO)', self::LEGAL_SYSTEM)
+            : self::LEGAL_SYSTEM;
+    }
+
     /** Trechos anexados a um pedido: quantos e o tamanho de cada um. */
     public const MAX_EXTRAS = 5;
     public const MAX_EXTRA_TITLE = 120;
@@ -158,7 +176,7 @@ TXT;
 
         $resposta = $this->claude->structured(
             model: (string) config('claude.contract_review.model'),
-            system: self::SYSTEM . ($legal ? self::LEGAL_SYSTEM : ''),
+            system: self::SYSTEM . $this->clubRoleNote($conteudo) . ($legal ? $this->legalSystem($conteudo) : ''),
             prompt: $this->prompt($contract, $texto, $retidos, $extras),
             schema: $this->schema($legal),
             maxTokens: (int) config('claude.contract_review.max_tokens', 16000),

@@ -129,6 +129,8 @@ class ContractController extends Controller
             'sector_id' => ['required', 'integer', 'in:' . $setores->pluck('id')->join(',')],
             'title' => ['nullable', 'string', 'max:200'],
             'model_id' => ['nullable', 'integer'],
+            // O clube contrata ou é contratado (18/12/2026). Em branco = o do modelo.
+            'club_role' => ['nullable', 'in:' . implode(',', array_keys(ContractContent::CLUB_ROLES))],
             // Passo "Contratado" (04/11/2026): quem é a outra parte, antes das cláusulas.
             'party.kind' => ['required', 'in:pj,pf'],
             'party.gender' => ['nullable', 'in:m,f'],
@@ -156,13 +158,13 @@ class ContractController extends Controller
         ], [
             'sector_id.in' => 'Escolha um dos seus setores.',
             'sector_id.required' => 'Você não está em nenhum setor: peça para ser incluído antes de redigir contratos.',
-            'party.kind.required' => 'Diga se o contratado é empresa (CNPJ) ou pessoa física (CPF).',
-            'party.name.required' => 'Informe o nome ou a razão social do contratado.',
-            'party.document.required' => 'Informe o CNPJ ou o CPF do contratado.',
-            'party.address.required' => 'Informe o endereço do contratado.',
+            'party.kind.required' => 'Diga se a outra parte é empresa (CNPJ) ou pessoa física (CPF).',
+            'party.name.required' => 'Informe o nome ou a razão social da outra parte.',
+            'party.document.required' => 'Informe o CNPJ ou o CPF da outra parte.',
+            'party.address.required' => 'Informe o endereço da outra parte.',
             'party.rep_name.required_if' => 'Informe quem assina pela empresa.',
             'party.rep_cpf.required_if' => 'Informe o CPF de quem assina pela empresa.',
-            'party.email.email' => 'E-mail do contratado inválido.',
+            'party.email.email' => 'E-mail da outra parte inválido.',
         ]);
 
         $modelo = !empty($dados['model_id'])
@@ -177,11 +179,12 @@ class ContractController extends Controller
             $request->user()->id,
             $request->user()->name,
             $dados['party'],
+            $dados['club_role'] ?? null,
         );
 
         // Abre no passo "Variáveis": o contratado já foi dito.
         return redirect()->route('contracts.edit', ['signatureContract' => $contrato, 'passo' => 1])
-            ->with('success', 'Contrato criado com o contratado. Agora as variáveis, as cláusulas e quem assina.');
+            ->with('success', 'Contrato criado com a outra parte. Agora as variáveis, as cláusulas e quem assina.');
     }
 
     public function show(Request $request, SignatureContract $signatureContract)
@@ -1010,12 +1013,12 @@ class ContractController extends Controller
             $json = json_decode((string) $request->input('content_json'), true);
 
             return is_array($json)
-                ? array_intersect_key($json, array_flip(['title', 'establishment', 'contractor_term', 'qualification', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']))
+                ? array_intersect_key($json, array_flip(['title', 'establishment', 'club_role', 'contractor_term', 'qualification', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']))
                 : [];
         }
 
         // `validity` (05/11/2026): prazo em meses a partir da assinatura ou data de término.
-        return $request->only(['title', 'establishment', 'contractor_term', 'qualification', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']);
+        return $request->only(['title', 'establishment', 'club_role', 'contractor_term', 'qualification', 'parties', 'variables', 'considerations', 'clauses', 'signers', 'validity']);
     }
 
     private function refused(ContractException $e, SignatureContract $contract)

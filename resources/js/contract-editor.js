@@ -122,6 +122,8 @@ function normalizeDoc(d) {
     d.parties.forEach((p) => { p.text = p.text || ''; });
     // Texto-base da qualificação (11/12/2026): '' = o padrão do Lara.
     d.qualification = Object.assign({ intro: '', club: '', heading: '' }, d.qualification || {});
+    // Papel do clube (18/12/2026): contratante (padrão) ou contratado.
+    d.club_role = d.club_role === 'contratada' ? 'contratada' : 'contratante';
     d.variables = Array.isArray(d.variables) ? d.variables : [];
     d.considerations = Array.isArray(d.considerations) ? d.considerations : [];
     d.clauses = Array.isArray(d.clauses) ? d.clauses : [];
@@ -589,6 +591,7 @@ function payload() {
     return {
         title: d.title,
         establishment: d.establishment,
+        club_role: d.club_role,
         contractor_term: d.contractor_term,
         qualification: d.qualification,
         parties: d.parties,
@@ -1407,10 +1410,10 @@ function partyCard(p, i) {
     if (MODEL) {
         // Modelo: só papel, tipo, termo e o texto da qualificação (ContractService::modelOnly).
         return `<div class="ce-card">
-        <div class="ce-card-head"><b>${esc(p.role === 'fiador' ? 'Fiador' : 'Contratada')}</b>
+        <div class="ce-card-head"><b>${esc(partyTitle(p))}</b>
             ${S.doc.parties.length > 1 ? `<button class="ce-btn is-small is-danger" data-cmd="party-remove" data-i="${i}">Tirar</button>` : ''}</div>
         <div class="ce-grid2">
-            <div class="ce-field"><label>Papel</label><select class="ce-input" data-bind="parties.${i}.role">${Object.entries(C.partyRoles || {}).map(([k, l]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+            <div class="ce-field"><label>Papel</label><select class="ce-input" data-bind="parties.${i}.role">${Object.entries(partyRoles()).map(([k, l]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
             <div class="ce-field"><label>Tipo</label><select class="ce-input" data-bind="parties.${i}.kind" data-rerender><option value="pj" ${pj ? 'selected' : ''}>Empresa (CNPJ)</option><option value="pf" ${pj ? '' : 'selected'}>Pessoa física (CPF)</option></select></div>
         </div>
         <div class="ce-grid2">${f('term', 'Termo no texto', 'maxlength="40" style="text-transform:uppercase"')}
@@ -1420,11 +1423,11 @@ function partyCard(p, i) {
     </div>`;
     }
     return `<div class="ce-card">
-        <div class="ce-card-head"><b>${esc(p.role === 'fiador' ? 'Fiador' : 'Contratada')}</b>
+        <div class="ce-card-head"><b>${esc(partyTitle(p))}</b>
             ${S.doc.parties.length > 1 ? `<button class="ce-btn is-small is-danger" data-cmd="party-remove" data-i="${i}">Tirar</button>` : ''}</div>
         <div class="ce-field"><label>Buscar nos Prestadores</label><input class="ce-input" data-party-search="${i}" placeholder="Nome, CNPJ ou CPF" autocomplete="off"><div data-party-results="${i}"></div></div>
         <div class="ce-grid2">
-            <div class="ce-field"><label>Papel</label><select class="ce-input" data-bind="parties.${i}.role">${Object.entries(C.partyRoles || {}).map(([k, l]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+            <div class="ce-field"><label>Papel</label><select class="ce-input" data-bind="parties.${i}.role">${Object.entries(partyRoles()).map(([k, l]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
             <div class="ce-field"><label>Tipo</label><select class="ce-input" data-bind="parties.${i}.kind" data-rerender><option value="pj" ${pj ? 'selected' : ''}>Empresa (CNPJ)</option><option value="pf" ${pj ? '' : 'selected'}>Pessoa física (CPF)</option></select></div>
         </div>
         ${f('name', 'Nome / razão social', 'maxlength="200"')}
@@ -1436,6 +1439,39 @@ function partyCard(p, i) {
         ${f('details', 'Qualificação complementar', 'maxlength="500"')}
         ${qualBox('parties.' + i + '.text', p.text, partyDefault(p), pj ? 'pj' : 'pf')}
     </div>`;
+}
+
+/*
+ * O clube contratante ou contratado (18/12/2026). Os códigos não mudam (a parte
+ * `contratada` é sempre a outra parte); mudam os rótulos, os termos padrão e o
+ * cabeçalho padrão. Mesma régua do ContractContent::withClubRole.
+ */
+const clubContracted = () => S.doc.club_role === 'contratada';
+const partyRoles = () => (clubContracted() ? C.partyRolesContracted : C.partyRoles) || {};
+const signerParties = () => (clubContracted() ? C.signerPartiesContracted : C.signerParties) || {};
+const otherParty = () => (clubContracted() ? 'contratante' : 'contratada');
+const partyTitle = (p) => (p.role === 'fiador' ? 'Fiador' : (clubContracted() ? 'Contratante' : 'Contratada'));
+
+function setClubRole(papel) {
+    const d = S.doc;
+    const novo = papel === 'contratada' ? 'contratada' : 'contratante';
+    if (novo === d.club_role) return;
+    const padroes = ['CONTRATANTE', 'CONTRATADO', 'CONTRATADA'];
+    const termos = C.clubTerms || { contratante: 'CONTRATANTE', contratada: 'CONTRATADO' };
+    const termosParte = C.partyTerms || { contratante: 'CONTRATADA', contratada: 'CONTRATANTE' };
+    if (!d.contractor_term || padroes.includes(String(d.contractor_term).toUpperCase())) d.contractor_term = termos[novo];
+    d.parties.forEach((p) => {
+        if (p.role === 'fiador') return;
+        if (!p.term || padroes.includes(String(p.term).toUpperCase())) p.term = termosParte[novo];
+    });
+    d.club_role = novo;
+    changed({ panel: true });
+}
+
+function headingDefault() {
+    const q = Q();
+    if (clubContracted()) return S.doc.addendum ? q.heading_addendum_club_contracted : q.heading_club_contracted;
+    return S.doc.addendum ? q.heading_addendum : q.heading;
 }
 
 /* Texto-base da qualificação (11/12/2026): as palavras em volta dos dados também se editam. */
@@ -1461,9 +1497,9 @@ function signerCard(s, i) {
     const escolhido = s.area_id && s.user_id ? s.area_id + ':' + s.user_id : '';
     const f = (campo, rot, extra = '') => `<div class="ce-field"><label>${rot}</label><input class="ce-input" data-bind="signers.${i}.${campo}" value="${esc(s[campo] || '')}" ${extra}></div>`;
     return `<div class="ce-card">
-        <div class="ce-card-head"><b>${esc((C.signerParties || {})[s.party] || s.party)}</b><button class="ce-btn is-small is-danger" data-cmd="signer-remove" data-i="${i}">Tirar</button></div>
+        <div class="ce-card-head"><b>${esc(signerParties()[s.party] || s.party)}</b><button class="ce-btn is-small is-danger" data-cmd="signer-remove" data-i="${i}">Tirar</button></div>
         <div class="ce-grid2">
-            <div class="ce-field"><label>Assina como</label><select class="ce-input" data-bind="signers.${i}.party" data-rerender>${Object.entries(C.signerParties || {}).map(([k, l]) => `<option value="${k}" ${s.party === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+            <div class="ce-field"><label>Assina como</label><select class="ce-input" data-bind="signers.${i}.party" data-rerender>${Object.entries(signerParties()).map(([k, l]) => `<option value="${k}" ${s.party === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
             <div class="ce-field"><label>Quem</label><select class="ce-input" data-bind="signers.${i}.source" data-rerender><option value="person" ${diretor ? '' : 'selected'}>Pessoa</option><option value="director" ${diretor ? 'selected' : ''}>Diretor do clube</option></select></div>
         </div>
         ${MODEL && !diretor ? f('caption', 'Cargo (sai sob o nome)', 'maxlength="120"') + '<p class="ce-out">Nome, CPF e contato: em cada contrato.</p>' : diretor
@@ -1478,11 +1514,12 @@ function panelParties(body) {
     body.innerHTML = `<h3>Partes e quem assina</h3>
         <p class="ce-help">${MODEL ? 'No modelo, cada parte tem o papel, o tipo, o termo e o texto da qualificação; os dados das pessoas são preenchidos em cada contrato. ' : 'O Lara escreve a qualificação no alto e as assinaturas no fim com estes dados. '}O texto em volta dos dados também se edita, em cada cartão. O presidente${C.president ? ' (' + esc(C.president) + ')' : ''} assina pelo clube sem precisar ser incluído.</p>
         <div class="ce-card"><div class="ce-card-head"><b>Cabeçalho do contrato</b></div>
-            ${qualBox('qualification.heading', d.qualification.heading, d.addendum ? Q().heading_addendum : Q().heading, 'heading', 'Texto no alto, à direita')}
+            ${qualBox('qualification.heading', d.qualification.heading, headingDefault(), 'heading', 'Texto no alto, à direita')}
         </div>
-        <div class="ce-card"><div class="ce-card-head"><b>Contratante</b></div>
+        <div class="ce-card"><div class="ce-card-head"><b>O clube</b></div>
+            <div class="ce-field"><label>Neste contrato, o clube é</label><select class="ce-input" data-club-role>${Object.entries(C.clubRoles || { contratante: 'Contratante', contratada: 'Contratado' }).map(([k, l]) => `<option value="${k}" ${d.club_role === k ? 'selected' : ''}>${esc(l)}${k === 'contratada' ? ' (presta o serviço; a outra parte é a contratante)' : ''}</option>`).join('')}</select></div>
             <div class="ce-field"><label>CNPJ do clube</label><select class="ce-input" data-bind="establishment">${Object.entries(C.establishments || {}).map(([k, l]) => `<option value="${k}" ${d.establishment === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
-            <div class="ce-field"><label>Termo do clube</label><input class="ce-input" data-bind="contractor_term" value="${esc(d.contractor_term || 'CONTRATANTE')}" maxlength="40" style="text-transform:uppercase"></div>
+            <div class="ce-field"><label>Termo do clube</label><input class="ce-input" data-bind="contractor_term" value="${esc(d.contractor_term || (C.clubTerms || {})[d.club_role] || 'CONTRATANTE')}" maxlength="40" style="text-transform:uppercase"></div>
             ${qualBox('qualification.intro', d.qualification.intro, Q().intro, '', 'Frase de abertura')}
             ${qualBox('qualification.club', d.qualification.club, Q().club, 'club', 'Texto da qualificação do clube')}
         </div>
@@ -1495,7 +1532,7 @@ function panelParties(body) {
         <div style="display:flex;gap:6px;margin:0 0 14px"><button class="ce-btn is-small" data-cmd="party-add" data-role="fiador">+ Fiador</button><button class="ce-btn is-small is-ghost" data-cmd="party-add" data-role="contratada">+ Outra parte</button></div>
         <h3 id="ceSigners">Quem assina</h3>
         ${d.signers.map(signerCard).join('')}
-        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ce-btn is-small" data-cmd="signer-add" data-party="testemunha">+ Testemunha</button><button class="ce-btn is-small is-ghost" data-cmd="signer-add" data-party="contratada">+ Pela contratada</button><button class="ce-btn is-small is-ghost" data-cmd="signer-add" data-party="contratante" data-source="director">+ Diretor</button></div>`;
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ce-btn is-small" data-cmd="signer-add" data-party="testemunha">+ Testemunha</button><button class="ce-btn is-small is-ghost" data-cmd="signer-add" data-party="contratada">+ Pela ${otherParty()}</button><button class="ce-btn is-small is-ghost" data-cmd="signer-add" data-party="contratante" data-source="director">+ Diretor</button></div>`;
 }
 
 function setPath(path, valor) {
@@ -2529,7 +2566,7 @@ function run(cmd, btn) {
         case 'var-remove-unused': return removeUnusedVariables();
         case 'save-model': return saveModel();
         case 'party-add':
-            S.doc.parties.push({ uid: newUid(), role: btn.dataset.role, term: btn.dataset.role === 'fiador' ? 'FIADOR' : 'CONTRATADA', kind: 'pj', name: '', document: '', address: '' });
+            S.doc.parties.push({ uid: newUid(), role: btn.dataset.role, term: btn.dataset.role === 'fiador' ? 'FIADOR' : ((C.partyTerms || {})[S.doc.club_role] || 'CONTRATADA'), kind: 'pj', name: '', document: '', address: '' });
             changed({ panel: true });
             return;
         case 'party-remove':
@@ -2858,6 +2895,7 @@ function wire() {
         }
         // Texto-base da qualificação: ao sair do campo, mostra "editado" e "Voltar ao texto padrão".
         if (t.matches('textarea[data-qual-default]')) { renderPanel(); return; }
+        if (t.matches('[data-club-role]')) { setClubRole(t.value); return; }
         if (t.matches('[data-bind]') && t.nodeName === 'SELECT') {
             setPath(t.dataset.bind, t.value);
             changed({ panel: t.hasAttribute('data-rerender') });

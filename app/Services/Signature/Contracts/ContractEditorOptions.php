@@ -33,6 +33,12 @@ class ContractEditorOptions
             'directors' => $this->directors->options(),
             'partyRoles' => ContractContent::PARTY_ROLES,
             'signerParties' => ContractContent::SIGNER_PARTIES,
+            // Clube contratado (18/12/2026): os rótulos trocam conforme o papel escolhido na aba Partes.
+            'clubRoles' => ContractContent::CLUB_ROLES,
+            'clubTerms' => ContractContent::CLUB_TERMS,
+            'partyTerms' => ContractContent::PARTY_TERMS,
+            'partyRolesContracted' => ContractContent::partyRoles(['club_role' => ContractContent::CLUB_CONTRATADA]),
+            'signerPartiesContracted' => ContractContent::signerParties(['club_role' => ContractContent::CLUB_CONTRATADA]),
             // Texto-base da qualificação (11/12/2026): os padrões e os campos, para a aba Partes.
             'qualification' => ContractQualification::forEditor(),
         ];
