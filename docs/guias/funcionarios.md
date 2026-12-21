@@ -209,7 +209,7 @@ No quadro **Publicar**, embaixo da grade:
 1. Espere gravar: enquanto houver mudança não gravada, o botão fica desligado ("Aguarde o salvamento para publicar.").
 2. Com **bloqueio**, não publica ("Corrija os bloqueios para publicar.").
 3. Com **aviso**, escreva a **Justificativa dos avisos**.
-4. Clique em **Publicar**. Aparece "Escala publicada (versão N).". Os funcionários que têm usuário no Lara com a mesma matrícula recebem a notificação.
+4. Clique em **Publicar**. Aparece "Escala publicada (versão N).". Por enquanto, o Lara não manda notificação aos funcionários: avise a equipe e use o PDF para o mural.
 
 Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, **Ver** abre a escala daquela versão, e **PDF** baixa a escala para o mural (A4 deitado).
 
@@ -217,7 +217,7 @@ Para **alterar** uma escala publicada: mude a grade (ao gravar, a situação vir
 
 ## Ver a minha escala
 
-Quem tem usuário no Lara com a mesma matrícula do cadastro de funcionários recebe a notificação "Escala de … publicada" e, ao clicar, vê a **Minha escala**: cada dia do mês com o horário ou **Folga**. Os botões **Mês anterior** e **Próximo mês** trocam o mês. Só aparece a escala publicada, nunca o rascunho.
+Quem tem usuário no Lara com a mesma matrícula do cadastro de funcionários vê a **Minha escala** (endereço /minha-escala; por enquanto não há notificação nem item no menu): cada dia do mês com o horário ou **Folga**. Os botões **Mês anterior** e **Próximo mês** trocam o mês. Só aparece a escala publicada, nunca o rascunho.
 
 ## Regras da Escala: limites e feriados
 <!-- telas: work-schedules.rules.index -->
@@ -298,7 +298,7 @@ A escala lista quem está no **setor** do cadastro de funcionários e está empr
 
 Há férias, afastamento ou feriado trabalhado na escala. Se estiver certo (por exemplo, as férias foram remarcadas com o RH), escreva o motivo em **Justificativa dos avisos** e publique. A justificativa fica guardada na versão.
 
-### Recebi a notificação, mas a Minha escala diz que meu usuário não está ligado a um funcionário
+### A Minha escala diz que meu usuário não está ligado a um funcionário
 
 A ligação é pela **matrícula**: a do seu usuário precisa ser igual à do cadastro de funcionários. Peça ao RH para conferir.
 

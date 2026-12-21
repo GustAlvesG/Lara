@@ -8,8 +8,8 @@ Desde 21/12/2026. Faz parte do módulo **Funcionários** (menu Funcionários ›
 O setor monta a escala de trabalho do mês dos seus funcionários: um turno por dia; dia sem turno é
 folga. Enquanto o setor monta, o Lara confere as regras da jornada e marca o dia com problema.
 **Bloqueio** impede publicar. **Aviso** deixa publicar, desde que alguém escreva a justificativa.
-Publicar congela uma **versão** (com PDF para o mural) e avisa os funcionários que têm usuário no
-Lara. Mudar a escala depois gera a versão seguinte, com motivo. As anteriores ficam como estavam.
+Publicar congela uma **versão** (com PDF para o mural). Desde 21/12/2026 a publicação **não avisa**
+os funcionários (desligado "por enquanto", `WorkScheduleService::NOTIFY_ON_PUBLISH = false`). Mudar a escala depois gera a versão seguinte, com motivo. As anteriores ficam como estavam.
 
 Quem monta é **o próprio setor**, não o RH. O RH lança férias e afastamentos na ficha do
 funcionário, e a escala só **avisa** quando alguém é escalado nesses dias.
@@ -100,10 +100,12 @@ domingo que fecha a semana.
    férias e afastamento se pintam (só avisam), mas repetir, copiar e padrão os deixam de folga.
 5. **Publicar** (`funcionarios.escala.publicar`): não publica com bloqueio. Com aviso, exige a
    justificativa. Se a escala já foi publicada, exige o motivo da alteração. Sem mudança desde a
-   última versão, não publica de novo. Cria `work_schedule_versions` com o snapshot e avisa no sino
-   os usuários de mesma matrícula dos funcionários (`WorkSchedulePublished`).
+   última versão, não publica de novo. Cria `work_schedule_versions` com o snapshot. O aviso no sino
+   aos usuários de mesma matrícula (`WorkSchedulePublished`) está **desligado** desde 21/12/2026
+   (`WorkScheduleService::NOTIFY_ON_PUBLISH`); o código continua pronto para religar.
 6. **Minha escala** (`/minha-escala`, sem permissão): o funcionário vê os próprios dias na última
-   versão publicada, nunca o rascunho. É para onde leva a notificação.
+   versão publicada, nunca o rascunho. Era aberta pela notificação; com ela desligada, só pelo
+   endereço (não há item no menu).
 
 Situação da escala (`work_schedules.status`): `draft` (nunca publicada), `published` (o rascunho é
 igual à última versão) e `changed` (publicada e alterada depois).
@@ -159,7 +161,7 @@ Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 - Models: `App\Models\WorkSchedule\{WorkSchedule, WorkScheduleEntry, WorkScheduleVersion, WorkShift, WorkScheduleRule, Holiday}`
 - Controllers: `App\Http\Controllers\WorkSchedule\{WorkScheduleController, WorkShiftController, WorkScheduleRuleController, MyWorkScheduleController}`
 - Telas: `resources/views/work-schedules/*` (o PDF usa `pdf.blade.php`, com CSS próprio para o dompdf)
-- Notificação: `App\Notifications\WorkSchedulePublished` (canal `database`, como os avisos)
+- Notificação: `App\Notifications\WorkSchedulePublished` (canal `database`, como os avisos) — desligada desde 21/12/2026 por `WorkScheduleService::NOTIFY_ON_PUBLISH`
 - Rotas: `work-schedules.*` em `/funcionarios/escalas`, registradas **antes** do grupo `employees.*` (lá `/{employee}` casaria "escalas"), e `work-schedules.mine` em `/minha-escala`
 - Testes: `tests/Unit/WorkSchedule/ScheduleRulesTest.php` (as travas) e `tests/Feature/Employees/WorkScheduleModuleTest.php` (telas, régua de setor, publicação, PDF, Minha escala)
 

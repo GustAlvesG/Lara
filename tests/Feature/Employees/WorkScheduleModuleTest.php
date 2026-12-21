@@ -182,7 +182,8 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertSame(WorkSchedule::STATUS_PUBLISHED, $schedule->status);
         $this->assertSame(1, $schedule->current_version);
         $this->assertCount(21, $schedule->latestVersion()->snapshot['entries']);
-        $this->assertTrue(DB::table('notifications')->where('notifiable_id', $user->id)->exists());
+        // Notificação aos funcionários desligada "por enquanto" (21/12/2026).
+        $this->assertFalse(DB::table('notifications')->where('notifiable_id', $user->id)->exists());
 
         // Minha escala: a funcionária vê os dias publicados.
         $this->actingAs($user)->get(route('work-schedules.mine', ['mes' => '2027-01']))

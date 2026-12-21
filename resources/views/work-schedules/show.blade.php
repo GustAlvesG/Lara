@@ -375,11 +375,21 @@
                                             @endif
                                             <div class="min-w-0 flex-1">
                                                 <div class="truncate font-semibold text-ink" title="{{ $employee->name }}">{{ $employee->name }}</div>
-                                                <div class="text-xs text-ink-3">
-                                                    <span class="font-mono">{{ $employee->employee_code }}</span> ·
-                                                    @if ($positionOf($employee) !== '')<span title="Função">{{ $positionOf($employee) }}</span> ·@endif
-                                                    <span class="{{ $employee->work_model ? '' : 'font-bold text-danger' }}">{{ Employee::WORK_MODELS[$employee->work_model] ?? 'sem modelo' }}</span> ·
-                                                    <span class="{{ $employee->sex ? '' : 'font-bold text-danger' }}">{{ Employee::SEXES[$employee->sex] ?? 'sem sexo' }}</span>
+                                                @php
+                                                    $sexLabel = Employee::SEXES[$employee->sex] ?? null;
+                                                    $position = $positionOf($employee);
+                                                @endphp
+                                                {{-- Uma linha só: o fixo primeiro e a função por último, cortada com "…" (inteira no title). --}}
+                                                <div class="flex min-w-0 items-baseline gap-1 text-xs text-ink-3"
+                                                     title="{{ implode(' · ', array_filter([$employee->employee_code, $position, Employee::WORK_MODELS[$employee->work_model] ?? 'sem modelo', $sexLabel ?? 'sem sexo'])) }}">
+                                                    <span class="shrink-0 whitespace-nowrap">
+                                                        <span class="font-mono">{{ $employee->employee_code }}</span> ·
+                                                        <span class="{{ $employee->work_model ? '' : 'font-bold text-danger' }}">{{ Employee::WORK_MODELS[$employee->work_model] ?? 'sem modelo' }}</span> ·
+                                                        <span class="{{ $sexLabel ? '' : 'font-bold text-danger' }}">{{ $sexLabel ? mb_substr($sexLabel, 0, 1) : 'sem sexo' }}</span>@if ($position !== '') ·@endif
+                                                    </span>
+                                                    @if ($position !== '')
+                                                        <span class="min-w-0 truncate">{{ $position }}</span>
+                                                    @endif
                                                 </div>
                                             </div>
                                             @if ($editable)
@@ -455,7 +465,7 @@
                         @csrf
                         <h3 class="font-display text-base font-semibold text-ink">Publicar</h3>
                         <p class="mt-1 text-sm text-ink-2">
-                            Publicar congela esta escala numa versão (com PDF) e avisa os funcionários que têm usuário no Lara. Com bloqueio, não publica.
+                            Publicar congela esta escala numa versão (com PDF). Com bloqueio, não publica.
                         </p>
 
                         <div class="mt-4" id="ws-justification" @if ($result->warnings() === []) hidden @endif>

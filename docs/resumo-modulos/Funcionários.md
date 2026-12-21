@@ -59,8 +59,9 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   `Limits::dailyCap()`; a semana não muda. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
   mensal. Todos: 11h entre turnos, 6 dias seguidos, funcionária com 2 domingos de folga no mês.
 - Gravar só pelo `WorkScheduleService`. Versão publicada (`work_schedule_versions`) é imutável;
-  mudar gera a seguinte, com motivo. Publicar avisa os usuários de mesma matrícula e leva à
-  "Minha escala" (`/minha-escala`, sem permissão, só versão publicada).
+  mudar gera a seguinte, com motivo. A notificação da publicação aos usuários de mesma matrícula
+  está **desligada** desde 21/12/2026 (`WorkScheduleService::NOTIFY_ON_PUBLISH`); a "Minha escala"
+  (`/minha-escala`, sem permissão, só versão publicada) continua, sem item no menu.
 - Rotas da escala ficam **antes** do grupo `employees.*`, senão `/funcionarios/{employee}` casa
   "escalas".
 

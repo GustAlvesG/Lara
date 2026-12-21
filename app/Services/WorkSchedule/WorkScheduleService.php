@@ -21,6 +21,14 @@ use Illuminate\Support\Facades\Notification;
  */
 final class WorkScheduleService
 {
+    /**
+     * Avisar os funcionários (usuários de mesma matrícula) ao publicar.
+     * Desligado em 21/12/2026 a pedido, "por enquanto": a publicação não manda
+     * notificação. Para religar, volte para true (o `notify` e a
+     * `WorkSchedulePublished` continuam prontos) e ajuste docs e guia.
+     */
+    public const NOTIFY_ON_PUBLISH = false;
+
     public function __construct(
         private readonly ScheduleContextBuilder $builder,
         private readonly ScheduleValidator $validator,
@@ -177,7 +185,9 @@ final class WorkScheduleService
             return $version;
         });
 
-        $this->notify($schedule, $version);
+        if (self::NOTIFY_ON_PUBLISH) {
+            $this->notify($schedule, $version);
+        }
 
         return $version;
     }
@@ -328,6 +338,8 @@ final class WorkScheduleService
     }
 
     /**
+     * Desligado por NOTIFY_ON_PUBLISH (21/12/2026).
+     *
      * Avisa, no sino e no navegador, os usuários do Lara de mesma matrícula
      * dos funcionários da escala (o vínculo funcionário ↔ usuário é só esse).
      */
