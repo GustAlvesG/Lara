@@ -241,16 +241,65 @@ class WorkScheduleController extends Controller
         return view('work-schedules.version', $this->versionData($schedule, $version));
     }
 
+    /**
+     * PDF da versão (A4 em pé, uma tabela por semana de domingo a sábado, com
+     * "HH:MM a HH:MM" em cada dia). `funcionarios[]` tira o PDF só de quem foi
+     * escolhido; sem ele, sai todo mundo da versão.
+     */
     public function pdf(Request $request, WorkSchedule $schedule, WorkScheduleVersion $version)
     {
         $this->authorizeVersion($request, $schedule, $version);
 
-        $name = sprintf('escala-%s-%s-v%d.pdf',
-            str($schedule->sector?->name)->slug(), $schedule->monthStart()->format('Y-m'), $version->version);
+        $data = $this->versionData($schedule, $version);
+        $total = count($data['employees']);
+        $only = collect((array) $request->query('funcionarios', []))
+            ->filter(fn ($id) => is_scalar($id) && ctype_digit((string) $id))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->all();
 
-        return Pdf::loadView('work-schedules.pdf', $this->versionData($schedule, $version))
-            ->setPaper('a4', 'landscape')
+        if ($only !== []) {
+            $data['employees'] = array_values(array_filter($data['employees'], fn (array $e) => in_array((int) $e['id'], $only, true)));
+
+            if ($data['employees'] === []) {
+                return back()->with('error', 'Nenhum dos funcionários escolhidos está nesta versão da escala.');
+            }
+        }
+
+        $data['total'] = $total;
+        $data['weeks'] = $this->weeks($schedule);
+
+        $name = sprintf('escala-%s-%s-v%d%s.pdf',
+            str($schedule->sector?->name)->slug(), $schedule->monthStart()->format('Y-m'), $version->version,
+            count($data['employees']) < $total ? '-parcial' : '');
+
+        return Pdf::loadView('work-schedules.pdf', $data)
+            ->setPaper('a4', 'portrait')
             ->download($name);
+    }
+
+    /**
+     * Semanas do PDF, de domingo a sábado, cobrindo o mês. Dia de fora do mês
+     * fica null (célula vazia).
+     *
+     * @return list<list<CarbonImmutable|null>>
+     */
+    private function weeks(WorkSchedule $schedule): array
+    {
+        $start = $schedule->monthStart();
+        $end = $schedule->monthEnd();
+        $day = $start->subDays($start->dayOfWeek); // dayOfWeek: 0 = domingo
+        $weeks = [];
+
+        while ($day->lte($end)) {
+            $week = [];
+            for ($i = 0; $i < 7; $i++, $day = $day->addDay()) {
+                $week[] = $day->month === $start->month ? $day : null;
+            }
+            $weeks[] = $week;
+        }
+
+        return $weeks;
     }
 
     private function versionData(WorkSchedule $schedule, WorkScheduleVersion $version): array

@@ -44,6 +44,7 @@ class WorkScheduleModuleTest extends TestCase
             'database/migrations/2026_12_21_100000_add_work_model_and_sex_to_employees.php',
             'database/migrations/2026_12_21_100100_create_work_schedule_tables.php',
             'database/migrations/2026_12_21_100200_add_weekly_compensation_to_work_schedules.php',
+            'database/migrations/2026_12_21_100300_add_compensation_to_work_schedule_entries.php',
             // O layout consulta notificações e avisos em toda tela.
             'database/migrations/2026_06_10_000001_create_notifications_table.php',
             'database/migrations/2026_06_10_000002_create_avisos_table.php',
@@ -364,6 +365,103 @@ class WorkScheduleModuleTest extends TestCase
         // Desmarcar tudo volta a bloquear.
         $this->actingAs($ti)->put(route('work-schedules.rules.compensation.update'), [])->assertRedirect();
         $this->assertSame(0, DB::table('sectors')->where('work_schedule_compensation', true)->count());
+    }
+
+    /**
+     * Compensação marcada na grade (21/12/2026): o dia leva "id@ajuste" e a
+     * saída anda sobre o turno, sem cadastrar turno especial.
+     */
+    public function test_compensacao_marcada_na_grade_ajusta_a_saida_sem_turno_novo(): void
+    {
+        $schedule = $this->openJanuary();
+        $shift = $this->shift('M', '07:00', '16:24'); // 8h24
+        $id = (string) $shift->id;
+        $cells = [$this->maria->id => [
+            '2027-01-04' => "{$id}@6", '2027-01-05' => "{$id}@6", '2027-01-06' => "{$id}@6",
+            '2027-01-07' => "{$id}@6", '2027-01-08' => "{$id}@-24",
+        ]];
+        $dailyBlocks = fn ($response) => collect($response->json('issues'))->where('code', 'daily_limit')->count();
+
+        // Sem o acordo do setor, os 4 dias de 8h30 bloqueiam (o de 8h00 não).
+        $before = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])->assertOk();
+        $this->assertSame(4, $dailyBlocks($before));
+
+        DB::table('sectors')->where('id', $this->sectorId('Portaria'))->update(['work_schedule_compensation' => true]);
+
+        $after = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])
+            ->assertOk()
+            ->assertJsonPath('totals.' . $this->maria->id . '.label', '42h');
+        $this->assertSame(0, $dailyBlocks($after));
+        $this->assertSame(1, WorkShift::count(), 'Nenhum turno novo.');
+
+        $monday = $schedule->entries()->whereDate('date', '2027-01-04')->first();
+        $this->assertSame(['16:30', 6], [$monday->end_time, $monday->compensation_minutes]);
+        $friday = $schedule->entries()->whereDate('date', '2027-01-08')->first();
+        $this->assertSame(['16:00', -24], [$friday->end_time, $friday->compensation_minutes]);
+
+        // A tela devolve o valor com o ajuste e mostra o selo.
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('Compensação')->assertSee('data-comp="+6"', false)->assertSee('data-comp="−24"', false);
+
+        // Entrada fora do formato, exagerada ou que apaga o turno é recusada.
+        foreach (["{$id}@300", 'abc', "{$id}@-240x"] as $bad) {
+            $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-11' => $bad]]])
+                ->assertStatus(422);
+        }
+        $short = $this->shift('P', '08:00', '09:00');
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-11' => "{$short->id}@-60"]]])
+            ->assertStatus(422)->assertJson(['message' => 'A compensação de 1h em 11/01 apaga o turno P inteiro.']);
+        $this->assertSame(5, $schedule->entries()->count(), 'Nada mudou com a grade recusada.');
+
+        // Publicada, a versão guarda a compensação e o PDF mostra "HH:MM a HH:MM".
+        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))->assertSessionHas('success');
+        $snapshot = collect($schedule->fresh()->latestVersion()->snapshot['entries'])->keyBy('date');
+        $this->assertSame(6, $snapshot['2027-01-04']['compensation']);
+        $this->assertSame('16:30', $snapshot['2027-01-04']['end']);
+    }
+
+    /** PDF (21/12/2026): A4 em pé, semanas de domingo a sábado, "HH:MM a HH:MM" e só de quem for escolhido. */
+    public function test_pdf_em_pe_por_semana_e_so_dos_escolhidos(): void
+    {
+        $joao = Employee::create([
+            'employee_code' => '22222', 'name' => 'João Souza', 'cpf' => '11144477735',
+            'sector_id' => $this->sectorId('Portaria'), 'work_model' => Employee::MODEL_5X2, 'sex' => Employee::SEX_MALE,
+        ]);
+        $schedule = $this->openJanuary();
+        $shift = $this->shift();
+        $cells = $this->weekdays($shift);
+        $cells[$joao->id] = ['2027-01-04' => (string) $shift->id];
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => $cells]);
+        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))->assertSessionHas('success');
+        $version = $schedule->fresh()->latestVersion();
+
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('data-pdf-picker', false)->assertSee('Baixar PDF')->assertSee('Limpar seleção');
+
+        $all = $this->actingAs($this->coordinator)->get(route('work-schedules.versions.pdf', [$schedule, $version]))->assertOk();
+        $this->assertStringNotContainsString('parcial', $all->headers->get('content-disposition'));
+
+        $some = $this->actingAs($this->coordinator)->get(route('work-schedules.versions.pdf', [$schedule, $version, 'funcionarios' => [$joao->id]]))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('-parcial.pdf', $some->headers->get('content-disposition'));
+
+        $this->actingAs($this->coordinator)->from(route('work-schedules.show', $schedule))
+            ->get(route('work-schedules.versions.pdf', [$schedule, $version, 'funcionarios' => [999999]]))
+            ->assertRedirect(route('work-schedules.show', $schedule))->assertSessionHas('error');
+
+        // O HTML do PDF: janeiro/2027 começa numa sexta, então a 1ª semana vai de 01/01 a 02/01 (domingo a quinta vazios).
+        $controller = app(\App\Http\Controllers\WorkSchedule\WorkScheduleController::class);
+        $weeks = (fn () => $this->weeks($schedule))->call($controller);
+        $this->assertCount(6, $weeks);
+        $this->assertNull($weeks[0][0]);
+        $this->assertSame('2027-01-01', $weeks[0][5]->toDateString());
+        $this->assertSame('2027-01-31', $weeks[5][0]->toDateString());
+
+        $data = (fn () => $this->versionData($schedule, $version))->call($controller);
+        $html = view('work-schedules.pdf', $data + ['weeks' => $weeks, 'total' => 2])->render();
+        $this->assertStringContainsString('07:00 a 16:24', $html);
+        $this->assertStringContainsString('Semana de 03/01 a 09/01', $html);
+        $this->assertStringContainsString('Folga', $html);
     }
 
     public function test_turno_de_outro_setor_e_recusado_e_turno_usado_fica_inativo(): void

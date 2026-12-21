@@ -1,6 +1,6 @@
 ---
 modulo: Funcionários
-palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade
+palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar seleção, desmarcar
 ---
 
 # Funcionários — guia de uso
@@ -161,7 +161,7 @@ O filtro só esconde linhas: a escala continua a mesma e a conferência vale par
 
 **O jeito mais rápido: preencher com padrão, para vários de uma vez**
 
-1. Marque a caixa ao lado do nome de quem vai receber o padrão. Atalhos em **Preencher com padrão**: marcar **todos os visíveis**, **os 5x2**, **os 12x36** ou **ninguém**. A caixa do título marca a lista inteira.
+1. Marque a caixa ao lado do nome de quem vai receber o padrão. Atalhos em **Preencher com padrão**: marcar **todos os visíveis**, **os 5x2**, **os 12x36** ou **ninguém**. A caixa do título marca a lista inteira. Com alguém marcado, aparece na barra o botão **Limpar seleção (N)**, que desmarca todo mundo.
 2. Clique em **Preencher com padrão** e escolha:
    - **5x2**: o turno e as **2 folgas da semana** (já vem Sáb e Dom; clique em outro dia para trocar);
    - **12x36**: o turno e o **Primeiro plantão** (**Dia 1**, **Dia 2** ou outra data); os seguintes caem um dia sim, um dia não. Para duas equipes que se revezam, aplique o Dia 1 a uma e o Dia 2 à outra.
@@ -176,6 +176,16 @@ O padrão troca o mês inteiro de quem estava marcado e deixa de folga os dias d
 - **Shift+clique** preenche do último dia clicado até ali, na mesma linha.
 - No teclado: as **setas** andam pela grade; **1** a **9** põem o turno com esse número (aparece no pincel); **0**, **Delete** ou **Backspace** dão folga; **Espaço** aplica o pincel. Depois de marcar, o cursor anda para o dia seguinte, então dá para digitar a semana: 1 1 1 1 1 0 0.
 - **Desfazer** (Ctrl+Z) e **Refazer** (Ctrl+Y) desfazem e refazem qualquer mudança, inclusive um padrão.
+
+**Marcar a compensação (sem criar turno)**
+
+Quando o setor compensa na semana (por exemplo, 4 dias de 8h30 e 1 de 8h00 no lugar de 5 de 8h24), não cadastre turno especial: marque os dias na grade.
+
+1. No **Pincel**, escolha **Compensação** (ou tecla **C**). Aparece **Saída**: escolha **mais tarde** ou **mais cedo** e quanto, em horas:minutos (ex.: **00:06**).
+2. Clique (ou arraste) nos dias de trabalho em que a saída muda. O dia continua com o turno e ganha um selo com os minutos: **+6** ou **−24**. Clicar de novo no dia com o mesmo ajuste tira a marca. Folga não recebe compensação.
+3. Para o exemplo: **mais tarde 00:06** de segunda a quinta e **mais cedo 00:24** na sexta. Depois, **Repetir a 1ª semana no mês** leva as marcas junto.
+
+Passando o mouse no dia aparece o horário já ajustado (ex.: 07:00 a 16:30). Trocar o turno do dia pelo pincel tira a compensação. Dia acima de 8h24 só passa se o setor tiver o acordo de **compensação semanal** marcado pelo RH (veja **Regras da Escala**).
 
 **Ações da linha**: o botão **⋯** ao lado do nome tem **Repetir a 1ª semana no mês** (os 7 primeiros dias se repetem até o fim do mês), **Copiar a escala de…** (copia o mês de outro funcionário) e **Limpar o mês (tudo folga)**. Repetir e copiar deixam de folga os dias de férias e afastamento.
 
@@ -211,7 +221,12 @@ No quadro **Publicar**, embaixo da grade:
 3. Com **aviso**, escreva a **Justificativa dos avisos**.
 4. Clique em **Publicar**. Aparece "Escala publicada (versão N).". Por enquanto, o Lara não manda notificação aos funcionários: avise a equipe e use o PDF para o mural.
 
-Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, **Ver** abre a escala daquela versão, e **PDF** baixa a escala para o mural (A4 deitado).
+Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, **Ver** abre a escala daquela versão, e **PDF** baixa a escala para o mural.
+
+**O PDF**: folha A4 em pé, uma tabela por semana, de **domingo a sábado**, com o horário de cada um no dia (**07:00 a 16:24**) ou **Folga**. O dia de compensação mostra o ajuste. No fim, o total de dias e horas do mês. Clique em **PDF** e escolha:
+
+- **Todos**: a escala inteira;
+- **Só alguns**: marque os funcionários (com muitos nomes aparece a busca) e clique em **Baixar PDF de N funcionários**. Se você tiver marcado gente na grade (caixa ao lado do nome), a lista já vem com eles marcados.
 
 Para **alterar** uma escala publicada: mude a grade (ao gravar, a situação vira **Alterada, não publicada**), escreva o **Motivo da alteração** e publique de novo. Sai a versão seguinte; as anteriores ficam guardadas como estavam.
 
@@ -281,7 +296,7 @@ Algum dia fere uma regra da jornada. Leia o quadro **Conferência** da escala: c
 
 ### O setor trabalha 8h30 em 4 dias e 8h00 em 1, mas a escala bloqueia os dias de 8h30
 
-O limite do dia é 8h24. Para compensar na semana (4 × 8h30 + 8h00 = 42h), o setor precisa ter o acordo de compensação marcado: peça a quem cuida das **Regras da Escala** (RH) para marcar o setor em **Compensação semanal**. Depois, cadastre em **Turnos do setor** um turno de 8h30 (ex.: 07:00 às 16:30) e um de 8h00 (ex.: 07:00 às 16:00), pinte a primeira semana e use **Repetir a 1ª semana no mês**.
+O limite do dia é 8h24. Para compensar na semana (4 × 8h30 + 8h00 = 42h), o setor precisa ter o acordo de compensação marcado: peça a quem cuida das **Regras da Escala** (RH) para marcar o setor em **Compensação semanal**. Depois, na grade, use o pincel **Compensação**: **mais tarde 00:06** nos 4 dias e **mais cedo 00:24** no outro, sobre o turno normal (sem cadastrar turno novo). Marque a primeira semana e use **Repetir a 1ª semana no mês**.
 
 ### "Falta o modelo de trabalho (5x2 ou 12x36) no cadastro do funcionário."
 <!-- telas: work-schedules.index -->

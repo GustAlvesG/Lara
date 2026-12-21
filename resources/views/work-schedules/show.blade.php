@@ -18,6 +18,12 @@
     o padrão em lote alcançam só os visíveis, e o filtro fica guardado no
     navegador por setor (localStorage).
 
+    Compensação (21/12/2026): o pincel "Compensação" marca o dia de trabalho
+    com um ajuste da saída (+6 min, −24 min...) sem cadastrar turno especial.
+    Na grade o valor do dia vira "id@ajuste" ("12@6"); o WorkScheduleService
+    grava o ajuste em compensation_minutes e a saída já ajustada em end_time.
+    "Limpar seleção" desmarca quem foi marcado na caixa ao lado do nome.
+
     Dias fora do contrato não se pintam; férias e afastamento se pintam (só
     avisam), mas os preenchimentos em lote os deixam de folga.
 --}}
@@ -46,6 +52,8 @@
             'code' => $shift->code,
             'name' => $shift->name,
             'time' => $shift->start_time . '–' . $shift->end_time,
+            'start' => $shift->start_time,
+            'end' => $shift->end_time,
             'minutes' => WorkTime::workMinutes($shift->spanMinutes(), $limits->breakMinutes),
             'hue' => $hues[$index % count($hues)],
             'active' => (bool) $shift->active,
@@ -62,7 +70,10 @@
         foreach ($days as $day) {
             $date = $day->toDateString();
             $entry = $entries[$employee->id][$date] ?? null;
-            $grid[$employee->id][$date] = $entry?->work_shift_id ? (string) $entry->work_shift_id : '';
+            // "12" ou "12@6" (dia de compensação: a saída andou 6 minutos).
+            $grid[$employee->id][$date] = $entry?->work_shift_id
+                ? $entry->work_shift_id . ($entry->compensation_minutes ? '@' . $entry->compensation_minutes : '')
+                : '';
             if ($reason = $profile->notEmployedReason($date)) {
                 $outside[$employee->id][$date] = $reason;
             } elseif ($absence = $profile->absenceOn($date)) {
@@ -79,6 +90,13 @@
     }
     $modelCounts = $employees->countBy(fn ($e) => (string) $e->work_model);
 
+    // "+6", "−24", "+1h30": o selo do dia de compensação.
+    $compLabel = function (int $minutes): string {
+        $sign = $minutes > 0 ? '+' : '−';
+        $abs = abs($minutes);
+        return $sign . ($abs < 60 ? $abs : Fmt::hours($abs));
+    };
+
     $boot = [
         'saveUrl' => route('work-schedules.save', $schedule),
         'patternUrl' => route('work-schedules.pattern', $schedule),
@@ -91,6 +109,7 @@
         'outside' => (object) $outside,
         'status' => $schedule->status,
         'result' => $result->toArray(),
+        'compMax' => \App\Services\WorkSchedule\WorkScheduleService::COMPENSATION_INPUT_MAX,
     ];
 @endphp
 
@@ -115,6 +134,9 @@
 
         .ws-c { width: 2.35rem; height: 2.1rem; display: grid; place-items: center; border-radius: .5rem; font-size: 12px; font-weight: 800;
                 letter-spacing: .02em; border: 1px dashed rgb(var(--line-strong)); color: rgb(var(--ink-3)); user-select: none; transition: background .08s, transform .08s; }
+        .ws-c { position: relative; }
+        .ws-c[data-comp]::after { content: attr(data-comp); position: absolute; top: -7px; right: -7px; z-index: 1; padding: 1px 3px; border-radius: 9999px;
+                font-size: 9px; line-height: 1.1; font-weight: 800; letter-spacing: 0; background: rgb(var(--grena)); color: #fff; box-shadow: 0 0 0 2px rgb(var(--surface)); }
         .ws-editable .ws-c { cursor: pointer; touch-action: manipulation; }
         .ws-editable .ws-c:hover { transform: scale(1.07); }
         .ws-c:focus { outline: none; }
@@ -221,6 +243,19 @@
                             <button type="button" class="ws-chip" data-brush="" aria-pressed="false" title="Folga">
                                 <span class="ws-c"></span><span class="font-bold text-ink">Folga</span><kbd>0</kbd>
                             </button>
+                            <button type="button" class="ws-chip" data-brush="comp" aria-pressed="false"
+                                    title="Compensação: marque os dias de trabalho em que a saída muda (ex.: +6 min em 4 dias e −24 min em 1). Clicar de novo tira a marca.">
+                                <span class="ws-c is-work" style="--h: 0" data-comp="±">C</span><span class="font-bold text-ink">Compensação</span><kbd>C</kbd>
+                            </button>
+                            <span id="ws-comp-opts" class="inline-flex flex-wrap items-center gap-2 rounded-full bg-grena-tint py-1 pl-3 pr-1 text-sm text-grena-ink" hidden>
+                                <span class="font-bold">Saída</span>
+                                <span class="ws-seg" id="ws-comp-sign" role="group" aria-label="Sai mais tarde ou mais cedo">
+                                    <button type="button" data-sign="1" aria-pressed="true">mais tarde</button>
+                                    <button type="button" data-sign="-1" aria-pressed="false">mais cedo</button>
+                                </span>
+                                <input type="text" id="ws-comp-time" value="00:06" inputmode="numeric" maxlength="5" aria-label="Quanto (horas:minutos)"
+                                       class="h-8 w-[4.5rem] rounded-full border border-line-strong bg-surface px-3 text-center font-mono text-sm text-ink">
+                            </span>
                         @else
                             <span class="mr-1 text-xs font-bold uppercase tracking-wide text-ink-3">Turnos</span>
                             @foreach ($shiftData as $shift)
@@ -239,6 +274,7 @@
                             </x-secondary-button>
                             <x-secondary-button size="sm" id="ws-undo" disabled title="Desfazer (Ctrl+Z)"><x-icon name="undo" /> Desfazer</x-secondary-button>
                             <x-secondary-button size="sm" id="ws-redo" disabled title="Refazer (Ctrl+Y)"><x-icon name="redo" /> Refazer</x-secondary-button>
+                            <x-secondary-button size="sm" id="ws-uncheck" style="display: none" title="Desmarcar quem foi marcado na caixa ao lado do nome"><x-icon name="x" /> <span>Limpar seleção</span></x-secondary-button>
                             <span class="ws-save ml-auto" id="ws-save" data-state="saved" aria-live="polite">Tudo salvo</span>
                         </div>
 
@@ -401,8 +437,10 @@
                                     @foreach ($days as $day)
                                         @php
                                             $date = $day->toDateString();
-                                            $shiftId = $grid[$employee->id][$date];
+                                            [$shiftId, $comp] = array_pad(explode('@', $grid[$employee->id][$date]), 2, 0);
+                                            $comp = (int) $comp;
                                             $shift = $shiftId !== '' ? ($shiftData[$shiftId] ?? null) : null;
+                                            $entry = $entries[$employee->id][$date] ?? null;
                                             $classes = ['ws-c'];
                                             if ($shift) { $classes[] = 'is-work'; }
                                             if (isset($outside[$employee->id][$date])) { $classes[] = 'is-outside'; }
@@ -412,7 +450,8 @@
                                         <td class="{{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-weekend' : '') }} {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}">
                                             <div class="{{ implode(' ', $classes) }}" data-e="{{ $employee->id }}" data-d="{{ $date }}" @if ($editable) tabindex="-1" @endif
                                                  @if ($shift) style="--h: {{ $shift['hue'] }}" @endif
-                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $shift['time'] : 'Folga' }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{{ $shift['code'] ?? '' }}</div>
+                                                 @if ($shift && $comp) data-comp="{{ $compLabel($comp) }}" @endif
+                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : 'Folga' }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{{ $shift['code'] ?? '' }}</div>
                                         </td>
                                     @endforeach
                                     <td class="ws-total">
@@ -447,8 +486,9 @@
                     <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="box-shadow: inset 0 -3px 0 rgb(var(--warn))"></span> Férias ou afastamento (RH)</span>
                     <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="background: repeating-linear-gradient(45deg, rgb(var(--line-strong)), rgb(var(--line-strong)) 2px, transparent 2px, transparent 4px)"></span> Fora do contrato</span>
                     <span><span class="inline-block h-2 w-2 rounded-full align-middle" style="background: rgb(var(--warn))"></span> Feriado</span>
+                    <span><span class="inline-block rounded-full px-1 align-middle text-[9px] font-extrabold text-white" style="background: rgb(var(--grena))">+6</span> Compensação: a saída do dia mudou (minutos)</span>
                     @if ($editable)
-                        <span class="sm:ml-auto">Clique ou arraste para pintar · Shift+clique preenche o trecho · setas, 1–9 e 0 no teclado · Ctrl+Z desfaz</span>
+                        <span class="sm:ml-auto">Clique ou arraste para pintar · Shift+clique preenche o trecho · setas, 1–9, 0 e C no teclado · Ctrl+Z desfaz</span>
                     @endif
                 </div>
             </section>
@@ -516,7 +556,8 @@
                 </details>
 
                 @if ($versions->isNotEmpty())
-                    <section class="overflow-hidden rounded-card bg-surface shadow-card">
+                    {{-- Sem overflow-hidden: o menu do PDF abre para fora do cartão. --}}
+                    <section class="rounded-card bg-surface shadow-card">
                         <h3 class="border-b border-line p-5 font-display text-base font-semibold text-ink sm:px-6">Versões publicadas</h3>
                         <ul class="divide-y divide-line text-sm">
                             @foreach ($versions as $version)
@@ -533,7 +574,7 @@
                                     </div>
                                     <div class="flex gap-2">
                                         <x-secondary-button-a size="sm" href="{{ route('work-schedules.versions.show', [$schedule, $version]) }}"><x-icon name="eye" /> Ver</x-secondary-button-a>
-                                        <x-secondary-button-a size="sm" href="{{ route('work-schedules.versions.pdf', [$schedule, $version]) }}"><x-icon name="download" /> PDF</x-secondary-button-a>
+                                        @include('work-schedules.partials.pdf-picker', ['size' => 'sm'])
                                     </div>
                                 </li>
                             @endforeach
@@ -672,30 +713,42 @@
             const shownIds = () => empIds.filter(isShown);
 
             // ---------- desenho ----------
+            // Valor do dia: '' (folga), "12" (turno) ou "12@6" (turno com a saída
+            // ajustada em +6 min: compensação marcada na grade).
             let flags = B.result.cells || {};
+            const sid = (v) => String(v).split('@')[0];
+            const adjOf = (v) => Number(String(v).split('@')[1] || 0);
+            const fmtHours = (min) => { const h = Math.floor(min / 60), m = min % 60; return m ? h + 'h' + String(m).padStart(2, '0') : h + 'h'; };
+            const compLabel = (m) => (m > 0 ? '+' : '−') + (Math.abs(m) < 60 ? Math.abs(m) : fmtHours(Math.abs(m)));
+            const addMin = (t, m) => {
+                const [h, mi] = t.split(':').map(Number);
+                const x = ((h * 60 + mi + m) % 1440 + 1440) % 1440;
+                return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+            };
 
             function draw(e, d) {
                 const el = cell[e][d];
                 const v = grid[e][d];
-                const s = v !== '' ? shifts[v] : null;
+                const s = v !== '' ? shifts[sid(v)] : null;
+                const adj = s ? adjOf(v) : 0;
                 el.textContent = s ? s.code : '';
                 el.classList.toggle('is-work', !!s);
                 if (s) el.style.setProperty('--h', s.hue); else el.style.removeProperty('--h');
+                if (adj) el.dataset.comp = compLabel(adj); else delete el.dataset.comp;
                 const flag = (flags[e] || {})[d];
                 el.classList.toggle('is-block', flag === 'block');
                 el.classList.toggle('is-warn', flag === 'warn');
                 const [, m, dd] = d.split('-');
-                el.title = B.names[e] + ' · ' + dd + '/' + m + ' · ' + (s ? s.name + ' ' + s.time : 'Folga')
+                el.title = B.names[e] + ' · ' + dd + '/' + m + ' · '
+                    + (s ? s.name + ' ' + s.start + ' a ' + addMin(s.end, adj) + (adj ? ' (compensação ' + compLabel(adj) + ' min)' : '') : 'Folga')
                     + (isAbsent(e, d) ? ' · ' + B.absent[e][d] + ' (RH)' : '')
                     + (isOutside(e, d) ? ' · ' + B.outside[e][d] : '');
             }
 
-            const fmtHours = (min) => { const h = Math.floor(min / 60), m = min % 60; return m ? h + 'h' + String(m).padStart(2, '0') : h + 'h'; };
-
             // Estimativa imediata; o salvamento troca pelos números do servidor.
             function drawTotals(e) {
                 let min = 0, n = 0;
-                days.forEach((d) => { const s = shifts[grid[e][d]]; if (s) { min += s.minutes; n++; } });
+                days.forEach((d) => { const v = grid[e][d], s = shifts[sid(v)]; if (s) { min += s.minutes + adjOf(v); n++; } });
                 $('[data-total-hours="' + e + '"]').textContent = fmtHours(min);
                 $('[data-total-days="' + e + '"]').textContent = n;
             }
@@ -745,11 +798,43 @@
             function setBrush(v) {
                 brush = String(v);
                 $$('[data-brush]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.brush === brush ? 'true' : 'false'));
+                $('#ws-comp-opts').hidden = brush !== 'comp';
             }
             $$('[data-brush]').forEach((b) => b.addEventListener('click', () => setBrush(b.dataset.brush)));
             setBrush(brush);
             const byKey = {};
             Object.values(shifts).forEach((s) => { if (s.key) byKey[s.key] = s.id; });
+
+            // ---------- compensação ----------
+            // O pincel "comp" não troca o turno: põe (ou tira) o ajuste da saída
+            // nos dias de trabalho. Folga não recebe compensação.
+            let compSign = 1;
+            const compInput = $('#ws-comp-time');
+            $$('#ws-comp-sign [data-sign]').forEach((b) => b.addEventListener('click', () => {
+                compSign = Number(b.dataset.sign);
+                $$('#ws-comp-sign [data-sign]').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+            }));
+            compInput.addEventListener('input', () => compInput.setCustomValidity(''));
+            function compAmount() {
+                const raw = compInput.value.trim();
+                const hm = raw.match(/^(\d{1,2}):([0-5]\d)$/);
+                const min = /^\d{1,3}$/.test(raw) ? Number(raw) : (hm ? Number(hm[1]) * 60 + Number(hm[2]) : NaN);
+                if (!(min > 0) || min > B.compMax) {
+                    compInput.setCustomValidity('Informe quanto a saída muda, de 00:01 a ' + fmtHours(B.compMax) + ' (ex.: 00:06).');
+                    compInput.reportValidity();
+                    return null;
+                }
+                compInput.setCustomValidity('');
+                return min * compSign;
+            }
+            // Valor do dia com a compensação posta (on) ou tirada.
+            function compValue(e, d, on, amount) {
+                const v = grid[e][d];
+                if (v === '') return v;
+                return on && amount ? sid(v) + '@' + amount : sid(v);
+            }
+            // O que o pincel põe neste dia (o arrasto guarda {comp, amount}).
+            const target = (e, d, p) => (p !== null && typeof p === 'object') ? compValue(e, d, p.comp, p.amount) : p;
 
             // ---------- pintar com o mouse ----------
             let painting = null; // valor que o arrasto está pondo
@@ -762,15 +847,21 @@
                 const e = el.dataset.e, d = el.dataset.d;
                 focusCell(e, d, false);
                 if (isOutside(e, d)) return;
+                let amount = null;
+                if (brush === 'comp' && (amount = compAmount()) === null) return;
                 begin();
                 if (ev.shiftKey && last && last.e === e) {
                     const a = days.indexOf(last.d), b = days.indexOf(d);
-                    days.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => set(e, x, brush));
+                    const p = brush === 'comp' ? { comp: true, amount } : brush;
+                    days.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => set(e, x, target(e, x, p)));
                     commit();
                 } else {
-                    const value = grid[e][d] === brush ? '' : brush;
-                    set(e, d, value);
-                    if (ev.pointerType === 'touch') commit(); else painting = value;
+                    // Clicar no que o pincel já pôs desfaz: turno igual volta à folga; compensação igual sai.
+                    const p = brush === 'comp'
+                        ? { comp: adjOf(grid[e][d]) !== amount, amount }
+                        : (sid(grid[e][d]) === brush ? '' : brush);
+                    set(e, d, target(e, d, p));
+                    if (ev.pointerType === 'touch') commit(); else painting = p;
                 }
                 last = { e, d };
             });
@@ -778,7 +869,7 @@
                 if (painting === null) return;
                 const hit = document.elementFromPoint(ev.clientX, ev.clientY);
                 const el = hit && hit.closest ? hit.closest('#ws-grid [data-e]') : null;
-                if (el) set(el.dataset.e, el.dataset.d, painting);
+                if (el) set(el.dataset.e, el.dataset.d, target(el.dataset.e, el.dataset.d, painting));
             });
             const stop = () => { if (painting !== null) { painting = null; commit(); } };
             document.addEventListener('pointerup', stop);
@@ -821,7 +912,9 @@
                 else if (ev.key === 'ArrowUp') move(-1, 0);
                 else if (ev.key === 'Home') move(0, -days.length);
                 else if (ev.key === 'End') move(0, days.length);
-                else if (ev.key === ' ' || ev.key === 'Enter') put(grid[e][d] === brush ? '' : brush);
+                else if ((ev.key === ' ' || ev.key === 'Enter') && brush === 'comp') { const a = compAmount(); if (a !== null) put(compValue(e, d, adjOf(grid[e][d]) !== a, a)); }
+                else if (ev.key === ' ' || ev.key === 'Enter') put(sid(grid[e][d]) === brush ? '' : brush);
+                else if (ev.key === 'c' || ev.key === 'C') { setBrush('comp'); const a = compAmount(); if (a !== null) put(compValue(e, d, adjOf(grid[e][d]) !== a, a)); }
                 else if (ev.key === 'Delete' || ev.key === 'Backspace' || ev.key === '0') put('');
                 else if (byKey[ev.key]) { setBrush(byKey[ev.key]); put(byKey[ev.key]); }
                 else return;
@@ -836,6 +929,7 @@
                 else if (!ev.target.closest('[data-e]') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
                     if (byKey[ev.key]) setBrush(byKey[ev.key]);
                     else if (ev.key === '0') setBrush('');
+                    else if (k === 'c') setBrush('comp');
                 }
             });
 
@@ -890,8 +984,13 @@
             const checkAll = $('#ws-check-all');
             const shownChecks = () => checks.filter((c) => isShown(c.dataset.check));
             const checkedIds = () => checks.filter((c) => c.checked).map((c) => c.dataset.check);
+            window.wsCheckedIds = checkedIds; // o menu do PDF abre com os marcados
+            const uncheck = $('#ws-uncheck');
+            uncheck.addEventListener('click', () => { checks.forEach((c) => { c.checked = false; }); drawWho(); });
             function drawWho() {
                 const n = checkedIds().length, total = shownChecks().length;
+                uncheck.style.display = n ? '' : 'none';
+                $('span', uncheck).textContent = 'Limpar seleção (' + n + ')';
                 $('#ws-pattern-who').textContent = n ? (n === 1 ? '1 funcionário marcado' : n + ' funcionários marcados') : 'marque na grade (caixa ao lado do nome)';
                 $('#ws-pattern-apply').textContent = n ? 'Preencher ' + (n === 1 ? '1 funcionário' : n + ' funcionários') : 'Preencher';
                 checkAll.checked = n > 0 && n === total;

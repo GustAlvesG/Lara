@@ -33,6 +33,14 @@ final class WorkTime
         return $spanMinutes > 4 * 60 ? 15 : 0;
     }
 
+    /** "17:24" + 6 → "17:30"; passa da meia-noite dando a volta ("23:50" + 20 → "00:10"). */
+    public static function addMinutes(string $time, int $minutes): string
+    {
+        $total = ((self::toMinutes($time) + $minutes) % 1440 + 1440) % 1440;
+
+        return sprintf('%02d:%02d', intdiv($total, 60), $total % 60);
+    }
+
     public static function isValidTime(string $value): bool
     {
         return (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value);

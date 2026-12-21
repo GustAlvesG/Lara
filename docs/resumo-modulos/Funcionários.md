@@ -56,7 +56,10 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
 - 5x2: 8h24 + 1h de intervalo (descontado sozinho por `WorkTime`), 42h de **segunda a domingo**, 2
   folgas. Setor com **compensação semanal** (`sectors.work_schedule_compensation`, marcado pelo RH
   em Regras da Escala): o dia vai até o limite + `compensation_extra_minutes` da regra (2h), via
-  `Limits::dailyCap()`; a semana não muda. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
+  `Limits::dailyCap()`; a semana não muda. Os dias de compensação se marcam **na grade** (pincel
+  Compensação): valor do dia `"<shift_id>@<ajuste>"`, gravado em `work_schedule_entries.compensation_minutes`
+  com `end_time` já ajustado; nada de turno especial. PDF da versão: A4 em pé, semanas de domingo a
+  sábado, `HH:MM a HH:MM`, e `?funcionarios[]=` para tirar só de alguns. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
   mensal. Todos: 11h entre turnos, 6 dias seguidos, funcionária com 2 domingos de folga no mês.
 - Gravar só pelo `WorkScheduleService`. Versão publicada (`work_schedule_versions`) é imutável;
   mudar gera a seguinte, com motivo. A notificação da publicação aos usuários de mesma matrícula

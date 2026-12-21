@@ -1,21 +1,43 @@
-{{-- PDF da versão publicada, para o mural (A4 deitado). CSS próprio: o dompdf não lê o Tailwind. --}}
-@php $weekdays = ['', 'S', 'T', 'Q', 'Q', 'S', 'S', 'D']; @endphp
+{{--
+    PDF da versão publicada, para o mural. Desde 21/12/2026: A4 em pé, uma
+    tabela por semana de domingo a sábado, "HH:MM a HH:MM" na linha de cada
+    funcionário, e dá para tirar só de alguns (funcionarios[] na URL; o
+    controller já filtrou $employees). CSS próprio: o dompdf não lê o Tailwind.
+--}}
+@php
+    use App\Services\WorkSchedule\Fmt;
+
+    $dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    $hasCompensation = false;
+@endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="utf-8">
     <title>Escala</title>
     <style>
-        @page { margin: 14mm 10mm; }
+        @page { margin: 12mm 10mm; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 8px; color: #222; }
         h1 { font-size: 13px; margin: 0 0 2px; }
-        p { margin: 0 0 6px; color: #555; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #bbb; padding: 2px 1px; text-align: center; }
-        th.name, td.name { text-align: left; padding-left: 4px; white-space: nowrap; }
-        .weekend { background: #eee; }
+        h2 { font-size: 9.5px; margin: 10px 0 3px; }
+        p { margin: 0 0 4px; color: #555; }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        th, td { border: 1px solid #bbb; padding: 3px 1px; text-align: center; }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
+        th { background: #f3f3f3; font-size: 7.5px; }
+        th.name, td.name { width: 24%; text-align: left; padding-left: 4px; }
+        td.name { font-size: 7.5px; }
+        td.name small { color: #777; font-size: 6.5px; }
+        td.day { font-size: 7px; white-space: nowrap; }
+        td.work { font-weight: bold; }
+        td.off { color: #999; }
+        td.none, th.none { background: #e9e9e9; color: #e9e9e9; }
+        .weekend { background: #f6f6f6; }
         .holiday { background: #fdf0c8; }
-        .work { font-weight: bold; }
+        .comp { display: block; font-size: 6px; font-weight: normal; color: #7a1f2b; }
+        .totals { width: 60%; }
+        .totals td.num { text-align: right; padding-right: 6px; }
         .legend { margin-top: 8px; }
     </style>
 </head>
@@ -24,42 +46,72 @@
     <p>Versão {{ $version->version }}, publicada em {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}.
         @if ($version->change_reason) Motivo da alteração: {{ $version->change_reason }} @endif
     </p>
+    @if (count($employees) < $total)
+        <p><strong>{{ count($employees) }} de {{ $total }} funcionário(s)</strong> desta escala.</p>
+    @endif
 
-    <table>
-        <thead>
-            <tr>
-                <th class="name">Funcionário</th>
-                @foreach ($days as $day)
-                    @php $date = $day->toDateString(); @endphp
-                    <th class="{{ isset($holidays[$date]) ? 'holiday' : ($day->isWeekend() ? 'weekend' : '') }}">{{ $day->format('d') }}<br>{{ $weekdays[$day->dayOfWeekIso] }}</th>
+    @foreach ($weeks as $week)
+        @php $inMonth = array_values(array_filter($week)); @endphp
+        <h2>Semana de {{ $inMonth[0]->format('d/m') }} a {{ end($inMonth)->format('d/m') }}</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th class="name">Funcionário</th>
+                    @foreach ($week as $i => $day)
+                        @php $date = $day?->toDateString(); @endphp
+                        <th class="{{ $day === null ? '' : (isset($holidays[$date]) ? 'holiday' : ($day->isWeekend() ? 'weekend' : '')) }}">
+                            {{ $dayNames[$i] }}@if ($day) {{ $day->format('d/m') }}@endif
+                        </th>
+                    @endforeach
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($employees as $employee)
+                    <tr>
+                        <td class="name">{{ $employee['name'] }}<br><small>{{ $employee['code'] }}@if (!empty($employee['work_model'])) · {{ $employee['work_model'] }}@endif</small></td>
+                        @foreach ($week as $day)
+                            @if ($day === null)
+                                <td class="day none">·</td>
+                                @continue
+                            @endif
+                            @php
+                                $date = $day->toDateString();
+                                $entry = $entries[$employee['id']][$date] ?? null;
+                                $compensation = (int) ($entry['compensation'] ?? 0);
+                                $hasCompensation = $hasCompensation || $compensation !== 0;
+                                $shade = isset($holidays[$date]) ? 'holiday' : ($day->isWeekend() ? 'weekend' : '');
+                            @endphp
+                            @if ($entry)
+                                <td class="day work {{ $shade }}">{{ $entry['start'] }} a {{ $entry['end'] }}@if ($compensation !== 0)<span class="comp">compensação {{ $compensation > 0 ? '+' : '−' }}{{ Fmt::hours(abs($compensation)) }}</span>@endif</td>
+                            @else
+                                <td class="day off {{ $shade }}">Folga</td>
+                            @endif
+                        @endforeach
+                    </tr>
                 @endforeach
-                <th>Horas</th>
-            </tr>
+            </tbody>
+        </table>
+    @endforeach
+
+    <h2>Total do mês</h2>
+    <table class="totals">
+        <thead>
+            <tr><th class="name" style="width: 60%">Funcionário</th><th>Dias</th><th>Horas de trabalho</th></tr>
         </thead>
         <tbody>
             @foreach ($employees as $employee)
-                @php $minutes = 0; @endphp
+                @php $own = $entries[$employee['id']] ?? []; @endphp
                 <tr>
                     <td class="name">{{ $employee['name'] }}</td>
-                    @foreach ($days as $day)
-                        @php
-                            $date = $day->toDateString();
-                            $entry = $entries[$employee['id']][$date] ?? null;
-                            $minutes += $entry['work_minutes'] ?? 0;
-                        @endphp
-                        <td class="{{ $entry ? 'work' : '' }} {{ isset($holidays[$date]) ? 'holiday' : ($day->isWeekend() ? 'weekend' : '') }}">{{ $entry ? ($entry['code'] ?: $entry['start']) : '-' }}</td>
-                    @endforeach
-                    <td>{{ \App\Services\WorkSchedule\Fmt::hours($minutes) }}</td>
+                    <td class="num">{{ count($own) }}</td>
+                    <td class="num">{{ Fmt::hours(array_sum(array_column($own, 'work_minutes'))) }}</td>
                 </tr>
             @endforeach
         </tbody>
     </table>
 
-    @php
-        $codes = collect($version->snapshot['entries'] ?? [])->filter(fn ($e) => $e['code'] !== '')
-            ->unique('code')->sortBy('start')->map(fn ($e) => $e['code'] . ' = ' . $e['start'] . '–' . $e['end']);
-    @endphp
-    <p class="legend">{{ $codes->implode(' · ') }} · "-" = folga. Intervalo de refeição dentro do turno.
+    <p class="legend">Horário de entrada a saída; o intervalo de refeição fica dentro dele. Semanas de domingo a sábado.
+        @if ($hasCompensation) "Compensação": a saída do dia mudou sobre o turno (acordo de compensação semanal). @endif
         @foreach ($holidays as $date => $name) · {{ \Illuminate\Support\Carbon::parse($date)->format('d/m') }}: {{ $name }} @endforeach
     </p>
 </body>

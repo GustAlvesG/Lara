@@ -29,6 +29,13 @@ final class WorkScheduleService
      */
     public const NOTIFY_ON_PUBLISH = false;
 
+    /**
+     * Teto do ajuste de compensação que a grade aceita (minutos, para mais ou
+     * para menos). É só sanidade da entrada: quem diz até onde o dia pode ir é
+     * a DailyLimitRule, pela regra vigente.
+     */
+    public const COMPENSATION_INPUT_MAX = 240;
+
     public function __construct(
         private readonly ScheduleContextBuilder $builder,
         private readonly ScheduleValidator $validator,
@@ -52,7 +59,9 @@ final class WorkScheduleService
     }
 
     /**
-     * Grava a grade inteira: cells[employee_id][Y-m-d] = id do turno ('' = folga).
+     * Grava a grade inteira: cells[employee_id][Y-m-d] = id do turno ('' = folga),
+     * ou "id@ajuste" no dia marcado como compensação ("12@6", "12@-24": a saída
+     * anda esse tanto de minutos sobre o turno).
      */
     public function saveGrid(WorkSchedule $schedule, array $cells, User $user): void
     {
@@ -194,10 +203,11 @@ final class WorkScheduleService
 
     /**
      * Converte e confere a grade da tela: só funcionários desta escala, só dias
-     * do mês, só turnos do setor. Dia que já tinha o mesmo turno mantém os
-     * horários gravados (mudar o turno depois não mexe no que já foi montado).
+     * do mês, só turnos do setor. Dia que já tinha o mesmo turno (e o mesmo
+     * ajuste de compensação) mantém os horários gravados (mudar o turno depois
+     * não mexe no que já foi montado).
      *
-     * @return array<int, array<string, array{start: string, end: string, shift_id: int}>>
+     * @return array<int, array<string, array{start: string, end: string, shift_id: int, compensation: int}>>
      */
     private function gridFromCells(WorkSchedule $schedule, Collection $employees, array $cells): array
     {
@@ -220,30 +230,65 @@ final class WorkScheduleService
                 throw new WorkScheduleException('A grade tem um funcionário que não é desta escala. Recarregue a tela.');
             }
 
-            foreach ((array) $days as $date => $shiftId) {
-                if ($shiftId === null || $shiftId === '') {
+            foreach ((array) $days as $date => $value) {
+                if ($value === null || $value === '') {
                     continue;
                 }
+
+                [$shiftId, $compensation] = self::parseCell($value);
 
                 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date) || $date < $start || $date > $end) {
                     throw new WorkScheduleException('A grade tem um dia fora do mês. Recarregue a tela.');
                 }
 
-                $shift = $shifts->get((int) $shiftId);
+                $shift = $shifts->get($shiftId);
 
                 if ($shift === null) {
                     throw new WorkScheduleException('A grade tem um turno que não é deste setor. Recarregue a tela.');
                 }
 
+                if ($compensation !== 0 && $shift->spanMinutes() + $compensation <= 0) {
+                    throw new WorkScheduleException(sprintf(
+                        'A compensação de %s em %s apaga o turno %s inteiro.', Fmt::hours(abs($compensation)), Fmt::day($date), $shift->code,
+                    ));
+                }
+
                 $kept = $existing[$employeeId][$date] ?? null;
 
-                $grid[$employeeId][$date] = $kept && (int) $kept->work_shift_id === $shift->id
-                    ? ['start' => $kept->start_time, 'end' => $kept->end_time, 'shift_id' => $shift->id]
-                    : ['start' => $shift->start_time, 'end' => $shift->end_time, 'shift_id' => $shift->id];
+                $grid[$employeeId][$date] = $kept && (int) $kept->work_shift_id === $shift->id && (int) $kept->compensation_minutes === $compensation
+                    ? ['start' => $kept->start_time, 'end' => $kept->end_time, 'shift_id' => $shift->id, 'compensation' => $compensation]
+                    : [
+                        'start' => $shift->start_time,
+                        'end' => WorkTime::addMinutes($shift->end_time, $compensation),
+                        'shift_id' => $shift->id,
+                        'compensation' => $compensation,
+                    ];
             }
         }
 
         return $grid;
+    }
+
+    /**
+     * "12" → [12, 0]; "12@6" → [12, 6]; "12@-24" → [12, -24].
+     *
+     * @return array{0: int, 1: int}
+     */
+    public static function parseCell(mixed $value): array
+    {
+        if (!preg_match('/^(\d+)(?:@([+-]?\d+))?$/', trim((string) $value), $m)) {
+            throw new WorkScheduleException('A grade tem um dia em formato desconhecido. Recarregue a tela.');
+        }
+
+        $compensation = (int) ($m[2] ?? 0);
+
+        if (abs($compensation) > self::COMPENSATION_INPUT_MAX) {
+            throw new WorkScheduleException(sprintf(
+                'A compensação de um dia vai até %s para mais ou para menos.', Fmt::hours(self::COMPENSATION_INPUT_MAX),
+            ));
+        }
+
+        return [(int) $m[1], $compensation];
     }
 
     private function insert(WorkSchedule $schedule, array $grid): void
@@ -260,6 +305,7 @@ final class WorkScheduleService
                     'work_shift_id' => $times['shift_id'] ?? null,
                     'start_time' => $times['start'],
                     'end_time' => $times['end'],
+                    'compensation_minutes' => (int) ($times['compensation'] ?? 0),
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
@@ -314,6 +360,7 @@ final class WorkScheduleService
                 'start' => $entry->start_time,
                 'end' => $entry->end_time,
                 'code' => $codes[$entry->work_shift_id] ?? '',
+                'compensation' => (int) $entry->compensation_minutes,
                 'work_minutes' => $shift->workMinutes,
             ];
         }

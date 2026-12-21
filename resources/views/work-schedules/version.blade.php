@@ -4,7 +4,7 @@
         <x-page-title :title="'Escala — ' . ($version->snapshot['sector'] ?? $schedule->sector?->name) . ' · versão ' . $version->version" :back="route('work-schedules.show', $schedule)">
             {{ $schedule->monthLabel() }} · publicada em {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}
             <x-slot:actions>
-                <x-secondary-button-a href="{{ route('work-schedules.versions.pdf', [$schedule, $version]) }}"><x-icon name="download" /> PDF</x-secondary-button-a>
+                @include('work-schedules.partials.pdf-picker', ['size' => 'md'])
             </x-slot:actions>
         </x-page-title>
 

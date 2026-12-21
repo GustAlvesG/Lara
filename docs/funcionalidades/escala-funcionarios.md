@@ -31,7 +31,7 @@ O escopo foi reduzido pelo usuário em 21/12/2026:
 | Sexo | **Masculino** ou **feminino** no cadastro (`employees.sex`). Funcionária: **2 domingos de folga no mês do calendário**. |
 | Semana | As 42h são contadas de **segunda a domingo**. Só para o 5x2: a 12x36 não passa pela trava semanal e não ganha aviso de média mensal. |
 | Limite diário | **8h24 de trabalho + 1h de intervalo**. O intervalo não é marcado na escala: o cálculo desconta sozinho. |
-| Compensação semanal (21/12/2026) | **Por setor**, marcada pelo RH em Regras da Escala (`sectors.work_schedule_compensation`), porque depende de acordo assinado; o próprio setor não marca. No setor marcado, o dia do 5x2 pode passar do limite em até **2h extras** (`work_schedule_rules.compensation_extra_minutes`, com a vigência da regra; 8h24 + 2h = 10h24). A semana continua no limite semanal. Exemplo: 4 dias de 8h30 e 1 de 8h00 = 42h. |
+| Compensação semanal (21/12/2026) | **Por setor**, marcada pelo RH em Regras da Escala (`sectors.work_schedule_compensation`), porque depende de acordo assinado; o próprio setor não marca. No setor marcado, o dia do 5x2 pode passar do limite em até **2h extras** (`work_schedule_rules.compensation_extra_minutes`, com a vigência da regra; 8h24 + 2h = 10h24). A semana continua no limite semanal. Exemplo: 4 dias de 8h30 e 1 de 8h00 = 42h. Os dias de compensação **se marcam na grade** (pincel Compensação, ajuste da saída sobre o turno), sem cadastrar turno especial. |
 | Férias e afastamento | Só **avisam**. |
 | Menores e estagiários | Fora do escopo: não há regra para eles. |
 
@@ -96,6 +96,21 @@ domingo que fecha a semana.
    dia" conta só as linhas visíveis (`window.wsCover`), marcar todos/padrão em lote alcançam só as
    visíveis (o evento `ws:filtered` desmarca as escondidas) e as setas pulam as escondidas. O filtro
    fica no `localStorage` (`ws-filter-<sector_id>`). Vale também para quem só visualiza.
+   **Compensação marcada na grade** (21/12/2026): o pincel **Compensação** (tecla C) não troca o
+   turno; põe no dia de trabalho um ajuste da saída em minutos ("mais tarde" ou "mais cedo" + `HH:MM`,
+   ex.: +6 em 4 dias e −24 em 1). Na grade o valor do dia vira `"<shift_id>@<ajuste>"` (`"12@6"`,
+   `"12@-24"`); o `saveGrid` aceita os dois formatos (`WorkScheduleService::parseCell`), recusa ajuste
+   acima de `COMPENSATION_INPUT_MAX` (240 min, só sanidade da entrada) e ajuste que apaga o turno, e
+   grava `end_time` = saída do turno + ajuste e `compensation_minutes` = ajuste. Até onde o dia pode ir
+   continua com a `DailyLimitRule` (o acordo do setor). O dia mostra o selo (`+6`, `−24`).
+   **Limpar seleção (N)** na barra desmarca as caixas ao lado dos nomes.
+   **PDF** (21/12/2026): A4 **em pé**, uma tabela por **semana de domingo a sábado** (dia de fora do
+   mês fica cinza), `HH:MM a HH:MM` (ou "Folga") na linha de cada funcionário, "compensação ±X" no dia
+   ajustado e, no fim, o total do mês (dias e horas). `GET …/versoes/{v}/pdf?funcionarios[]=…` tira
+   só de quem foi escolhido (arquivo `…-parcial.pdf`); id que não está na versão é ignorado e, se não
+   sobrar ninguém, volta com erro. O botão **PDF** (`partials/pdf-picker.blade.php`, na escala e na
+   versão) abre a lista com **Todos** ou **Só alguns**; na escala, já vem com quem está marcado na
+   grade (`window.wsCheckedIds`).
    `POST …/validar` (confere sem gravar) continua disponível. Dias fora do contrato não se pintam;
    férias e afastamento se pintam (só avisam), mas repetir, copiar e padrão os deixam de folga.
 5. **Publicar** (`funcionarios.escala.publicar`): não publica com bloqueio. Com aviso, exige a
@@ -134,12 +149,13 @@ setor. Setores de acesso total (Gerência, Diretoria, TI) têm `todas`.
 | `holidays` | `date` (única), `name`. É o primeiro calendário de feriados do Lara. O `App\Support\BusinessDays` continua sem usá-lo. |
 | `work_shifts` | Turnos do setor: `code` (sigla de até 4), `start_time`/`end_time` (`HH:MM`), `active`. |
 | `work_schedules` | Uma por `sector_id` + `month` (1º dia do mês). `status`, `current_version`. |
-| `work_schedule_entries` | Dia de trabalho do rascunho: `employee_id`, `date`, `work_shift_id`, horários copiados. Dia sem linha = folga. |
+| `work_schedule_entries` | Dia de trabalho do rascunho: `employee_id`, `date`, `work_shift_id`, horários copiados. Dia sem linha = folga. `compensation_minutes` (21/12/2026, padrão 0): ajuste da saída do dia marcado como compensação; `end_time` já vem ajustado. O snapshot da versão leva `compensation` em cada dia. |
 | `work_schedule_versions` | Publicações congeladas: `snapshot` (JSON com funcionários, dias, horas e avisos aceitos), `justification`, `change_reason`, `published_by/at`. Nunca editadas. |
 
 Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 `2026_12_21_100100_create_work_schedule_tables` (idempotente, índices com nome curto),
-`2026_12_21_100200_add_weekly_compensation_to_work_schedules` (idempotente).
+`2026_12_21_100200_add_weekly_compensation_to_work_schedules` (idempotente),
+`2026_12_21_100300_add_compensation_to_work_schedule_entries` (idempotente).
 
 ## Implantação
 
