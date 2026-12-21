@@ -87,7 +87,7 @@ class WorkScheduleModuleTest extends TestCase
             ->post(route('work-schedules.open'), ['sector_id' => $this->sectorId('Portaria'), 'month' => '2027-01'])
             ->assertRedirect();
 
-        return WorkSchedule::firstOrFail();
+        return WorkSchedule::whereDate('month', '2027-01-01')->firstOrFail();
     }
 
     private function shift(string $code = 'M', string $start = '07:00', string $end = '16:24'): WorkShift
@@ -436,7 +436,7 @@ class WorkScheduleModuleTest extends TestCase
         $version = $schedule->fresh()->latestVersion();
 
         $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
-            ->assertSee('data-pdf-picker', false)->assertSee('Baixar PDF')->assertSee('Limpar seleção');
+            ->assertSee('data-pdf-picker', false)->assertSee('Baixar PDF')->assertSee('Limpar a escala');
 
         $all = $this->actingAs($this->coordinator)->get(route('work-schedules.versions.pdf', [$schedule, $version]))->assertOk();
         $this->assertStringNotContainsString('parcial', $all->headers->get('content-disposition'));
@@ -462,6 +462,50 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertStringContainsString('07:00 a 16:24', $html);
         $this->assertStringContainsString('Semana de 03/01 a 09/01', $html);
         $this->assertStringContainsString('Folga', $html);
+    }
+
+    public function test_semana_que_atravessa_o_mes_soma_a_escala_de_dezembro(): void
+    {
+        // Janeiro/2027 começa numa sexta: a 1ª semana é de 28/12 a 03/01.
+        $shift = $this->shift();
+        $this->actingAs($this->coordinator)
+            ->post(route('work-schedules.open'), ['sector_id' => $this->sectorId('Portaria'), 'month' => '2026-12'])
+            ->assertRedirect();
+        $december = WorkSchedule::whereDate('month', '2026-12-01')->firstOrFail();
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $december), ['cells' => [$this->maria->id => array_fill_keys(
+            ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'], (string) $shift->id,
+        )]]);
+        $this->assertSame(4, $december->entries()->count());
+
+        $january = $this->openJanuary();
+        $this->assertNotSame($december->id, $january->id);
+
+        // Só 01 e 02/01 em janeiro (16h48), mas a semana soma os 4 dias de dezembro: 50h24.
+        $cells = [$this->maria->id => ['2027-01-01' => (string) $shift->id, '2027-01-02' => (string) $shift->id]];
+        $response = $this->actingAs($this->coordinator)->postJson(route('work-schedules.validate', $january), ['cells' => $cells])
+            ->assertOk()
+            ->assertJsonPath('can_publish', false)
+            ->assertJsonPath('cells.' . $this->maria->id . '.2027-01-01', 'block');
+        $messages = collect($response->json('issues'))->where('code', 'weekly_limit')->pluck('message')->all();
+        $this->assertContains('Semana de 28/12 a 03/01: 50h24 de trabalho; o limite é 42h.', $messages);
+
+        // Sem dezembro, os mesmos dois dias passam na semana.
+        $december->entries()->delete();
+        $response = $this->actingAs($this->coordinator)->postJson(route('work-schedules.validate', $january), ['cells' => $cells])->assertOk();
+        $this->assertSame([], collect($response->json('issues'))->where('code', 'weekly_limit')->all());
+
+        // A grade mostra 28 a 31/12 só para leitura (sem data-e: o pincel não alcança).
+        $december->entries()->create([
+            'employee_id' => $this->maria->id, 'date' => '2026-12-30', 'work_shift_id' => $shift->id,
+            'start_time' => '07:00', 'end_time' => '16:24',
+        ]);
+        $html = $this->actingAs($this->coordinator)->get(route('work-schedules.show', $january))->assertOk()->getContent();
+        $this->assertStringContainsString('Mês vizinho (só leitura, conta na semana)', $html);
+        $this->assertStringContainsString('30/12 · 07:00 a 16:24 (8h24) · escala de dezembro · Portaria · conta na semana de 28/12 a 03/01', $html);
+        $this->assertStringContainsString('28/12 · nada na escala de dezembro', $html);
+        $this->assertStringNotContainsString('data-d="2026-12-30"', $html);
+        // 31/01/2027 é domingo: nada de fevereiro depois do mês.
+        $this->assertStringNotContainsString('escala de fevereiro', $html);
     }
 
     public function test_turno_de_outro_setor_e_recusado_e_turno_usado_fica_inativo(): void

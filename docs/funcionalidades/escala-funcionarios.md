@@ -64,7 +64,15 @@ intervalo da regra vigente (1h); de 4h a 6h, 15 minutos; até 4h, nada. Um turno
 `ScheduleContextBuilder` carrega também os dias das **outras escalas** do funcionário, 14 dias
 para cada lado, inclusive de outro setor. Mês vizinho ainda sem escala conta como folga. Quando ele
 for montado, a semana que atravessa é conferida de novo na escala dele. Só os dias desta escala são
-destacados.
+destacados. Exemplo: janeiro/2027 começa numa sexta, então a 1ª semana (28/12 a 03/01) soma 28 a
+31/12 da escala de dezembro com 01 a 03/01. Vale o **rascunho** da escala vizinha (`work_schedule_entries`),
+não a última versão publicada.
+
+Na grade (desde 21/12/2026), antes do dia 1 e depois do último dia, aparecem **só para leitura** os
+dias do mês vizinho que fecham a primeira e a última semana, com o turno que o funcionário tem em
+qualquer escala (o title traz horário, horas, mês, setor e a semana). Vêm de
+`WorkScheduleController::edgeDays()`/`edgeEntries()`. As células não têm `data-e`/`data-d`, então o
+pincel, o teclado e o salvamento não as alcançam. O PDF continua só com os dias do mês.
 
 **Vigência.** O limite do dia segue a regra vigente no dia. O da semana segue a regra vigente no
 domingo que fecha a semana.
@@ -103,7 +111,8 @@ domingo que fecha a semana.
    acima de `COMPENSATION_INPUT_MAX` (240 min, só sanidade da entrada) e ajuste que apaga o turno, e
    grava `end_time` = saída do turno + ajuste e `compensation_minutes` = ajuste. Até onde o dia pode ir
    continua com a `DailyLimitRule` (o acordo do setor). O dia mostra o selo (`+6`, `−24`).
-   **Limpar seleção (N)** na barra desmarca as caixas ao lado dos nomes.
+   **Limpar a escala (N)** na barra deixa de folga o mês inteiro de quem está marcado na caixa ao
+   lado do nome (com confirmação; entra no desfazer e no salvamento automático).
    **PDF** (21/12/2026): A4 **em pé**, uma tabela por **semana de domingo a sábado** (dia de fora do
    mês fica cinza), `HH:MM a HH:MM` (ou "Folga") na linha de cada funcionário, "compensação ±X" no dia
    ajustado e, no fim, o total do mês (dias e horas). `GET …/versoes/{v}/pdf?funcionarios[]=…` tira

@@ -8,16 +8,20 @@ use App\Models\Employee;
 use App\Models\Sector;
 use App\Models\WorkSchedule\Holiday;
 use App\Models\WorkSchedule\WorkSchedule;
+use App\Models\WorkSchedule\WorkScheduleEntry;
 use App\Models\WorkSchedule\WorkScheduleVersion;
 use App\Models\WorkSchedule\WorkShift;
 use App\Services\WorkSchedule\Fmt;
 use App\Services\WorkSchedule\ScheduleAccess;
+use App\Services\WorkSchedule\ScheduleContext;
 use App\Services\WorkSchedule\ScheduleContextBuilder;
 use App\Services\WorkSchedule\ScheduleValidator;
 use App\Services\WorkSchedule\WorkScheduleException;
 use App\Services\WorkSchedule\WorkScheduleService;
+use App\Services\WorkSchedule\WorkTime;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -93,6 +97,7 @@ class WorkScheduleController extends Controller
             ->get();
 
         $totals = $this->totals($context, $employees);
+        [$edgeBefore, $edgeAfter] = $this->edgeDays($schedule);
 
         return view('work-schedules.show', [
             'schedule' => $schedule,
@@ -102,6 +107,9 @@ class WorkScheduleController extends Controller
             'result' => $result,
             'totals' => $totals,
             'days' => $this->days($schedule),
+            'edgeBefore' => $edgeBefore,
+            'edgeAfter' => $edgeAfter,
+            'edgeEntries' => $this->edgeEntries($context, $employees, $edgeBefore, $edgeAfter),
             'holidays' => Holiday::whereDate('date', '>=', $schedule->monthStart()->toDateString())
                 ->whereDate('date', '<=', $schedule->monthEnd()->toDateString())->get()
                 ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])->all(),
@@ -354,6 +362,73 @@ class WorkScheduleController extends Controller
         }
 
         return $days;
+    }
+
+    /**
+     * Os dias do mês vizinho que fecham a primeira e a última semana (segunda a
+     * domingo). Janeiro/2027 começa numa sexta: 28 a 31/12 entram na conta da
+     * semana de 28/12 a 03/01 e aparecem na grade só para leitura.
+     *
+     * @return array{0: list<CarbonImmutable>, 1: list<CarbonImmutable>}
+     */
+    private function edgeDays(WorkSchedule $schedule): array
+    {
+        $before = [];
+        for ($day = $schedule->monthStart()->startOfWeek(CarbonInterface::MONDAY); $day->lt($schedule->monthStart()); $day = $day->addDay()) {
+            $before[] = $day;
+        }
+
+        $after = [];
+        $lastSunday = $schedule->monthEnd()->endOfWeek(CarbonInterface::SUNDAY)->startOfDay();
+        for ($day = $schedule->monthEnd()->addDay(); $day->lte($lastSunday); $day = $day->addDay()) {
+            $after[] = $day;
+        }
+
+        return [$before, $after];
+    }
+
+    /**
+     * O que o funcionário tem nesses dias em qualquer outra escala (de outro
+     * setor também): são os mesmos turnos que o ScheduleValidator soma na semana.
+     *
+     * @param  list<CarbonImmutable>  $before
+     * @param  list<CarbonImmutable>  $after
+     * @return array<int, array<string, array{code: string, time: string, sector: string, minutes: int}>>
+     */
+    private function edgeEntries(ScheduleContext $context, $employees, array $before, array $after): array
+    {
+        $ranges = array_values(array_filter([$before, $after]));
+        if ($ranges === []) {
+            return [];
+        }
+
+        $entries = WorkScheduleEntry::query()
+            ->with(['shift:id,code', 'schedule.sector:id,name'])
+            ->whereIn('employee_id', $employees->pluck('id'))
+            ->where(function ($q) use ($ranges) {
+                foreach ($ranges as $range) {
+                    $q->orWhere(fn ($r) => $r
+                        ->whereDate('date', '>=', $range[0]->toDateString())
+                        ->whereDate('date', '<=', end($range)->toDateString()));
+                }
+            })
+            ->get();
+
+        $edge = [];
+        foreach ($entries as $entry) {
+            $date = $entry->date->toDateString();
+            $edge[$entry->employee_id][$date] = [
+                'code' => (string) ($entry->shift?->code ?? '•'),
+                'time' => $entry->start_time . ' a ' . $entry->end_time,
+                'sector' => (string) ($entry->schedule?->sector?->name ?? ''),
+                'minutes' => WorkTime::workMinutes(
+                    WorkTime::spanMinutes($entry->start_time, $entry->end_time),
+                    $context->limitsOn($date)->breakMinutes,
+                ),
+            ];
+        }
+
+        return $edge;
     }
 
     private function month(?string $value): ?CarbonImmutable

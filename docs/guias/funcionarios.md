@@ -1,6 +1,6 @@
 ---
 modulo: Funcionários
-palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar seleção, desmarcar
+palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro
 ---
 
 # Funcionários — guia de uso
@@ -161,7 +161,7 @@ O filtro só esconde linhas: a escala continua a mesma e a conferência vale par
 
 **O jeito mais rápido: preencher com padrão, para vários de uma vez**
 
-1. Marque a caixa ao lado do nome de quem vai receber o padrão. Atalhos em **Preencher com padrão**: marcar **todos os visíveis**, **os 5x2**, **os 12x36** ou **ninguém**. A caixa do título marca a lista inteira. Com alguém marcado, aparece na barra o botão **Limpar seleção (N)**, que desmarca todo mundo.
+1. Marque a caixa ao lado do nome de quem vai receber o padrão. Atalhos em **Preencher com padrão**: marcar **todos os visíveis**, **os 5x2**, **os 12x36** ou **ninguém**. A caixa do título marca a lista inteira. Com alguém marcado, aparece na barra o botão **Limpar a escala (N)**: ele deixa de folga o mês inteiro de quem está marcado, depois de confirmar (dá para desfazer com Ctrl+Z).
 2. Clique em **Preencher com padrão** e escolha:
    - **5x2**: o turno e as **2 folgas da semana** (já vem Sáb e Dom; clique em outro dia para trocar);
    - **12x36**: o turno e o **Primeiro plantão** (**Dia 1**, **Dia 2** ou outra data); os seguintes caem um dia sim, um dia não. Para duas equipes que se revezam, aplique o Dia 1 a uma e o Dia 2 à outra.
@@ -209,7 +209,7 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 - Funcionário escalado em **férias** ou **afastamento** lançado pelo RH.
 - **5x2** trabalhando em **feriado**: pague em dobro ou dê folga compensatória. No 12x36, o feriado já é compensado.
 
-A semana que atravessa o mês soma os dias da escala do mês vizinho. Os limites (42h, 8h24, 2 folgas) seguem a regra vigente em **Regras da Escala**: em 16/12/2027 a semana cai para 40 horas.
+A semana que atravessa o mês soma os dias da escala do mês vizinho. Exemplo: janeiro/2027 começa numa sexta-feira, então a primeira semana vai de segunda 28/12 a domingo 03/01 e conta as horas e as folgas de 28 a 31/12 (da escala de dezembro, de qualquer setor) junto com 01 a 03/01. Para você enxergar isso, a grade mostra esses dias do mês vizinho em cinza, antes do dia 1 (e depois do último dia, quando o mês não acaba num domingo). Eles são **só para leitura**: passe o mouse para ver o horário e o setor; para mudar, abra a escala daquele mês. Se o mês vizinho ainda não foi montado, os dias dele contam como folga, e a semana é conferida de novo quando ele for montado. Os limites (42h, 8h24, 2 folgas) seguem a regra vigente em **Regras da Escala**: em 16/12/2027 a semana cai para 40 horas.
 
 ## Publicar e alterar a escala
 <!-- telas: work-schedules.index -->

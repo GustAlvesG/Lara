@@ -22,7 +22,15 @@
     com um ajuste da saída (+6 min, −24 min...) sem cadastrar turno especial.
     Na grade o valor do dia vira "id@ajuste" ("12@6"); o WorkScheduleService
     grava o ajuste em compensation_minutes e a saída já ajustada em end_time.
-    "Limpar seleção" desmarca quem foi marcado na caixa ao lado do nome.
+    "Limpar a escala (N)" põe folga no mês inteiro de quem está marcado na
+    caixa ao lado do nome (dá para desfazer).
+
+    Semana que atravessa o mês (21/12/2026): a semana é de segunda a domingo,
+    então a grade mostra antes do dia 1 e depois do último dia, só para
+    leitura, os dias do mês vizinho que fecham essas semanas (janeiro/2027: 28
+    a 31/12), com o que o funcionário tem em qualquer escala. São os mesmos
+    dias que o ScheduleValidator soma nas horas e folgas da semana. Essas
+    células não têm data-e/data-d: o pincel e o teclado não as alcançam.
 
     Dias fora do contrato não se pintam; férias e afastamento se pintam (só
     avisam), mas os preenchimentos em lote os deixam de folga.
@@ -33,6 +41,7 @@
     use App\Services\WorkSchedule\Fmt;
     use App\Services\WorkSchedule\WorkTime;
     use App\Models\WorkSchedule\WorkSchedule;
+    use Carbon\CarbonImmutable;
 
     $weekdays = ['', 'S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
     $weekdayNames = [1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb', 7 => 'Dom'];
@@ -97,6 +106,27 @@
         return $sign . ($abs < 60 ? $abs : Fmt::hours($abs));
     };
 
+    // Dias do mês vizinho que fecham a 1ª e a última semana (segunda a domingo):
+    // só leitura, para ver o que entra na conta da semana que atravessa o mês.
+    $edgeWeek = function (CarbonImmutable $day) {
+        $monday = $day->startOfWeek(\Carbon\CarbonInterface::MONDAY);
+        return $monday->format('d/m') . ' a ' . $monday->addDays(6)->format('d/m');
+    };
+    $edgeTh = function (CarbonImmutable $day) use ($weekdays, $weekdayNames, $edgeWeek) {
+        return '<th class="ws-edge" title="' . e($day->format('d/m') . ' · ' . $weekdayNames[$day->dayOfWeekIso] . ' · escala de ' . $day->locale('pt_BR')->translatedFormat('F') . ' (só leitura): conta na semana de ' . $edgeWeek($day)) . '">'
+            . '<span class="ws-day"><b>' . $day->format('d') . '</b>' . e($weekdays[$day->dayOfWeekIso]) . '</span></th>';
+    };
+    $edgeTd = function (int $employeeId, CarbonImmutable $day) use ($edgeEntries, $edgeWeek) {
+        $date = $day->toDateString();
+        $entry = $edgeEntries[$employeeId][$date] ?? null;
+        $month = $day->locale('pt_BR')->translatedFormat('F');
+        $title = $entry
+            ? $day->format('d/m') . ' · ' . $entry['time'] . ' (' . Fmt::hours($entry['minutes']) . ') · escala de ' . $month . ($entry['sector'] !== '' ? ' · ' . $entry['sector'] : '') . ' · conta na semana de ' . $edgeWeek($day)
+            : $day->format('d/m') . ' · nada na escala de ' . $month;
+        return '<td class="ws-edge"><div class="ws-c is-edge' . ($entry ? ' is-edge-work' : '') . '" title="' . e($title) . '">' . e($entry['code'] ?? '') . '</div></td>';
+    };
+    $edgeCount = count($edgeBefore) + count($edgeAfter);
+
     $boot = [
         'saveUrl' => route('work-schedules.save', $schedule),
         'patternUrl' => route('work-schedules.pattern', $schedule),
@@ -127,6 +157,10 @@
         .ws-grid .ws-weekend { background: rgb(var(--subtle)); }
         .ws-grid .ws-holiday { background: rgb(var(--warn-soft)); }
         .ws-grid .ws-week { padding-left: 10px; }
+        .ws-grid .ws-edge { opacity: .6; }
+        .ws-grid th.ws-edge + th:not(.ws-edge), .ws-grid td.ws-edge + td:not(.ws-edge) { padding-left: 10px; }
+        .ws-c.is-edge { cursor: default !important; transform: none !important; }
+        .ws-c.is-edge-work { border: 1px solid rgb(var(--line-strong)); background: rgb(var(--subtle)); color: rgb(var(--ink-2)); }
         .ws-day { display: grid; line-height: 1.15; text-align: center; font-size: 11px; color: rgb(var(--ink-3)); font-weight: 700; }
         .ws-day b { font-size: 13px; color: rgb(var(--ink)); justify-self: center; }
         .ws-day.is-today b { color: #fff; background: rgb(var(--grena)); border-radius: 9999px; padding: 0 5px; }
@@ -274,7 +308,7 @@
                             </x-secondary-button>
                             <x-secondary-button size="sm" id="ws-undo" disabled title="Desfazer (Ctrl+Z)"><x-icon name="undo" /> Desfazer</x-secondary-button>
                             <x-secondary-button size="sm" id="ws-redo" disabled title="Refazer (Ctrl+Y)"><x-icon name="redo" /> Refazer</x-secondary-button>
-                            <x-secondary-button size="sm" id="ws-uncheck" style="display: none" title="Desmarcar quem foi marcado na caixa ao lado do nome"><x-icon name="x" /> <span>Limpar seleção</span></x-secondary-button>
+                            <x-secondary-button size="sm" id="ws-clear-checked" style="display: none" class="!text-danger" title="Deixa de folga o mês inteiro de quem está marcado (dá para desfazer)"><x-icon name="trash" /> <span>Limpar a escala</span></x-secondary-button>
                             <span class="ws-save ml-auto" id="ws-save" data-state="saved" aria-live="polite">Tudo salvo</span>
                         </div>
 
@@ -388,6 +422,7 @@
                                         Funcionário
                                     @endif
                                 </th>
+                                @foreach ($edgeBefore as $day){!! $edgeTh($day) !!}@endforeach
                                 @foreach ($days as $day)
                                     @php $date = $day->toDateString(); @endphp
                                     <th class="{{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-weekend' : '') }} {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}"
@@ -398,6 +433,7 @@
                                         </span>
                                     </th>
                                 @endforeach
+                                @foreach ($edgeAfter as $day){!! $edgeTh($day) !!}@endforeach
                                 <th class="ws-total text-xs font-bold text-ink-3">Mês</th>
                             </tr>
                         </thead>
@@ -434,6 +470,7 @@
                                             @endif
                                         </div>
                                     </td>
+                                    @foreach ($edgeBefore as $day){!! $edgeTd($employee->id, $day) !!}@endforeach
                                     @foreach ($days as $day)
                                         @php
                                             $date = $day->toDateString();
@@ -454,6 +491,7 @@
                                                  title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : 'Folga' }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{{ $shift['code'] ?? '' }}</div>
                                         </td>
                                     @endforeach
+                                    @foreach ($edgeAfter as $day){!! $edgeTd($employee->id, $day) !!}@endforeach
                                     <td class="ws-total">
                                         <div class="font-bold text-ink" data-total-hours="{{ $employee->id }}">{{ Fmt::hours($totals[$employee->id]['minutes']) }}</div>
                                         <div class="text-xs text-ink-3"><span data-total-days="{{ $employee->id }}">{{ $totals[$employee->id]['days'] }}</span> dia(s)</div>
@@ -461,7 +499,7 @@
                                 </tr>
                             @endforeach
                             <tr id="ws-f-empty" hidden>
-                                <td class="ws-name text-sm text-ink-3" colspan="{{ count($days) + 2 }}" style="position: static">
+                                <td class="ws-name text-sm text-ink-3" colspan="{{ count($days) + $edgeCount + 2 }}" style="position: static">
                                     Ninguém com esta função e modalidade. <button type="button" class="font-bold text-grena-ink hover:underline" data-f-clear>Limpar filtros</button>
                                 </td>
                             </tr>
@@ -469,10 +507,12 @@
                         <tfoot>
                             <tr>
                                 <td class="ws-name text-xs font-bold text-ink-3">Trabalhando no dia <span id="ws-cover-note" class="font-normal" hidden>(só os filtrados)</span></td>
+                                @foreach ($edgeBefore as $day)<td class="ws-edge"></td>@endforeach
                                 @foreach ($days as $day)
                                     @php $date = $day->toDateString(); @endphp
                                     <td class="text-center text-xs font-bold text-ink-2 {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}" data-cover="{{ $date }}">{{ collect($grid)->filter(fn ($row) => $row[$date] !== '')->count() }}</td>
                                 @endforeach
+                                @foreach ($edgeAfter as $day)<td class="ws-edge"></td>@endforeach
                                 <td class="ws-total"></td>
                             </tr>
                         </tfoot>
@@ -486,6 +526,9 @@
                     <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="box-shadow: inset 0 -3px 0 rgb(var(--warn))"></span> Férias ou afastamento (RH)</span>
                     <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="background: repeating-linear-gradient(45deg, rgb(var(--line-strong)), rgb(var(--line-strong)) 2px, transparent 2px, transparent 4px)"></span> Fora do contrato</span>
                     <span><span class="inline-block h-2 w-2 rounded-full align-middle" style="background: rgb(var(--warn))"></span> Feriado</span>
+                    @if ($edgeCount)
+                        <span title="A semana vai de segunda a domingo: os dias do mês vizinho entram na conta das horas e das folgas dela."><span class="inline-block h-2.5 w-2.5 rounded-sm border border-line-strong align-middle" style="background: rgb(var(--subtle)); opacity: .6"></span> Mês vizinho (só leitura, conta na semana)</span>
+                    @endif
                     <span><span class="inline-block rounded-full px-1 align-middle text-[9px] font-extrabold text-white" style="background: rgb(var(--grena))">+6</span> Compensação: a saída do dia mudou (minutos)</span>
                     @if ($editable)
                         <span class="sm:ml-auto">Clique ou arraste para pintar · Shift+clique preenche o trecho · setas, 1–9, 0 e C no teclado · Ctrl+Z desfaz</span>
@@ -985,12 +1028,21 @@
             const shownChecks = () => checks.filter((c) => isShown(c.dataset.check));
             const checkedIds = () => checks.filter((c) => c.checked).map((c) => c.dataset.check);
             window.wsCheckedIds = checkedIds; // o menu do PDF abre com os marcados
-            const uncheck = $('#ws-uncheck');
-            uncheck.addEventListener('click', () => { checks.forEach((c) => { c.checked = false; }); drawWho(); });
+            // Limpar a escala dos marcados: o mês inteiro vira folga (Ctrl+Z desfaz).
+            const clearChecked = $('#ws-clear-checked');
+            clearChecked.addEventListener('click', () => {
+                const ids = checkedIds();
+                if (!ids.length) return;
+                const who = ids.length === 1 ? B.names[ids[0]] : ids.length + ' funcionários marcados';
+                if (!confirm('Deixar de folga o mês inteiro de ' + who + '? Dá para desfazer com Ctrl+Z.')) return;
+                begin();
+                ids.forEach((e) => days.forEach((d) => set(e, d, '')));
+                commit();
+            });
             function drawWho() {
                 const n = checkedIds().length, total = shownChecks().length;
-                uncheck.style.display = n ? '' : 'none';
-                $('span', uncheck).textContent = 'Limpar seleção (' + n + ')';
+                clearChecked.style.display = n ? '' : 'none';
+                $('span', clearChecked).textContent = 'Limpar a escala (' + n + ')';
                 $('#ws-pattern-who').textContent = n ? (n === 1 ? '1 funcionário marcado' : n + ' funcionários marcados') : 'marque na grade (caixa ao lado do nome)';
                 $('#ws-pattern-apply').textContent = n ? 'Preencher ' + (n === 1 ? '1 funcionário' : n + ' funcionários') : 'Preencher';
                 checkAll.checked = n > 0 && n === total;

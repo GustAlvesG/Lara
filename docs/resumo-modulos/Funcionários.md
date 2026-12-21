@@ -54,7 +54,9 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
 - **Números com vigência** em `work_schedule_rules` (EC 141/2026: 42h desde 16/12/2026, 40h desde
   16/12/2027; 8h24/dia pela liminar do STF). Nunca escreva 44h, 42h, 8h24 ou 220 no código.
 - 5x2: 8h24 + 1h de intervalo (descontado sozinho por `WorkTime`), 42h de **segunda a domingo**, 2
-  folgas. Setor com **compensação semanal** (`sectors.work_schedule_compensation`, marcado pelo RH
+  folgas. A semana que atravessa o mês soma o rascunho da escala vizinha (`ScheduleContextBuilder`,
+  14 dias para cada lado, qualquer setor); a grade mostra esses dias só para leitura
+  (`WorkScheduleController::edgeDays/edgeEntries`). Setor com **compensação semanal** (`sectors.work_schedule_compensation`, marcado pelo RH
   em Regras da Escala): o dia vai até o limite + `compensation_extra_minutes` da regra (2h), via
   `Limits::dailyCap()`; a semana não muda. Os dias de compensação se marcam **na grade** (pincel
   Compensação): valor do dia `"<shift_id>@<ajuste>"`, gravado em `work_schedule_entries.compensation_minutes`
