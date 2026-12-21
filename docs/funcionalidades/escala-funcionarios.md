@@ -90,6 +90,12 @@ domingo que fecha a semana.
    devolve a conferência (`ValidationResult::toArray`), os totais (`totals[employee_id]` com
    `minutes`, `days`, `label`), `status`, `status_label` e `saved_at`. Sem JSON, as duas rotas
    continuam com o comportamento antigo (redirect; `employee_id` grava o padrão de um só).
+   **Filtros** (21/12/2026): por função (`employees.position`, várias, incluindo "Sem função") e por
+   modalidade (`work_model`). Só no navegador: escondem `tr[data-row]` pelos atributos
+   `data-position`/`data-model`, sem rota nova nem mudança na conferência. O rodapé "Trabalhando no
+   dia" conta só as linhas visíveis (`window.wsCover`), marcar todos/padrão em lote alcançam só as
+   visíveis (o evento `ws:filtered` desmarca as escondidas) e as setas pulam as escondidas. O filtro
+   fica no `localStorage` (`ws-filter-<sector_id>`). Vale também para quem só visualiza.
    `POST …/validar` (confere sem gravar) continua disponível. Dias fora do contrato não se pintam;
    férias e afastamento se pintam (só avisam), mas repetir, copiar e padrão os deixam de folga.
 5. **Publicar** (`funcionarios.escala.publicar`): não publica com bloqueio. Com aviso, exige a

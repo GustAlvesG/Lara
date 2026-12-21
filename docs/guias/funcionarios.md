@@ -1,6 +1,6 @@
 ---
 modulo: Funcionários
-palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal
+palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade
 ---
 
 # Funcionários — guia de uso
@@ -149,9 +149,19 @@ Na tela **Escalas**, escolha o **Mês** e clique em **Ver**. A lista mostra os s
 
 A grade tem um funcionário por linha e um dia por coluna. Cada turno tem uma cor, e o dia de folga fica vazio, com contorno tracejado. Fim de semana fica com fundo cinza, feriado com fundo amarelo claro e um ponto amarelo no número do dia, e hoje aparece destacado. Dia antes da admissão ou depois da rescisão fica listrado e não se marca. A coluna **Mês** soma as horas de trabalho e os dias, e a linha **Trabalhando no dia**, no rodapé, conta quantos trabalham em cada dia.
 
+**Filtrar a grade por função e modalidade**
+
+Acima da grade, em **Filtrar**:
+
+- **Todas as funções** abre a lista das funções (o cargo do cadastro) com quantos funcionários há em cada uma. Marque **uma ou mais**: a grade mostra só quem tem alguma das funções marcadas. **Marcar todas** e **Limpar** ficam no fim da lista; com muitas funções aparece a busca **Buscar função…**. **Sem função** reúne quem não tem cargo no cadastro.
+- **Todas as modalidades**, **5x2** e **12x36** mostram só quem trabalha naquele modelo.
+- As duas coisas se somam: por exemplo, só os **Porteiros** e **Vigias** do **12x36**. Ao lado aparece **Mostrando N de M**, e **Limpar filtros** volta a mostrar todos.
+
+O filtro só esconde linhas: a escala continua a mesma e a conferência vale para todos. Com filtro, a linha **Trabalhando no dia** conta só quem está aparecendo, o que mostra quantos de cada função trabalham em cada dia. A caixa do título, **todos os visíveis** e o **Preencher com padrão** alcançam só quem está aparecendo, e quem o filtro esconde é desmarcado. Clicar num item da conferência de alguém escondido limpa o filtro. O Lara lembra o último filtro de cada setor neste navegador.
+
 **O jeito mais rápido: preencher com padrão, para vários de uma vez**
 
-1. Marque a caixa ao lado do nome de quem vai receber o padrão. Atalhos em **Preencher com padrão**: marcar **todos**, **os 5x2**, **os 12x36** ou **ninguém**. A caixa do título marca a lista inteira.
+1. Marque a caixa ao lado do nome de quem vai receber o padrão. Atalhos em **Preencher com padrão**: marcar **todos os visíveis**, **os 5x2**, **os 12x36** ou **ninguém**. A caixa do título marca a lista inteira.
 2. Clique em **Preencher com padrão** e escolha:
    - **5x2**: o turno e as **2 folgas da semana** (já vem Sáb e Dom; clique em outro dia para trocar);
    - **12x36**: o turno e o **Primeiro plantão** (**Dia 1**, **Dia 2** ou outra data); os seguintes caem um dia sim, um dia não. Para duas equipes que se revezam, aplique o Dia 1 a uma e o Dia 2 à outra.

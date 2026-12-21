@@ -47,7 +47,8 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   lista confere a grade no salvamento automático (`PUT` em JSON devolve a conferência; `POST …/validar`
   confere sem gravar) e na publicação. A grade é um quadro de pintar com estado no navegador; o
   padrão em lote é `POST …/padrao` em JSON com `employee_ids[]`, que só devolve os dias
-  (`previewPattern`, não grava). O motor é
+  (`previewPattern`, não grava). Filtros de função (`position`, várias) e modalidade só escondem
+  linhas no navegador; o que for "em lote" na tela alcança só as visíveis. O motor é
   **puro** (teste Unit sem banco); `ScheduleContextBuilder` é quem lê o banco, inclusive os dias de
   outras escalas do funcionário (borda do mês, outro setor).
 - **Números com vigência** em `work_schedule_rules` (EC 141/2026: 42h desde 16/12/2026, 40h desde

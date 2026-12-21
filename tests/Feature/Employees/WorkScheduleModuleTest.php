@@ -309,6 +309,27 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertSame(21, $schedule->entries()->count());
     }
 
+    /** Filtros da grade: função (várias) e modalidade; só escondem linhas no navegador. */
+    public function test_grade_tem_filtro_por_funcao_e_modalidade(): void
+    {
+        $this->maria->update(['position' => 'Porteira']);
+        Employee::create([
+            'employee_code' => '22222', 'name' => 'João Souza', 'cpf' => '11144477735', 'position' => 'Vigia',
+            'sector_id' => $this->sectorId('Portaria'), 'work_model' => Employee::MODEL_12X36, 'sex' => Employee::SEX_MALE,
+        ]);
+        Employee::create([
+            'employee_code' => '33333', 'name' => 'Ana Lima', 'cpf' => '39053344705',
+            'sector_id' => $this->sectorId('Portaria'), 'work_model' => Employee::MODEL_5X2, 'sex' => Employee::SEX_FEMALE,
+        ]);
+        $schedule = $this->openJanuary();
+        $this->shift();
+
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('Todas as funções')->assertSee('Todas as modalidades')->assertSee('Sem função')
+            ->assertSee('data-position="Porteira"', false)->assertSee('data-position="Vigia"', false)
+            ->assertSee('data-model="12x36"', false)->assertSee('ws-filter-' . $this->sectorId('Portaria'), false);
+    }
+
     public function test_compensacao_semanal_marcada_pelo_rh_libera_o_dia_de_8h30(): void
     {
         $schedule = $this->openJanuary();

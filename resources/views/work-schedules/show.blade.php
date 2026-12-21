@@ -12,6 +12,12 @@
     - salvamento automático (work-schedules.save em JSON), que devolve a
       conferência (ScheduleValidator), os totais e o estado da escala.
 
+    Filtros (21/12/2026): por função (cargo, `employees.position`, várias de
+    uma vez) e por modalidade (5x2/12x36). Só escondem linhas, no navegador;
+    nada muda na escala. O rodapé conta só quem está visível, "marcar todos" e
+    o padrão em lote alcançam só os visíveis, e o filtro fica guardado no
+    navegador por setor (localStorage).
+
     Dias fora do contrato não se pintam; férias e afastamento se pintam (só
     avisam), mas os preenchimentos em lote os deixam de folga.
 --}}
@@ -64,6 +70,14 @@
             }
         }
     }
+
+    // Filtros: funções e modalidades presentes, com quantos de cada.
+    $positionOf = fn ($e) => trim((string) $e->position);
+    $positionCounts = $employees->countBy($positionOf)->sortKeys(SORT_NATURAL | SORT_FLAG_CASE);
+    if ($positionCounts->has('')) {
+        $positionCounts = $positionCounts->except('')->put('', $positionCounts['']); // "Sem função" por último
+    }
+    $modelCounts = $employees->countBy(fn ($e) => (string) $e->work_model);
 
     $boot = [
         'saveUrl' => route('work-schedules.save', $schedule),
@@ -126,6 +140,7 @@
         .ws-seg button { padding: .3rem .75rem; font-size: 13px; font-weight: 700; color: rgb(var(--ink-2)); }
         .ws-seg button + button { border-left: 1px solid rgb(var(--line-strong)); }
         .ws-seg button[aria-pressed="true"] { background: rgb(var(--grena)); color: #fff; }
+        .ws-seg button:disabled { opacity: .45; cursor: not-allowed; }
 
         .ws-menu { position: fixed; z-index: 50; min-width: 15rem; border-radius: 1rem; border: 1px solid rgb(var(--line)); background: rgb(var(--surface)); box-shadow: var(--shadow-pop); padding: .4rem; }
         .ws-menu button { display: block; width: 100%; text-align: left; padding: .5rem .75rem; border-radius: .6rem; font-size: 13px; color: rgb(var(--ink)); }
@@ -136,6 +151,20 @@
         .ws-save[data-state="dirty"]::before, .ws-save[data-state="saving"]::before { background: rgb(var(--warn)); }
         .ws-save[data-state="error"] { color: rgb(var(--danger)); cursor: pointer; font-weight: 700; }
         .ws-save[data-state="error"]::before { background: rgb(var(--danger)); }
+        .ws-dd { position: relative; }
+        .ws-dd > summary { list-style: none; }
+        .ws-dd > summary::-webkit-details-marker { display: none; }
+        .ws-dd[open] > summary { border-color: rgb(var(--grena)); box-shadow: 0 0 0 3px rgb(var(--grena-tint)); }
+        .ws-dd.is-on > summary { border-color: rgb(var(--grena)); color: rgb(var(--ink)); font-weight: 700; }
+        .ws-dd-panel { position: absolute; z-index: 40; top: calc(100% + .4rem); left: 0; min-width: 16rem; max-width: 22rem; border-radius: 1rem; border: 1px solid rgb(var(--line));
+                       background: rgb(var(--surface)); box-shadow: var(--shadow-pop); padding: .5rem; }
+        .ws-dd-panel label { display: flex; align-items: center; gap: .6rem; padding: .4rem .55rem; border-radius: .6rem; font-size: 13px; color: rgb(var(--ink)); cursor: pointer; }
+        .ws-dd-panel label:hover { background: rgb(var(--subtle)); }
+        .ws-dd-panel .ws-dd-list { max-height: 16rem; overflow: auto; }
+        .ws-count { margin-left: auto; font-size: 12px; color: rgb(var(--ink-3)); font-variant-numeric: tabular-nums; }
+        .ws-tag { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .3rem .15rem .6rem; border-radius: 9999px; background: rgb(var(--grena-tint)); color: rgb(var(--grena-ink)); font-size: 12.5px; font-weight: 700; }
+        .ws-tag button { display: grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 9999px; }
+        .ws-tag button:hover { background: rgb(var(--grena) / .15); }
         .ws-issue { cursor: pointer; border-radius: .6rem; padding: .35rem .6rem; margin: 0 -.6rem; }
         .ws-issue:hover { background: rgb(var(--subtle)); }
     </style>
@@ -219,7 +248,7 @@
                                 <span class="font-bold text-ink">Para quem:</span>
                                 <span id="ws-pattern-who">marque na grade (caixa ao lado do nome)</span>
                                 <span class="text-ink-3">· marcar</span>
-                                <button type="button" class="font-bold text-grena-ink hover:underline" data-select="all">todos</button>
+                                <button type="button" class="font-bold text-grena-ink hover:underline" data-select="all">todos os visíveis</button>
                                 <button type="button" class="font-bold text-grena-ink hover:underline" data-select="5x2">os 5x2</button>
                                 <button type="button" class="font-bold text-grena-ink hover:underline" data-select="12x36">os 12x36</button>
                                 <button type="button" class="font-bold text-grena-ink hover:underline" data-select="none">ninguém</button>
@@ -270,6 +299,48 @@
                     @endif
                 </div>
 
+                {{-- Filtros: função (várias) e modalidade. Só escondem linhas. --}}
+                <div class="flex flex-wrap items-center gap-2 border-b border-line bg-subtle px-4 py-2.5 sm:px-5" id="ws-filters">
+                    <span class="mr-1 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-3"><x-icon name="filter" class="h-3.5 w-3.5" /> Filtrar</span>
+
+                    <details class="ws-dd" id="ws-f-position">
+                        <summary class="ws-chip !py-1.5 !pl-3"><span data-f-label>Todas as funções</span> <x-icon name="chevron-down" class="h-3.5 w-3.5" /></summary>
+                        <div class="ws-dd-panel">
+                            @if ($positionCounts->count() > 8)
+                                <input type="search" data-f-search placeholder="Buscar função…" aria-label="Buscar função"
+                                       class="mb-1 h-9 w-full rounded-full border border-line-strong bg-surface px-3 text-sm text-ink">
+                            @endif
+                            <div class="ws-dd-list">
+                                @foreach ($positionCounts as $position => $count)
+                                    <label data-f-item="{{ mb_strtolower($position) }}">
+                                        <input type="checkbox" value="{{ $position }}" class="h-4 w-4 rounded border-line-strong text-grena-ink">
+                                        <span class="{{ $position === '' ? 'italic text-ink-3' : '' }}">{{ $position === '' ? 'Sem função' : $position }}</span>
+                                        <span class="ws-count">{{ $count }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            <div class="mt-1 flex justify-between border-t border-line px-2 pt-2 text-xs">
+                                <button type="button" class="font-bold text-grena-ink hover:underline" data-f-pos="all">Marcar todas</button>
+                                <button type="button" class="font-bold text-grena-ink hover:underline" data-f-pos="none">Limpar</button>
+                            </div>
+                        </div>
+                    </details>
+
+                    <div class="ws-seg" id="ws-f-model" role="group" aria-label="Modalidade de trabalho">
+                        <button type="button" data-f-model="" aria-pressed="true">Todas as modalidades</button>
+                        @foreach (Employee::WORK_MODELS as $value => $label)
+                            <button type="button" data-f-model="{{ $value }}" aria-pressed="false" @disabled(!$modelCounts->has($value))>{{ $label }} <span class="font-normal opacity-70">{{ $modelCounts[$value] ?? 0 }}</span></button>
+                        @endforeach
+                        @if ($modelCounts->has(''))
+                            <button type="button" data-f-model="none" aria-pressed="false">Sem modelo <span class="font-normal opacity-70">{{ $modelCounts[''] }}</span></button>
+                        @endif
+                    </div>
+
+                    <span id="ws-f-tags" class="flex flex-wrap gap-1.5"></span>
+                    <span class="ml-auto text-sm text-ink-3" id="ws-f-count" aria-live="polite">{{ $employees->count() }} funcionário(s)</span>
+                    <button type="button" id="ws-f-clear" class="text-sm font-bold text-grena-ink hover:underline" hidden>Limpar filtros</button>
+                </div>
+
                 <div class="ws-wrap {{ $editable ? 'ws-editable' : '' }}" id="ws-wrap">
                     <table class="ws-grid min-w-full" id="ws-grid">
                         <thead>
@@ -296,7 +367,7 @@
                         </thead>
                         <tbody>
                             @foreach ($employees as $employee)
-                                <tr>
+                                <tr data-row="{{ $employee->id }}" data-position="{{ $positionOf($employee) }}" data-model="{{ $employee->work_model ?: 'none' }}">
                                     <td class="ws-name">
                                         <div class="flex items-center gap-2">
                                             @if ($editable)
@@ -306,6 +377,7 @@
                                                 <div class="truncate font-semibold text-ink" title="{{ $employee->name }}">{{ $employee->name }}</div>
                                                 <div class="text-xs text-ink-3">
                                                     <span class="font-mono">{{ $employee->employee_code }}</span> ·
+                                                    @if ($positionOf($employee) !== '')<span title="Função">{{ $positionOf($employee) }}</span> ·@endif
                                                     <span class="{{ $employee->work_model ? '' : 'font-bold text-danger' }}">{{ Employee::WORK_MODELS[$employee->work_model] ?? 'sem modelo' }}</span> ·
                                                     <span class="{{ $employee->sex ? '' : 'font-bold text-danger' }}">{{ Employee::SEXES[$employee->sex] ?? 'sem sexo' }}</span>
                                                 </div>
@@ -339,10 +411,15 @@
                                     </td>
                                 </tr>
                             @endforeach
+                            <tr id="ws-f-empty" hidden>
+                                <td class="ws-name text-sm text-ink-3" colspan="{{ count($days) + 2 }}" style="position: static">
+                                    Ninguém com esta função e modalidade. <button type="button" class="font-bold text-grena-ink hover:underline" data-f-clear>Limpar filtros</button>
+                                </td>
+                            </tr>
                         </tbody>
                         <tfoot>
                             <tr>
-                                <td class="ws-name text-xs font-bold text-ink-3">Trabalhando no dia</td>
+                                <td class="ws-name text-xs font-bold text-ink-3">Trabalhando no dia <span id="ws-cover-note" class="font-normal" hidden>(só os filtrados)</span></td>
                                 @foreach ($days as $day)
                                     @php $date = $day->toDateString(); @endphp
                                     <td class="text-center text-xs font-bold text-ink-2 {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}" data-cover="{{ $date }}">{{ collect($grid)->filter(fn ($row) => $row[$date] !== '')->count() }}</td>
@@ -457,6 +534,96 @@
         </div>
     </x-page>
 
+    @if ($employees->isNotEmpty())
+        <script>
+        // Filtros da grade (função e modalidade). Só escondem linhas; o editor
+        // abaixo lê `tr.hidden` e escuta o evento "ws:filtered".
+        (function () {
+            const KEY = 'ws-filter-{{ $schedule->sector_id }}';
+            const $ = (s, r = document) => r.querySelector(s);
+            const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+            const rows = $$('#ws-grid tbody tr[data-row]');
+            const posBox = $('#ws-f-position');
+            const posChecks = $$('input[type="checkbox"]', posBox);
+            const modelButtons = $$('#ws-f-model [data-f-model]');
+            const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+            const posLabel = (p) => p === '' ? 'Sem função' : p;
+
+            let positions = new Set();
+            let model = '';
+            try {
+                const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+                const known = new Set(posChecks.map((c) => c.value));
+                positions = new Set((saved.positions || []).filter((p) => known.has(p)));
+                if (modelButtons.some((b) => b.dataset.fModel === saved.model && !b.disabled)) model = saved.model || '';
+            } catch (e) { /* filtro guardado inválido: começa limpo */ }
+
+            // Recontagem do rodapé pelo que está desenhado (vale para o editor também).
+            window.wsCover = function (date) {
+                const visible = rows.filter((r) => !r.hidden);
+                $$(date ? '[data-cover="' + date + '"]' : '[data-cover]').forEach((td) => {
+                    const d = td.dataset.cover;
+                    td.textContent = visible.filter((r) => r.querySelector('[data-d="' + d + '"]').classList.contains('is-work')).length;
+                });
+            };
+
+            function apply(save = true) {
+                let shown = 0;
+                rows.forEach((r) => {
+                    const ok = (!positions.size || positions.has(r.dataset.position)) && (!model || r.dataset.model === model);
+                    r.hidden = !ok;
+                    if (ok) shown++;
+                });
+                posChecks.forEach((c) => { c.checked = positions.has(c.value); });
+                modelButtons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.fModel === model ? 'true' : 'false'));
+
+                const list = [...positions];
+                $('[data-f-label]', posBox).textContent = !list.length ? 'Todas as funções'
+                    : (list.length <= 2 ? list.map(posLabel).join(', ') : list.length + ' funções');
+                posBox.classList.toggle('is-on', list.length > 0);
+                $('#ws-f-tags').innerHTML = list.length > 2 ? list.map((p) =>
+                    `<span class="ws-tag">${esc(posLabel(p))}<button type="button" data-f-untag="${esc(p)}" aria-label="Tirar ${esc(posLabel(p))} do filtro">×</button></span>`).join('') : '';
+
+                const filtered = list.length > 0 || model !== '';
+                $('#ws-f-count').textContent = filtered ? `Mostrando ${shown} de ${rows.length}` : `${rows.length} funcionário(s)`;
+                $('#ws-f-clear').hidden = !filtered;
+                $('#ws-f-empty').hidden = shown > 0;
+                $('#ws-cover-note').hidden = !filtered;
+                window.wsCover();
+
+                if (save) { try { localStorage.setItem(KEY, JSON.stringify({ positions: list, model })); } catch (e) { /* sem espaço: segue sem guardar */ } }
+                document.dispatchEvent(new CustomEvent('ws:filtered'));
+            }
+
+            window.wsClearFilters = () => { positions.clear(); model = ''; apply(); };
+
+            posChecks.forEach((c) => c.addEventListener('change', () => {
+                if (c.checked) positions.add(c.value); else positions.delete(c.value);
+                apply();
+            }));
+            $$('[data-f-pos]', posBox).forEach((b) => b.addEventListener('click', () => {
+                positions = b.dataset.fPos === 'all' ? new Set(posChecks.map((c) => c.value)) : new Set();
+                apply();
+            }));
+            const search = $('[data-f-search]', posBox);
+            if (search) search.addEventListener('input', () => {
+                const q = search.value.trim().toLowerCase();
+                $$('[data-f-item]', posBox).forEach((l) => { l.hidden = q !== '' && !l.dataset.fItem.includes(q); });
+            });
+            modelButtons.forEach((b) => b.addEventListener('click', () => { model = b.dataset.fModel; apply(); }));
+            $('#ws-f-tags').addEventListener('click', (ev) => {
+                const b = ev.target.closest('[data-f-untag]');
+                if (b) { positions.delete(b.dataset.fUntag); apply(); }
+            });
+            $$('#ws-f-clear, [data-f-clear]').forEach((b) => b.addEventListener('click', window.wsClearFilters));
+            document.addEventListener('click', (ev) => { if (posBox.open && !posBox.contains(ev.target)) posBox.open = false; });
+            document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && posBox.open) { posBox.open = false; $('summary', posBox).focus(); } });
+
+            apply(false);
+        })();
+        </script>
+    @endif
+
     @if ($editable && $employees->isNotEmpty())
         <div class="ws-menu" id="ws-menu" hidden role="menu">
             <button type="button" data-action="repeat-week" role="menuitem">Repetir a 1ª semana no mês</button>
@@ -489,6 +656,10 @@
             $$('#ws-grid [data-e]').forEach((el) => { (cell[el.dataset.e] ??= {})[el.dataset.d] = el; });
             const isOutside = (e, d) => !!(B.outside[e] && B.outside[e][d]);
             const isAbsent = (e, d) => !!(B.absent[e] && B.absent[e][d]);
+            const rowOf = {};
+            $$('#ws-grid tbody tr[data-row]').forEach((tr) => { rowOf[tr.dataset.row] = tr; });
+            const isShown = (e) => !(rowOf[e] && rowOf[e].hidden);
+            const shownIds = () => empIds.filter(isShown);
 
             // ---------- desenho ----------
             let flags = B.result.cells || {};
@@ -518,7 +689,7 @@
                 $('[data-total-hours="' + e + '"]').textContent = fmtHours(min);
                 $('[data-total-days="' + e + '"]').textContent = n;
             }
-            const drawCover = (d) => { $('[data-cover="' + d + '"]').textContent = empIds.filter((e) => grid[e][d] !== '').length; };
+            const drawCover = (d) => window.wsCover(d); // conta só as linhas visíveis (filtro)
 
             // ---------- histórico (desfazer/refazer) ----------
             const undo = [], redo = [];
@@ -613,15 +784,23 @@
                 el.focus({ preventScroll: !scroll });
                 if (scroll) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }
-            if (empIds.length) cell[empIds[0]][days[0]].tabIndex = 0;
+            function resetTabStop() {
+                if (focus && !isShown(focus.e)) { cell[focus.e][focus.d].tabIndex = -1; focus = null; }
+                if (focus) return;
+                empIds.forEach((e) => days.forEach((d) => { cell[e][d].tabIndex = -1; }));
+                const firstShown = shownIds()[0];
+                if (firstShown) cell[firstShown][days[0]].tabIndex = 0;
+            }
+            resetTabStop();
 
             $('#ws-grid').addEventListener('keydown', (ev) => {
                 const el = ev.target.closest('[data-e]');
                 if (!el || ev.ctrlKey || ev.metaKey || ev.altKey) return;
                 const e = el.dataset.e, d = el.dataset.d;
-                const ei = empIds.indexOf(e), di = days.indexOf(d);
+                const ids = shownIds(); // setas pulam quem o filtro escondeu
+                const ei = ids.indexOf(e), di = days.indexOf(d);
                 const move = (de, dd) => focusCell(
-                    empIds[Math.min(Math.max(ei + de, 0), empIds.length - 1)],
+                    ids[Math.min(Math.max(ei + de, 0), ids.length - 1)],
                     days[Math.min(Math.max(di + dd, 0), days.length - 1)],
                 );
                 const put = (v) => { begin(); set(e, d, v); commit(); last = { e, d }; move(0, 1); };
@@ -695,24 +874,33 @@
             });
 
             // ---------- marcar funcionários ----------
+            // Só os visíveis: o filtro desmarca quem ele esconde, e "todos" é
+            // "todos os que aparecem".
             const checks = $$('[data-check]');
             const checkAll = $('#ws-check-all');
+            const shownChecks = () => checks.filter((c) => isShown(c.dataset.check));
             const checkedIds = () => checks.filter((c) => c.checked).map((c) => c.dataset.check);
             function drawWho() {
-                const n = checkedIds().length;
+                const n = checkedIds().length, total = shownChecks().length;
                 $('#ws-pattern-who').textContent = n ? (n === 1 ? '1 funcionário marcado' : n + ' funcionários marcados') : 'marque na grade (caixa ao lado do nome)';
                 $('#ws-pattern-apply').textContent = n ? 'Preencher ' + (n === 1 ? '1 funcionário' : n + ' funcionários') : 'Preencher';
-                checkAll.checked = n > 0 && n === checks.length;
-                checkAll.indeterminate = n > 0 && n < checks.length;
+                checkAll.checked = n > 0 && n === total;
+                checkAll.indeterminate = n > 0 && n < total;
             }
             checks.forEach((c) => c.addEventListener('change', () => { autoModel(); drawWho(); }));
-            checkAll.addEventListener('change', () => { checks.forEach((c) => { c.checked = checkAll.checked; }); autoModel(); drawWho(); });
+            checkAll.addEventListener('change', () => { shownChecks().forEach((c) => { c.checked = checkAll.checked; }); autoModel(); drawWho(); });
             $$('[data-select]').forEach((b) => b.addEventListener('click', () => {
                 const which = b.dataset.select;
-                checks.forEach((c) => { c.checked = which === 'all' || B.models[c.dataset.check] === which; });
+                checks.forEach((c) => { c.checked = isShown(c.dataset.check) && (which === 'all' || B.models[c.dataset.check] === which); });
                 autoModel();
                 drawWho();
             }));
+            document.addEventListener('ws:filtered', () => {
+                checks.forEach((c) => { if (!isShown(c.dataset.check)) c.checked = false; });
+                drawWho();
+                resetTabStop();
+                closeMenu();
+            });
 
             // ---------- padrão ----------
             const panel = $('#ws-pattern');
@@ -849,6 +1037,7 @@
             issuesBox.addEventListener('click', (ev) => {
                 const li = ev.target.closest('[data-issue-e]');
                 if (!li || !cell[li.dataset.issueE]) return;
+                if (!isShown(li.dataset.issueE)) window.wsClearFilters(); // a linha estava escondida pelo filtro
                 const row = cell[li.dataset.issueE];
                 const els = (li.dataset.issueD ? li.dataset.issueD.split(',') : []).map((d) => row[d]).filter(Boolean);
                 if (!els.length) els.push(row[days[0]]);
