@@ -2,7 +2,7 @@
     Grade de uma versão publicada (snapshot congelado). Usada na tela da
     versão; o PDF tem a sua, com CSS próprio.
 --}}
-@php $weekdays = ['', 'S', 'T', 'Q', 'Q', 'S', 'S', 'D']; @endphp
+@php $weekdays = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']; @endphp
 
 <div class="overflow-x-auto">
     <table class="min-w-full text-sm">

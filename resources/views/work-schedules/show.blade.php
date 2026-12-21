@@ -43,7 +43,7 @@
     use App\Models\WorkSchedule\WorkSchedule;
     use Carbon\CarbonImmutable;
 
-    $weekdays = ['', 'S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+    $weekdays = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     $weekdayNames = [1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb', 7 => 'Dom'];
     $statusKind = ['draft' => 'off', 'published' => 'ok', 'changed' => 'warn'];
     $flags = $result->cellFlags();
