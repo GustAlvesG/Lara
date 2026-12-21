@@ -33,11 +33,38 @@ restauração e **importação em massa por .xlsx**.
 - A importação do Banco de Horas (`CompTimeService::upsertEmployee`) ainda cria/atualiza
   funcionários, mas **não troca o setor** de quem já tem e não dispara a regra do usuário.
 
+## Escala (desde 21/12/2026)
+
+Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcionalidades/escala-funcionarios.md).
+
+- **O setor monta a escala do mês** (`/funcionarios/escalas`, rotas `work-schedules.*`); o RH só
+  lança férias e afastamentos, que na escala **apenas avisam**. Régua do setor em
+  `ScheduleAccess` (`funcionarios.escala.todas` alcança todos). Permissões: `funcionarios.escala.editar`,
+  `.publicar`, `.todas`, `.regras`; o menu pede `acessar-escalas` (ANY_OF).
+- **Perfil**: `employees.work_model` (`5x2`/`12x36`) e `employees.sex` (`M`/`F`). Sem eles, quem
+  tem dia marcado bloqueia a publicação.
+- **Travas** em `App\Services\WorkSchedule\Rules\*`, listadas em `ScheduleValidator::rules()`: a mesma
+  lista confere a grade enquanto monta (`POST …/validar`, sem gravar) e na publicação. O motor é
+  **puro** (teste Unit sem banco); `ScheduleContextBuilder` é quem lê o banco, inclusive os dias de
+  outras escalas do funcionário (borda do mês, outro setor).
+- **Números com vigência** em `work_schedule_rules` (EC 141/2026: 42h desde 16/12/2026, 40h desde
+  16/12/2027; 8h24/dia pela liminar do STF). Nunca escreva 44h, 42h, 8h24 ou 220 no código.
+- 5x2: 8h24 + 1h de intervalo (descontado sozinho por `WorkTime`), 42h de **segunda a domingo**, 2
+  folgas. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
+  mensal. Todos: 11h entre turnos, 6 dias seguidos, funcionária com 2 domingos de folga no mês.
+- Gravar só pelo `WorkScheduleService`. Versão publicada (`work_schedule_versions`) é imutável;
+  mudar gera a seguinte, com motivo. Publicar avisa os usuários de mesma matrícula e leva à
+  "Minha escala" (`/minha-escala`, sem permissão, só versão publicada).
+- Rotas da escala ficam **antes** do grupo `employees.*`, senão `/funcionarios/{employee}` casa
+  "escalas".
+
 ## Planilha
 
 `EmployeeImport` (base `SpreadsheetImport`, tudo-ou-nada). Chave = matrícula: nova cria, existente
 atualiza; opcional em branco não apaga. Setor pelo nome, precisa existir. Colunas: Matrícula,
-Nome, CPF, Setor (obrigatórias), Cargo, Data de admissão. O bloco de tela é o
+Nome, CPF, Setor (obrigatórias), Cargo, Data de admissão, Modelo de trabalho (`5x2`/`12x36`,
+aceita "12 x 36") e Sexo (`M`/`F`/Masculino/Feminino) — os dois últimos opcionais na planilha e
+obrigatórios na tela. O bloco de tela é o
 `freelancer/partials/import-card` reaproveitado.
 
 ## Integrações (mexeu aqui, olhe lá)
@@ -51,7 +78,8 @@ Nome, CPF, Setor (obrigatórias), Cargo, Data de admissão. O bloco de tela é o
 
 ## Testes
 
-`tests/Feature/Employees/EmployeeModuleTest.php` (Feature com `MigratesAccessSchema` +
+`tests/Feature/Employees/EmployeeModuleTest.php`, `WorkScheduleModuleTest.php` e
+`tests/Unit/WorkSchedule/ScheduleRulesTest.php` (Feature com `MigratesAccessSchema` +
 `SharesSqliteWithUserConnection`; migra também notificações e avisos porque as telas desenham o
 layout). Rode com `php -d memory_limit=1G vendor/bin/phpunit` — o `artisan test` não repassa o
 limite de memória.

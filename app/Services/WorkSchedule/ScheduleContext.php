@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Services\WorkSchedule;
+
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use InvalidArgumentException;
+
+/**
+ * Tudo o que as regras precisam para validar a escala de um mês, sem banco:
+ * os funcionários, os turnos deles (desta escala e, para as contas que
+ * atravessam a borda do mês, das outras), os limites com vigência e os
+ * feriados. Montado pelo ScheduleContextBuilder; nos testes, à mão.
+ */
+final class ScheduleContext
+{
+    /** @var array<int, list<WorkedShift>> */
+    private array $shifts = [];
+
+    /** @var list<Limits> */
+    private array $limits;
+
+    /**
+     * @param  array<int, EmployeeProfile>  $employees  por id
+     * @param  list<WorkedShift>  $shifts
+     * @param  list<Limits>  $limits
+     * @param  array<string, string>  $holidays  'Y-m-d' => nome
+     */
+    public function __construct(
+        public readonly CarbonImmutable $monthStart,
+        public readonly array $employees,
+        array $shifts,
+        array $limits,
+        public readonly array $holidays = [],
+    ) {
+        if ($limits === []) {
+            throw new InvalidArgumentException('Nenhuma regra de jornada cadastrada.');
+        }
+
+        usort($limits, fn (Limits $a, Limits $b) => $a->validFrom <=> $b->validFrom);
+        $this->limits = $limits;
+
+        foreach ($shifts as $shift) {
+            $this->shifts[$shift->employeeId][] = $shift;
+        }
+
+        foreach ($this->shifts as &$list) {
+            usort($list, fn (WorkedShift $a, WorkedShift $b) => $a->start <=> $b->start);
+        }
+    }
+
+    public function monthEnd(): CarbonImmutable
+    {
+        return $this->monthStart->endOfMonth()->startOfDay();
+    }
+
+    public function inMonth(string $date): bool
+    {
+        return $date >= $this->monthStart->toDateString() && $date <= $this->monthEnd()->toDateString();
+    }
+
+    /** A regra vigente no dia; antes da primeira, a primeira. */
+    public function limitsOn(CarbonInterface|string $date): Limits
+    {
+        $day = is_string($date) ? CarbonImmutable::parse($date) : CarbonImmutable::instance($date);
+        $current = $this->limits[0];
+
+        foreach ($this->limits as $limits) {
+            if ($limits->validFrom->lte($day)) {
+                $current = $limits;
+            }
+        }
+
+        return $current;
+    }
+
+    /** @return list<WorkedShift> todos os turnos do funcionário, em ordem */
+    public function shiftsOf(int $employeeId): array
+    {
+        return $this->shifts[$employeeId] ?? [];
+    }
+
+    /** @return list<WorkedShift> só os desta escala, dentro do mês */
+    public function ownShiftsOf(int $employeeId): array
+    {
+        return array_values(array_filter(
+            $this->shiftsOf($employeeId),
+            fn (WorkedShift $s) => $s->own && $this->inMonth($s->date),
+        ));
+    }
+
+    /** @return array<string, true> dias em que o funcionário tem trabalho em alguma hora */
+    public function busyDates(int $employeeId): array
+    {
+        $dates = [];
+
+        foreach ($this->shiftsOf($employeeId) as $shift) {
+            foreach ($shift->touchedDates() as $date) {
+                $dates[$date] = true;
+            }
+        }
+
+        return $dates;
+    }
+
+    /** @return array<string, true> dias em que começa um turno */
+    public function workedDates(int $employeeId): array
+    {
+        $dates = [];
+
+        foreach ($this->shiftsOf($employeeId) as $shift) {
+            $dates[$shift->date] = true;
+        }
+
+        return $dates;
+    }
+
+    /**
+     * Semanas de segunda a domingo que tocam o mês.
+     *
+     * @return list<array{0: CarbonImmutable, 1: CarbonImmutable}>  [segunda, domingo]
+     */
+    public function weeks(): array
+    {
+        $weeks = [];
+        $monday = $this->monthStart->startOfWeek(CarbonInterface::MONDAY);
+
+        while ($monday->lte($this->monthEnd())) {
+            $weeks[] = [$monday, $monday->addDays(6)];
+            $monday = $monday->addWeek();
+        }
+
+        return $weeks;
+    }
+}

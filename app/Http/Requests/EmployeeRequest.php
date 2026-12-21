@@ -57,6 +57,10 @@ class EmployeeRequest extends FormRequest
             ],
             'sector_id' => ['required', 'integer', 'exists:sectors,id'],
             'position' => ['nullable', 'string', 'max:255'],
+            // Escala (21/12/2026): obrigatórios na tela; a planilha os deixa
+            // opcionais (EmployeeImport::rules) para não travar a carga antiga.
+            'work_model' => ['required', Rule::in(array_keys(Employee::WORK_MODELS))],
+            'sex' => ['required', Rule::in(array_keys(Employee::SEXES))],
             'admission_date' => ['nullable', 'date'],
             'termination_date' => ['nullable', 'date'],
             'termination_reason' => ['nullable', 'string', 'max:255'],
@@ -81,6 +85,8 @@ class EmployeeRequest extends FormRequest
             'cpf' => 'CPF',
             'sector_id' => 'setor',
             'position' => 'cargo',
+            'work_model' => 'modelo de trabalho',
+            'sex' => 'sexo',
             'admission_date' => 'data de admissão',
             'termination_date' => 'data de rescisão',
             'termination_reason' => 'motivo da rescisão',

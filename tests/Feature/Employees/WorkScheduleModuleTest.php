@@ -1,0 +1,294 @@
+<?php
+
+namespace Tests\Feature\Employees;
+
+use App\Authorization\Permissions as P;
+use App\Models\Employee;
+use App\Models\User;
+use App\Models\WorkSchedule\Holiday;
+use App\Models\WorkSchedule\WorkSchedule;
+use App\Models\WorkSchedule\WorkScheduleRule;
+use App\Models\WorkSchedule\WorkShift;
+use App\Services\WorkSchedule\PatternGenerator;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MigratesAccessSchema;
+use Tests\Concerns\SharesSqliteWithUserConnection;
+use Tests\TestCase;
+
+/**
+ * Funcionários › Escalas: o setor monta a escala do mês, o Lara confere as
+ * travas (ScheduleValidator — as regras em si estão em
+ * tests/Unit/WorkSchedule), publica uma versão congelada e avisa os
+ * funcionários. A régua é o setor: cada um só a escala dos próprios setores.
+ */
+class WorkScheduleModuleTest extends TestCase
+{
+    use MigratesAccessSchema;
+    use SharesSqliteWithUserConnection;
+
+    private User $coordinator;
+    private Employee $maria;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->migrateAccessSchema();
+        Artisan::call('migrate', ['--path' => [
+            'database/migrations/2026_01_05_141304_banco_de_horas.php',
+            'database/migrations/2026_09_01_090200_add_sector_and_employment_to_employees.php',
+            'database/migrations/2026_09_01_090300_create_employee_absences_table.php',
+            'database/migrations/2026_10_20_100000_prepare_employees_for_registry.php',
+            'database/migrations/2026_12_21_100000_add_work_model_and_sex_to_employees.php',
+            'database/migrations/2026_12_21_100100_create_work_schedule_tables.php',
+            // O layout consulta notificações e avisos em toda tela.
+            'database/migrations/2026_06_10_000001_create_notifications_table.php',
+            'database/migrations/2026_06_10_000002_create_avisos_table.php',
+            'database/migrations/2026_06_10_000003_avisos_privacy_and_lembretes.php',
+            'database/migrations/2026_06_10_000004_create_aviso_views_table.php',
+            'database/migrations/2026_06_10_000006_create_tags_tables.php',
+            'database/migrations/2026_06_12_000002_create_aviso_user_table.php',
+            'database/migrations/2026_07_31_120000_add_mandatory_reading_to_avisos.php',
+        ]]);
+        $this->shareSqliteWithUserConnection();
+
+        $this->grant('Portaria', [P::FUNCIONARIOS_ESCALA_EDITAR, P::FUNCIONARIOS_ESCALA_PUBLICAR]);
+        $this->coordinator = $this->makeUser('Coordenação Portaria');
+        $this->joinSector($this->coordinator, 'Portaria', 'coordinator');
+
+        $this->maria = Employee::create([
+            'employee_code' => '12345',
+            'name' => 'Maria da Silva',
+            'cpf' => '52998224725',
+            'sector_id' => $this->sectorId('Portaria'),
+            'work_model' => Employee::MODEL_5X2,
+            'sex' => Employee::SEX_FEMALE,
+        ]);
+    }
+
+    private function grant(string $sector, array $permissions): void
+    {
+        foreach ($permissions as $permission) {
+            DB::table('sector_permission')->insert([
+                'sector_id' => $this->sectorId($sector),
+                'permission_id' => DB::table('permissions')->where('name', $permission)->value('id'),
+                'coordinators_only' => false,
+            ]);
+        }
+    }
+
+    private function openJanuary(): WorkSchedule
+    {
+        $this->actingAs($this->coordinator)
+            ->post(route('work-schedules.open'), ['sector_id' => $this->sectorId('Portaria'), 'month' => '2027-01'])
+            ->assertRedirect();
+
+        return WorkSchedule::firstOrFail();
+    }
+
+    private function shift(string $code = 'M', string $start = '07:00', string $end = '16:24'): WorkShift
+    {
+        return WorkShift::create([
+            'sector_id' => $this->sectorId('Portaria'), 'name' => "Turno {$code}", 'code' => $code,
+            'start_time' => $start, 'end_time' => $end, 'active' => true,
+        ]);
+    }
+
+    /** Segunda a sexta de janeiro/2027 no turno dado. */
+    private function weekdays(WorkShift $shift, array $except = []): array
+    {
+        $dates = array_diff(PatternGenerator::fiveByTwo(CarbonImmutable::parse('2027-01-01'), [6, 7]), $except);
+
+        return [$this->maria->id => array_fill_keys($dates, (string) $shift->id)];
+    }
+
+    // --- Acesso ------------------------------------------------------------------
+
+    public function test_so_quem_tem_permissao_abre_e_so_o_proprio_setor(): void
+    {
+        $this->actingAs($this->makeUser('Sem Acesso'))->get(route('work-schedules.index'))->assertForbidden();
+        $this->actingAs($this->coordinator)->get(route('work-schedules.index', ['mes' => '2027-01']))
+            ->assertOk()->assertSee('Portaria')->assertSee('Ainda não montada');
+
+        $schedule = $this->openJanuary();
+
+        // Outro setor com a mesma permissão não alcança a escala da Portaria.
+        $this->grant('Comercial', [P::FUNCIONARIOS_ESCALA_EDITAR, P::FUNCIONARIOS_ESCALA_PUBLICAR]);
+        $outsider = $this->makeUser('Do Comercial');
+        $this->joinSector($outsider, 'Comercial');
+
+        $this->actingAs($outsider)->get(route('work-schedules.show', $schedule))->assertForbidden();
+        $this->actingAs($outsider)->put(route('work-schedules.save', $schedule), ['cells' => []])->assertForbidden();
+        $this->actingAs($outsider)->post(route('work-schedules.open'), ['sector_id' => $this->sectorId('Portaria'), 'month' => '2027-02'])->assertForbidden();
+
+        // TI (acesso total) alcança todos os setores.
+        $ti = $this->makeUser('TI');
+        $this->joinSector($ti, 'TI');
+        $this->actingAs($ti)->get(route('work-schedules.show', $schedule))->assertOk()->assertSee('Maria da Silva');
+    }
+
+    public function test_regras_sao_so_de_quem_tem_a_permissao(): void
+    {
+        $this->actingAs($this->coordinator)->get(route('work-schedules.rules.index'))->assertForbidden();
+
+        $ti = $this->makeUser('TI');
+        $this->joinSector($ti, 'TI');
+
+        $this->actingAs($ti)->get(route('work-schedules.rules.index'))->assertOk()->assertSee('8h24');
+        $this->actingAs($ti)->post(route('work-schedules.rules.store'), [
+            'valid_from' => '2028-01-01', 'weekly_hours' => '36:00', 'daily_hours' => '08:00',
+            'break_minutes' => 60, 'rest_days_per_week' => 2,
+        ])->assertRedirect();
+        $this->assertSame(36 * 60, WorkScheduleRule::whereDate('valid_from', '2028-01-01')->value('weekly_minutes'));
+
+        $this->actingAs($ti)->post(route('work-schedules.rules.holidays.store'), ['date' => '2027-01-01', 'name' => 'Confraternização'])->assertRedirect();
+        $this->assertTrue(Holiday::whereDate('date', '2027-01-01')->exists());
+    }
+
+    // --- Montar, conferir, publicar ----------------------------------------------------
+
+    public function test_monta_confere_salva_publica_e_avisa(): void
+    {
+        $user = $this->makeUser('Maria Usuária', ['matricula' => '12345']);
+        $schedule = $this->openJanuary();
+        $shift = $this->shift();
+
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))
+            ->assertOk()->assertSee('Maria da Silva')->assertSee('Conferência');
+
+        // Conferência enquanto monta: sábado a mais estoura a semana.
+        $cells = $this->weekdays($shift);
+        $cells[$this->maria->id]['2027-01-09'] = (string) $shift->id;
+        $this->actingAs($this->coordinator)->postJson(route('work-schedules.validate', $schedule), ['cells' => $cells])
+            ->assertOk()
+            ->assertJsonPath('can_publish', false)
+            ->assertJsonPath('cells.' . $this->maria->id . '.2027-01-09', 'block');
+
+        // Nada foi gravado pela conferência.
+        $this->assertSame(0, $schedule->entries()->count());
+
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => $this->weekdays($shift)])
+            ->assertRedirect(route('work-schedules.show', $schedule));
+        $this->assertSame(21, $schedule->entries()->count());
+
+        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))
+            ->assertSessionHas('success');
+
+        $schedule->refresh();
+        $this->assertSame(WorkSchedule::STATUS_PUBLISHED, $schedule->status);
+        $this->assertSame(1, $schedule->current_version);
+        $this->assertCount(21, $schedule->latestVersion()->snapshot['entries']);
+        $this->assertTrue(DB::table('notifications')->where('notifiable_id', $user->id)->exists());
+
+        // Minha escala: a funcionária vê os dias publicados.
+        $this->actingAs($user)->get(route('work-schedules.mine', ['mes' => '2027-01']))
+            ->assertOk()->assertSee('07:00 às 16:24')->assertSee('Folga');
+
+        // Alterar depois de publicada: republicar pede motivo.
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => $this->weekdays($shift, ['2027-01-29'])]);
+        $this->assertSame(WorkSchedule::STATUS_CHANGED, $schedule->fresh()->status);
+
+        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'motivo da alteração'));
+
+        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule), ['change_reason' => 'Folga trocada com o RH.'])
+            ->assertSessionHas('success');
+
+        $version = $schedule->fresh()->latestVersion();
+        $this->assertSame(2, $version->version);
+        $this->assertSame('Folga trocada com o RH.', $version->change_reason);
+        // A primeira versão ficou como estava.
+        $this->assertCount(21, $schedule->versions()->where('version', 1)->first()->snapshot['entries']);
+
+        $this->actingAs($this->coordinator)->get(route('work-schedules.versions.show', [$schedule, $version]))->assertOk()->assertSee('versão 2');
+        $this->actingAs($this->coordinator)->get(route('work-schedules.versions.pdf', [$schedule, $version]))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_bloqueio_impede_publicar(): void
+    {
+        $schedule = $this->openJanuary();
+        $shift = $this->shift('L', '07:00', '18:00'); // 10h de trabalho
+
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-05' => (string) $shift->id]]]);
+
+        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'bloqueio'));
+
+        $this->assertSame(0, $schedule->versions()->count());
+    }
+
+    public function test_aviso_de_ferias_publica_com_justificativa(): void
+    {
+        $this->maria->absences()->create(['type' => 'vacation', 'start_date' => '2027-01-04', 'end_date' => '2027-01-08']);
+        $schedule = $this->openJanuary();
+        $shift = $this->shift();
+
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-05' => (string) $shift->id]]]);
+
+        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'justificativa'));
+
+        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule), ['justification' => 'Férias remarcadas.'])
+            ->assertSessionHas('success');
+
+        $version = $schedule->fresh()->latestVersion();
+        $this->assertSame('Férias remarcadas.', $version->justification);
+        $this->assertNotEmpty($version->snapshot['warnings']);
+    }
+
+    public function test_padrao_5x2_deixa_as_ferias_de_folga(): void
+    {
+        $this->maria->absences()->create(['type' => 'vacation', 'start_date' => '2027-01-11', 'end_date' => '2027-01-15']);
+        $schedule = $this->openJanuary();
+        $shift = $this->shift();
+
+        $this->actingAs($this->coordinator)->post(route('work-schedules.pattern', $schedule), [
+            'employee_id' => $this->maria->id,
+            'pattern' => '5x2',
+            'work_shift_id' => $shift->id,
+            'off_weekdays' => [6, 7],
+        ])->assertSessionHas('success');
+
+        $this->assertSame(16, $schedule->entries()->count());
+        $this->assertFalse($schedule->entries()->whereDate('date', '2027-01-12')->exists());
+    }
+
+    public function test_turno_de_outro_setor_e_recusado_e_turno_usado_fica_inativo(): void
+    {
+        $schedule = $this->openJanuary();
+        $other = WorkShift::create([
+            'sector_id' => $this->sectorId('Comercial'), 'name' => 'Outro', 'code' => 'X',
+            'start_time' => '08:00', 'end_time' => '12:00', 'active' => true,
+        ]);
+
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-05' => (string) $other->id]]])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'turno'));
+        $this->assertSame(0, $schedule->entries()->count());
+
+        $shift = $this->shift();
+        $this->actingAs($this->coordinator)->get(route('work-schedules.shifts.index'))->assertOk()
+            ->assertSee('Turno M')->assertDontSee('Outro');
+
+        $this->actingAs($this->coordinator)->post(route('work-schedules.shifts.store'), [
+            'sector_id' => $this->sectorId('Comercial'), 'name' => 'Intruso', 'code' => 'I', 'start_time' => '08:00', 'end_time' => '12:00',
+        ])->assertForbidden();
+
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-05' => (string) $shift->id]]]);
+        $this->actingAs($this->coordinator)->delete(route('work-schedules.shifts.destroy', $shift))->assertRedirect();
+
+        $this->assertFalse($shift->fresh()->active);
+        $this->assertSame(1, $schedule->entries()->count());
+    }
+
+    public function test_cadastro_exige_modelo_de_trabalho_e_sexo_na_ficha(): void
+    {
+        $ti = $this->makeUser('RH');
+        $this->joinSector($ti, 'TI');
+
+        $this->actingAs($ti)->get(route('employees.show', $this->maria))->assertOk()
+            ->assertSee('Modelo de trabalho')->assertSee('Feminino');
+    }
+}

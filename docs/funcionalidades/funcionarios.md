@@ -39,10 +39,18 @@ redirecionam para cá.
 | CPF * | `cpf` | Validado pelos dígitos verificadores. **Gravado só com dígitos** (o model tira a máscara). Único entre os não excluídos. |
 | Setor * | `sector_id` | Um setor da tela de Setores. |
 | Cargo | `position` | Opcional. |
+| Modelo de trabalho * | `work_model` | `5x2` ou `12x36` (desde 21/12/2026). Decide as travas da [escala](escala-funcionarios.md). Obrigatório na tela; na planilha, opcional (em branco não apaga). |
+| Sexo * | `sex` | `M` ou `F` (desde 21/12/2026). Na escala, funcionária tem 2 domingos de folga no mês. Mesma regra da tela e da planilha. |
 | Admissão | `admission_date` | Opcional. |
 | Rescisão / motivo | `termination_date`, `termination_reason` | Só na ficha. Limpar a data limpa o motivo. |
 | Origem | `source` | `import` (espelho de ponto), `manual` (tela) ou `planilha`. Só auditoria. |
 | Estrutura no ponto | `department` | Texto cru do espelho de ponto; não decide nada. |
+
+## Escala
+
+Desde 21/12/2026 o módulo tem a **escala de trabalho dos setores** (menu Funcionários › Escalas e
+› Regras da Escala). Quem monta é o próprio setor, e as férias e afastamentos daqui só **avisam**
+lá. Tudo em [escala-funcionarios.md](escala-funcionarios.md).
 
 ## Situação: quem está apto
 
@@ -170,5 +178,6 @@ API da portaria (`CompanyService`) passou a mandar `member_validation_detail` e 
 - Models: `Employee` (`blockReason`, `isEligible`, `scopeEligible`, `scopeActive`, `scopeTerminated`), `EmployeeAbsence`
 - Uber: `App\Services\MemberValidation\{EmployeeLookup, MemberValidator, MemberValidationResult}`
 - Frota: `App\Services\FleetService::resolveDriver`, `searchDrivers`
+- Escala: ver [escala-funcionarios.md](escala-funcionarios.md#referência-técnica)
 - Testes: `tests/Feature/Employees/EmployeeModuleTest.php`, `tests/Unit/MemberValidatorTest.php`,
   `tests/Feature/UberAccessRequestWebhookTest.php`, `tests/Feature/FleetMileageTest.php`

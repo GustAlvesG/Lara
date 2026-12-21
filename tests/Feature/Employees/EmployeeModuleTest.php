@@ -40,6 +40,7 @@ class EmployeeModuleTest extends TestCase
             'database/migrations/2026_09_01_090200_add_sector_and_employment_to_employees.php',
             'database/migrations/2026_09_01_090300_create_employee_absences_table.php',
             'database/migrations/2026_10_20_100000_prepare_employees_for_registry.php',
+            'database/migrations/2026_12_21_100000_add_work_model_and_sex_to_employees.php',
             // O layout consulta notificações e avisos em toda tela.
             'database/migrations/2026_06_10_000001_create_notifications_table.php',
             'database/migrations/2026_06_10_000002_create_avisos_table.php',
@@ -100,10 +101,14 @@ class EmployeeModuleTest extends TestCase
             'cpf' => '111.444.777-35',
             'sector_id' => $this->sectorId('Portaria'),
             'position' => 'Motorista',
+            'work_model' => '5x2',
+            'sex' => 'M',
         ])->assertRedirect();
 
         $employee = Employee::where('employee_code', '54321')->firstOrFail();
         $this->assertSame('11144477735', $employee->cpf);
+        $this->assertSame('5x2', $employee->work_model);
+        $this->assertSame('M', $employee->sex);
         $this->assertSame(Employee::SOURCE_MANUAL, $employee->source);
 
         $this->actingAs($this->rh)->get('/funcionarios/' . $employee->id)
@@ -118,7 +123,7 @@ class EmployeeModuleTest extends TestCase
             'employee_code' => '12345',
             'name' => 'Outra',
             'cpf' => '123.456.789-00',
-        ])->assertSessionHasErrors(['employee_code', 'cpf', 'sector_id']);
+        ])->assertSessionHasErrors(['employee_code', 'cpf', 'sector_id', 'work_model', 'sex']);
 
         // Mesmo CPF de um ativo, com máscara diferente: duplicado.
         $this->actingAs($this->rh)->post('/funcionarios', [
@@ -155,6 +160,8 @@ class EmployeeModuleTest extends TestCase
             'name' => 'Maria da Silva',
             'cpf' => '52998224725',
             'sector_id' => $this->sectorId('Portaria'),
+            'work_model' => '12x36',
+            'sex' => 'F',
         ])->assertSessionHas('success', fn ($message) => str_contains($message, 'entrou no setor Portaria'));
 
         $this->assertTrue($this->isMember($user, 'Portaria'));
@@ -176,6 +183,8 @@ class EmployeeModuleTest extends TestCase
             'name' => 'Maria da Silva',
             'cpf' => '52998224725',
             'sector_id' => $this->sectorId('Comercial'),
+            'work_model' => '5x2',
+            'sex' => 'F',
         ])->assertRedirect();
 
         $this->assertTrue($this->isMember($user, 'Comercial'));
@@ -326,6 +335,29 @@ class EmployeeModuleTest extends TestCase
         $this->assertSame(Employee::SOURCE_SPREADSHEET, $novo->source);
         $this->assertSame('2024-03-15', $novo->admission_date->toDateString());
         $this->assertTrue($this->isMember($user, 'Portaria'));
+    }
+
+    public function test_planilha_traz_modelo_de_trabalho_e_sexo_opcionais(): void
+    {
+        $existing = $this->employee(['work_model' => '5x2', 'sex' => 'F']);
+        $header = ['Matrícula *', 'Nome *', 'CPF *', 'Setor *', 'Cargo', 'Data de admissão', 'Modelo de trabalho', 'Sexo'];
+
+        $this->actingAs($this->rh)->post('/funcionarios/import', ['spreadsheet' => $this->planilha([
+            ['12345', 'Maria da Silva', '529.982.247-25', 'Portaria', '', '', '', ''],
+            ['77777', 'Carlos Lima', '11144477735', 'Portaria', '', '', '12 X 36', 'masculino'],
+        ], $header)])->assertRedirect('/funcionarios');
+
+        // Em branco não apaga; texto solto é entendido.
+        $this->assertSame('5x2', $existing->fresh()->work_model);
+        $this->assertSame('F', $existing->fresh()->sex);
+        $carlos = Employee::where('employee_code', '77777')->firstOrFail();
+        $this->assertSame('12x36', $carlos->work_model);
+        $this->assertSame('M', $carlos->sex);
+
+        $this->actingAs($this->rh)->post('/funcionarios/import', ['spreadsheet' => $this->planilha([
+            ['88888', 'Dora', '12345678909', 'Portaria', '', '', '6x1', 'X'],
+        ], $header)])->assertSessionHas('import_errors');
+        $this->assertFalse(Employee::where('employee_code', '88888')->exists());
     }
 
     public function test_planilha_com_erro_nao_grava_nada(): void

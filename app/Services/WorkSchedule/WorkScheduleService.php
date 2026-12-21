@@ -1,0 +1,327 @@
+<?php
+
+namespace App\Services\WorkSchedule;
+
+use App\Models\Employee;
+use App\Models\User;
+use App\Models\WorkSchedule\WorkSchedule;
+use App\Models\WorkSchedule\WorkScheduleEntry;
+use App\Models\WorkSchedule\WorkScheduleVersion;
+use App\Models\WorkSchedule\WorkShift;
+use App\Notifications\WorkSchedulePublished;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+
+/**
+ * Único caminho de gravação da escala: abrir, salvar a grade, aplicar padrão
+ * e publicar. A versão publicada é congelada (WorkScheduleVersion) — mudar
+ * depois gera a versão seguinte, com motivo.
+ */
+final class WorkScheduleService
+{
+    public function __construct(
+        private readonly ScheduleContextBuilder $builder,
+        private readonly ScheduleValidator $validator,
+    ) {
+    }
+
+    public function open(int $sectorId, CarbonImmutable $month, User $user): WorkSchedule
+    {
+        return WorkSchedule::firstOrCreate(
+            ['sector_id' => $sectorId, 'month' => $month->startOfMonth()->toDateString()],
+            ['status' => WorkSchedule::STATUS_DRAFT, 'created_by' => $user->id, 'updated_by' => $user->id],
+        );
+    }
+
+    public function validate(WorkSchedule $schedule, ?array $cells = null): ValidationResult
+    {
+        $employees = $schedule->employees();
+        $grid = $cells === null ? null : $this->gridFromCells($schedule, $employees, $cells);
+
+        return $this->validator->validate($this->builder->build($schedule, $employees, $grid));
+    }
+
+    /**
+     * Grava a grade inteira: cells[employee_id][Y-m-d] = id do turno ('' = folga).
+     */
+    public function saveGrid(WorkSchedule $schedule, array $cells, User $user): void
+    {
+        $employees = $schedule->employees();
+        $grid = $this->gridFromCells($schedule, $employees, $cells);
+
+        DB::transaction(function () use ($schedule, $grid, $employees, $user) {
+            $before = $this->signature($schedule);
+
+            $schedule->entries()->whereIn('employee_id', $employees->pluck('id'))->delete();
+            $this->insert($schedule, $grid);
+
+            $this->touch($schedule, $user, $before);
+        });
+    }
+
+    /**
+     * Aplica um padrão ao funcionário no mês inteiro, trocando os dias dele.
+     * Dias fora do contrato e de férias/afastamento ficam de folga.
+     *
+     * @param  array{off_weekdays?: list<int>, first_day?: string}  $options
+     */
+    public function applyPattern(WorkSchedule $schedule, Employee $employee, string $pattern, WorkShift $shift, array $options, User $user): int
+    {
+        $this->assertShiftOfSector($schedule, $shift);
+
+        if (!$schedule->employees()->contains('id', $employee->id)) {
+            throw new WorkScheduleException('Este funcionário não está na escala deste setor.');
+        }
+
+        $dates = match ($pattern) {
+            Employee::MODEL_5X2 => PatternGenerator::fiveByTwo(
+                $schedule->monthStart(),
+                array_map('intval', $options['off_weekdays'] ?? []),
+            ),
+            Employee::MODEL_12X36 => PatternGenerator::twelveByThirtySix(
+                $schedule->monthStart(),
+                CarbonImmutable::parse($options['first_day'] ?? $schedule->monthStart()),
+            ),
+            default => throw new WorkScheduleException('Padrão desconhecido.'),
+        };
+
+        $profile = EmployeeProfile::fromEmployee($employee->loadMissing('absences'));
+        $dates = array_values(array_filter(
+            $dates,
+            fn (string $date) => $profile->notEmployedReason($date) === null && $profile->absenceOn($date) === null,
+        ));
+
+        DB::transaction(function () use ($schedule, $employee, $shift, $dates, $user) {
+            $before = $this->signature($schedule);
+
+            $schedule->entries()->where('employee_id', $employee->id)->delete();
+            $this->insert($schedule, [$employee->id => array_fill_keys($dates, [
+                'start' => $shift->start_time, 'end' => $shift->end_time, 'shift_id' => $shift->id,
+            ])]);
+
+            $this->touch($schedule, $user, $before);
+        });
+
+        return count($dates);
+    }
+
+    /**
+     * Publica o rascunho como nova versão. Bloqueio impede; aviso exige
+     * justificativa; republicar exige o motivo da alteração.
+     */
+    public function publish(WorkSchedule $schedule, User $user, ?string $justification, ?string $reason): WorkScheduleVersion
+    {
+        $employees = $schedule->employees();
+        $context = $this->builder->build($schedule, $employees);
+        $result = $this->validator->validate($context);
+
+        if (!$result->canPublish()) {
+            throw new WorkScheduleException(sprintf(
+                'A escala tem %d bloqueio(s). Corrija os dias marcados em vermelho antes de publicar.', count($result->blocks()),
+            ));
+        }
+
+        if ($result->warnings() !== [] && blank($justification)) {
+            throw new WorkScheduleException('A escala tem avisos: escreva a justificativa para publicar.');
+        }
+
+        if ($schedule->current_version > 0 && $schedule->status === WorkSchedule::STATUS_PUBLISHED) {
+            throw new WorkScheduleException('Nada mudou desde a última publicação.');
+        }
+
+        if ($schedule->current_version > 0 && blank($reason)) {
+            throw new WorkScheduleException('Esta escala já foi publicada: escreva o motivo da alteração.');
+        }
+
+        $version = DB::transaction(function () use ($schedule, $user, $justification, $reason, $employees, $context, $result) {
+            $number = $schedule->current_version + 1;
+
+            $version = $schedule->versions()->create([
+                'version' => $number,
+                'snapshot' => $this->snapshot($schedule, $employees, $context, $result),
+                'justification' => $result->warnings() === [] ? null : trim((string) $justification),
+                'change_reason' => $number > 1 ? trim((string) $reason) : null,
+                'published_by' => $user->id,
+                'published_at' => now(),
+            ]);
+
+            $schedule->update([
+                'status' => WorkSchedule::STATUS_PUBLISHED,
+                'current_version' => $number,
+                'updated_by' => $user->id,
+            ]);
+
+            return $version;
+        });
+
+        $this->notify($schedule, $version);
+
+        return $version;
+    }
+
+    /**
+     * Converte e confere a grade da tela: só funcionários desta escala, só dias
+     * do mês, só turnos do setor. Dia que já tinha o mesmo turno mantém os
+     * horários gravados (mudar o turno depois não mexe no que já foi montado).
+     *
+     * @return array<int, array<string, array{start: string, end: string, shift_id: int}>>
+     */
+    private function gridFromCells(WorkSchedule $schedule, Collection $employees, array $cells): array
+    {
+        $shifts = WorkShift::where('sector_id', $schedule->sector_id)->get()->keyBy('id');
+        $allowed = $employees->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $start = $schedule->monthStart()->toDateString();
+        $end = $schedule->monthEnd()->toDateString();
+
+        $existing = [];
+        foreach ($schedule->entries()->get() as $entry) {
+            $existing[$entry->employee_id][$entry->date->toDateString()] = $entry;
+        }
+
+        $grid = [];
+
+        foreach ($cells as $employeeId => $days) {
+            $employeeId = (int) $employeeId;
+
+            if (!in_array($employeeId, $allowed, true)) {
+                throw new WorkScheduleException('A grade tem um funcionário que não é desta escala. Recarregue a tela.');
+            }
+
+            foreach ((array) $days as $date => $shiftId) {
+                if ($shiftId === null || $shiftId === '') {
+                    continue;
+                }
+
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date) || $date < $start || $date > $end) {
+                    throw new WorkScheduleException('A grade tem um dia fora do mês. Recarregue a tela.');
+                }
+
+                $shift = $shifts->get((int) $shiftId);
+
+                if ($shift === null) {
+                    throw new WorkScheduleException('A grade tem um turno que não é deste setor. Recarregue a tela.');
+                }
+
+                $kept = $existing[$employeeId][$date] ?? null;
+
+                $grid[$employeeId][$date] = $kept && (int) $kept->work_shift_id === $shift->id
+                    ? ['start' => $kept->start_time, 'end' => $kept->end_time, 'shift_id' => $shift->id]
+                    : ['start' => $shift->start_time, 'end' => $shift->end_time, 'shift_id' => $shift->id];
+            }
+        }
+
+        return $grid;
+    }
+
+    private function insert(WorkSchedule $schedule, array $grid): void
+    {
+        $now = now();
+        $rows = [];
+
+        foreach ($grid as $employeeId => $days) {
+            foreach ($days as $date => $times) {
+                $rows[] = [
+                    'work_schedule_id' => $schedule->id,
+                    'employee_id' => $employeeId,
+                    'date' => $date,
+                    'work_shift_id' => $times['shift_id'] ?? null,
+                    'start_time' => $times['start'],
+                    'end_time' => $times['end'],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+
+        foreach (array_chunk($rows, 500) as $chunk) {
+            WorkScheduleEntry::insert($chunk);
+        }
+    }
+
+    /** Impressão do rascunho, para saber se algo mudou. */
+    private function signature(WorkSchedule $schedule): string
+    {
+        return $schedule->entries()->orderBy('employee_id')->orderBy('date')->get()
+            ->map(fn (WorkScheduleEntry $e) => "{$e->employee_id}|{$e->date->toDateString()}|{$e->start_time}|{$e->end_time}")
+            ->implode(';');
+    }
+
+    private function touch(WorkSchedule $schedule, User $user, string $before): void
+    {
+        if ($this->signature($schedule) === $before) {
+            return;
+        }
+
+        $schedule->update([
+            'status' => $schedule->current_version > 0 ? WorkSchedule::STATUS_CHANGED : WorkSchedule::STATUS_DRAFT,
+            'updated_by' => $user->id,
+        ]);
+    }
+
+    private function assertShiftOfSector(WorkSchedule $schedule, WorkShift $shift): void
+    {
+        if ((int) $shift->sector_id !== (int) $schedule->sector_id) {
+            throw new WorkScheduleException('Este turno não é do setor da escala.');
+        }
+    }
+
+    private function snapshot(WorkSchedule $schedule, Collection $employees, ScheduleContext $context, ValidationResult $result): array
+    {
+        $codes = WorkShift::where('sector_id', $schedule->sector_id)->pluck('code', 'id');
+        $entries = [];
+
+        foreach ($schedule->entries()->orderBy('date')->get() as $entry) {
+            $shift = ScheduleContextBuilder::shift(
+                $context, $entry->employee_id, $entry->date->toDateString(), $entry->start_time, $entry->end_time, true,
+            );
+
+            $entries[] = [
+                'employee_id' => $entry->employee_id,
+                'date' => $entry->date->toDateString(),
+                'start' => $entry->start_time,
+                'end' => $entry->end_time,
+                'code' => $codes[$entry->work_shift_id] ?? '',
+                'work_minutes' => $shift->workMinutes,
+            ];
+        }
+
+        return [
+            'sector' => $schedule->sector?->name,
+            'month' => $schedule->monthStart()->toDateString(),
+            'employees' => $employees->map(fn (Employee $e) => [
+                'id' => $e->id,
+                'name' => $e->name,
+                'code' => $e->employee_code,
+                'work_model' => $e->work_model,
+                'sex' => $e->sex,
+            ])->values()->all(),
+            'entries' => $entries,
+            'warnings' => array_map(fn (Issue $i) => [
+                'employee_id' => $i->employeeId,
+                'dates' => $i->dates,
+                'message' => $i->message,
+            ], $result->warnings()),
+        ];
+    }
+
+    /**
+     * Avisa, no sino e no navegador, os usuários do Lara de mesma matrícula
+     * dos funcionários da escala (o vínculo funcionário ↔ usuário é só esse).
+     */
+    private function notify(WorkSchedule $schedule, WorkScheduleVersion $version): void
+    {
+        $codes = collect($version->snapshot['employees'] ?? [])->pluck('code')->filter()->all();
+
+        if ($codes === []) {
+            return;
+        }
+
+        $users = User::whereIn('matricula', $codes)->get();
+
+        if ($users->isNotEmpty()) {
+            Notification::send($users, new WorkSchedulePublished($schedule, $version));
+        }
+    }
+}

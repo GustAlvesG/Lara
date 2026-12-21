@@ -7,6 +7,7 @@ use App\Http\Requests\EmployeeRequest;
 use App\Models\Employee;
 use App\Models\Sector;
 use App\Support\Cpf;
+use Illuminate\Validation\Rule;
 
 /**
  * Carga em massa de funcionários pelo modelo .xlsx (módulo Funcionários).
@@ -43,6 +44,8 @@ class EmployeeImport extends SpreadsheetImport
             'sector' => 'Setor *',
             'position' => 'Cargo',
             'admission_date' => 'Data de admissão',
+            'work_model' => 'Modelo de trabalho',
+            'sex' => 'Sexo',
         ];
     }
 
@@ -65,6 +68,12 @@ class EmployeeImport extends SpreadsheetImport
             'data_de_admissao' => 'admission_date',
             'data_admissao' => 'admission_date',
             'admissao' => 'admission_date',
+            'modelo_de_trabalho' => 'work_model',
+            'modelo' => 'work_model',
+            'escala' => 'work_model',
+            'work_model' => 'work_model',
+            'sexo' => 'sex',
+            'sex' => 'sex',
         ];
     }
 
@@ -77,6 +86,8 @@ class EmployeeImport extends SpreadsheetImport
             'sector' => 'Portaria',
             'position' => 'Porteira',
             'admission_date' => '15/03/2024',
+            'work_model' => '5x2',
+            'sex' => 'Feminino',
         ];
     }
 
@@ -87,7 +98,7 @@ class EmployeeImport extends SpreadsheetImport
 
     protected function optionalColumns(): array
     {
-        return ['position', 'admission_date'];
+        return ['position', 'admission_date', 'work_model', 'sex'];
     }
 
     protected function textColumns(): array
@@ -107,6 +118,10 @@ class EmployeeImport extends SpreadsheetImport
         $rules['cpf'] = ['required', 'string', EmployeeRequest::validCpf()];
 
         unset($rules['termination_date'], $rules['termination_reason']);
+
+        // Opcionais na planilha: em branco não apaga o que já está gravado.
+        $rules['work_model'] = ['nullable', Rule::in(array_keys(Employee::WORK_MODELS))];
+        $rules['sex'] = ['nullable', Rule::in(array_keys(Employee::SEXES))];
 
         return $rules;
     }
@@ -152,6 +167,8 @@ class EmployeeImport extends SpreadsheetImport
         }
 
         $admission = ImportValues::date((string) ($row['admission_date'] ?? ''), 'Data de admissão');
+        $workModel = self::workModel((string) ($row['work_model'] ?? ''));
+        $sex = self::sex((string) ($row['sex'] ?? ''));
 
         return [
             'employee_code' => $code,
@@ -160,7 +177,36 @@ class EmployeeImport extends SpreadsheetImport
             'sector_id' => $sectorId,
             'position' => blank($row['position'] ?? '') ? null : trim((string) $row['position']),
             'admission_date' => $admission === '' ? null : $admission,
+            'work_model' => $workModel,
+            'sex' => $sex,
         ];
+    }
+
+    /**
+     * "5x2", "5 x 2", "12x36", "12 X 36". Outro texto volta como veio, para a
+     * validação acusar a linha.
+     */
+    private static function workModel(string $value): ?string
+    {
+        $compact = mb_strtolower(preg_replace('/\s+/', '', $value));
+
+        return $compact === '' ? null : $compact;
+    }
+
+    /** "M", "F", "Masculino", "Feminino" (com ou sem acento e caixa). */
+    private static function sex(string $value): ?string
+    {
+        $value = mb_strtoupper(trim($value));
+
+        if ($value === '') {
+            return null;
+        }
+
+        return match (true) {
+            in_array($value, ['M', 'MASCULINO', 'MASC'], true) => Employee::SEX_MALE,
+            in_array($value, ['F', 'FEMININO', 'FEM'], true) => Employee::SEX_FEMALE,
+            default => $value,
+        };
     }
 
     protected function validateRow(array $data): array

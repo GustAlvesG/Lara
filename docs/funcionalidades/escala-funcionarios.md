@@ -1,0 +1,149 @@
+# Escala de funcionários
+
+Desde 21/12/2026. Faz parte do módulo **Funcionários** (menu Funcionários › **Escalas** e
+› **Regras da Escala**). Guia de quem usa: [docs/guias/funcionarios.md](../guias/funcionarios.md).
+
+## O que é
+
+O setor monta a escala de trabalho do mês dos seus funcionários: um turno por dia; dia sem turno é
+folga. Enquanto o setor monta, o Lara confere as regras da jornada e marca o dia com problema.
+**Bloqueio** impede publicar. **Aviso** deixa publicar, desde que alguém escreva a justificativa.
+Publicar congela uma **versão** (com PDF para o mural) e avisa os funcionários que têm usuário no
+Lara. Mudar a escala depois gera a versão seguinte, com motivo. As anteriores ficam como estavam.
+
+Quem monta é **o próprio setor**, não o RH. O RH lança férias e afastamentos na ficha do
+funcionário, e a escala só **avisa** quando alguém é escalado nesses dias.
+
+## Base legal e decisões
+
+A regra mudou em 16/12/2026 com a **Emenda Constitucional 141/2026**, que acabou com a escala 6x1:
+42 horas por semana até 15/12/2027 e 40 horas depois, com 2 dias de repouso por semana. As 8h24
+diárias vêm da liminar do STF nas ADIs 8041/8042: sem norma coletiva, permitem 5 dias × 8h24 =
+42h até 15/12/2027. Essa liminar ainda espera o referendo do Plenário. Por isso **os limites ficam numa
+tabela com data de vigência** (`work_schedule_rules`, tela Regras da Escala), e não no código:
+uma decisão nova vira uma linha nova.
+
+O escopo foi reduzido pelo usuário em 21/12/2026:
+
+| Decisão | Como ficou |
+|---|---|
+| Modelos de trabalho | Só **5x2** e **12x36**, no cadastro do funcionário (`employees.work_model`). |
+| Sexo | **Masculino** ou **feminino** no cadastro (`employees.sex`). Funcionária: **2 domingos de folga no mês do calendário**. |
+| Semana | As 42h são contadas de **segunda a domingo**. Só para o 5x2: a 12x36 não passa pela trava semanal e não ganha aviso de média mensal. |
+| Limite diário | **8h24 de trabalho + 1h de intervalo**. O intervalo não é marcado na escala: o cálculo desconta sozinho. |
+| Férias e afastamento | Só **avisam**. |
+| Menores e estagiários | Fora do escopo: não há regra para eles. |
+
+## As travas
+
+Ficam em `App\Services\WorkSchedule\Rules\*`. A lista está em `ScheduleValidator::rules()` e é
+a mesma para a conferência na tela e para a publicação.
+
+| Código | Gravidade | Regra | Vale para |
+|---|---|---|---|
+| `profile_work_model`, `profile_sex` | Bloqueio | Quem tem dia marcado precisa ter modelo de trabalho e sexo no cadastro. | Todos |
+| `not_employed` | Bloqueio | Dia antes da admissão, a partir da rescisão, ou cadastro excluído. | Todos |
+| `other_schedule` | Bloqueio | O mesmo dia já marcado na escala de outro setor. | Todos |
+| `daily_limit` | Bloqueio | Trabalho do dia acima do limite vigente (8h24). | 5x2 |
+| `weekly_limit` | Bloqueio | Trabalho de segunda a domingo acima do limite vigente (42h). O turno conta na semana do dia em que começa. | 5x2 |
+| `weekly_rest` | Bloqueio | Menos folgas na semana de segunda a domingo do que a regra pede (2). Folga é o dia inteiro sem trabalho: o turno da noite ocupa também o dia seguinte. | 5x2 |
+| `shift_length` | Bloqueio | Plantão com mais de 12h de permanência. | 12x36 |
+| `rest_between` | Bloqueio | Descanso entre o fim de um turno e o começo do seguinte: menos de 11h no 5x2 (CLT art. 66) ou de 36h no 12x36. | Todos |
+| `overlap` | Bloqueio | Turnos que se sobrepõem. | Todos |
+| `consecutive_days` | Bloqueio | Mais de 6 dias seguidos de trabalho (repouso depois do 7º dia é pago em dobro, OJ 410 do TST). | Todos |
+| `female_sundays` | Bloqueio | Funcionária com menos de 2 domingos de folga no mês. | Todos |
+| `absence` | Aviso | Escalado em férias ou afastamento lançado pelo RH. | Todos |
+| `holiday` | Aviso | Trabalho em feriado cadastrado (pagar em dobro ou dar folga compensatória). O 12x36 não avisa: o feriado já é compensado (CLT art. 59-A). | 5x2 |
+
+**Intervalo descontado sozinho** (`WorkTime`, CLT art. 71): acima de 6h de permanência, desconta o
+intervalo da regra vigente (1h); de 4h a 6h, 15 minutos; até 4h, nada. Um turno 07:00–16:24 tem
+8h24 de trabalho.
+
+**Borda do mês.** A semana, os dias seguidos e o descanso entre turnos atravessam o mês. Por isso o
+`ScheduleContextBuilder` carrega também os dias das **outras escalas** do funcionário, 14 dias
+para cada lado, inclusive de outro setor. Mês vizinho ainda sem escala conta como folga. Quando ele
+for montado, a semana que atravessa é conferida de novo na escala dele. Só os dias desta escala são
+destacados.
+
+**Vigência.** O limite do dia segue a regra vigente no dia. O da semana segue a regra vigente no
+domingo que fecha a semana.
+
+## Fluxo
+
+1. **Regras da Escala** (`funcionarios.escala.regras`): limites com vigência e feriados. A
+   migration já traz 16/12/2026 (42h, 8h24, 1h, 2 folgas) e 16/12/2027 (40h, 8h, 1h, 2 folgas).
+2. **Turnos** (`funcionarios.escala.editar`): cada setor cadastra os seus turnos (nome, sigla,
+   entrada, saída). Saída antes da entrada = o turno passa da meia-noite. Turno com mais de 13h de
+   permanência é recusado. Turno já usado não se exclui, fica inativo. Mudar o horário do turno não
+   mexe nos dias já marcados, porque a escala copia os horários para o dia.
+3. **Escalas** › mês › **Montar** (`funcionarios.escala.editar`): cria a escala do setor no mês
+   (uma por setor e mês).
+4. Grade funcionário × dia. Cada mudança manda a grade para `POST …/validar`, que confere **sem
+   gravar** e devolve os problemas e a marcação de cada dia. **Aplicar padrão** (5x2 com as 2
+   folgas da semana, ou 12x36 a partir do primeiro plantão) troca o mês inteiro do funcionário e
+   deixa de folga os dias de férias, de afastamento e fora do contrato. **Salvar** grava o rascunho.
+5. **Publicar** (`funcionarios.escala.publicar`): não publica com bloqueio. Com aviso, exige a
+   justificativa. Se a escala já foi publicada, exige o motivo da alteração. Sem mudança desde a
+   última versão, não publica de novo. Cria `work_schedule_versions` com o snapshot e avisa no sino
+   os usuários de mesma matrícula dos funcionários (`WorkSchedulePublished`).
+6. **Minha escala** (`/minha-escala`, sem permissão): o funcionário vê os próprios dias na última
+   versão publicada, nunca o rascunho. É para onde leva a notificação.
+
+Situação da escala (`work_schedules.status`): `draft` (nunca publicada), `published` (o rascunho é
+igual à última versão) e `changed` (publicada e alterada depois).
+
+## Quem alcança o quê
+
+| Permissão | O que libera |
+|---|---|
+| `funcionarios.escala.editar` | Turnos, montar, conferir, aplicar padrão e salvar, nos **próprios setores**. |
+| `funcionarios.escala.publicar` | Publicar, nos **próprios setores**. |
+| `funcionarios.escala.todas` | Alcançar **todos** os setores (para o RH). Montar ou publicar continua pedindo as duas de cima. |
+| `funcionarios.escala.regras` | Limites com vigência e feriados. |
+
+O item de menu **Escalas** pede `acessar-escalas` (qualquer uma das quatro, `Permissions::ANY_OF`).
+A régua de setor fica em `App\Services\WorkSchedule\ScheduleAccess`: cada um alcança os setores em
+que está (`User::sectorIds()`). As rotas conferem a permissão da ação, e o controller confere o
+setor. Setores de acesso total (Gerência, Diretoria, TI) têm `todas`.
+
+## Banco
+
+| Tabela | O que guarda |
+|---|---|
+| `employees.work_model`, `employees.sex` | `5x2`/`12x36` e `M`/`F`. Nulos no legado: a ficha exige; a planilha aceita em branco (não apaga). |
+| `work_schedule_rules` | `valid_from` (única), `weekly_minutes`, `daily_minutes`, `break_minutes`, `rest_days_per_week`, `notes`. Minutos. |
+| `holidays` | `date` (única), `name`. É o primeiro calendário de feriados do Lara. O `App\Support\BusinessDays` continua sem usá-lo. |
+| `work_shifts` | Turnos do setor: `code` (sigla de até 4), `start_time`/`end_time` (`HH:MM`), `active`. |
+| `work_schedules` | Uma por `sector_id` + `month` (1º dia do mês). `status`, `current_version`. |
+| `work_schedule_entries` | Dia de trabalho do rascunho: `employee_id`, `date`, `work_shift_id`, horários copiados. Dia sem linha = folga. |
+| `work_schedule_versions` | Publicações congeladas: `snapshot` (JSON com funcionários, dias, horas e avisos aceitos), `justification`, `change_reason`, `published_by/at`. Nunca editadas. |
+
+Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
+`2026_12_21_100100_create_work_schedule_tables` (idempotente, índices com nome curto).
+
+## Implantação
+
+1. `php artisan migrate` (cria as tabelas e as duas regras da EC 141/2026).
+2. `PermissionCatalogSeeder` cria as 4 permissões (os scripts de deploy já rodam).
+3. `route:cache` e `npm run build` (os scripts de deploy já rodam).
+4. Na tela **Setores**: dar `funcionarios.escala.editar` e `funcionarios.escala.publicar` aos
+   setores que montam a própria escala (ou só aos coordenadores), e `funcionarios.escala.todas` e
+   `funcionarios.escala.regras` ao RH.
+5. O RH completa o **modelo de trabalho** e o **sexo** dos funcionários, pela ficha ou pela
+   planilha. Sem isso, a escala de quem não tem esses dados não publica.
+6. Cadastrar os feriados do ano em **Regras da Escala**.
+
+## Referência técnica
+
+- Motor, puro e sem banco: `App\Services\WorkSchedule\{ScheduleValidator, ValidationResult, Issue, ScheduleContext, EmployeeProfile, WorkedShift, Limits, WorkTime, PatternGenerator, Fmt}` e `Rules\*`
+- Banco: `ScheduleContextBuilder` (monta o contexto), `WorkScheduleService` (**único caminho de gravação**: `open`, `saveGrid`, `applyPattern`, `publish`), `ScheduleAccess`
+- Models: `App\Models\WorkSchedule\{WorkSchedule, WorkScheduleEntry, WorkScheduleVersion, WorkShift, WorkScheduleRule, Holiday}`
+- Controllers: `App\Http\Controllers\WorkSchedule\{WorkScheduleController, WorkShiftController, WorkScheduleRuleController, MyWorkScheduleController}`
+- Telas: `resources/views/work-schedules/*` (o PDF usa `pdf.blade.php`, com CSS próprio para o dompdf)
+- Notificação: `App\Notifications\WorkSchedulePublished` (canal `database`, como os avisos)
+- Rotas: `work-schedules.*` em `/funcionarios/escalas`, registradas **antes** do grupo `employees.*` (lá `/{employee}` casaria "escalas"), e `work-schedules.mine` em `/minha-escala`
+- Testes: `tests/Unit/WorkSchedule/ScheduleRulesTest.php` (as travas) e `tests/Feature/Employees/WorkScheduleModuleTest.php` (telas, régua de setor, publicação, PDF, Minha escala)
+
+**Regra nova:** classe em `Rules\`, linha em `ScheduleValidator::rules()`, teste em
+`ScheduleRulesTest`, linha na tabela "As travas" acima e no guia. **Número novo** (limite, prazo):
+coluna em `work_schedule_rules` ou constante documentada em `Limits`, nunca um número solto numa regra.

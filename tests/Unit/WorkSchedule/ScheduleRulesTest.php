@@ -1,0 +1,293 @@
+<?php
+
+namespace Tests\Unit\WorkSchedule;
+
+use App\Services\WorkSchedule\EmployeeProfile;
+use App\Services\WorkSchedule\Limits;
+use App\Services\WorkSchedule\PatternGenerator;
+use App\Services\WorkSchedule\ScheduleContext;
+use App\Services\WorkSchedule\ScheduleContextBuilder;
+use App\Services\WorkSchedule\ScheduleValidator;
+use App\Services\WorkSchedule\ValidationResult;
+use App\Services\WorkSchedule\WorkedShift;
+use App\Services\WorkSchedule\WorkTime;
+use Carbon\CarbonImmutable;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * As travas da escala de funcionários, sem banco (o motor é puro). Janeiro de
+ * 2027 começa numa sexta: a primeira semana (28/12 a 03/01) atravessa o mês.
+ *
+ * Regras de 21/12/2026: 5x2 até 8h24 por dia + 1h de intervalo, 42h de
+ * segunda a domingo, 2 folgas na semana; 12x36 plantão de 12h e 36h de
+ * descanso, sem a trava semanal; funcionária com 2 domingos de folga no mês;
+ * férias e afastamento só avisam.
+ */
+class ScheduleRulesTest extends TestCase
+{
+    private const DAY_5X2 = ['07:00', '16:24']; // 9h24 de permanência = 8h24 de trabalho
+
+    private function limits(): array
+    {
+        return [
+            new Limits(CarbonImmutable::parse('2026-12-16'), 42 * 60, 8 * 60 + 24, 60, 2),
+            new Limits(CarbonImmutable::parse('2027-12-16'), 40 * 60, 8 * 60, 60, 2),
+        ];
+    }
+
+    private function employee(int $id = 1, string $model = '5x2', ?string $sex = 'M', array $extra = []): EmployeeProfile
+    {
+        return new EmployeeProfile(
+            id: $id,
+            name: "Pessoa {$id}",
+            workModel: $model,
+            sex: $sex,
+            admission: $extra['admission'] ?? null,
+            termination: $extra['termination'] ?? null,
+            trashed: $extra['trashed'] ?? false,
+            absences: $extra['absences'] ?? [],
+        );
+    }
+
+    /**
+     * @param  array<string, array{0: string, 1: string}|true>  $days  data => [entrada, saída] (true = turno 5x2 padrão)
+     */
+    private function validate(array $employees, array $days, string $month = '2027-01-01', array $others = [], array $holidays = []): ValidationResult
+    {
+        $context = new ScheduleContext(CarbonImmutable::parse($month), [], [], $this->limits());
+        $shifts = [];
+
+        foreach ([[$days, true], [$others, false]] as [$byEmployee, $own]) {
+            foreach ($byEmployee as $employeeId => $dates) {
+                foreach ($dates as $date => $times) {
+                    [$start, $end] = $times === true ? self::DAY_5X2 : $times;
+                    $shifts[] = ScheduleContextBuilder::shift($context, $employeeId, $date, $start, $end, $own, $own ? '' : 'Portaria');
+                }
+            }
+        }
+
+        $profiles = [];
+        foreach ($employees as $employee) {
+            $profiles[$employee->id] = $employee;
+        }
+
+        return (new ScheduleValidator())->validate(
+            new ScheduleContext(CarbonImmutable::parse($month), $profiles, $shifts, $this->limits(), $holidays),
+        );
+    }
+
+    /** Segunda a sexta de janeiro/2027, 07:00–16:24. */
+    private function weekdaysOfJanuary(): array
+    {
+        return array_fill_keys(PatternGenerator::fiveByTwo(CarbonImmutable::parse('2027-01-01'), [6, 7]), true);
+    }
+
+    // --- Conta de horas -------------------------------------------------------
+
+    public function test_intervalo_e_descontado_sozinho(): void
+    {
+        $this->assertSame(504, WorkTime::workMinutes(WorkTime::spanMinutes('07:00', '16:24'), 60));
+        $this->assertSame(480, WorkTime::spanMinutes('22:00', '06:00'));
+        $this->assertSame(255, WorkTime::workMinutes(WorkTime::spanMinutes('08:00', '12:30'), 60)); // 15 min
+        $this->assertSame(240, WorkTime::workMinutes(240, 60)); // até 4h, sem intervalo
+    }
+
+    public function test_cinco_por_dois_dentro_da_regra_passa_limpo(): void
+    {
+        $result = $this->validate([$this->employee(sex: 'F')], [1 => $this->weekdaysOfJanuary()]);
+
+        $this->assertSame([], $result->codes());
+        $this->assertTrue($result->canPublish());
+    }
+
+    // --- 5x2 -------------------------------------------------------------------
+
+    public function test_dia_acima_de_8h24_bloqueia(): void
+    {
+        $result = $this->validate([$this->employee()], [1 => ['2027-01-05' => ['07:00', '17:00']]]);
+
+        $this->assertContains('daily_limit', $result->codes());
+        $this->assertFalse($result->canPublish());
+        $this->assertSame(['2027-01-05'], $result->blocks()[0]->dates);
+    }
+
+    public function test_seis_dias_na_semana_passam_das_42h_e_deixam_uma_folga(): void
+    {
+        $days = [];
+        foreach (['04', '05', '06', '07', '08', '09'] as $d) {
+            $days["2027-01-{$d}"] = ['07:00', '15:00']; // 7h de trabalho × 6 = 42h: no limite de horas
+        }
+        $result = $this->validate([$this->employee()], [1 => $days]);
+        $this->assertNotContains('weekly_limit', $result->codes());
+        $this->assertContains('weekly_rest', $result->codes());
+
+        $days['2027-01-09'] = self::DAY_5X2; // 7h × 5 + 8h24 = 43h24
+        $this->assertContains('weekly_limit', $this->validate([$this->employee()], [1 => $days])->codes());
+    }
+
+    public function test_semana_de_segunda_a_domingo_atravessa_o_mes(): void
+    {
+        // 28 a 31/12 na escala de dezembro + 01 e 02/01 nesta: 6 dias de 8h24.
+        $december = ['2026-12-28' => true, '2026-12-29' => true, '2026-12-30' => true, '2026-12-31' => true];
+        $result = $this->validate([$this->employee()], [1 => ['2027-01-01' => true, '2027-01-02' => true]], others: [1 => $december]);
+
+        $this->assertContains('weekly_limit', $result->codes());
+        $this->assertContains('weekly_rest', $result->codes());
+        // Só os dias desta escala são destacados.
+        foreach ($result->blocks() as $issue) {
+            foreach ($issue->dates as $date) {
+                $this->assertStringStartsWith('2027-01', $date);
+            }
+        }
+    }
+
+    public function test_descanso_de_11h_entre_um_dia_e_outro(): void
+    {
+        $result = $this->validate([$this->employee()], [1 => [
+            '2027-01-05' => ['14:00', '23:24'],
+            '2027-01-06' => ['07:00', '16:24'],
+        ]]);
+
+        $this->assertContains('rest_between', $result->codes());
+    }
+
+    public function test_sete_dias_seguidos_bloqueiam(): void
+    {
+        $days = [];
+        foreach (range(4, 10) as $d) {
+            $days[sprintf('2027-01-%02d', $d)] = ['08:00', '12:00']; // 4h: sem estourar horas
+        }
+
+        $result = $this->validate([$this->employee()], [1 => $days]);
+
+        $this->assertContains('consecutive_days', $result->codes());
+    }
+
+    public function test_feriado_so_avisa_no_5x2(): void
+    {
+        $holidays = ['2027-01-01' => 'Confraternização Universal'];
+
+        $five = $this->validate([$this->employee()], [1 => ['2027-01-01' => true]], holidays: $holidays);
+        $this->assertSame(['holiday'], $five->codes());
+        $this->assertTrue($five->canPublish());
+
+        $twelve = $this->validate([$this->employee(model: '12x36')], [1 => ['2027-01-01' => ['07:00', '19:00']]], holidays: $holidays);
+        $this->assertNotContains('holiday', $twelve->codes());
+    }
+
+    public function test_limite_segue_a_vigencia(): void
+    {
+        // Semana de 20 a 26/12/2027 (depois de 16/12/2027: 40h e 8h por dia).
+        $days = [];
+        foreach (['20', '21', '22', '23', '24'] as $d) {
+            $days["2027-12-{$d}"] = self::DAY_5X2;
+        }
+
+        $codes = $this->validate([$this->employee()], [1 => $days], '2027-12-01')->codes();
+
+        $this->assertContains('daily_limit', $codes);
+        $this->assertContains('weekly_limit', $codes);
+    }
+
+    // --- 12x36 ---------------------------------------------------------------------
+
+    public function test_doze_por_trinta_e_seis_dia_sim_dia_nao_passa_e_ignora_as_42h(): void
+    {
+        $days = array_fill_keys(
+            PatternGenerator::twelveByThirtySix(CarbonImmutable::parse('2027-01-01'), CarbonImmutable::parse('2027-01-02')),
+            ['07:00', '19:00'],
+        );
+
+        $result = $this->validate([$this->employee(model: '12x36')], [1 => $days]);
+
+        // Semanas de 4 plantões (44h) não bloqueiam no 12x36 (decisão de 21/12/2026).
+        $this->assertSame([], $result->codes());
+    }
+
+    public function test_doze_por_trinta_e_seis_exige_36h_e_plantao_de_12h(): void
+    {
+        $result = $this->validate([$this->employee(model: '12x36')], [1 => [
+            '2027-01-04' => ['07:00', '19:00'],
+            '2027-01-05' => ['07:00', '19:00'],
+            '2027-01-08' => ['07:00', '20:00'],
+        ]]);
+
+        $this->assertContains('rest_between', $result->codes());
+        $this->assertContains('shift_length', $result->codes());
+    }
+
+    // --- Todos -------------------------------------------------------------------
+
+    public function test_funcionaria_precisa_de_dois_domingos_de_folga(): void
+    {
+        // Domingos de janeiro/2027: 03, 10, 17, 24 e 31. Trabalha em quatro deles.
+        $days = [];
+        foreach (['03', '10', '17', '24'] as $d) {
+            $days["2027-01-{$d}"] = ['08:00', '12:00'];
+        }
+
+        $female = $this->validate([$this->employee(sex: 'F')], [1 => $days]);
+        $this->assertContains('female_sundays', $female->codes());
+        $this->assertSame(['2027-01-03', '2027-01-10', '2027-01-17', '2027-01-24'], $female->blocks()[0]->dates);
+
+        $this->assertNotContains('female_sundays', $this->validate([$this->employee(sex: 'M')], [1 => $days])->codes());
+
+        unset($days['2027-01-24']);
+        $this->assertNotContains('female_sundays', $this->validate([$this->employee(sex: 'F')], [1 => $days])->codes());
+    }
+
+    public function test_ferias_e_afastamento_so_avisam(): void
+    {
+        $absences = [['type' => 'vacation', 'label' => 'Férias', 'start' => '2027-01-04', 'end' => '2027-01-15']];
+
+        $result = $this->validate([$this->employee(extra: ['absences' => $absences])], [1 => ['2027-01-05' => true]]);
+
+        $this->assertSame(['absence'], $result->codes());
+        $this->assertTrue($result->canPublish());
+        $this->assertStringContainsString('férias', $result->warnings()[0]->message);
+    }
+
+    public function test_cadastro_incompleto_e_fora_do_contrato_bloqueiam(): void
+    {
+        $result = $this->validate([
+            new EmployeeProfile(1, 'Sem modelo', null, null),
+            $this->employee(2, extra: ['admission' => '2027-01-10']),
+            $this->employee(3, extra: ['termination' => '2027-01-05']),
+        ], [
+            1 => ['2027-01-05' => true],
+            2 => ['2027-01-05' => true],
+            3 => ['2027-01-05' => true],
+        ]);
+
+        $this->assertContains('profile_work_model', $result->codes());
+        $this->assertContains('profile_sex', $result->codes());
+        $this->assertCount(2, array_filter($result->blocks(), fn ($i) => $i->code === 'not_employed'));
+    }
+
+    public function test_mesmo_dia_em_outra_escala_bloqueia(): void
+    {
+        $result = $this->validate([$this->employee()], [1 => ['2027-01-05' => true]], others: [1 => ['2027-01-05' => ['17:00', '22:00']]]);
+
+        $this->assertContains('other_schedule', $result->codes());
+    }
+
+    public function test_turno_da_noite_ocupa_o_dia_seguinte(): void
+    {
+        $shift = new WorkedShift(1, '2027-01-05', CarbonImmutable::parse('2027-01-05 22:00'), CarbonImmutable::parse('2027-01-06 06:00'), 420);
+        $this->assertSame(['2027-01-05', '2027-01-06'], $shift->touchedDates());
+
+        $midnight = new WorkedShift(1, '2027-01-05', CarbonImmutable::parse('2027-01-05 15:00'), CarbonImmutable::parse('2027-01-06 00:00'), 480);
+        $this->assertSame(['2027-01-05'], $midnight->touchedDates());
+    }
+
+    public function test_padroes_do_mes(): void
+    {
+        $january = CarbonImmutable::parse('2027-01-01');
+
+        $this->assertCount(21, PatternGenerator::fiveByTwo($january, [6, 7]));
+        $plantoes = PatternGenerator::twelveByThirtySix($january, CarbonImmutable::parse('2027-01-02'));
+        $this->assertCount(15, $plantoes);
+        $this->assertSame('2027-01-02', $plantoes[0]);
+        $this->assertNotContains('2027-01-01', $plantoes);
+    }
+}

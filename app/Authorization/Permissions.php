@@ -192,6 +192,15 @@ final class Permissions
     // e afastamentos e a importação por planilha. É o cadastro que autentica
     // quem pede carro de aplicativo e quem dirige a frota.
     public const FUNCIONARIOS_GERENCIAR = 'funcionarios.gerenciar';
+    // Escala de funcionários (21/12/2026). Quem monta é o próprio setor: a
+    // régua do setor está em App\Services\WorkSchedule\ScheduleAccess (cada um
+    // alcança a escala dos setores em que está; `todas` alcança todos, para o
+    // RH). Montar o rascunho e publicar são separados; as regras da lei
+    // (limites com vigência) e os feriados são do RH.
+    public const FUNCIONARIOS_ESCALA_EDITAR = 'funcionarios.escala.editar';
+    public const FUNCIONARIOS_ESCALA_PUBLICAR = 'funcionarios.escala.publicar';
+    public const FUNCIONARIOS_ESCALA_TODAS = 'funcionarios.escala.todas';
+    public const FUNCIONARIOS_ESCALA_REGRAS = 'funcionarios.escala.regras';
 
     // Disparo de E-mails (29/10/2026): campanhas por e-mail para listas
     // importadas (.csv/.xlsx). Uma permissão só cobre criar, importar a
@@ -335,6 +344,10 @@ final class Permissions
         self::REPLAY_TRANSMISSAO_CANAL => ['RePET', 'Transmissões: trocar o canal do YouTube da quadra (stream key e URL RTMP)'],
 
         self::FUNCIONARIOS_GERENCIAR => ['Funcionários', 'Cadastro de funcionários, férias, afastamentos e importação por planilha'],
+        self::FUNCIONARIOS_ESCALA_EDITAR => ['Funcionários', 'Escala: montar a escala do próprio setor (turnos, dias e padrões)'],
+        self::FUNCIONARIOS_ESCALA_PUBLICAR => ['Funcionários', 'Escala: publicar a escala do próprio setor'],
+        self::FUNCIONARIOS_ESCALA_TODAS => ['Funcionários', 'Escala: ver as escalas de todos os setores (e montar ou publicar, com as permissões acima)'],
+        self::FUNCIONARIOS_ESCALA_REGRAS => ['Funcionários', 'Escala: limites de jornada com vigência e feriados'],
 
         self::DISPARO_EMAILS => ['Disparo de E-mails', 'Criar campanhas, importar listas de destinatários, enviar e manter o "Não enviar para"'],
         self::DISPARO_EMAILS_MULTICLUBES => ['Disparo de E-mails', 'Importar a lista de sócios do MultiClubes (filtros por tipo de título, situação, idade, sexo, titular/dependente)'],
@@ -363,6 +376,12 @@ final class Permissions
      * Não são permissões: não entram no CATALOG nem no banco.
      */
     public const ANY_OF = [
+        // Escalas de funcionários: a lista abre para quem monta, publica, vê
+        // todas ou cuida das regras; cada ação confere a sua.
+        'acessar-escalas' => [
+            self::FUNCIONARIOS_ESCALA_EDITAR, self::FUNCIONARIOS_ESCALA_PUBLICAR,
+            self::FUNCIONARIOS_ESCALA_TODAS, self::FUNCIONARIOS_ESCALA_REGRAS,
+        ],
         // Motos elétricas do SIV: quem cadastra também consulta.
         'acessar-motos-eletricas' => [self::SIV_MOTOS_ELETRICAS, self::SIV_MOTOS_ELETRICAS_CADASTRAR],
         // Integrações: quem gerencia os tokens também vê a tela.

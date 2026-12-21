@@ -1,0 +1,152 @@
+{{--
+    Funcionários › Regras da Escala: os limites da jornada com data de
+    vigência (EC 141/2026) e os feriados. Mudou a lei, a convenção ou a decisão
+    do STF: cadastre uma regra nova a partir da data.
+--}}
+@php
+    use App\Models\WorkSchedule\WorkScheduleRule as R;
+    $th = 'px-4 py-3 text-left text-xs font-bold text-ink-3';
+    $td = 'px-4 py-3';
+@endphp
+
+<x-app-layout :bootstrap-grid="false">
+    <x-page>
+        <x-page-title title="Regras da Escala">
+            Os limites que a escala confere e os feriados. Uma regra vale a partir da data de vigência até a próxima; nada disso fica no código.
+        </x-page-title>
+
+        @include('partials.alerts')
+
+        <section class="overflow-hidden rounded-card bg-surface shadow-card">
+            <div class="border-b border-line p-5 sm:px-6">
+                <h3 class="font-display text-base font-semibold text-ink">Limites da jornada</h3>
+                <p class="mt-1 text-sm text-ink-2">
+                    Valem para quem é 5x2 (o 12x36 tem plantão de até 12h e 36h de descanso). Vigente hoje:
+                    @if ($current)
+                        <strong>{{ R::formatMinutes($current->daily_minutes) }} por dia + {{ R::formatMinutes($current->break_minutes) }} de intervalo, {{ R::formatMinutes($current->weekly_minutes) }} de segunda a domingo, {{ $current->rest_days_per_week }} folga(s) na semana</strong>.
+                    @else
+                        nenhuma regra cadastrada.
+                    @endif
+                </p>
+            </div>
+
+            <form method="POST" action="{{ route('work-schedules.rules.store') }}" class="grid grid-cols-1 items-end gap-4 border-b border-line p-5 sm:grid-cols-6 sm:px-6">
+                @csrf
+                <div>
+                    <x-input-label for="valid_from" value="Vale a partir de" class="mb-1.5" />
+                    <x-text-input type="date" name="valid_from" id="valid_from" required value="{{ old('valid_from') }}" />
+                </div>
+                <div>
+                    <x-input-label for="weekly_hours" value="Semana (hh:mm)" class="mb-1.5" />
+                    <x-text-input name="weekly_hours" id="weekly_hours" required placeholder="42:00" value="{{ old('weekly_hours') }}" class="font-mono" />
+                </div>
+                <div>
+                    <x-input-label for="daily_hours" value="Dia (hh:mm)" class="mb-1.5" />
+                    <x-text-input name="daily_hours" id="daily_hours" required placeholder="08:24" value="{{ old('daily_hours') }}" class="font-mono" />
+                </div>
+                <div>
+                    <x-input-label for="break_minutes" value="Intervalo (min)" class="mb-1.5" />
+                    <x-text-input type="number" name="break_minutes" id="break_minutes" required min="15" max="120" value="{{ old('break_minutes', 60) }}" />
+                </div>
+                <div>
+                    <x-input-label for="rest_days_per_week" value="Folgas na semana" class="mb-1.5" />
+                    <x-text-input type="number" name="rest_days_per_week" id="rest_days_per_week" required min="1" max="2" value="{{ old('rest_days_per_week', 2) }}" />
+                </div>
+                <x-primary-button class="justify-center"><x-icon name="plus" /> Cadastrar</x-primary-button>
+                <div class="sm:col-span-6">
+                    <x-input-label for="notes" value="Observação (de onde vem a regra)" class="mb-1.5" />
+                    <x-text-input name="notes" id="notes" maxlength="255" value="{{ old('notes') }}" placeholder="Convenção coletiva 2027, decisão do STF…" />
+                </div>
+                @foreach (['valid_from', 'weekly_hours', 'daily_hours', 'break_minutes', 'rest_days_per_week', 'notes'] as $field)
+                    <x-input-error :messages="$errors->get($field)" class="sm:col-span-6" />
+                @endforeach
+            </form>
+
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-line">
+                            <th class="{{ $th }}">Vale a partir de</th>
+                            <th class="{{ $th }}">Semana</th>
+                            <th class="{{ $th }}">Dia</th>
+                            <th class="{{ $th }}">Intervalo</th>
+                            <th class="{{ $th }}">Folgas</th>
+                            <th class="{{ $th }}">Observação</th>
+                            <th class="{{ $th }} text-right">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($rules as $rule)
+                            <tr class="border-b border-line last:border-0">
+                                <td class="{{ $td }} font-mono text-ink">
+                                    {{ $rule->valid_from->format('d/m/Y') }}
+                                    @if ($current && $current->is($rule))
+                                        <x-pill kind="ok" class="ml-1">Vigente</x-pill>
+                                    @endif
+                                </td>
+                                <td class="{{ $td }} text-ink-2">{{ R::formatMinutes($rule->weekly_minutes) }}</td>
+                                <td class="{{ $td }} text-ink-2">{{ R::formatMinutes($rule->daily_minutes) }}</td>
+                                <td class="{{ $td }} text-ink-2">{{ R::formatMinutes($rule->break_minutes) }}</td>
+                                <td class="{{ $td }} text-ink-2">{{ $rule->rest_days_per_week }}</td>
+                                <td class="{{ $td }} text-ink-2">{{ $rule->notes ?: '—' }}</td>
+                                <td class="{{ $td }} text-right">
+                                    <form method="POST" action="{{ route('work-schedules.rules.destroy', $rule) }}" onsubmit="return confirm('Excluir esta regra? As escalas passam a seguir a regra anterior.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" title="Excluir" aria-label="Excluir a regra de {{ $rule->valid_from->format('d/m/Y') }}"
+                                                class="inline-grid h-8 w-8 place-items-center rounded-full text-ink-3 transition hover:bg-danger-soft hover:text-danger">
+                                            <x-icon name="trash" />
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="overflow-hidden rounded-card bg-surface shadow-card">
+            <div class="border-b border-line p-5 sm:px-6">
+                <h3 class="font-display text-base font-semibold text-ink">Feriados</h3>
+                <p class="mt-1 text-sm text-ink-2">Nacionais, estaduais e municipais. A escala avisa quem do 5x2 trabalha no feriado (pagar em dobro ou dar folga compensatória).</p>
+            </div>
+
+            <form method="POST" action="{{ route('work-schedules.rules.holidays.store') }}" class="grid grid-cols-1 items-end gap-4 border-b border-line p-5 sm:grid-cols-4 sm:px-6">
+                @csrf
+                <div>
+                    <x-input-label for="date" value="Data" class="mb-1.5" />
+                    <x-text-input type="date" name="date" id="date" required value="{{ old('date') }}" />
+                </div>
+                <div class="sm:col-span-2">
+                    <x-input-label for="holiday_name" value="Nome" class="mb-1.5" />
+                    <x-text-input name="name" id="holiday_name" required maxlength="120" value="{{ old('name') }}" placeholder="Natal, Aniversário da cidade…" />
+                </div>
+                <x-primary-button class="justify-center"><x-icon name="plus" /> Cadastrar</x-primary-button>
+                @foreach (['date', 'name'] as $field)
+                    <x-input-error :messages="$errors->get($field)" class="sm:col-span-4" />
+                @endforeach
+            </form>
+
+            @if ($holidays->isEmpty())
+                <p class="p-5 text-sm text-ink-3 sm:px-6">Nenhum feriado cadastrado.</p>
+            @else
+                <ul class="divide-y divide-line text-sm">
+                    @foreach ($holidays as $holiday)
+                        <li class="flex items-center justify-between gap-3 px-5 py-2 sm:px-6">
+                            <span><span class="font-mono text-ink">{{ $holiday->date->format('d/m/Y') }}</span> <span class="text-ink-2">{{ $holiday->name }}</span></span>
+                            <form method="POST" action="{{ route('work-schedules.rules.holidays.destroy', $holiday) }}" onsubmit="return confirm('Excluir este feriado?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" title="Excluir" aria-label="Excluir o feriado {{ $holiday->name }}"
+                                        class="inline-grid h-8 w-8 place-items-center rounded-full text-ink-3 transition hover:bg-danger-soft hover:text-danger">
+                                    <x-icon name="trash" />
+                                </button>
+                            </form>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    </x-page>
+</x-app-layout>

@@ -48,6 +48,30 @@
     </div>
 
     <div>
+        <x-input-label for="work_model" class="mb-1.5">Modelo de trabalho <span class="text-danger">*</span></x-input-label>
+        <x-select-input name="work_model" id="work_model" required>
+            <option value="">Escolha o modelo</option>
+            @foreach (\App\Models\Employee::WORK_MODELS as $value => $modelLabel)
+                <option value="{{ $value }}" @selected(old('work_model', $employee->work_model ?? '') === $value)>{{ $modelLabel }}</option>
+            @endforeach
+        </x-select-input>
+        <p class="{{ $hint }}">Decide as travas da escala: 5x2 (até 8h24 por dia, 42h na semana e 2 folgas) ou 12x36 (plantão de 12h e 36h de descanso).</p>
+        <x-input-error :messages="$errors->get('work_model')" class="mt-1" />
+    </div>
+
+    <div>
+        <x-input-label for="sex" class="mb-1.5">Sexo <span class="text-danger">*</span></x-input-label>
+        <x-select-input name="sex" id="sex" required>
+            <option value="">Escolha</option>
+            @foreach (\App\Models\Employee::SEXES as $value => $sexLabel)
+                <option value="{{ $value }}" @selected(old('sex', $employee->sex ?? '') === $value)>{{ $sexLabel }}</option>
+            @endforeach
+        </x-select-input>
+        <p class="{{ $hint }}">Na escala, funcionárias têm 2 domingos de folga por mês.</p>
+        <x-input-error :messages="$errors->get('sex')" class="mt-1" />
+    </div>
+
+    <div>
         <x-input-label for="admission_date" value="Data de admissão" class="mb-1.5" />
         <x-text-input type="date" name="admission_date" id="admission_date" class="sm:max-w-xs"
             value="{{ old('admission_date', $employee?->admission_date?->format('Y-m-d')) }}" />

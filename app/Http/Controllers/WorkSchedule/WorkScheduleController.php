@@ -1,0 +1,276 @@
+<?php
+
+namespace App\Http\Controllers\WorkSchedule;
+
+use App\Authorization\Permissions as P;
+use App\Http\Controllers\Controller;
+use App\Models\Employee;
+use App\Models\Sector;
+use App\Models\WorkSchedule\Holiday;
+use App\Models\WorkSchedule\WorkSchedule;
+use App\Models\WorkSchedule\WorkScheduleVersion;
+use App\Models\WorkSchedule\WorkShift;
+use App\Services\WorkSchedule\ScheduleAccess;
+use App\Services\WorkSchedule\ScheduleContextBuilder;
+use App\Services\WorkSchedule\ScheduleValidator;
+use App\Services\WorkSchedule\WorkScheduleException;
+use App\Services\WorkSchedule\WorkScheduleService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * Funcionários › Escalas: a escala de um setor num mês. Quem monta é o próprio
+ * setor (régua em ScheduleAccess); as travas são do ScheduleValidator e a
+ * gravação, do WorkScheduleService. Ver docs/funcionalidades/escala-funcionarios.md.
+ */
+class WorkScheduleController extends Controller
+{
+    public function __construct(
+        private readonly WorkScheduleService $service,
+        private readonly ScheduleContextBuilder $builder,
+        private readonly ScheduleValidator $validator,
+    ) {
+    }
+
+    public function index(Request $request)
+    {
+        $month = $this->month($request->query('mes')) ?? CarbonImmutable::now()->addMonth()->startOfMonth();
+        $sectorIds = ScheduleAccess::sectorIds($request->user());
+
+        $sectors = Sector::query()
+            ->when($sectorIds !== null, fn ($q) => $q->whereIn('id', $sectorIds))
+            ->withCount(['employees' => fn ($q) => $q->where(fn ($w) => $w->whereNull('termination_date')->orWhereDate('termination_date', '>', $month->toDateString()))])
+            ->orderBy('name')
+            ->get();
+
+        $schedules = WorkSchedule::forSectors($sectorIds)
+            ->whereDate('month', $month->toDateString())
+            ->get()
+            ->keyBy('sector_id');
+
+        return view('work-schedules.index', [
+            'month' => $month,
+            'sectors' => $sectors->filter(fn (Sector $s) => $s->employees_count > 0 || $schedules->has($s->id))->values(),
+            'schedules' => $schedules,
+        ]);
+    }
+
+    public function open(Request $request)
+    {
+        $data = $request->validate([
+            'sector_id' => ['required', 'integer', 'exists:sectors,id'],
+            'month' => ['required', 'date_format:Y-m'],
+        ], [], ['sector_id' => 'setor', 'month' => 'mês']);
+
+        abort_unless(ScheduleAccess::reaches($request->user(), (int) $data['sector_id']), 403);
+
+        $schedule = $this->service->open((int) $data['sector_id'], $this->month($data['month']), $request->user());
+
+        return redirect()->route('work-schedules.show', $schedule);
+    }
+
+    public function show(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+        $schedule->load('sector');
+
+        $employees = $schedule->employees();
+        $context = $this->builder->build($schedule, $employees);
+        $result = $this->validator->validate($context);
+
+        $entries = [];
+        foreach ($schedule->entries()->get() as $entry) {
+            $entries[$entry->employee_id][$entry->date->toDateString()] = $entry;
+        }
+
+        $usedShiftIds = $schedule->entries()->whereNotNull('work_shift_id')->distinct()->pluck('work_shift_id')->all();
+        $shifts = WorkShift::where('sector_id', $schedule->sector_id)
+            ->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $usedShiftIds))
+            ->orderBy('start_time')
+            ->get();
+
+        // Horas do mês e folgas de cada um (só desta escala), para a coluna de resumo.
+        $totals = [];
+        foreach ($employees as $employee) {
+            $own = $context->ownShiftsOf($employee->id);
+            $totals[$employee->id] = [
+                'minutes' => array_sum(array_map(fn ($s) => $s->workMinutes, $own)),
+                'days' => count($own),
+            ];
+        }
+
+        return view('work-schedules.show', [
+            'schedule' => $schedule,
+            'employees' => $employees,
+            'entries' => $entries,
+            'shifts' => $shifts,
+            'result' => $result,
+            'totals' => $totals,
+            'days' => $this->days($schedule),
+            'holidays' => Holiday::whereDate('date', '>=', $schedule->monthStart()->toDateString())
+                ->whereDate('date', '<=', $schedule->monthEnd()->toDateString())->get()
+                ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])->all(),
+            'limits' => $context->limitsOn($schedule->monthStart()),
+            'versions' => $schedule->versions()->with('publisher:id,name')->get(),
+            'canEdit' => $request->user()->can(P::FUNCIONARIOS_ESCALA_EDITAR),
+            'canPublish' => $request->user()->can(P::FUNCIONARIOS_ESCALA_PUBLICAR),
+        ]);
+    }
+
+    public function save(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+
+        try {
+            $this->service->saveGrid($schedule, (array) $request->input('cells', []), $request->user());
+        } catch (WorkScheduleException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('work-schedules.show', $schedule)->with('success', 'Escala salva.');
+    }
+
+    /** Validação enquanto monta: a grade da tela, sem gravar. */
+    public function validateGrid(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+
+        try {
+            $result = $this->service->validate($schedule, (array) $request->input('cells', []));
+        } catch (WorkScheduleException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json($result->toArray());
+    }
+
+    public function pattern(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+
+        $data = $request->validate([
+            'employee_id' => ['required', 'integer'],
+            'pattern' => ['required', Rule::in(array_keys(Employee::WORK_MODELS))],
+            'work_shift_id' => ['required', 'integer'],
+            'off_weekdays' => ['required_if:pattern,' . Employee::MODEL_5X2, 'array', 'size:2'],
+            'off_weekdays.*' => ['integer', 'between:1,7', 'distinct'],
+            'first_day' => [
+                'required_if:pattern,' . Employee::MODEL_12X36, 'nullable', 'date',
+                'after_or_equal:' . $schedule->monthStart()->toDateString(),
+                'before_or_equal:' . $schedule->monthEnd()->toDateString(),
+            ],
+        ], [
+            'off_weekdays.size' => 'Marque exatamente 2 dias de folga na semana.',
+            'off_weekdays.required_if' => 'Marque os 2 dias de folga na semana.',
+            'first_day.required_if' => 'Informe o dia do primeiro plantão.',
+        ], [
+            'work_shift_id' => 'turno', 'first_day' => 'primeiro plantão', 'pattern' => 'padrão',
+        ]);
+
+        $employee = Employee::withTrashed()->findOrFail($data['employee_id']);
+        $shift = WorkShift::findOrFail($data['work_shift_id']);
+
+        try {
+            $count = $this->service->applyPattern($schedule, $employee, $data['pattern'], $shift, $data, $request->user());
+        } catch (WorkScheduleException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('work-schedules.show', $schedule)
+            ->with('success', "Padrão {$data['pattern']} aplicado a {$employee->name}: {$count} dia(s) de trabalho. Dias de férias, afastamento e fora do contrato ficaram de folga.");
+    }
+
+    public function publish(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+
+        $data = $request->validate([
+            'justification' => ['nullable', 'string', 'max:2000'],
+            'change_reason' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $version = $this->service->publish($schedule, $request->user(), $data['justification'] ?? null, $data['change_reason'] ?? null);
+        } catch (WorkScheduleException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('work-schedules.show', $schedule)
+            ->with('success', "Escala publicada (versão {$version->version}). Os funcionários com usuário no Lara foram avisados.");
+    }
+
+    public function version(Request $request, WorkSchedule $schedule, WorkScheduleVersion $version)
+    {
+        $this->authorizeVersion($request, $schedule, $version);
+
+        return view('work-schedules.version', $this->versionData($schedule, $version));
+    }
+
+    public function pdf(Request $request, WorkSchedule $schedule, WorkScheduleVersion $version)
+    {
+        $this->authorizeVersion($request, $schedule, $version);
+
+        $name = sprintf('escala-%s-%s-v%d.pdf',
+            str($schedule->sector?->name)->slug(), $schedule->monthStart()->format('Y-m'), $version->version);
+
+        return Pdf::loadView('work-schedules.pdf', $this->versionData($schedule, $version))
+            ->setPaper('a4', 'landscape')
+            ->download($name);
+    }
+
+    private function versionData(WorkSchedule $schedule, WorkScheduleVersion $version): array
+    {
+        $schedule->load('sector');
+        $version->load('publisher:id,name');
+
+        $entries = [];
+        foreach ($version->snapshot['entries'] ?? [] as $entry) {
+            $entries[$entry['employee_id']][$entry['date']] = $entry;
+        }
+
+        return [
+            'schedule' => $schedule,
+            'version' => $version,
+            'employees' => $version->snapshot['employees'] ?? [],
+            'entries' => $entries,
+            'days' => $this->days($schedule),
+            'holidays' => Holiday::whereDate('date', '>=', $schedule->monthStart()->toDateString())
+                ->whereDate('date', '<=', $schedule->monthEnd()->toDateString())->get()
+                ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])->all(),
+        ];
+    }
+
+    /** @return list<CarbonImmutable> */
+    private function days(WorkSchedule $schedule): array
+    {
+        $days = [];
+
+        for ($day = $schedule->monthStart(); $day->lte($schedule->monthEnd()); $day = $day->addDay()) {
+            $days[] = $day;
+        }
+
+        return $days;
+    }
+
+    private function month(?string $value): ?CarbonImmutable
+    {
+        if (!is_string($value) || !preg_match('/^\d{4}-\d{2}$/', $value)) {
+            return null;
+        }
+
+        return CarbonImmutable::createFromFormat('!Y-m', $value)->startOfMonth();
+    }
+
+    private function authorizeSector(Request $request, WorkSchedule $schedule): void
+    {
+        abort_unless(ScheduleAccess::reaches($request->user(), (int) $schedule->sector_id), 403);
+    }
+
+    private function authorizeVersion(Request $request, WorkSchedule $schedule, WorkScheduleVersion $version): void
+    {
+        $this->authorizeSector($request, $schedule);
+        abort_unless((int) $version->work_schedule_id === (int) $schedule->id, 404);
+    }
+}

@@ -56,6 +56,10 @@ use App\Http\Controllers\SectorController;
 use App\Http\Controllers\MySectorController;
 use App\Http\Controllers\CompTimeController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\WorkSchedule\MyWorkScheduleController;
+use App\Http\Controllers\WorkSchedule\WorkScheduleController;
+use App\Http\Controllers\WorkSchedule\WorkScheduleRuleController;
+use App\Http\Controllers\WorkSchedule\WorkShiftController;
 use App\Http\Controllers\ParkingAuthorizationController;
 use App\Http\Controllers\Parking\ElectricVehicleController;
 use App\Http\Controllers\Fleet\FleetController;
@@ -959,6 +963,44 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::delete('/concluir', [DocProgressController::class, 'reopen'])->name('reopen');
         });
     });
+
+    // Escalas dos setores (21/12/2026) — ver docs/funcionalidades/escala-funcionarios.md.
+    // ANTES do grupo de Funcionários: lá `/{employee}` casaria "escalas".
+    // A régua do setor (cada um só a dos próprios setores) é conferida no
+    // controller (ScheduleAccess); a rota confere a permissão da ação.
+    Route::prefix('funcionarios/escalas')->name('work-schedules.')->group(function () {
+        Route::prefix('regras')->name('rules.')->middleware('can:' . P::FUNCIONARIOS_ESCALA_REGRAS)
+            ->controller(WorkScheduleRuleController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('/limites', 'storeRule')->name('store');
+                Route::delete('/limites/{rule}', 'destroyRule')->name('destroy');
+                Route::post('/feriados', 'storeHoliday')->name('holidays.store');
+                Route::delete('/feriados/{holiday}', 'destroyHoliday')->name('holidays.destroy');
+            });
+
+        Route::prefix('turnos')->name('shifts.')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)
+            ->controller(WorkShiftController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::put('/{shift}', 'update')->name('update');
+                Route::delete('/{shift}', 'destroy')->name('destroy');
+            });
+
+        Route::controller(WorkScheduleController::class)->group(function () {
+            Route::get('/', 'index')->middleware('can:acessar-escalas')->name('index');
+            Route::post('/', 'open')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)->name('open');
+            Route::get('/{schedule}', 'show')->middleware('can:acessar-escalas')->whereNumber('schedule')->name('show');
+            Route::put('/{schedule}', 'save')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)->whereNumber('schedule')->name('save');
+            Route::post('/{schedule}/validar', 'validateGrid')->middleware(['can:' . P::FUNCIONARIOS_ESCALA_EDITAR, 'throttle:120,1'])->whereNumber('schedule')->name('validate');
+            Route::post('/{schedule}/padrao', 'pattern')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)->whereNumber('schedule')->name('pattern');
+            Route::post('/{schedule}/publicar', 'publish')->middleware('can:' . P::FUNCIONARIOS_ESCALA_PUBLICAR)->whereNumber('schedule')->name('publish');
+            Route::get('/{schedule}/versoes/{version}', 'version')->middleware('can:acessar-escalas')->whereNumber(['schedule', 'version'])->name('versions.show');
+            Route::get('/{schedule}/versoes/{version}/pdf', 'pdf')->middleware('can:acessar-escalas')->whereNumber(['schedule', 'version'])->name('versions.pdf');
+        });
+    });
+
+    // Minha escala: cada um vê os próprios dias publicados (pela matrícula). Sem permissão.
+    Route::get('/minha-escala', [MyWorkScheduleController::class, 'index'])->name('work-schedules.mine');
 
     // Funcionários: o cadastro do RH. É ele que autentica quem pede carro de
     // aplicativo (Bot WhatsApp) e quem dirige a frota (SIV) — ver

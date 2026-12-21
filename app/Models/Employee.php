@@ -33,6 +33,27 @@ class Employee extends Model
         self::SOURCE_SPREADSHEET => 'Planilha do RH',
     ];
 
+    /**
+     * Modelo de trabalho (coluna `work_model`, desde 21/12/2026): decide quais
+     * travas da escala valem — ver App\Services\WorkSchedule.
+     */
+    public const MODEL_5X2 = '5x2';
+    public const MODEL_12X36 = '12x36';
+
+    public const WORK_MODELS = [
+        self::MODEL_5X2 => '5x2',
+        self::MODEL_12X36 => '12x36',
+    ];
+
+    /** Sexo (coluna `sex`): feminino tem 2 domingos de folga por mês na escala. */
+    public const SEX_MALE = 'M';
+    public const SEX_FEMALE = 'F';
+
+    public const SEXES = [
+        self::SEX_MALE => 'Masculino',
+        self::SEX_FEMALE => 'Feminino',
+    ];
+
     protected $table = 'employees';
 
     protected $fillable = [
@@ -41,6 +62,8 @@ class Employee extends Model
         'cpf',
         'admission_date',
         'position',
+        'work_model',
+        'sex',
         'department',
         'sector_id',
         'termination_date',
