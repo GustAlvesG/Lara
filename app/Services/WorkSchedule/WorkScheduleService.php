@@ -69,29 +69,7 @@ final class WorkScheduleService
      */
     public function applyPattern(WorkSchedule $schedule, Employee $employee, string $pattern, WorkShift $shift, array $options, User $user): int
     {
-        $this->assertShiftOfSector($schedule, $shift);
-
-        if (!$schedule->employees()->contains('id', $employee->id)) {
-            throw new WorkScheduleException('Este funcionário não está na escala deste setor.');
-        }
-
-        $dates = match ($pattern) {
-            Employee::MODEL_5X2 => PatternGenerator::fiveByTwo(
-                $schedule->monthStart(),
-                array_map('intval', $options['off_weekdays'] ?? []),
-            ),
-            Employee::MODEL_12X36 => PatternGenerator::twelveByThirtySix(
-                $schedule->monthStart(),
-                CarbonImmutable::parse($options['first_day'] ?? $schedule->monthStart()),
-            ),
-            default => throw new WorkScheduleException('Padrão desconhecido.'),
-        };
-
-        $profile = EmployeeProfile::fromEmployee($employee->loadMissing('absences'));
-        $dates = array_values(array_filter(
-            $dates,
-            fn (string $date) => $profile->notEmployedReason($date) === null && $profile->absenceOn($date) === null,
-        ));
+        $dates = $this->previewPattern($schedule, collect([$employee]), $pattern, $shift, $options)[$employee->id];
 
         DB::transaction(function () use ($schedule, $employee, $shift, $dates, $user) {
             $before = $this->signature($schedule);
@@ -105,6 +83,49 @@ final class WorkScheduleService
         });
 
         return count($dates);
+    }
+
+    /**
+     * Os dias de trabalho de um padrão para vários funcionários, sem gravar: a
+     * tela põe na grade e o salvamento automático grava. Dias fora do contrato
+     * e de férias/afastamento ficam de folga.
+     *
+     * @param  iterable<Employee>  $employees
+     * @param  array{off_weekdays?: list<int>, first_day?: string}  $options
+     * @return array<int, list<string>>  employee_id => datas
+     */
+    public function previewPattern(WorkSchedule $schedule, iterable $employees, string $pattern, WorkShift $shift, array $options): array
+    {
+        $this->assertShiftOfSector($schedule, $shift);
+
+        $dates = match ($pattern) {
+            Employee::MODEL_5X2 => PatternGenerator::fiveByTwo(
+                $schedule->monthStart(),
+                array_map('intval', $options['off_weekdays'] ?? []),
+            ),
+            Employee::MODEL_12X36 => PatternGenerator::twelveByThirtySix(
+                $schedule->monthStart(),
+                CarbonImmutable::parse($options['first_day'] ?? $schedule->monthStart()),
+            ),
+            default => throw new WorkScheduleException('Padrão desconhecido.'),
+        };
+
+        $members = $schedule->employees()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $result = [];
+
+        foreach ($employees as $employee) {
+            if (!in_array((int) $employee->id, $members, true)) {
+                throw new WorkScheduleException('Este funcionário não está na escala deste setor.');
+            }
+
+            $profile = EmployeeProfile::fromEmployee($employee->loadMissing('absences'));
+            $result[(int) $employee->id] = array_values(array_filter(
+                $dates,
+                fn (string $date) => $profile->notEmployedReason($date) === null && $profile->absenceOn($date) === null,
+            ));
+        }
+
+        return $result;
     }
 
     /**

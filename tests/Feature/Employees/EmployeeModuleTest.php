@@ -360,6 +360,36 @@ class EmployeeModuleTest extends TestCase
         $this->assertFalse(Employee::where('employee_code', '88888')->exists());
     }
 
+    public function test_completar_modelo_e_sexo_em_lote(): void
+    {
+        $maria = $this->employee();
+        $joao = $this->employee(['employee_code' => '22222', 'name' => 'João Souza', 'cpf' => '11144477735']);
+        $completa = $this->employee(['employee_code' => '33333', 'name' => 'Ana Completa', 'cpf' => '12345678909', 'work_model' => '12x36', 'sex' => 'F']);
+
+        $this->actingAs($this->makeUser('Sem Acesso'))->get('/funcionarios/completar')->assertForbidden();
+
+        $this->actingAs($this->rh)->get('/funcionarios')->assertOk()->assertSee('Completar em lote');
+        $this->actingAs($this->rh)->get('/funcionarios/completar')->assertOk()
+            ->assertSee('Maria da Silva')->assertSee('João Souza')
+            ->assertDontSee('Ana Completa'); // por padrão, só os incompletos
+        $this->actingAs($this->rh)->get('/funcionarios/completar?faltando=0')->assertSee('Ana Completa');
+
+        // Linha parcial só mexe no que veio; vazio não apaga.
+        $this->actingAs($this->rh)->from('/funcionarios/completar')->put('/funcionarios/completar', ['employees' => [
+            $maria->id => ['work_model' => '5x2', 'sex' => 'F'],
+            $joao->id => ['work_model' => '12x36'],
+            $completa->id => ['sex' => ''],
+        ]])->assertRedirect('/funcionarios/completar')->assertSessionHas('success', '2 funcionários atualizados.');
+
+        $this->assertSame(['5x2', 'F'], [$maria->fresh()->work_model, $maria->fresh()->sex]);
+        $this->assertSame(['12x36', null], [$joao->fresh()->work_model, $joao->fresh()->sex]);
+        $this->assertSame('F', $completa->fresh()->sex);
+
+        $this->actingAs($this->rh)->put('/funcionarios/completar', ['employees' => [$joao->id => ['sex' => 'X', 'work_model' => '6x1']]])
+            ->assertSessionHasErrors(['employees.' . $joao->id . '.sex', 'employees.' . $joao->id . '.work_model']);
+        $this->assertSame('12x36', $joao->fresh()->work_model);
+    }
+
     public function test_planilha_com_erro_nao_grava_nada(): void
     {
         $this->actingAs($this->rh)->post('/funcionarios/import', ['spreadsheet' => $this->planilha([

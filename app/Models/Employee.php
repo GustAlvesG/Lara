@@ -225,6 +225,12 @@ class Employee extends Model
         });
     }
 
+    /** Sem modelo de trabalho ou sem sexo: a escala dessas pessoas não publica. */
+    public function scopeIncompleteProfile(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('work_model')->orWhereNull('sex'));
+    }
+
     /** Funcionários com rescisão já registrada e em vigor na data informada. */
     public function scopeTerminated(Builder $query, $date = null): Builder
     {

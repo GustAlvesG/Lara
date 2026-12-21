@@ -1013,6 +1013,8 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::post('/', 'store')->name('store');
             Route::get('/import/template', 'importTemplate')->name('import.template');
             Route::post('/import', 'import')->name('import');
+            Route::get('/completar', 'bulkProfile')->name('bulk-profile');
+            Route::put('/completar', 'updateBulkProfile')->name('bulk-profile.update');
             Route::get('/{employee}', 'show')->name('show')->withTrashed();
             Route::put('/{employee}', 'update')->name('update');
             Route::delete('/{employee}', 'destroy')->name('destroy');

@@ -58,6 +58,18 @@ Na tela **Funcionários**, clique em **Novo funcionário**. O formulário cadast
 
 Quando existe um usuário do Lara com a mesma matrícula, ele é **colocado no setor do funcionário** como colaborador — ao cadastrar, ao trocar setor ou matrícula, ao restaurar e ao importar planilha. A regra **só acrescenta**: trocar o funcionário de setor não tira o usuário do setor antigo (tire na tela Setores, se for o caso), e quem já estava no setor mantém o papel. Funcionário desligado ou excluído não leva ninguém a setor nenhum. Cuidado: setor dá acesso a telas do Lara.
 
+## Completar modelo de trabalho e sexo de vários funcionários
+<!-- telas: employees.index -->
+
+Quem foi cadastrado antes das Escalas não tem **Modelo de trabalho** nem **Sexo**, e sem os dois a escala da pessoa não publica. Enquanto faltar alguém, a tela **Funcionários** mostra o aviso "N funcionários ativos estão sem modelo de trabalho ou sexo" com o atalho **Completar em lote** (também no botão **Completar modelo e sexo**, no alto da tela).
+
+1. Na tela **Completar modelo de trabalho e sexo**, a lista começa em **Só os incompletos**. Para conferir todo mundo, escolha **Todos os ativos**. Dá para filtrar por setor e buscar por nome ou matrícula.
+2. Em cada linha, clique em **5x2** ou **12x36** e em **Masculino** ou **Feminino**. A linha mudada ganha uma faixa grená à esquerda, e o rodapé conta quantos funcionários mudaram.
+3. Atalho: filtre um setor e clique em **Preencher os vazios desta página com: 5x2** (ou **12x36**). O modelo vai para quem ainda não tem; quem já tem não muda. Depois ajuste um por um, se precisar.
+4. Clique em **Salvar as mudanças** no rodapé. Aparece "N funcionários atualizados.". Como a lista mostra só os incompletos, quem ficou completo sai dela.
+
+A tela mostra até 100 funcionários por página: salve antes de trocar de página (o navegador avisa se você tentar sair com mudanças não salvas). Nada é apagado por esta tela; para trocar um valor, clique na outra opção.
+
 ## Importar vários funcionários por planilha
 <!-- telas: employees.index -->
 
@@ -135,21 +147,34 @@ Na lista dá para mudar nome, sigla, horários e **Ativo**, e clicar em **Salvar
 
 Na tela **Escalas**, escolha o **Mês** e clique em **Ver**. A lista mostra os seus setores e a situação da escala: **Ainda não montada**, **Rascunho**, **Publicada** ou **Alterada, não publicada**. Clique em **Montar** (ou **Abrir**).
 
-A grade tem um funcionário por linha e um dia por coluna. Fim de semana fica com fundo cinza, e feriado com fundo amarelo claro. Em cada dia, escolha a **sigla do turno**; **—** é folga. A coluna **Mês** soma as horas de trabalho e os dias.
+A grade tem um funcionário por linha e um dia por coluna. Cada turno tem uma cor, e o dia de folga fica vazio, com contorno tracejado. Fim de semana fica com fundo cinza, feriado com fundo amarelo claro e um ponto amarelo no número do dia, e hoje aparece destacado. Dia antes da admissão ou depois da rescisão fica listrado e não se marca. A coluna **Mês** soma as horas de trabalho e os dias, e a linha **Trabalhando no dia**, no rodapé, conta quantos trabalham em cada dia.
 
-Para não marcar dia a dia, use **Aplicar padrão** embaixo do nome:
+**O jeito mais rápido: preencher com padrão, para vários de uma vez**
 
-- **5x2**: escolha o turno e marque **exatamente 2 folgas na semana** (ex.: Sáb e Dom).
-- **12x36**: escolha o turno e o **Primeiro plantão**; os seguintes caem um dia sim, um dia não.
+1. Marque a caixa ao lado do nome de quem vai receber o padrão. Atalhos em **Preencher com padrão**: marcar **todos**, **os 5x2**, **os 12x36** ou **ninguém**. A caixa do título marca a lista inteira.
+2. Clique em **Preencher com padrão** e escolha:
+   - **5x2**: o turno e as **2 folgas da semana** (já vem Sáb e Dom; clique em outro dia para trocar);
+   - **12x36**: o turno e o **Primeiro plantão** (**Dia 1**, **Dia 2** ou outra data); os seguintes caem um dia sim, um dia não. Para duas equipes que se revezam, aplique o Dia 1 a uma e o Dia 2 à outra.
+3. Clique em **Preencher N funcionários**.
 
-O padrão troca **todos os dias dele no mês** e deixa de folga os dias de férias, de afastamento e de antes da admissão ou depois da rescisão. Depois, ajuste dia a dia se precisar.
+O padrão troca o mês inteiro de quem estava marcado e deixa de folga os dias de férias, de afastamento e de fora do contrato. Se você marcar só gente de um modelo, o padrão já vem escolhido.
 
-Clique em **Salvar** para gravar o rascunho. Os funcionários **só veem a escala publicada**.
+**Ajustar dia a dia: o pincel**
+
+- No alto da grade, escolha um turno no **Pincel** (ou **Folga**) e clique nos dias. Também dá para **arrastar** o mouse por vários dias e funcionários de uma vez.
+- Clicar num dia que já tem o turno do pincel o devolve à folga. Arrastar a partir dele apaga o trecho.
+- **Shift+clique** preenche do último dia clicado até ali, na mesma linha.
+- No teclado: as **setas** andam pela grade; **1** a **9** põem o turno com esse número (aparece no pincel); **0**, **Delete** ou **Backspace** dão folga; **Espaço** aplica o pincel. Depois de marcar, o cursor anda para o dia seguinte, então dá para digitar a semana: 1 1 1 1 1 0 0.
+- **Desfazer** (Ctrl+Z) e **Refazer** (Ctrl+Y) desfazem e refazem qualquer mudança, inclusive um padrão.
+
+**Ações da linha**: o botão **⋯** ao lado do nome tem **Repetir a 1ª semana no mês** (os 7 primeiros dias se repetem até o fim do mês), **Copiar a escala de…** (copia o mês de outro funcionário) e **Limpar o mês (tudo folga)**. Repetir e copiar deixam de folga os dias de férias e afastamento.
+
+**Não há botão Salvar**: o Lara grava o rascunho sozinho logo depois de cada mudança. Ao lado de Desfazer aparece **Mudanças ainda não salvas…**, **Salvando…** ou **Tudo salvo às HH:MM**. Se a gravação falhar, aparece a mensagem em vermelho: clique nela para tentar de novo. O navegador avisa se você tentar sair antes de gravar. Os funcionários **só veem a escala publicada**.
 
 ## O que a escala confere
 <!-- telas: work-schedules.index -->
 
-A cada mudança na grade, o quadro **Conferência** se atualiza. O dia com problema ganha **contorno vermelho** (bloqueio: não publica) ou **amarelo** (aviso: publica com justificativa). Um traço amarelo embaixo do dia indica férias ou afastamento lançado pelo RH.
+A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O dia com problema ganha **contorno vermelho** (bloqueio: não publica) ou **amarelo** (aviso: publica com justificativa). Um traço amarelo embaixo do dia indica férias ou afastamento lançado pelo RH. **Clique num item da Conferência** para a grade mostrar os dias dele, piscando. As regras aparecem resumidas em **Regras que a escala confere**.
 
 **Bloqueia:**
 
@@ -171,14 +196,14 @@ A semana que atravessa o mês soma os dias da escala do mês vizinho. Os limites
 
 No quadro **Publicar**, embaixo da grade:
 
-1. Salve antes: com mudança não salva, o botão fica desligado ("Salve a escala antes de publicar.").
+1. Espere gravar: enquanto houver mudança não gravada, o botão fica desligado ("Aguarde o salvamento para publicar.").
 2. Com **bloqueio**, não publica ("Corrija os bloqueios para publicar.").
 3. Com **aviso**, escreva a **Justificativa dos avisos**.
 4. Clique em **Publicar**. Aparece "Escala publicada (versão N).". Os funcionários que têm usuário no Lara com a mesma matrícula recebem a notificação.
 
 Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, **Ver** abre a escala daquela versão, e **PDF** baixa a escala para o mural (A4 deitado).
 
-Para **alterar** uma escala publicada: mude a grade, salve (a situação vira **Alterada, não publicada**), escreva o **Motivo da alteração** e publique de novo. Sai a versão seguinte; as anteriores ficam guardadas como estavam.
+Para **alterar** uma escala publicada: mude a grade (ao gravar, a situação vira **Alterada, não publicada**), escreva o **Motivo da alteração** e publique de novo. Sai a versão seguinte; as anteriores ficam guardadas como estavam.
 
 ## Ver a minha escala
 
@@ -238,12 +263,12 @@ O vínculo é só pela **matrícula**: a matrícula do usuário (na tela Usuári
 ### "A escala tem N bloqueio(s). Corrija os dias marcados em vermelho antes de publicar."
 <!-- telas: work-schedules.index -->
 
-Algum dia fere uma regra da jornada. Leia o quadro **Conferência** da escala: cada linha diz o funcionário, o dia e o motivo (ex.: "Semana de 05/01 a 11/01: 44h de trabalho; o limite é 42h."). Troque o turno ou dê folga nos dias com contorno vermelho, salve e publique.
+Algum dia fere uma regra da jornada. Leia o quadro **Conferência** da escala: cada linha diz o funcionário, o dia e o motivo (ex.: "Semana de 05/01 a 11/01: 44h de trabalho; o limite é 42h."). Clique no item da Conferência para ver os dias na grade, troque o turno ou dê folga nos dias com contorno vermelho, espere aparecer **Tudo salvo** e publique.
 
 ### "Falta o modelo de trabalho (5x2 ou 12x36) no cadastro do funcionário."
 <!-- telas: work-schedules.index -->
 
-O funcionário foi cadastrado antes das Escalas. O RH completa **Modelo de trabalho** e **Sexo** na ficha (tela **Funcionários** › **Abrir a ficha**) ou pela planilha. Depois, abra a escala de novo.
+O funcionário foi cadastrado antes das Escalas. O RH completa **Modelo de trabalho** e **Sexo** em **Funcionários** › **Completar modelo e sexo** (vários de uma vez), na ficha ou pela planilha. Depois, abra a escala de novo.
 
 ### O funcionário não aparece na escala do setor
 <!-- telas: work-schedules.index -->

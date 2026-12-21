@@ -78,10 +78,19 @@ domingo que fecha a semana.
    mexe nos dias já marcados, porque a escala copia os horários para o dia.
 3. **Escalas** › mês › **Montar** (`funcionarios.escala.editar`): cria a escala do setor no mês
    (uma por setor e mês).
-4. Grade funcionário × dia. Cada mudança manda a grade para `POST …/validar`, que confere **sem
-   gravar** e devolve os problemas e a marcação de cada dia. **Aplicar padrão** (5x2 com as 2
-   folgas da semana, ou 12x36 a partir do primeiro plantão) troca o mês inteiro do funcionário e
-   deixa de folga os dias de férias, de afastamento e fora do contrato. **Salvar** grava o rascunho.
+4. Grade funcionário × dia, um quadro de pintar (desde 21/12/2026; antes era um select por dia).
+   O estado mora no navegador (`show.blade.php`): pincel de turno (clique, arrasto, Shift+clique
+   no trecho, teclado com setas, 1–9 e 0), desfazer/refazer, ações da linha (repetir a 1ª semana,
+   copiar de outro funcionário, limpar) e **Preencher com padrão** para vários funcionários de uma
+   vez: `POST …/padrao` com `employee_ids[]` e `Accept: application/json` **não grava**; o
+   `WorkScheduleService::previewPattern` devolve `{shift_id, dates: {employee_id: [Y-m-d]}}`, já
+   sem férias, afastamento e fora do contrato, e a tela põe na grade. Cada mudança agenda o
+   **salvamento automático** (~1 s): `PUT …` com `Accept: application/json` grava pelo `saveGrid` e
+   devolve a conferência (`ValidationResult::toArray`), os totais (`totals[employee_id]` com
+   `minutes`, `days`, `label`), `status`, `status_label` e `saved_at`. Sem JSON, as duas rotas
+   continuam com o comportamento antigo (redirect; `employee_id` grava o padrão de um só).
+   `POST …/validar` (confere sem gravar) continua disponível. Dias fora do contrato não se pintam;
+   férias e afastamento se pintam (só avisam), mas repetir, copiar e padrão os deixam de folga.
 5. **Publicar** (`funcionarios.escala.publicar`): não publica com bloqueio. Com aviso, exige a
    justificativa. Se a escala já foi publicada, exige o motivo da alteração. Sem mudança desde a
    última versão, não publica de novo. Cria `work_schedule_versions` com o snapshot e avisa no sino
@@ -129,7 +138,8 @@ Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 4. Na tela **Setores**: dar `funcionarios.escala.editar` e `funcionarios.escala.publicar` aos
    setores que montam a própria escala (ou só aos coordenadores), e `funcionarios.escala.todas` e
    `funcionarios.escala.regras` ao RH.
-5. O RH completa o **modelo de trabalho** e o **sexo** dos funcionários, pela ficha ou pela
+5. O RH completa o **modelo de trabalho** e o **sexo** dos funcionários, de vários de uma vez em
+   **Funcionários › Completar modelo e sexo** (`/funcionarios/completar`), pela ficha ou pela
    planilha. Sem isso, a escala de quem não tem esses dados não publica.
 6. Cadastrar os feriados do ano em **Regras da Escala**.
 

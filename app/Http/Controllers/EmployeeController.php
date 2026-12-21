@@ -78,7 +78,78 @@ class EmployeeController extends Controller
             'sectors' => Sector::orderBy('name')->pluck('name', 'id'),
             'filters' => $filters,
             'situations' => self::SITUATIONS,
+            'missingProfile' => Employee::active()->incompleteProfile()->count(),
         ]);
+    }
+
+    /**
+     * Completar modelo de trabalho e sexo em lote (21/12/2026): quem foi
+     * cadastrado antes da Escala não tem os dois, e sem eles a escala não
+     * publica. Lista os ativos (por padrão só os incompletos), 100 por página;
+     * o navegador só envia as linhas que mudaram.
+     */
+    public function bulkProfile(Request $request)
+    {
+        $filters = [
+            'sector_id' => $request->query('sector_id'),
+            'faltando' => $request->query('faltando', '1'),
+            'q' => $request->query('q'),
+        ];
+
+        $query = Employee::with('sector')->active()->orderBy('name');
+
+        if (filled($filters['sector_id'])) {
+            $query->where('sector_id', $filters['sector_id']);
+        }
+
+        if (filled($filters['q'])) {
+            $term = trim($filters['q']);
+            $query->where(fn (Builder $q) => $q->where('name', 'like', "%{$term}%")
+                ->orWhere('employee_code', 'like', "%{$term}%"));
+        }
+
+        if ($filters['faltando'] === '1') {
+            $query->incompleteProfile();
+        }
+
+        return view('employees.bulk-profile', [
+            'employees' => $query->paginate(100)->withQueryString(),
+            'sectors' => Sector::orderBy('name')->pluck('name', 'id'),
+            'filters' => $filters,
+            'missingTotal' => Employee::active()->incompleteProfile()->count(),
+        ]);
+    }
+
+    public function updateBulkProfile(Request $request)
+    {
+        $data = $request->validate([
+            'employees' => ['required', 'array', 'max:500'],
+            'employees.*.work_model' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(Employee::WORK_MODELS))],
+            'employees.*.sex' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(Employee::SEXES))],
+        ], [
+            'employees.required' => 'Nada mudou: escolha o modelo ou o sexo de alguém antes de salvar.',
+        ], [
+            'employees.*.work_model' => 'modelo de trabalho',
+            'employees.*.sex' => 'sexo',
+        ]);
+
+        $updated = 0;
+
+        Employee::whereIn('id', array_map('intval', array_keys($data['employees'])))
+            ->get()
+            ->each(function (Employee $employee) use ($data, &$updated) {
+                $changes = array_filter(
+                    \Illuminate\Support\Arr::only($data['employees'][$employee->id] ?? [], ['work_model', 'sex']),
+                    fn ($value) => filled($value),
+                );
+
+                if ($changes && $employee->update($changes) && $employee->wasChanged()) {
+                    $updated++;
+                }
+            });
+
+        return redirect()->back()
+            ->with('success', $updated === 1 ? '1 funcionário atualizado.' : "{$updated} funcionários atualizados.");
     }
 
     public function create(EmployeeImport $import)

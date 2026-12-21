@@ -44,7 +44,10 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
 - **Perfil**: `employees.work_model` (`5x2`/`12x36`) e `employees.sex` (`M`/`F`). Sem eles, quem
   tem dia marcado bloqueia a publicação.
 - **Travas** em `App\Services\WorkSchedule\Rules\*`, listadas em `ScheduleValidator::rules()`: a mesma
-  lista confere a grade enquanto monta (`POST …/validar`, sem gravar) e na publicação. O motor é
+  lista confere a grade no salvamento automático (`PUT` em JSON devolve a conferência; `POST …/validar`
+  confere sem gravar) e na publicação. A grade é um quadro de pintar com estado no navegador; o
+  padrão em lote é `POST …/padrao` em JSON com `employee_ids[]`, que só devolve os dias
+  (`previewPattern`, não grava). O motor é
   **puro** (teste Unit sem banco); `ScheduleContextBuilder` é quem lê o banco, inclusive os dias de
   outras escalas do funcionário (borda do mês, outro setor).
 - **Números com vigência** em `work_schedule_rules` (EC 141/2026: 42h desde 16/12/2026, 40h desde
@@ -57,6 +60,13 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   "Minha escala" (`/minha-escala`, sem permissão, só versão publicada).
 - Rotas da escala ficam **antes** do grupo `employees.*`, senão `/funcionarios/{employee}` casa
   "escalas".
+
+## Completar modelo e sexo em lote
+
+`/funcionarios/completar` (`employees.bulk-profile`, mesma permissão `funcionarios.gerenciar`):
+tabela com botões de opção para modelo de trabalho e sexo, 100 por página, por padrão só os ativos
+incompletos (`Employee::scopeIncompleteProfile`). O JS desabilita as linhas sem mudança antes do
+envio (por causa do `max_input_vars`); o `updateBulkProfile` ignora valor vazio, então nunca apaga.
 
 ## Planilha
 

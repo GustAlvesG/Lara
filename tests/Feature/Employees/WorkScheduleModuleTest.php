@@ -256,6 +256,57 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertFalse($schedule->entries()->whereDate('date', '2027-01-12')->exists());
     }
 
+    /**
+     * A grade de pintar (21/12/2026): o padrão em JSON só devolve os dias, de
+     * vários funcionários, sem gravar; o salvamento automático grava e devolve
+     * a conferência, os totais e o estado.
+     */
+    public function test_grade_de_pintar_padrao_em_lote_e_salvamento_automatico(): void
+    {
+        $joao = Employee::create([
+            'employee_code' => '22222', 'name' => 'João Souza', 'cpf' => '11144477735',
+            'sector_id' => $this->sectorId('Portaria'), 'work_model' => Employee::MODEL_12X36, 'sex' => Employee::SEX_MALE,
+        ]);
+        $this->maria->absences()->create(['type' => 'vacation', 'start_date' => '2027-01-11', 'end_date' => '2027-01-15']);
+        $schedule = $this->openJanuary();
+        $shift = $this->shift();
+
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('Pincel')->assertSee('Preencher com padrão')->assertSee('Trabalhando no dia');
+
+        $dates = $this->actingAs($this->coordinator)->postJson(route('work-schedules.pattern', $schedule), [
+            'employee_ids' => [$this->maria->id, $joao->id],
+            'pattern' => '5x2',
+            'work_shift_id' => $shift->id,
+            'off_weekdays' => [6, 7],
+        ])->assertOk()->assertJsonPath('shift_id', $shift->id)->json('dates');
+
+        $this->assertCount(16, $dates[$this->maria->id]); // 21 dias úteis menos 5 de férias
+        $this->assertCount(21, $dates[$joao->id]);
+        $this->assertSame(0, $schedule->entries()->count(), 'O padrão em JSON não grava.');
+
+        $this->actingAs($this->coordinator)->postJson(route('work-schedules.pattern', $schedule), [
+            'employee_ids' => [$this->maria->id], 'pattern' => '5x2', 'work_shift_id' => $shift->id, 'off_weekdays' => [6],
+        ])->assertStatus(422)->assertJsonValidationErrors('off_weekdays');
+
+        $cells = [$joao->id => array_fill_keys($dates[$joao->id], (string) $shift->id)];
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])
+            ->assertOk()
+            ->assertJsonPath('status', WorkSchedule::STATUS_DRAFT)
+            ->assertJsonPath('totals.' . $joao->id . '.days', 21)
+            ->assertJsonPath('totals.' . $joao->id . '.label', '176h24')
+            ->assertJsonStructure(['saved_at', 'status_label', 'can_publish', 'issues', 'cells']);
+        $this->assertSame(21, $schedule->entries()->count());
+
+        $outros = WorkShift::create([
+            'sector_id' => $this->sectorId('Comercial'), 'name' => 'Outro', 'code' => 'X',
+            'start_time' => '08:00', 'end_time' => '12:00', 'active' => true,
+        ]);
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$joao->id => ['2027-01-05' => (string) $outros->id]]])
+            ->assertStatus(422)->assertJson(['message' => 'A grade tem um turno que não é deste setor. Recarregue a tela.']);
+        $this->assertSame(21, $schedule->entries()->count());
+    }
+
     public function test_turno_de_outro_setor_e_recusado_e_turno_usado_fica_inativo(): void
     {
         $schedule = $this->openJanuary();

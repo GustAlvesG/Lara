@@ -1,40 +1,153 @@
 {{--
-    A escala de um setor num mês: grade funcionário × dia. Cada célula é o
-    turno do dia (vazio = folga). A cada mudança, a grade vai ao servidor
-    (work-schedules.validate) e volta com os bloqueios e avisos — a mesma
-    conferência da publicação (ScheduleValidator). Salvar grava o rascunho;
-    publicar congela uma versão.
+    A escala de um setor num mês: grade funcionário × dia. Desde 21/12/2026 a
+    grade é um quadro de pintar (antes era um select por célula):
+
+    - escolhe-se um turno no "pincel" e clica ou arrasta pelos dias; clicar num
+      dia que já tem o turno do pincel o devolve à folga;
+    - teclado: setas andam, 1–9 põem o turno N e 0 (ou Delete) a folga;
+      Shift+clique preenche do último dia clicado até ali; Ctrl+Z desfaz;
+    - "Preencher com padrão" aplica 5x2 ou 12x36 a vários funcionários de uma
+      vez (work-schedules.pattern em JSON, que não grava: só devolve os dias);
+    - cada linha tem "Repetir a 1ª semana", "Copiar de…" e "Limpar o mês";
+    - salvamento automático (work-schedules.save em JSON), que devolve a
+      conferência (ScheduleValidator), os totais e o estado da escala.
+
+    Dias fora do contrato não se pintam; férias e afastamento se pintam (só
+    avisam), mas os preenchimentos em lote os deixam de folga.
 --}}
 @php
     use App\Models\Employee;
+    use App\Services\WorkSchedule\EmployeeProfile;
     use App\Services\WorkSchedule\Fmt;
+    use App\Services\WorkSchedule\WorkTime;
+    use App\Models\WorkSchedule\WorkSchedule;
 
     $weekdays = ['', 'S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+    $weekdayNames = [1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb', 7 => 'Dom'];
     $statusKind = ['draft' => 'off', 'published' => 'ok', 'changed' => 'warn'];
     $flags = $result->cellFlags();
     $names = $employees->mapWithKeys(fn ($e) => [$e->id => $e->name])->all();
-    $issuesByEmployee = collect($result->issues)->groupBy(fn ($i) => $i->employeeId);
     $editable = $canEdit && $shifts->isNotEmpty();
-    $validateUrl = route('work-schedules.validate', $schedule);
+    $today = now()->toDateString();
+    $hues = [215, 150, 30, 275, 190, 335, 95, 55];
+
+    // Turnos: cor pela ordem; número do atalho só para os ativos.
+    $shiftData = [];
+    $brushNumber = 0;
+    foreach ($shifts->values() as $index => $shift) {
+        $shiftData[(string) $shift->id] = [
+            'id' => (string) $shift->id,
+            'code' => $shift->code,
+            'name' => $shift->name,
+            'time' => $shift->start_time . '–' . $shift->end_time,
+            'minutes' => WorkTime::workMinutes($shift->spanMinutes(), $limits->breakMinutes),
+            'hue' => $hues[$index % count($hues)],
+            'active' => (bool) $shift->active,
+            'key' => $shift->active && $brushNumber < 9 ? (string) ++$brushNumber : null,
+        ];
+    }
+
+    // O que cada dia é para cada funcionário: turno, ausência do RH, fora do contrato.
+    $grid = [];
+    $absent = [];
+    $outside = [];
+    foreach ($employees as $employee) {
+        $profile = EmployeeProfile::fromEmployee($employee);
+        foreach ($days as $day) {
+            $date = $day->toDateString();
+            $entry = $entries[$employee->id][$date] ?? null;
+            $grid[$employee->id][$date] = $entry?->work_shift_id ? (string) $entry->work_shift_id : '';
+            if ($reason = $profile->notEmployedReason($date)) {
+                $outside[$employee->id][$date] = $reason;
+            } elseif ($absence = $profile->absenceOn($date)) {
+                $absent[$employee->id][$date] = $absence['label'];
+            }
+        }
+    }
+
+    $boot = [
+        'saveUrl' => route('work-schedules.save', $schedule),
+        'patternUrl' => route('work-schedules.pattern', $schedule),
+        'names' => (object) $names,
+        'models' => (object) $employees->mapWithKeys(fn ($e) => [$e->id => $e->work_model])->all(),
+        'days' => array_map(fn ($d) => $d->toDateString(), $days),
+        'shifts' => (object) $shiftData,
+        'grid' => (object) array_map(fn ($row) => (object) $row, $grid),
+        'absent' => (object) $absent,
+        'outside' => (object) $outside,
+        'status' => $schedule->status,
+        'result' => $result->toArray(),
+    ];
 @endphp
 
 <x-app-layout :bootstrap-grid="false">
     <style>
-        .ws-grid th, .ws-grid td { white-space: nowrap; }
-        .ws-grid .ws-sticky { position: sticky; left: 0; z-index: 1; background: rgb(var(--surface)); }
-        .ws-grid .ws-off { background: rgb(var(--subtle)); }
+        .ws-wrap { max-height: calc(100vh - 11rem); overflow: auto; overscroll-behavior: contain; }
+        .ws-grid { border-collapse: separate; border-spacing: 0; font-size: 13px; }
+        .ws-grid th, .ws-grid td { white-space: nowrap; padding: 3px 2px; background: rgb(var(--surface)); }
+        .ws-grid thead th { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid rgb(var(--line)); padding-top: 8px; padding-bottom: 6px; }
+        .ws-grid tfoot td { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid rgb(var(--line)); padding-top: 6px; padding-bottom: 6px; }
+        .ws-grid .ws-name { position: sticky; left: 0; z-index: 1; min-width: 13rem; max-width: 16rem; padding: 4px 10px 4px 14px; border-right: 1px solid rgb(var(--line)); }
+        .ws-grid .ws-total { position: sticky; right: 0; z-index: 1; padding: 4px 14px; border-left: 1px solid rgb(var(--line)); text-align: right; }
+        .ws-grid thead .ws-name, .ws-grid thead .ws-total, .ws-grid tfoot .ws-name, .ws-grid tfoot .ws-total { z-index: 3; }
+        .ws-grid tbody tr:hover > td { background: rgb(var(--subtle)); }
+        .ws-grid .ws-weekend { background: rgb(var(--subtle)); }
         .ws-grid .ws-holiday { background: rgb(var(--warn-soft)); }
-        .ws-cell { width: 3.4rem; height: 2rem; padding: 0 .25rem; border-radius: .5rem; border: 1px solid rgb(var(--line)); background: rgb(var(--surface)); color: rgb(var(--ink)); font-size: .75rem; text-align: center; }
-        .ws-cell.ws-work { font-weight: 700; }
-        .ws-flag-block { outline: 2px solid rgb(var(--danger)); outline-offset: 1px; }
-        .ws-flag-warn { outline: 2px solid rgb(var(--warn)); outline-offset: 1px; }
-        .ws-absence { box-shadow: inset 0 -3px 0 rgb(var(--warn)); }
+        .ws-grid .ws-week { padding-left: 10px; }
+        .ws-day { display: grid; line-height: 1.15; text-align: center; font-size: 11px; color: rgb(var(--ink-3)); font-weight: 700; }
+        .ws-day b { font-size: 13px; color: rgb(var(--ink)); justify-self: center; }
+        .ws-day.is-today b { color: #fff; background: rgb(var(--grena)); border-radius: 9999px; padding: 0 5px; }
+        .ws-day .ws-hol { width: 6px; height: 6px; border-radius: 9999px; background: rgb(var(--warn)); margin: 2px auto 0; }
+
+        .ws-c { width: 2.35rem; height: 2.1rem; display: grid; place-items: center; border-radius: .5rem; font-size: 12px; font-weight: 800;
+                letter-spacing: .02em; border: 1px dashed rgb(var(--line-strong)); color: rgb(var(--ink-3)); user-select: none; transition: background .08s, transform .08s; }
+        .ws-editable .ws-c { cursor: pointer; touch-action: manipulation; }
+        .ws-editable .ws-c:hover { transform: scale(1.07); }
+        .ws-c:focus { outline: none; }
+        .ws-c:focus-visible { outline: 3px solid rgb(var(--grena)); outline-offset: 1px; }
+        .ws-c.is-work { border: 1px solid hsl(var(--h) 45% 72%); background: hsl(var(--h) 85% 92%); color: hsl(var(--h) 60% 26%); }
+        .dark .ws-c.is-work { border-color: hsl(var(--h) 35% 38%); background: hsl(var(--h) 35% 24%); color: hsl(var(--h) 85% 85%); }
+        .ws-c.is-outside { border: 0; cursor: not-allowed !important; transform: none !important;
+                background: repeating-linear-gradient(45deg, rgb(var(--line)), rgb(var(--line)) 3px, transparent 3px, transparent 7px); }
+        .ws-c.is-absent { box-shadow: inset 0 -4px 0 rgb(var(--warn)); }
+        .ws-c.is-block { outline: 2px solid rgb(var(--danger)); outline-offset: 1px; }
+        .ws-c.is-warn { outline: 2px solid rgb(var(--warn)); outline-offset: 1px; }
+        .ws-c.is-pulse { animation: ws-pulse 1.2s ease-out 2; }
+        @keyframes ws-pulse { 0% { box-shadow: 0 0 0 0 rgb(var(--grena) / .7); } 100% { box-shadow: 0 0 0 12px rgb(var(--grena) / 0); } }
+
+        .ws-chip { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .75rem .3rem .35rem; border-radius: 9999px; border: 1px solid rgb(var(--line-strong));
+                   background: rgb(var(--surface)); font-size: 13px; color: rgb(var(--ink-2)); cursor: pointer; transition: box-shadow .1s, border-color .1s; }
+        .ws-chip:hover { border-color: rgb(var(--ink-3)); }
+        .ws-chip[aria-pressed="true"] { border-color: rgb(var(--grena)); box-shadow: 0 0 0 3px rgb(var(--grena-tint)); color: rgb(var(--ink)); }
+        .ws-chip .ws-c { width: 2rem; height: 1.7rem; cursor: inherit; }
+        .ws-chip kbd { font: 700 10px/1 ui-monospace, monospace; color: rgb(var(--ink-3)); border: 1px solid rgb(var(--line-strong)); border-radius: 4px; padding: 2px 4px; }
+
+        .ws-seg { display: inline-flex; border: 1px solid rgb(var(--line-strong)); border-radius: 9999px; overflow: hidden; background: rgb(var(--surface)); }
+        .ws-seg button { padding: .3rem .75rem; font-size: 13px; font-weight: 700; color: rgb(var(--ink-2)); }
+        .ws-seg button + button { border-left: 1px solid rgb(var(--line-strong)); }
+        .ws-seg button[aria-pressed="true"] { background: rgb(var(--grena)); color: #fff; }
+
+        .ws-menu { position: fixed; z-index: 50; min-width: 15rem; border-radius: 1rem; border: 1px solid rgb(var(--line)); background: rgb(var(--surface)); box-shadow: var(--shadow-pop); padding: .4rem; }
+        .ws-menu button { display: block; width: 100%; text-align: left; padding: .5rem .75rem; border-radius: .6rem; font-size: 13px; color: rgb(var(--ink)); }
+        .ws-menu button:hover { background: rgb(var(--subtle)); }
+        .ws-menu select { width: 100%; font-size: 13px; color: rgb(var(--ink)); }
+        .ws-save { display: inline-flex; align-items: center; gap: .45rem; font-size: 13px; color: rgb(var(--ink-3)); }
+        .ws-save::before { content: ''; width: 8px; height: 8px; border-radius: 9999px; background: rgb(var(--ok)); }
+        .ws-save[data-state="dirty"]::before, .ws-save[data-state="saving"]::before { background: rgb(var(--warn)); }
+        .ws-save[data-state="error"] { color: rgb(var(--danger)); cursor: pointer; font-weight: 700; }
+        .ws-save[data-state="error"]::before { background: rgb(var(--danger)); }
+        .ws-issue { cursor: pointer; border-radius: .6rem; padding: .35rem .6rem; margin: 0 -.6rem; }
+        .ws-issue:hover { background: rgb(var(--subtle)); }
     </style>
 
     <x-page wide>
         <x-page-title :title="'Escala — ' . $schedule->sector->name" :back="route('work-schedules.index', ['mes' => $schedule->monthStart()->format('Y-m')])">
             {{ $schedule->monthLabel() }} ·
-            <x-pill :kind="$statusKind[$schedule->status] ?? 'off'">{{ $schedule->statusLabel() }}</x-pill>
+            <span id="ws-status">
+                @foreach ($statusKind as $value => $kind)
+                    <span data-status="{{ $value }}" @if ($schedule->status !== $value) hidden @endif><x-pill :kind="$kind">{{ WorkSchedule::STATUSES[$value] ?? $value }}</x-pill></span>
+                @endforeach
+            </span>
             @if ($schedule->current_version > 0)
                 <span class="text-sm text-ink-3">· versão publicada: {{ $schedule->current_version }}</span>
             @endif
@@ -46,26 +159,6 @@
         </x-page-title>
 
         @include('partials.alerts')
-
-        <section class="rounded-card bg-surface p-5 text-sm text-ink-2 shadow-card sm:px-6">
-            <p>
-                <strong class="text-ink">5x2:</strong> até {{ Fmt::hours($limits->dailyMinutes) }} de trabalho por dia (mais {{ Fmt::hours($limits->breakMinutes) }} de intervalo, descontado sozinho),
-                até {{ Fmt::hours($limits->weeklyMinutes) }} de segunda a domingo e {{ $limits->restDaysPerWeek }} folgas na semana.
-                <strong class="text-ink">12x36:</strong> plantão de até 12h e 36h de descanso depois dele.
-                <strong class="text-ink">Todos:</strong> 11h de descanso entre um dia e outro, no máximo 6 dias seguidos e, para funcionárias, 2 domingos de folga no mês.
-            </p>
-            @if ($shifts->isNotEmpty())
-                <p class="mt-2">
-                    <strong class="text-ink">Turnos:</strong>
-                    @foreach ($shifts as $shift)
-                        <span class="mr-3"><span class="font-mono font-bold text-ink">{{ $shift->code }}</span> {{ $shift->name }} {{ $shift->describe($limits->breakMinutes) }}@unless ($shift->active) (inativo)@endunless</span>
-                    @endforeach
-                </p>
-            @endif
-            <p class="mt-2 text-xs text-ink-3">
-                Célula vazia = folga. Contorno vermelho = bloqueio (não publica); amarelo = aviso (publica com justificativa). Traço amarelo embaixo = férias ou afastamento registrado pelo RH. Fundo cinza = fim de semana; amarelo claro = feriado.
-            </p>
-        </section>
 
         @if ($shifts->isEmpty())
             <x-empty-state icon="clock">
@@ -79,295 +172,695 @@
         @if ($employees->isEmpty())
             <x-empty-state icon="users">Nenhum funcionário deste setor está empregado neste mês.</x-empty-state>
         @else
-            <form method="POST" action="{{ route('work-schedules.save', $schedule) }}" id="ws-form" class="overflow-hidden rounded-card bg-surface shadow-card">
-                @csrf
-                @method('PUT')
+            <section class="overflow-hidden rounded-card bg-surface shadow-card">
+                {{-- Barra: pincel, padrão, desfazer e o estado do salvamento. --}}
+                <div class="flex flex-col gap-3 border-b border-line p-4 sm:px-5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if ($editable)
+                            <span class="mr-1 text-xs font-bold uppercase tracking-wide text-ink-3">Pincel</span>
+                            @foreach ($shiftData as $shift)
+                                @continue(!$shift['active'])
+                                <button type="button" class="ws-chip" data-brush="{{ $shift['id'] }}" aria-pressed="false" title="{{ $shift['name'] }} · {{ $shift['time'] }} · {{ Fmt::hours($shift['minutes']) }} de trabalho">
+                                    <span class="ws-c is-work" style="--h: {{ $shift['hue'] }}">{{ $shift['code'] }}</span>
+                                    <span><span class="font-bold text-ink">{{ $shift['name'] }}</span> <span class="text-ink-3">{{ $shift['time'] }}</span></span>
+                                    @if ($shift['key'])<kbd>{{ $shift['key'] }}</kbd>@endif
+                                </button>
+                            @endforeach
+                            <button type="button" class="ws-chip" data-brush="" aria-pressed="false" title="Folga">
+                                <span class="ws-c"></span><span class="font-bold text-ink">Folga</span><kbd>0</kbd>
+                            </button>
+                        @else
+                            <span class="mr-1 text-xs font-bold uppercase tracking-wide text-ink-3">Turnos</span>
+                            @foreach ($shiftData as $shift)
+                                <span class="ws-chip" style="cursor: default">
+                                    <span class="ws-c is-work" style="--h: {{ $shift['hue'] }}">{{ $shift['code'] }}</span>
+                                    <span><span class="font-bold text-ink">{{ $shift['name'] }}</span> <span class="text-ink-3">{{ $shift['time'] }}</span></span>
+                                </span>
+                            @endforeach
+                        @endif
+                    </div>
 
-                <div class="overflow-x-auto">
-                    <table class="ws-grid min-w-full text-sm">
+                    @if ($editable)
+                        <div class="flex flex-wrap items-center gap-2">
+                            <x-secondary-button size="sm" id="ws-pattern-toggle" aria-expanded="false" aria-controls="ws-pattern">
+                                <x-icon name="bolt" /> Preencher com padrão
+                            </x-secondary-button>
+                            <x-secondary-button size="sm" id="ws-undo" disabled title="Desfazer (Ctrl+Z)"><x-icon name="undo" /> Desfazer</x-secondary-button>
+                            <x-secondary-button size="sm" id="ws-redo" disabled title="Refazer (Ctrl+Y)"><x-icon name="redo" /> Refazer</x-secondary-button>
+                            <span class="ws-save ml-auto" id="ws-save" data-state="saved" aria-live="polite">Tudo salvo</span>
+                        </div>
+
+                        {{-- Padrão para vários de uma vez. --}}
+                        <div id="ws-pattern" hidden class="grid gap-4 rounded-2xl border border-line bg-subtle p-4 text-sm text-ink-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-ink">Para quem:</span>
+                                <span id="ws-pattern-who">marque na grade (caixa ao lado do nome)</span>
+                                <span class="text-ink-3">· marcar</span>
+                                <button type="button" class="font-bold text-grena-ink hover:underline" data-select="all">todos</button>
+                                <button type="button" class="font-bold text-grena-ink hover:underline" data-select="5x2">os 5x2</button>
+                                <button type="button" class="font-bold text-grena-ink hover:underline" data-select="12x36">os 12x36</button>
+                                <button type="button" class="font-bold text-grena-ink hover:underline" data-select="none">ninguém</button>
+                            </div>
+                            <div class="flex flex-wrap items-end gap-5">
+                                <div class="grid gap-1">
+                                    <span class="text-xs font-bold text-ink-3">Padrão</span>
+                                    <div class="ws-seg" id="ws-pattern-model">
+                                        @foreach (Employee::WORK_MODELS as $value => $label)
+                                            <button type="button" data-model="{{ $value }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}">{{ $label }}</button>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <label class="grid gap-1">
+                                    <span class="text-xs font-bold text-ink-3">Turno</span>
+                                    <select id="ws-pattern-shift" class="h-9 rounded-full border border-line-strong bg-surface px-3 text-sm text-ink">
+                                        @foreach ($shiftData as $shift)
+                                            @continue(!$shift['active'])
+                                            <option value="{{ $shift['id'] }}">{{ $shift['code'] }} — {{ $shift['name'] }} ({{ $shift['time'] }})</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                <div class="grid gap-1" data-part="5x2">
+                                    <span class="text-xs font-bold text-ink-3">Folgas da semana (2)</span>
+                                    <div class="ws-seg" id="ws-pattern-off">
+                                        @foreach ($weekdayNames as $iso => $label)
+                                            <button type="button" data-iso="{{ $iso }}" aria-pressed="{{ in_array($iso, [6, 7], true) ? 'true' : 'false' }}">{{ $label }}</button>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <div class="grid gap-1" data-part="12x36" hidden>
+                                    <span class="text-xs font-bold text-ink-3">Primeiro plantão</span>
+                                    <div class="flex items-center gap-2">
+                                        <div class="ws-seg" id="ws-pattern-start">
+                                            <button type="button" data-first="{{ $schedule->monthStart()->toDateString() }}" aria-pressed="true">Dia 1</button>
+                                            <button type="button" data-first="{{ $schedule->monthStart()->addDay()->toDateString() }}" aria-pressed="false">Dia 2</button>
+                                        </div>
+                                        <input type="date" id="ws-pattern-first" class="h-9 rounded-full border border-line-strong bg-surface px-3 text-sm text-ink"
+                                               min="{{ $schedule->monthStart()->toDateString() }}" max="{{ $schedule->monthEnd()->toDateString() }}"
+                                               value="{{ $schedule->monthStart()->toDateString() }}" aria-label="Dia do primeiro plantão">
+                                    </div>
+                                </div>
+                                <x-primary-button type="button" id="ws-pattern-apply">Preencher</x-primary-button>
+                            </div>
+                            <p class="text-xs text-ink-3">Troca o mês inteiro de quem estiver marcado. Férias, afastamento e dias fora do contrato ficam de folga. Dá para desfazer.</p>
+                            <p id="ws-pattern-error" class="text-sm font-bold text-danger" hidden></p>
+                        </div>
+                    @endif
+                </div>
+
+                <div class="ws-wrap {{ $editable ? 'ws-editable' : '' }}" id="ws-wrap">
+                    <table class="ws-grid min-w-full" id="ws-grid">
                         <thead>
-                            <tr class="border-b border-line">
-                                <th class="ws-sticky px-4 py-2 text-left text-xs font-bold text-ink-3">Funcionário</th>
+                            <tr>
+                                <th class="ws-name text-left text-xs font-bold text-ink-3">
+                                    @if ($editable)
+                                        <label class="inline-flex items-center gap-2"><input type="checkbox" id="ws-check-all" class="rounded border-line-strong text-grena" aria-label="Marcar todos"> Funcionário</label>
+                                    @else
+                                        Funcionário
+                                    @endif
+                                </th>
                                 @foreach ($days as $day)
                                     @php $date = $day->toDateString(); @endphp
-                                    <th class="px-1 py-2 text-center text-xs font-bold text-ink-3 {{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-off' : '') }}"
-                                        @isset($holidays[$date]) title="{{ $holidays[$date] }}" @endisset>
-                                        {{ $day->format('d') }}<br><span class="font-normal">{{ $weekdays[$day->dayOfWeekIso] }}</span>
+                                    <th class="{{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-weekend' : '') }} {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}"
+                                        title="{{ $day->format('d/m') }} · {{ $weekdayNames[$day->dayOfWeekIso] }}{{ isset($holidays[$date]) ? ' · ' . $holidays[$date] : '' }}">
+                                        <span class="ws-day {{ $date === $today ? 'is-today' : '' }}">
+                                            <b>{{ $day->format('d') }}</b>{{ $weekdays[$day->dayOfWeekIso] }}
+                                            @isset($holidays[$date])<span class="ws-hol"></span>@endisset
+                                        </span>
                                     </th>
                                 @endforeach
-                                <th class="px-4 py-2 text-right text-xs font-bold text-ink-3">Mês</th>
+                                <th class="ws-total text-xs font-bold text-ink-3">Mês</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($employees as $employee)
-                                @php $profile = \App\Services\WorkSchedule\EmployeeProfile::fromEmployee($employee); @endphp
-                                <tr class="border-b border-line last:border-0">
-                                    <td class="ws-sticky px-4 py-2 align-top">
-                                        <div class="font-semibold text-ink">{{ $employee->name }}</div>
-                                        <div class="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-ink-3">
-                                            <span class="font-mono">{{ $employee->employee_code }}</span> ·
-                                            {{ Employee::WORK_MODELS[$employee->work_model] ?? 'sem modelo' }} ·
-                                            {{ Employee::SEXES[$employee->sex] ?? 'sem sexo' }}
-                                        </div>
-                                        @if ($editable)
-                                            <details class="mt-1 text-xs">
-                                                <summary class="cursor-pointer font-bold text-grena-ink">Aplicar padrão</summary>
-                                                <div class="mt-2 grid gap-2 rounded-xl border border-line p-3" data-pattern-form>
-                                                    <input type="hidden" name="employee_id" value="{{ $employee->id }}" form="ws-pattern-{{ $employee->id }}">
-                                                    <label class="grid gap-1">Padrão
-                                                        <select name="pattern" class="ws-cell" style="width:auto" form="ws-pattern-{{ $employee->id }}" data-pattern-select>
-                                                            @foreach (Employee::WORK_MODELS as $value => $label)
-                                                                <option value="{{ $value }}" @selected(($employee->work_model ?? Employee::MODEL_5X2) === $value)>{{ $label }}</option>
-                                                            @endforeach
-                                                        </select>
-                                                    </label>
-                                                    <label class="grid gap-1">Turno
-                                                        <select name="work_shift_id" class="ws-cell" style="width:auto" form="ws-pattern-{{ $employee->id }}">
-                                                            @foreach ($shifts->where('active', true) as $shift)
-                                                                <option value="{{ $shift->id }}">{{ $shift->code }} — {{ $shift->name }} ({{ $shift->start_time }}–{{ $shift->end_time }})</option>
-                                                            @endforeach
-                                                        </select>
-                                                    </label>
-                                                    <fieldset data-pattern-part="5x2">
-                                                        <legend>Folgas na semana (marque 2)</legend>
-                                                        @foreach ([1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb', 7 => 'Dom'] as $iso => $label)
-                                                            <label class="mr-2 inline-flex items-center gap-1">
-                                                                <input type="checkbox" name="off_weekdays[]" value="{{ $iso }}" form="ws-pattern-{{ $employee->id }}" @checked(in_array($iso, [6, 7], true))> {{ $label }}
-                                                            </label>
-                                                        @endforeach
-                                                    </fieldset>
-                                                    <label class="grid gap-1" data-pattern-part="12x36">Primeiro plantão
-                                                        <input type="date" name="first_day" class="ws-cell" style="width:auto" form="ws-pattern-{{ $employee->id }}"
-                                                            min="{{ $schedule->monthStart()->toDateString() }}" max="{{ $schedule->monthEnd()->toDateString() }}"
-                                                            value="{{ $schedule->monthStart()->toDateString() }}">
-                                                    </label>
-                                                    <p class="text-ink-3">Troca todos os dias dele no mês. Férias, afastamento e dias fora do contrato ficam de folga.</p>
-                                                    <button type="submit" form="ws-pattern-{{ $employee->id }}" class="justify-self-start rounded-full bg-grena px-3 py-1 font-bold text-white">Aplicar</button>
+                                <tr>
+                                    <td class="ws-name">
+                                        <div class="flex items-center gap-2">
+                                            @if ($editable)
+                                                <input type="checkbox" class="rounded border-line-strong text-grena" data-check="{{ $employee->id }}" aria-label="Marcar {{ $employee->name }}">
+                                            @endif
+                                            <div class="min-w-0 flex-1">
+                                                <div class="truncate font-semibold text-ink" title="{{ $employee->name }}">{{ $employee->name }}</div>
+                                                <div class="text-xs text-ink-3">
+                                                    <span class="font-mono">{{ $employee->employee_code }}</span> ·
+                                                    <span class="{{ $employee->work_model ? '' : 'font-bold text-danger' }}">{{ Employee::WORK_MODELS[$employee->work_model] ?? 'sem modelo' }}</span> ·
+                                                    <span class="{{ $employee->sex ? '' : 'font-bold text-danger' }}">{{ Employee::SEXES[$employee->sex] ?? 'sem sexo' }}</span>
                                                 </div>
-                                            </details>
-                                        @endif
+                                            </div>
+                                            @if ($editable)
+                                                <button type="button" class="grid h-7 w-7 place-items-center rounded-full text-lg leading-none text-ink-3 hover:bg-subtle hover:text-ink" data-row-menu="{{ $employee->id }}"
+                                                        aria-label="Mais ações para {{ $employee->name }}" title="Repetir semana, copiar, limpar">⋯</button>
+                                            @endif
+                                        </div>
                                     </td>
                                     @foreach ($days as $day)
                                         @php
                                             $date = $day->toDateString();
-                                            $entry = $entries[$employee->id][$date] ?? null;
-                                            $flag = $flags[$employee->id][$date] ?? null;
-                                            $absence = $profile->absenceOn($date);
-                                            $classes = trim(($flag ? "ws-flag-{$flag} " : '') . ($absence ? 'ws-absence ' : '') . ($entry ? 'ws-work' : ''));
-                                            $title = $absence ? $absence['label'] . ' (RH)' : '';
+                                            $shiftId = $grid[$employee->id][$date];
+                                            $shift = $shiftId !== '' ? ($shiftData[$shiftId] ?? null) : null;
+                                            $classes = ['ws-c'];
+                                            if ($shift) { $classes[] = 'is-work'; }
+                                            if (isset($outside[$employee->id][$date])) { $classes[] = 'is-outside'; }
+                                            if (isset($absent[$employee->id][$date])) { $classes[] = 'is-absent'; }
+                                            if ($flag = $flags[$employee->id][$date] ?? null) { $classes[] = 'is-' . $flag; }
                                         @endphp
-                                        <td class="px-0.5 py-1 text-center {{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-off' : '') }}">
-                                            @if ($editable)
-                                                <select name="cells[{{ $employee->id }}][{{ $date }}]" class="ws-cell {{ $classes }}"
-                                                        data-employee="{{ $employee->id }}" data-date="{{ $date }}" data-absence="{{ $absence ? 1 : 0 }}"
-                                                        title="{{ $title }}" aria-label="{{ $employee->name }}, {{ $day->format('d/m') }}">
-                                                    <option value="">—</option>
-                                                    @foreach ($shifts as $shift)
-                                                        <option value="{{ $shift->id }}" @selected($entry && (int) $entry->work_shift_id === $shift->id)>{{ $shift->code }}</option>
-                                                    @endforeach
-                                                </select>
-                                            @else
-                                                <span class="ws-cell inline-grid place-items-center {{ $classes }}" title="{{ $entry ? $entry->start_time . '–' . $entry->end_time : 'Folga' }}{{ $title ? ' · ' . $title : '' }}">
-                                                    {{ $entry ? ($shifts->firstWhere('id', $entry->work_shift_id)?->code ?? $entry->start_time) : '—' }}
-                                                </span>
-                                            @endif
+                                        <td class="{{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-weekend' : '') }} {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}">
+                                            <div class="{{ implode(' ', $classes) }}" data-e="{{ $employee->id }}" data-d="{{ $date }}" @if ($editable) tabindex="-1" @endif
+                                                 @if ($shift) style="--h: {{ $shift['hue'] }}" @endif
+                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $shift['time'] : 'Folga' }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{{ $shift['code'] ?? '' }}</div>
                                         </td>
                                     @endforeach
-                                    <td class="px-4 py-2 text-right text-xs text-ink-2">
-                                        <span class="font-bold text-ink">{{ Fmt::hours($totals[$employee->id]['minutes']) }}</span><br>
-                                        {{ $totals[$employee->id]['days'] }} dia(s)
+                                    <td class="ws-total">
+                                        <div class="font-bold text-ink" data-total-hours="{{ $employee->id }}">{{ Fmt::hours($totals[$employee->id]['minutes']) }}</div>
+                                        <div class="text-xs text-ink-3"><span data-total-days="{{ $employee->id }}">{{ $totals[$employee->id]['days'] }}</span> dia(s)</div>
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
+                        <tfoot>
+                            <tr>
+                                <td class="ws-name text-xs font-bold text-ink-3">Trabalhando no dia</td>
+                                @foreach ($days as $day)
+                                    @php $date = $day->toDateString(); @endphp
+                                    <td class="text-center text-xs font-bold text-ink-2 {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}" data-cover="{{ $date }}">{{ collect($grid)->filter(fn ($row) => $row[$date] !== '')->count() }}</td>
+                                @endforeach
+                                <td class="ws-total"></td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
 
-                @if ($editable)
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line p-5 sm:px-6">
-                        <p class="text-sm text-ink-2" id="ws-dirty-note">A conferência acontece enquanto você monta. <strong>Salvar</strong> grava o rascunho; os funcionários só veem a escala publicada.</p>
-                        <x-primary-button><x-icon name="check" /> Salvar</x-primary-button>
-                    </div>
-                @endif
-            </form>
-
-            {{-- Formulários do "Aplicar padrão", fora da grade (form não aninha). --}}
-            @if ($editable)
-                @foreach ($employees as $employee)
-                    <form method="POST" action="{{ route('work-schedules.pattern', $schedule) }}" id="ws-pattern-{{ $employee->id }}" data-pattern-submit>@csrf</form>
-                @endforeach
-            @endif
-        @endif
-
-        <section class="rounded-card bg-surface p-5 shadow-card sm:px-6" id="ws-issues" aria-live="polite">
-            @include('work-schedules.partials.issues', ['result' => $result, 'names' => $names])
-        </section>
-
-        @if ($canPublish && $employees->isNotEmpty())
-            <form method="POST" action="{{ route('work-schedules.publish', $schedule) }}" class="rounded-card bg-surface p-5 shadow-card sm:px-6" id="ws-publish">
-                @csrf
-                <h3 class="font-display text-base font-semibold text-ink">Publicar</h3>
-                <p class="mt-1 text-sm text-ink-2">
-                    Publicar congela esta escala numa versão (com PDF) e avisa os funcionários que têm usuário no Lara. Com bloqueio, não publica.
-                </p>
-
-                @if ($result->warnings() !== [])
-                    <div class="mt-4">
-                        <x-input-label for="justification" class="mb-1.5">Justificativa dos avisos <span class="text-danger">*</span></x-input-label>
-                        <textarea name="justification" id="justification" rows="2" maxlength="2000" class="w-full rounded-xl border border-line-strong bg-surface p-3 text-ink"
-                                  placeholder="Por que a escala segue assim (ex.: férias remarcadas com o RH; feriado será pago em dobro).">{{ old('justification') }}</textarea>
-                    </div>
-                @endif
-
-                @if ($schedule->current_version > 0)
-                    <div class="mt-4">
-                        <x-input-label for="change_reason" class="mb-1.5">Motivo da alteração <span class="text-danger">*</span></x-input-label>
-                        <textarea name="change_reason" id="change_reason" rows="2" maxlength="2000" class="w-full rounded-xl border border-line-strong bg-surface p-3 text-ink"
-                                  placeholder="O que mudou desde a versão {{ $schedule->current_version }} e por quê.">{{ old('change_reason') }}</textarea>
-                    </div>
-                @endif
-
-                <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
-                    <span class="text-sm text-ink-3" id="ws-publish-note">
-                        @if (!$result->canPublish())
-                            Corrija os bloqueios para publicar.
-                        @elseif ($schedule->status === \App\Models\WorkSchedule\WorkSchedule::STATUS_PUBLISHED)
-                            Nada mudou desde a última publicação.
-                        @endif
-                    </span>
-                    <x-primary-button id="ws-publish-button" :disabled="!$result->canPublish() || $schedule->status === \App\Models\WorkSchedule\WorkSchedule::STATUS_PUBLISHED">
-                        <x-icon name="check" /> Publicar
-                    </x-primary-button>
+                <div class="flex flex-wrap gap-x-5 gap-y-1 border-t border-line px-4 py-3 text-xs text-ink-3 sm:px-5">
+                    <span><span class="inline-block h-2.5 w-2.5 rounded-sm border border-dashed border-line-strong align-middle"></span> Folga</span>
+                    <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="outline: 2px solid rgb(var(--danger))"></span> Bloqueio: não publica</span>
+                    <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="outline: 2px solid rgb(var(--warn))"></span> Aviso: publica com justificativa</span>
+                    <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="box-shadow: inset 0 -3px 0 rgb(var(--warn))"></span> Férias ou afastamento (RH)</span>
+                    <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="background: repeating-linear-gradient(45deg, rgb(var(--line-strong)), rgb(var(--line-strong)) 2px, transparent 2px, transparent 4px)"></span> Fora do contrato</span>
+                    <span><span class="inline-block h-2 w-2 rounded-full align-middle" style="background: rgb(var(--warn))"></span> Feriado</span>
+                    @if ($editable)
+                        <span class="sm:ml-auto">Clique ou arraste para pintar · Shift+clique preenche o trecho · setas, 1–9 e 0 no teclado · Ctrl+Z desfaz</span>
+                    @endif
                 </div>
-            </form>
-        @endif
-
-        @if ($versions->isNotEmpty())
-            <section class="overflow-hidden rounded-card bg-surface shadow-card">
-                <h3 class="border-b border-line p-5 font-display text-base font-semibold text-ink sm:px-6">Versões publicadas</h3>
-                <ul class="divide-y divide-line text-sm">
-                    @foreach ($versions as $version)
-                        <li class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
-                            <div>
-                                <span class="font-bold text-ink">Versão {{ $version->version }}</span>
-                                <span class="text-ink-2">· {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}</span>
-                                @if ($version->change_reason)
-                                    <p class="text-ink-2">Motivo: {{ $version->change_reason }}</p>
-                                @endif
-                                @if ($version->justification)
-                                    <p class="text-ink-3">Justificativa dos avisos: {{ $version->justification }}</p>
-                                @endif
-                            </div>
-                            <div class="flex gap-2">
-                                <x-secondary-button-a size="sm" href="{{ route('work-schedules.versions.show', [$schedule, $version]) }}"><x-icon name="eye" /> Ver</x-secondary-button-a>
-                                <x-secondary-button-a size="sm" href="{{ route('work-schedules.versions.pdf', [$schedule, $version]) }}"><x-icon name="download" /> PDF</x-secondary-button-a>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
             </section>
         @endif
+
+        <div class="grid items-start gap-5 lg:grid-cols-2">
+            <section class="rounded-card bg-surface p-5 shadow-card sm:px-6" id="ws-issues" aria-live="polite">
+                @include('work-schedules.partials.issues', ['result' => $result, 'names' => $names])
+            </section>
+
+            <div class="grid gap-5">
+                @if ($canPublish && $employees->isNotEmpty())
+                    <form method="POST" action="{{ route('work-schedules.publish', $schedule) }}" class="rounded-card bg-surface p-5 shadow-card sm:px-6" id="ws-publish">
+                        @csrf
+                        <h3 class="font-display text-base font-semibold text-ink">Publicar</h3>
+                        <p class="mt-1 text-sm text-ink-2">
+                            Publicar congela esta escala numa versão (com PDF) e avisa os funcionários que têm usuário no Lara. Com bloqueio, não publica.
+                        </p>
+
+                        <div class="mt-4" id="ws-justification" @if ($result->warnings() === []) hidden @endif>
+                            <x-input-label for="justification" class="mb-1.5">Justificativa dos avisos <span class="text-danger">*</span></x-input-label>
+                            <textarea name="justification" id="justification" rows="2" maxlength="2000" class="w-full rounded-xl border border-line-strong bg-surface p-3 text-ink"
+                                      placeholder="Por que a escala segue assim (ex.: férias remarcadas com o RH; feriado será pago em dobro).">{{ old('justification') }}</textarea>
+                        </div>
+
+                        @if ($schedule->current_version > 0)
+                            <div class="mt-4">
+                                <x-input-label for="change_reason" class="mb-1.5">Motivo da alteração <span class="text-danger">*</span></x-input-label>
+                                <textarea name="change_reason" id="change_reason" rows="2" maxlength="2000" class="w-full rounded-xl border border-line-strong bg-surface p-3 text-ink"
+                                          placeholder="O que mudou desde a versão {{ $schedule->current_version }} e por quê.">{{ old('change_reason') }}</textarea>
+                            </div>
+                        @endif
+
+                        <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
+                            <span class="text-sm text-ink-3" id="ws-publish-note">
+                                @if (!$result->canPublish())
+                                    Corrija os bloqueios para publicar.
+                                @elseif ($schedule->status === WorkSchedule::STATUS_PUBLISHED)
+                                    Nada mudou desde a última publicação.
+                                @endif
+                            </span>
+                            <x-primary-button id="ws-publish-button" :disabled="!$result->canPublish() || $schedule->status === WorkSchedule::STATUS_PUBLISHED">
+                                <x-icon name="check" /> Publicar
+                            </x-primary-button>
+                        </div>
+                    </form>
+                @endif
+
+                <details class="rounded-card bg-surface p-5 text-sm text-ink-2 shadow-card sm:px-6">
+                    <summary class="cursor-pointer font-display text-base font-semibold text-ink">Regras que a escala confere</summary>
+                    <p class="mt-3">
+                        <strong class="text-ink">5x2:</strong> até {{ Fmt::hours($limits->dailyMinutes) }} de trabalho por dia (mais {{ Fmt::hours($limits->breakMinutes) }} de intervalo, descontado sozinho),
+                        até {{ Fmt::hours($limits->weeklyMinutes) }} de segunda a domingo e {{ $limits->restDaysPerWeek }} folgas na semana.
+                    </p>
+                    <p class="mt-2"><strong class="text-ink">12x36:</strong> plantão de até 12h e 36h de descanso depois dele.</p>
+                    <p class="mt-2"><strong class="text-ink">Todos:</strong> 11h de descanso entre um dia e outro, no máximo 6 dias seguidos e, para funcionárias, 2 domingos de folga no mês.</p>
+                    <p class="mt-2 text-xs text-ink-3">Férias, afastamento e feriado trabalhado só avisam.</p>
+                </details>
+
+                @if ($versions->isNotEmpty())
+                    <section class="overflow-hidden rounded-card bg-surface shadow-card">
+                        <h3 class="border-b border-line p-5 font-display text-base font-semibold text-ink sm:px-6">Versões publicadas</h3>
+                        <ul class="divide-y divide-line text-sm">
+                            @foreach ($versions as $version)
+                                <li class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
+                                    <div>
+                                        <span class="font-bold text-ink">Versão {{ $version->version }}</span>
+                                        <span class="text-ink-2">· {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}</span>
+                                        @if ($version->change_reason)
+                                            <p class="text-ink-2">Motivo: {{ $version->change_reason }}</p>
+                                        @endif
+                                        @if ($version->justification)
+                                            <p class="text-ink-3">Justificativa dos avisos: {{ $version->justification }}</p>
+                                        @endif
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <x-secondary-button-a size="sm" href="{{ route('work-schedules.versions.show', [$schedule, $version]) }}"><x-icon name="eye" /> Ver</x-secondary-button-a>
+                                        <x-secondary-button-a size="sm" href="{{ route('work-schedules.versions.pdf', [$schedule, $version]) }}"><x-icon name="download" /> PDF</x-secondary-button-a>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
+            </div>
+        </div>
     </x-page>
 
     @if ($editable && $employees->isNotEmpty())
+        <div class="ws-menu" id="ws-menu" hidden role="menu">
+            <button type="button" data-action="repeat-week" role="menuitem">Repetir a 1ª semana no mês</button>
+            <button type="button" data-action="copy" role="menuitem">Copiar a escala de…</button>
+            <div id="ws-menu-copy" hidden class="px-2 pb-2">
+                <select class="mt-1 rounded-xl border border-line-strong bg-surface" aria-label="Copiar de quem">
+                    <option value="">Escolha o funcionário</option>
+                    @foreach ($employees as $employee)
+                        <option value="{{ $employee->id }}">{{ $employee->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <button type="button" data-action="clear" role="menuitem" class="text-danger">Limpar o mês (tudo folga)</button>
+        </div>
+
         <script>
-            (function () {
-                const form = document.getElementById('ws-form');
-                const issues = document.getElementById('ws-issues');
-                const publishButton = document.getElementById('ws-publish-button');
-                const publishNote = document.getElementById('ws-publish-note');
-                const names = {{ \Illuminate\Support\Js::from((object) $names) }};
-                const validateUrl = {{ \Illuminate\Support\Js::from($validateUrl) }};
-                const csrf = document.querySelector('meta[name="csrf-token"]').content;
-                let dirty = false;
-                let timer = null;
+        (function () {
+            const B = {{ \Illuminate\Support\Js::from($boot) }};
+            const csrf = document.querySelector('meta[name="csrf-token"]').content;
+            const grid = B.grid;
+            const empIds = Object.keys(grid);
+            const days = B.days;
+            const shifts = B.shifts;
+            const $ = (sel, root = document) => root.querySelector(sel);
+            const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+            const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-                const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+            // Mapa das células, para achar sem varrer o DOM.
+            const cell = {};
+            $$('#ws-grid [data-e]').forEach((el) => { (cell[el.dataset.e] ??= {})[el.dataset.d] = el; });
+            const isOutside = (e, d) => !!(B.outside[e] && B.outside[e][d]);
+            const isAbsent = (e, d) => !!(B.absent[e] && B.absent[e][d]);
 
-                function render(data) {
-                    form.querySelectorAll('select[data-employee]').forEach((select) => {
-                        select.classList.remove('ws-flag-block', 'ws-flag-warn');
-                        select.classList.toggle('ws-work', select.value !== '');
-                        const flag = (data.cells[select.dataset.employee] || {})[select.dataset.date];
-                        if (flag) select.classList.add('ws-flag-' + flag);
-                    });
+            // ---------- desenho ----------
+            let flags = B.result.cells || {};
 
-                    const blocks = data.issues.filter((i) => i.severity === 'block');
-                    const warns = data.issues.filter((i) => i.severity === 'warn');
-                    const list = (items, tone) => items.map((i) =>
-                        `<li class="py-1"><strong class="text-ink">${escapeHtml(names[i.employee_id] || '')}</strong>: ${escapeHtml(i.message)}</li>`).join('');
+            function draw(e, d) {
+                const el = cell[e][d];
+                const v = grid[e][d];
+                const s = v !== '' ? shifts[v] : null;
+                el.textContent = s ? s.code : '';
+                el.classList.toggle('is-work', !!s);
+                if (s) el.style.setProperty('--h', s.hue); else el.style.removeProperty('--h');
+                const flag = (flags[e] || {})[d];
+                el.classList.toggle('is-block', flag === 'block');
+                el.classList.toggle('is-warn', flag === 'warn');
+                const [, m, dd] = d.split('-');
+                el.title = B.names[e] + ' · ' + dd + '/' + m + ' · ' + (s ? s.name + ' ' + s.time : 'Folga')
+                    + (isAbsent(e, d) ? ' · ' + B.absent[e][d] + ' (RH)' : '')
+                    + (isOutside(e, d) ? ' · ' + B.outside[e][d] : '');
+            }
 
-                    let html = '<h3 class="font-display text-base font-semibold text-ink">Conferência</h3>';
-                    if (!data.issues.length) {
-                        html += '<p class="mt-2 text-sm text-ok">Nenhum bloqueio nem aviso. A escala pode ser publicada.</p>';
-                    }
-                    if (blocks.length) {
-                        html += `<p class="mt-3 text-sm font-bold text-danger">${blocks.length} bloqueio(s) — não publica</p><ul class="mt-1 text-sm text-ink-2">${list(blocks)}</ul>`;
-                    }
-                    if (warns.length) {
-                        html += `<p class="mt-3 text-sm font-bold text-warn">${warns.length} aviso(s) — publica com justificativa</p><ul class="mt-1 text-sm text-ink-2">${list(warns)}</ul>`;
-                    }
-                    issues.innerHTML = html;
+            const fmtHours = (min) => { const h = Math.floor(min / 60), m = min % 60; return m ? h + 'h' + String(m).padStart(2, '0') : h + 'h'; };
+
+            // Estimativa imediata; o salvamento troca pelos números do servidor.
+            function drawTotals(e) {
+                let min = 0, n = 0;
+                days.forEach((d) => { const s = shifts[grid[e][d]]; if (s) { min += s.minutes; n++; } });
+                $('[data-total-hours="' + e + '"]').textContent = fmtHours(min);
+                $('[data-total-days="' + e + '"]').textContent = n;
+            }
+            const drawCover = (d) => { $('[data-cover="' + d + '"]').textContent = empIds.filter((e) => grid[e][d] !== '').length; };
+
+            // ---------- histórico (desfazer/refazer) ----------
+            const undo = [], redo = [];
+            let pending = null; // "e|d" => valor anterior, da ação em curso
+
+            const begin = () => { pending = {}; };
+            function set(e, d, v) {
+                v = String(v);
+                if (isOutside(e, d) || grid[e][d] === v) return;
+                const k = e + '|' + d;
+                if (pending && !(k in pending)) pending[k] = grid[e][d];
+                grid[e][d] = v;
+                draw(e, d);
+            }
+            function commit() {
+                const changes = pending; pending = null;
+                if (!changes || !Object.keys(changes).length) return;
+                undo.push(changes); if (undo.length > 100) undo.shift();
+                redo.length = 0;
+                changed(changes);
+            }
+            function swap(from, to) {
+                const changes = from.pop(); if (!changes) return;
+                const back = {};
+                Object.entries(changes).forEach(([k, v]) => { const [e, d] = k.split('|'); back[k] = grid[e][d]; grid[e][d] = v; draw(e, d); });
+                to.push(back);
+                changed(changes);
+            }
+            function changed(changes) {
+                const es = new Set(), ds = new Set();
+                Object.keys(changes).forEach((k) => { const [e, d] = k.split('|'); es.add(e); ds.add(d); });
+                es.forEach(drawTotals); ds.forEach(drawCover);
+                $('#ws-undo').disabled = !undo.length;
+                $('#ws-redo').disabled = !redo.length;
+                scheduleSave();
+            }
+            $('#ws-undo').addEventListener('click', () => swap(undo, redo));
+            $('#ws-redo').addEventListener('click', () => swap(redo, undo));
+
+            // ---------- pincel ----------
+            const firstActive = Object.values(shifts).find((s) => s.active);
+            let brush = firstActive ? firstActive.id : '';
+            function setBrush(v) {
+                brush = String(v);
+                $$('[data-brush]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.brush === brush ? 'true' : 'false'));
+            }
+            $$('[data-brush]').forEach((b) => b.addEventListener('click', () => setBrush(b.dataset.brush)));
+            setBrush(brush);
+            const byKey = {};
+            Object.values(shifts).forEach((s) => { if (s.key) byKey[s.key] = s.id; });
+
+            // ---------- pintar com o mouse ----------
+            let painting = null; // valor que o arrasto está pondo
+            let last = null;     // último dia clicado, para o Shift+clique
+
+            $('#ws-grid').addEventListener('pointerdown', (ev) => {
+                const el = ev.target.closest('[data-e]');
+                if (!el || ev.button !== 0) return;
+                ev.preventDefault();
+                const e = el.dataset.e, d = el.dataset.d;
+                focusCell(e, d, false);
+                if (isOutside(e, d)) return;
+                begin();
+                if (ev.shiftKey && last && last.e === e) {
+                    const a = days.indexOf(last.d), b = days.indexOf(d);
+                    days.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => set(e, x, brush));
+                    commit();
+                } else {
+                    const value = grid[e][d] === brush ? '' : brush;
+                    set(e, d, value);
+                    if (ev.pointerType === 'touch') commit(); else painting = value;
                 }
+                last = { e, d };
+            });
+            document.addEventListener('pointermove', (ev) => {
+                if (painting === null) return;
+                const hit = document.elementFromPoint(ev.clientX, ev.clientY);
+                const el = hit && hit.closest ? hit.closest('#ws-grid [data-e]') : null;
+                if (el) set(el.dataset.e, el.dataset.d, painting);
+            });
+            const stop = () => { if (painting !== null) { painting = null; commit(); } };
+            document.addEventListener('pointerup', stop);
+            document.addEventListener('pointercancel', stop);
 
-                function markDirty() {
+            // ---------- teclado ----------
+            let focus = null;
+            function focusCell(e, d, scroll = true) {
+                if (focus) cell[focus.e][focus.d].tabIndex = -1;
+                focus = { e, d };
+                const el = cell[e][d];
+                el.tabIndex = 0;
+                el.focus({ preventScroll: !scroll });
+                if (scroll) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+            if (empIds.length) cell[empIds[0]][days[0]].tabIndex = 0;
+
+            $('#ws-grid').addEventListener('keydown', (ev) => {
+                const el = ev.target.closest('[data-e]');
+                if (!el || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+                const e = el.dataset.e, d = el.dataset.d;
+                const ei = empIds.indexOf(e), di = days.indexOf(d);
+                const move = (de, dd) => focusCell(
+                    empIds[Math.min(Math.max(ei + de, 0), empIds.length - 1)],
+                    days[Math.min(Math.max(di + dd, 0), days.length - 1)],
+                );
+                const put = (v) => { begin(); set(e, d, v); commit(); last = { e, d }; move(0, 1); };
+
+                if (ev.key === 'ArrowRight') move(0, 1);
+                else if (ev.key === 'ArrowLeft') move(0, -1);
+                else if (ev.key === 'ArrowDown') move(1, 0);
+                else if (ev.key === 'ArrowUp') move(-1, 0);
+                else if (ev.key === 'Home') move(0, -days.length);
+                else if (ev.key === 'End') move(0, days.length);
+                else if (ev.key === ' ' || ev.key === 'Enter') put(grid[e][d] === brush ? '' : brush);
+                else if (ev.key === 'Delete' || ev.key === 'Backspace' || ev.key === '0') put('');
+                else if (byKey[ev.key]) { setBrush(byKey[ev.key]); put(byKey[ev.key]); }
+                else return;
+                ev.preventDefault();
+            });
+
+            document.addEventListener('keydown', (ev) => {
+                if (ev.target.closest('input, textarea, select, [contenteditable]')) return;
+                const k = ev.key.toLowerCase();
+                if ((ev.ctrlKey || ev.metaKey) && k === 'z' && !ev.shiftKey) { ev.preventDefault(); swap(undo, redo); }
+                else if ((ev.ctrlKey || ev.metaKey) && (k === 'y' || (k === 'z' && ev.shiftKey))) { ev.preventDefault(); swap(redo, undo); }
+                else if (!ev.target.closest('[data-e]') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+                    if (byKey[ev.key]) setBrush(byKey[ev.key]);
+                    else if (ev.key === '0') setBrush('');
+                }
+            });
+
+            // ---------- ações da linha ----------
+            const menu = $('#ws-menu');
+            const copyBox = $('#ws-menu-copy');
+            const copySelect = $('select', copyBox);
+            let menuFor = null;
+            const closeMenu = () => { menu.hidden = true; copyBox.hidden = true; menuFor = null; };
+            $$('[data-row-menu]').forEach((btn) => btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                if (menuFor === btn.dataset.rowMenu) { closeMenu(); return; }
+                menuFor = btn.dataset.rowMenu;
+                menu.hidden = false; copyBox.hidden = true;
+                const r = btn.getBoundingClientRect();
+                menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+                menu.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+                Array.from(copySelect.options).forEach((o) => { o.hidden = o.value === menuFor; });
+                copySelect.value = '';
+            }));
+            document.addEventListener('click', (ev) => { if (!menu.hidden && !menu.contains(ev.target)) closeMenu(); });
+            document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeMenu(); });
+            $('#ws-wrap').addEventListener('scroll', closeMenu, { passive: true });
+
+            // Preenchimento em lote deixa de folga férias/afastamento (e fora do contrato, pelo set).
+            const fill = (e, d, v) => set(e, d, v !== '' && isAbsent(e, d) ? '' : v);
+
+            menu.addEventListener('click', (ev) => {
+                const action = ev.target.closest('[data-action]')?.dataset.action;
+                const e = menuFor;
+                if (!action || !e) return;
+                if (action === 'copy') { copyBox.hidden = false; copySelect.focus(); return; }
+                begin();
+                if (action === 'repeat-week') days.forEach((d, i) => { if (i >= 7) fill(e, d, grid[e][days[i % 7]]); });
+                if (action === 'clear') days.forEach((d) => set(e, d, ''));
+                commit();
+                closeMenu();
+            });
+            copySelect.addEventListener('change', () => {
+                const from = copySelect.value, e = menuFor;
+                if (!from || !e) return;
+                begin();
+                days.forEach((d) => fill(e, d, grid[from][d]));
+                commit();
+                closeMenu();
+            });
+
+            // ---------- marcar funcionários ----------
+            const checks = $$('[data-check]');
+            const checkAll = $('#ws-check-all');
+            const checkedIds = () => checks.filter((c) => c.checked).map((c) => c.dataset.check);
+            function drawWho() {
+                const n = checkedIds().length;
+                $('#ws-pattern-who').textContent = n ? (n === 1 ? '1 funcionário marcado' : n + ' funcionários marcados') : 'marque na grade (caixa ao lado do nome)';
+                $('#ws-pattern-apply').textContent = n ? 'Preencher ' + (n === 1 ? '1 funcionário' : n + ' funcionários') : 'Preencher';
+                checkAll.checked = n > 0 && n === checks.length;
+                checkAll.indeterminate = n > 0 && n < checks.length;
+            }
+            checks.forEach((c) => c.addEventListener('change', () => { autoModel(); drawWho(); }));
+            checkAll.addEventListener('change', () => { checks.forEach((c) => { c.checked = checkAll.checked; }); autoModel(); drawWho(); });
+            $$('[data-select]').forEach((b) => b.addEventListener('click', () => {
+                const which = b.dataset.select;
+                checks.forEach((c) => { c.checked = which === 'all' || B.models[c.dataset.check] === which; });
+                autoModel();
+                drawWho();
+            }));
+
+            // ---------- padrão ----------
+            const panel = $('#ws-pattern');
+            $('#ws-pattern-toggle').addEventListener('click', (ev) => {
+                panel.hidden = !panel.hidden;
+                ev.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+            });
+            let model = $('#ws-pattern-model [aria-pressed="true"]').dataset.model;
+            function setModel(m) {
+                model = m;
+                $$('#ws-pattern-model [data-model]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.model === m ? 'true' : 'false'));
+                $$('#ws-pattern [data-part]').forEach((p) => { p.hidden = p.dataset.part !== m; });
+            }
+            // Marcou só gente de um modelo: o padrão acompanha.
+            function autoModel() {
+                const ms = new Set(checkedIds().map((id) => B.models[id]).filter(Boolean));
+                if (ms.size === 1) setModel([...ms][0]);
+            }
+            $$('#ws-pattern-model [data-model]').forEach((b) => b.addEventListener('click', () => setModel(b.dataset.model)));
+            $$('#ws-pattern-off [data-iso]').forEach((b) => b.addEventListener('click', () => {
+                if (b.getAttribute('aria-pressed') === 'true') { b.setAttribute('aria-pressed', 'false'); return; }
+                const on = $$('#ws-pattern-off [aria-pressed="true"]');
+                if (on.length >= 2) on[0].setAttribute('aria-pressed', 'false');
+                b.setAttribute('aria-pressed', 'true');
+            }));
+            const first = $('#ws-pattern-first');
+            const syncFirst = () => $$('#ws-pattern-start [data-first]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.first === first.value ? 'true' : 'false'));
+            $$('#ws-pattern-start [data-first]').forEach((b) => b.addEventListener('click', () => { first.value = b.dataset.first; syncFirst(); }));
+            first.addEventListener('change', syncFirst);
+
+            const patternError = $('#ws-pattern-error');
+            const showPatternError = (text) => { patternError.textContent = text; patternError.hidden = false; };
+            $('#ws-pattern-apply').addEventListener('click', async (ev) => {
+                const ids = checkedIds();
+                patternError.hidden = true;
+                if (!ids.length) return showPatternError('Marque na grade quem vai receber o padrão (caixa ao lado do nome).');
+                const body = { employee_ids: ids.map(Number), pattern: model, work_shift_id: Number($('#ws-pattern-shift').value) };
+                if (model === '5x2') body.off_weekdays = $$('#ws-pattern-off [aria-pressed="true"]').map((b) => Number(b.dataset.iso));
+                else body.first_day = first.value;
+
+                const button = ev.currentTarget;
+                button.disabled = true;
+                try {
+                    const res = await fetch(B.patternUrl, { method: 'POST', body: JSON.stringify(body),
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf } });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) return showPatternError(data.errors ? Object.values(data.errors).flat()[0] : (data.message || 'Não foi possível aplicar o padrão.'));
+                    begin();
+                    Object.entries(data.dates).forEach(([e, dates]) => {
+                        const on = new Set(dates);
+                        days.forEach((d) => set(e, d, on.has(d) ? data.shift_id : ''));
+                    });
+                    commit();
+                } catch (e) {
+                    showPatternError('Não foi possível aplicar o padrão agora. Tente de novo.');
+                } finally {
+                    button.disabled = false;
+                }
+            });
+
+            // ---------- salvamento automático ----------
+            const saveEl = $('#ws-save');
+            let timer = null, saving = false, again = false, dirty = false;
+            const saveState = (state, text) => { saveEl.dataset.state = state; saveEl.textContent = text; };
+            function scheduleSave() {
+                dirty = true;
+                saveState('dirty', 'Mudanças ainda não salvas…');
+                lockPublish();
+                clearTimeout(timer);
+                timer = setTimeout(save, 900);
+            }
+            async function save() {
+                if (saving) { again = true; return; }
+                saving = true; again = false; dirty = false;
+                saveState('saving', 'Salvando…');
+                const cells = {};
+                empIds.forEach((e) => days.forEach((d) => { if (grid[e][d] !== '') (cells[e] ??= {})[d] = grid[e][d]; }));
+                try {
+                    const res = await fetch(B.saveUrl, { method: 'PUT', body: JSON.stringify({ cells }),
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf } });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.message || 'Não foi possível salvar.');
+                    if (!again && !dirty) {
+                        apply(data);
+                        saveState('saved', 'Tudo salvo às ' + data.saved_at);
+                    }
+                } catch (err) {
                     dirty = true;
-                    if (publishButton) publishButton.disabled = true;
-                    if (publishNote) publishNote.textContent = 'Salve a escala antes de publicar.';
+                    saveState('error', err.message + ' Clique aqui para tentar de novo.');
+                } finally {
+                    saving = false;
+                    if (again) save();
                 }
+            }
+            saveEl.addEventListener('click', () => { if (saveEl.dataset.state === 'error') save(); });
 
-                async function validate() {
-                    try {
-                        const response = await fetch(validateUrl, {
-                            method: 'POST',
-                            body: new FormData(form),
-                            headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
-                        });
-                        const data = await response.json();
-                        if (!response.ok) {
-                            issues.innerHTML = `<p class="text-sm text-danger">${escapeHtml(data.message || 'Não foi possível conferir agora.')}</p>`;
-                            return;
-                        }
-                        render(data);
-                    } catch (e) {
-                        issues.innerHTML = '<p class="text-sm text-danger">Não foi possível conferir agora. Salve para conferir.</p>';
-                    }
-                }
+            window.addEventListener('beforeunload', (ev) => {
+                if (dirty || saving) { ev.preventDefault(); ev.returnValue = ''; }
+            });
 
-                form.addEventListener('change', (event) => {
-                    if (!event.target.matches('select[data-employee]')) return;
-                    markDirty();
-                    clearTimeout(timer);
-                    timer = setTimeout(validate, 350);
+            // ---------- conferência e publicação ----------
+            const issuesBox = $('#ws-issues');
+
+            function apply(data) {
+                flags = data.cells || {};
+                empIds.forEach((e) => days.forEach((d) => draw(e, d)));
+                Object.entries(data.totals || {}).forEach(([e, t]) => {
+                    const h = $('[data-total-hours="' + e + '"]');
+                    if (!h) return;
+                    h.textContent = t.label;
+                    $('[data-total-days="' + e + '"]').textContent = t.days;
                 });
+                drawIssues(data);
+                $$('#ws-status [data-status]').forEach((p) => { p.hidden = p.dataset.status !== data.status; });
+                unlockPublish(data);
+            }
 
-                form.addEventListener('submit', () => { dirty = false; });
+            function drawIssues(data) {
+                const blocks = data.issues.filter((i) => i.severity === 'block');
+                const warns = data.issues.filter((i) => i.severity === 'warn');
+                const list = (items) => items.map((i) =>
+                    `<li class="ws-issue" data-issue-e="${esc(i.employee_id)}" data-issue-d="${esc((i.dates || []).join(','))}" title="Mostrar na grade"><strong class="text-ink">${esc(B.names[i.employee_id] || '')}</strong>: ${esc(i.message)}</li>`).join('');
+                let html = '<h3 class="font-display text-base font-semibold text-ink">Conferência</h3>';
+                if (!data.issues.length) html += '<p class="mt-2 text-sm text-ok">Nenhum bloqueio nem aviso. A escala pode ser publicada.</p>';
+                if (blocks.length) html += `<p class="mt-3 text-sm font-bold text-danger">${blocks.length} bloqueio(s) — não publica</p><ul class="mt-1 text-sm text-ink-2">${list(blocks)}</ul>`;
+                if (warns.length) html += `<p class="mt-3 text-sm font-bold text-warn">${warns.length} aviso(s) — publica com justificativa</p><ul class="mt-1 text-sm text-ink-2">${list(warns)}</ul>`;
+                if (data.issues.length) html += '<p class="mt-3 text-xs text-ink-3">Clique num item para ver os dias na grade.</p>';
+                issuesBox.innerHTML = html;
+                const just = $('#ws-justification');
+                if (just) just.hidden = warns.length === 0;
+            }
 
-                window.addEventListener('beforeunload', (event) => {
-                    if (dirty) { event.preventDefault(); event.returnValue = ''; }
-                });
+            // Clicar num problema mostra os dias na grade.
+            issuesBox.addEventListener('click', (ev) => {
+                const li = ev.target.closest('[data-issue-e]');
+                if (!li || !cell[li.dataset.issueE]) return;
+                const row = cell[li.dataset.issueE];
+                const els = (li.dataset.issueD ? li.dataset.issueD.split(',') : []).map((d) => row[d]).filter(Boolean);
+                if (!els.length) els.push(row[days[0]]);
+                els.forEach((el) => { el.classList.remove('is-pulse'); void el.offsetWidth; el.classList.add('is-pulse'); });
+                els[0].scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+            });
+            drawIssues(B.result); // os itens vindos do servidor também ficam clicáveis
 
-                document.querySelectorAll('form[data-pattern-submit]').forEach((patternForm) => {
-                    patternForm.addEventListener('submit', (event) => {
-                        if (dirty && !confirm('Há mudanças não salvas na grade. Aplicar o padrão descarta essas mudanças. Continuar?')) {
-                            event.preventDefault();
-                            return;
-                        }
-                        dirty = false;
-                    });
-                });
-
-                // Mostra só a parte do padrão escolhido (folgas no 5x2, primeiro plantão no 12x36).
-                document.querySelectorAll('[data-pattern-form]').forEach((box) => {
-                    const select = box.querySelector('[data-pattern-select]');
-                    const sync = () => box.querySelectorAll('[data-pattern-part]').forEach((part) => {
-                        part.hidden = part.dataset.patternPart !== select.value;
-                        part.querySelectorAll('input').forEach((input) => { input.disabled = part.hidden; });
-                    });
-                    select.addEventListener('change', sync);
-                    sync();
-                });
-            })();
+            const publishButton = $('#ws-publish-button');
+            const publishNote = $('#ws-publish-note');
+            function lockPublish() {
+                if (!publishButton) return;
+                publishButton.disabled = true;
+                publishNote.textContent = 'Aguarde o salvamento para publicar.';
+            }
+            function unlockPublish(data) {
+                if (!publishButton) return;
+                const published = data.status === 'published';
+                publishButton.disabled = !data.can_publish || published;
+                publishNote.textContent = !data.can_publish ? 'Corrija os bloqueios para publicar.' : (published ? 'Nada mudou desde a última publicação.' : '');
+            }
+        })();
         </script>
     @endif
 </x-app-layout>

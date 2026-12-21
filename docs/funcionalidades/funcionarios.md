@@ -25,6 +25,7 @@ alcançam.
 |---|---|---|
 | Lista | `GET /funcionarios` (`employees.index`) | Busca por nome, matrícula ou CPF; filtros de setor e situação (todos, aptos, de férias/afastados, desligados, excluídos). Paginada. |
 | Novo | `GET /funcionarios/novo` (`employees.create`) | Formulário de um funcionário e o bloco **Importar por planilha**. |
+| Completar modelo e sexo | `GET/PUT /funcionarios/completar` (`employees.bulk-profile[.update]`) | Desde 21/12/2026. Preenche **modelo de trabalho** e **sexo** de vários funcionários ativos de uma vez (100 por página; por padrão só os incompletos; filtro de setor e busca). "Preencher os vazios" põe o mesmo modelo em quem ainda não tem; o navegador só envia as linhas mudadas e o servidor nunca apaga um valor (vazio é ignorado). A lista mostra a faixa "N funcionários ativos estão sem modelo de trabalho ou sexo" com o atalho. Escopo `Employee::incompleteProfile()`. |
 | Ficha | `GET /funcionarios/{id}` (`employees.show`) | Situação, usuário de mesma matrícula, edição do cadastro e da rescisão, férias e afastamentos, excluir. Abre também o excluído, para restaurar. |
 
 Os endereços antigos `/comp-time/employees[/{id}]` (aba do RH dentro do Banco de Horas)

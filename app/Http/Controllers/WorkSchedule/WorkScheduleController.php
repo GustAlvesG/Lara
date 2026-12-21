@@ -10,6 +10,7 @@ use App\Models\WorkSchedule\Holiday;
 use App\Models\WorkSchedule\WorkSchedule;
 use App\Models\WorkSchedule\WorkScheduleVersion;
 use App\Models\WorkSchedule\WorkShift;
+use App\Services\WorkSchedule\Fmt;
 use App\Services\WorkSchedule\ScheduleAccess;
 use App\Services\WorkSchedule\ScheduleContextBuilder;
 use App\Services\WorkSchedule\ScheduleValidator;
@@ -91,15 +92,7 @@ class WorkScheduleController extends Controller
             ->orderBy('start_time')
             ->get();
 
-        // Horas do mês e folgas de cada um (só desta escala), para a coluna de resumo.
-        $totals = [];
-        foreach ($employees as $employee) {
-            $own = $context->ownShiftsOf($employee->id);
-            $totals[$employee->id] = [
-                'minutes' => array_sum(array_map(fn ($s) => $s->workMinutes, $own)),
-                'days' => count($own),
-            ];
-        }
+        $totals = $this->totals($context, $employees);
 
         return view('work-schedules.show', [
             'schedule' => $schedule,
@@ -126,10 +119,28 @@ class WorkScheduleController extends Controller
         try {
             $this->service->saveGrid($schedule, (array) $request->input('cells', []), $request->user());
         } catch (WorkScheduleException $e) {
-            return back()->with('error', $e->getMessage());
+            return $request->wantsJson()
+                ? response()->json(['message' => $e->getMessage()], 422)
+                : back()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('work-schedules.show', $schedule)->with('success', 'Escala salva.');
+        if (!$request->wantsJson()) {
+            return redirect()->route('work-schedules.show', $schedule)->with('success', 'Escala salva.');
+        }
+
+        // Salvamento automático da grade: volta a conferência, os totais e o
+        // estado, para a tela se atualizar sem recarregar.
+        $schedule->refresh();
+        $employees = $schedule->employees();
+        $context = $this->builder->build($schedule, $employees);
+        $result = $this->validator->validate($context);
+
+        return response()->json($result->toArray() + [
+            'saved_at' => now()->format('H:i'),
+            'status' => $schedule->status,
+            'status_label' => $schedule->statusLabel(),
+            'totals' => array_map(fn (array $t) => $t + ['label' => Fmt::hours($t['minutes'])], $this->totals($context, $employees)),
+        ]);
     }
 
     /** Validação enquanto monta: a grade da tela, sem gravar. */
@@ -150,8 +161,12 @@ class WorkScheduleController extends Controller
     {
         $this->authorizeSector($request, $schedule);
 
+        // A grade manda vários de uma vez (employee_ids) e recebe os dias em
+        // JSON, sem gravar; employee_id sozinho grava direto (sem JavaScript).
         $data = $request->validate([
-            'employee_id' => ['required', 'integer'],
+            'employee_id' => ['required_without:employee_ids', 'integer'],
+            'employee_ids' => ['required_without:employee_id', 'array', 'max:500'],
+            'employee_ids.*' => ['integer'],
             'pattern' => ['required', Rule::in(array_keys(Employee::WORK_MODELS))],
             'work_shift_id' => ['required', 'integer'],
             'off_weekdays' => ['required_if:pattern,' . Employee::MODEL_5X2, 'array', 'size:2'],
@@ -169,8 +184,26 @@ class WorkScheduleController extends Controller
             'work_shift_id' => 'turno', 'first_day' => 'primeiro plantão', 'pattern' => 'padrão',
         ]);
 
-        $employee = Employee::withTrashed()->findOrFail($data['employee_id']);
         $shift = WorkShift::findOrFail($data['work_shift_id']);
+
+        if ($request->wantsJson()) {
+            $ids = array_map('intval', $data['employee_ids'] ?? [$data['employee_id']]);
+            $employees = $schedule->employees()->whereIn('id', $ids);
+
+            if ($employees->count() !== count(array_unique($ids))) {
+                return response()->json(['message' => 'Algum funcionário escolhido não está na escala deste setor. Recarregue a tela.'], 422);
+            }
+
+            try {
+                $dates = $this->service->previewPattern($schedule, $employees, $data['pattern'], $shift, $data);
+            } catch (WorkScheduleException $e) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
+            return response()->json(['shift_id' => $shift->id, 'dates' => $dates]);
+        }
+
+        $employee = Employee::withTrashed()->findOrFail($data['employee_id']);
 
         try {
             $count = $this->service->applyPattern($schedule, $employee, $data['pattern'], $shift, $data, $request->user());
@@ -240,6 +273,26 @@ class WorkScheduleController extends Controller
                 ->whereDate('date', '<=', $schedule->monthEnd()->toDateString())->get()
                 ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])->all(),
         ];
+    }
+
+    /**
+     * Horas do mês e dias de trabalho de cada um (só desta escala).
+     *
+     * @return array<int, array{minutes: int, days: int}>
+     */
+    private function totals(\App\Services\WorkSchedule\ScheduleContext $context, iterable $employees): array
+    {
+        $totals = [];
+
+        foreach ($employees as $employee) {
+            $own = $context->ownShiftsOf($employee->id);
+            $totals[$employee->id] = [
+                'minutes' => array_sum(array_map(fn ($s) => $s->workMinutes, $own)),
+                'days' => count($own),
+            ];
+        }
+
+        return $totals;
     }
 
     /** @return list<CarbonImmutable> */
