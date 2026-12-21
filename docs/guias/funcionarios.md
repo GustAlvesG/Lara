@@ -1,6 +1,6 @@
 ---
 modulo: Funcionários
-palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala
+palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal
 ---
 
 # Funcionários — guia de uso
@@ -178,7 +178,7 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 
 **Bloqueia:**
 
-- **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou menos de **2 folgas** na semana de segunda a domingo.
+- **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou menos de **2 folgas** na semana de segunda a domingo. No setor com **compensação semanal**, o dia vai até **10h24** (8h24 + 2h), e as 42 horas da semana continuam valendo.
 - **12x36**: plantão de mais de **12 horas** ou menos de **36 horas de descanso** depois dele. O 12x36 não passa pela conta das 42 horas da semana.
 - **Todos**: menos de **11 horas de descanso** entre um dia de trabalho e o outro, mais de **6 dias seguidos** de trabalho e turnos sobrepostos.
 - **Funcionárias**: menos de **2 domingos de folga no mês**.
@@ -215,6 +215,10 @@ Quem tem usuário no Lara com a mesma matrícula do cadastro de funcionários re
 A tela **Regras da Escala** guarda os limites que a escala confere e os feriados.
 
 **Limites da jornada**: cada linha vale **a partir da data de vigência** até a próxima. O Lara já vem com duas regras: desde **16/12/2026**, 42 horas na semana, 8h24 por dia, 1h de intervalo e 2 folgas (Emenda Constitucional 141/2026 e decisão do STF); desde **16/12/2027**, 40 horas e 8 horas por dia. Se a lei, a convenção coletiva ou o STF mudarem, cadastre uma regra nova: **Vale a partir de**, **Semana (hh:mm)**, **Dia (hh:mm)**, **Intervalo (min)**, **Folgas na semana** e **Observação**, e clique em **Cadastrar**. Para corrigir uma regra, exclua-a e cadastre de novo. É preciso manter pelo menos uma.
+
+Cada regra também tem o **Extra na compensação** (o Lara vem com 02:00): quanto o dia pode passar do limite nos setores com compensação semanal.
+
+**Compensação semanal**: marque os setores que têm acordo de compensação e clique em **Salvar setores**. Nesses setores, o dia do 5x2 pode passar do limite diário em até 2 horas (até 10h24), desde que a semana de segunda a domingo não passe das 42 horas. Exemplo: 4 dias de 8h30 e 1 dia de 8h00 fecham 42 horas. Só quem tem acesso a Regras da Escala marca, porque depende do acordo assinado: o setor não marca sozinho. Para tirar, desmarque e salve. Vale na hora para as escalas em montagem; as versões já publicadas não mudam. Na escala do setor marcado aparece o selo **Compensação semanal**.
 
 **Feriados**: informe a **Data** e o **Nome** e clique em **Cadastrar**. A escala avisa quem do 5x2 trabalha no feriado.
 
@@ -264,6 +268,10 @@ O vínculo é só pela **matrícula**: a matrícula do usuário (na tela Usuári
 <!-- telas: work-schedules.index -->
 
 Algum dia fere uma regra da jornada. Leia o quadro **Conferência** da escala: cada linha diz o funcionário, o dia e o motivo (ex.: "Semana de 05/01 a 11/01: 44h de trabalho; o limite é 42h."). Clique no item da Conferência para ver os dias na grade, troque o turno ou dê folga nos dias com contorno vermelho, espere aparecer **Tudo salvo** e publique.
+
+### O setor trabalha 8h30 em 4 dias e 8h00 em 1, mas a escala bloqueia os dias de 8h30
+
+O limite do dia é 8h24. Para compensar na semana (4 × 8h30 + 8h00 = 42h), o setor precisa ter o acordo de compensação marcado: peça a quem cuida das **Regras da Escala** (RH) para marcar o setor em **Compensação semanal**. Depois, cadastre em **Turnos do setor** um turno de 8h30 (ex.: 07:00 às 16:30) e um de 8h00 (ex.: 07:00 às 16:00), pinte a primeira semana e use **Repetir a 1ª semana no mês**.
 
 ### "Falta o modelo de trabalho (5x2 ou 12x36) no cadastro do funcionário."
 <!-- telas: work-schedules.index -->

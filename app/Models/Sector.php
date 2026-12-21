@@ -19,6 +19,8 @@ class Sector extends Model
     {
         return [
             'full_access' => 'boolean',
+            // Acordo de compensação semanal da escala (marcado pelo RH em Regras da Escala).
+            'work_schedule_compensation' => 'boolean',
         ];
     }
 

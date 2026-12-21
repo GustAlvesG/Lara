@@ -53,7 +53,9 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
 - **Números com vigência** em `work_schedule_rules` (EC 141/2026: 42h desde 16/12/2026, 40h desde
   16/12/2027; 8h24/dia pela liminar do STF). Nunca escreva 44h, 42h, 8h24 ou 220 no código.
 - 5x2: 8h24 + 1h de intervalo (descontado sozinho por `WorkTime`), 42h de **segunda a domingo**, 2
-  folgas. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
+  folgas. Setor com **compensação semanal** (`sectors.work_schedule_compensation`, marcado pelo RH
+  em Regras da Escala): o dia vai até o limite + `compensation_extra_minutes` da regra (2h), via
+  `Limits::dailyCap()`; a semana não muda. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
   mensal. Todos: 11h entre turnos, 6 dias seguidos, funcionária com 2 domingos de folga no mês.
 - Gravar só pelo `WorkScheduleService`. Versão publicada (`work_schedule_versions`) é imutável;
   mudar gera a seguinte, com motivo. Publicar avisa os usuários de mesma matrícula e leva à

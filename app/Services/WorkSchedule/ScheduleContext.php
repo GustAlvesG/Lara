@@ -25,6 +25,7 @@ final class ScheduleContext
      * @param  list<WorkedShift>  $shifts
      * @param  list<Limits>  $limits
      * @param  array<string, string>  $holidays  'Y-m-d' => nome
+     * @param  bool  $weeklyCompensation  o setor tem acordo de compensação semanal (o dia pode passar do limite; a semana, não)
      */
     public function __construct(
         public readonly CarbonImmutable $monthStart,
@@ -32,6 +33,7 @@ final class ScheduleContext
         array $shifts,
         array $limits,
         public readonly array $holidays = [],
+        public readonly bool $weeklyCompensation = false,
     ) {
         if ($limits === []) {
             throw new InvalidArgumentException('Nenhuma regra de jornada cadastrada.');

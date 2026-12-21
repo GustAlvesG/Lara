@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Model;
  * 16/12/2026, 40h desde 16/12/2027). Vale a linha mais recente com
  * `valid_from` até o dia consultado; antes da primeira, vale a primeira.
  *
+ * `compensation_extra_minutes`: quanto o dia pode passar do limite nos setores
+ * com compensação semanal (`sectors.work_schedule_compensation`).
+ *
  * Minutos, não horas: 8h24 = 504. Editados em Funcionários › Regras da Escala
  * (permissão `funcionarios.escala.regras`) — nenhum desses números mora no
  * código.
@@ -22,6 +25,7 @@ class WorkScheduleRule extends Model
         'daily_minutes',
         'break_minutes',
         'rest_days_per_week',
+        'compensation_extra_minutes',
         'notes',
     ];
 
@@ -31,6 +35,7 @@ class WorkScheduleRule extends Model
         'daily_minutes' => 'integer',
         'break_minutes' => 'integer',
         'rest_days_per_week' => 'integer',
+        'compensation_extra_minutes' => 'integer',
     ];
 
     /** "8h24", "42h", "1h". */

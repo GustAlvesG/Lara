@@ -31,6 +31,7 @@ O escopo foi reduzido pelo usuário em 21/12/2026:
 | Sexo | **Masculino** ou **feminino** no cadastro (`employees.sex`). Funcionária: **2 domingos de folga no mês do calendário**. |
 | Semana | As 42h são contadas de **segunda a domingo**. Só para o 5x2: a 12x36 não passa pela trava semanal e não ganha aviso de média mensal. |
 | Limite diário | **8h24 de trabalho + 1h de intervalo**. O intervalo não é marcado na escala: o cálculo desconta sozinho. |
+| Compensação semanal (21/12/2026) | **Por setor**, marcada pelo RH em Regras da Escala (`sectors.work_schedule_compensation`), porque depende de acordo assinado; o próprio setor não marca. No setor marcado, o dia do 5x2 pode passar do limite em até **2h extras** (`work_schedule_rules.compensation_extra_minutes`, com a vigência da regra; 8h24 + 2h = 10h24). A semana continua no limite semanal. Exemplo: 4 dias de 8h30 e 1 de 8h00 = 42h. |
 | Férias e afastamento | Só **avisam**. |
 | Menores e estagiários | Fora do escopo: não há regra para eles. |
 
@@ -44,7 +45,7 @@ a mesma para a conferência na tela e para a publicação.
 | `profile_work_model`, `profile_sex` | Bloqueio | Quem tem dia marcado precisa ter modelo de trabalho e sexo no cadastro. | Todos |
 | `not_employed` | Bloqueio | Dia antes da admissão, a partir da rescisão, ou cadastro excluído. | Todos |
 | `other_schedule` | Bloqueio | O mesmo dia já marcado na escala de outro setor. | Todos |
-| `daily_limit` | Bloqueio | Trabalho do dia acima do limite vigente (8h24). | 5x2 |
+| `daily_limit` | Bloqueio | Trabalho do dia acima do limite vigente (8h24). No setor com compensação semanal, acima do limite + o extra da regra (10h24). Sem a marca, se o dia caberia na compensação, a mensagem sugere pedir ao RH. | 5x2 |
 | `weekly_limit` | Bloqueio | Trabalho de segunda a domingo acima do limite vigente (42h). O turno conta na semana do dia em que começa. | 5x2 |
 | `weekly_rest` | Bloqueio | Menos folgas na semana de segunda a domingo do que a regra pede (2). Folga é o dia inteiro sem trabalho: o turno da noite ocupa também o dia seguinte. | 5x2 |
 | `shift_length` | Bloqueio | Plantão com mais de 12h de permanência. | 12x36 |
@@ -120,7 +121,8 @@ setor. Setores de acesso total (Gerência, Diretoria, TI) têm `todas`.
 | Tabela | O que guarda |
 |---|---|
 | `employees.work_model`, `employees.sex` | `5x2`/`12x36` e `M`/`F`. Nulos no legado: a ficha exige; a planilha aceita em branco (não apaga). |
-| `work_schedule_rules` | `valid_from` (única), `weekly_minutes`, `daily_minutes`, `break_minutes`, `rest_days_per_week`, `notes`. Minutos. |
+| `work_schedule_rules` | `valid_from` (única), `weekly_minutes`, `daily_minutes`, `break_minutes`, `rest_days_per_week`, `compensation_extra_minutes` (padrão 120), `notes`. Minutos. |
+| `sectors.work_schedule_compensation` | Setor com acordo de compensação semanal (boolean, padrão falso). Gravado só em `PUT /funcionarios/escalas/regras/compensacao` (`work-schedules.rules.compensation.update`, permissão `funcionarios.escala.regras`). Lido pelo `ScheduleContextBuilder` → `ScheduleContext::$weeklyCompensation` → `Limits::dailyCap()`. Vale na hora para os rascunhos; versão publicada não muda. |
 | `holidays` | `date` (única), `name`. É o primeiro calendário de feriados do Lara. O `App\Support\BusinessDays` continua sem usá-lo. |
 | `work_shifts` | Turnos do setor: `code` (sigla de até 4), `start_time`/`end_time` (`HH:MM`), `active`. |
 | `work_schedules` | Uma por `sector_id` + `month` (1º dia do mês). `status`, `current_version`. |
@@ -128,7 +130,8 @@ setor. Setores de acesso total (Gerência, Diretoria, TI) têm `todas`.
 | `work_schedule_versions` | Publicações congeladas: `snapshot` (JSON com funcionários, dias, horas e avisos aceitos), `justification`, `change_reason`, `published_by/at`. Nunca editadas. |
 
 Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
-`2026_12_21_100100_create_work_schedule_tables` (idempotente, índices com nome curto).
+`2026_12_21_100100_create_work_schedule_tables` (idempotente, índices com nome curto),
+`2026_12_21_100200_add_weekly_compensation_to_work_schedules` (idempotente).
 
 ## Implantação
 

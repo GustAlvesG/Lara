@@ -30,8 +30,8 @@ class ScheduleRulesTest extends TestCase
     private function limits(): array
     {
         return [
-            new Limits(CarbonImmutable::parse('2026-12-16'), 42 * 60, 8 * 60 + 24, 60, 2),
-            new Limits(CarbonImmutable::parse('2027-12-16'), 40 * 60, 8 * 60, 60, 2),
+            new Limits(CarbonImmutable::parse('2026-12-16'), 42 * 60, 8 * 60 + 24, 60, 2, 120),
+            new Limits(CarbonImmutable::parse('2027-12-16'), 40 * 60, 8 * 60, 60, 2, 120),
         ];
     }
 
@@ -52,7 +52,7 @@ class ScheduleRulesTest extends TestCase
     /**
      * @param  array<string, array{0: string, 1: string}|true>  $days  data => [entrada, saída] (true = turno 5x2 padrão)
      */
-    private function validate(array $employees, array $days, string $month = '2027-01-01', array $others = [], array $holidays = []): ValidationResult
+    private function validate(array $employees, array $days, string $month = '2027-01-01', array $others = [], array $holidays = [], bool $compensation = false): ValidationResult
     {
         $context = new ScheduleContext(CarbonImmutable::parse($month), [], [], $this->limits());
         $shifts = [];
@@ -72,7 +72,7 @@ class ScheduleRulesTest extends TestCase
         }
 
         return (new ScheduleValidator())->validate(
-            new ScheduleContext(CarbonImmutable::parse($month), $profiles, $shifts, $this->limits(), $holidays),
+            new ScheduleContext(CarbonImmutable::parse($month), $profiles, $shifts, $this->limits(), $holidays, $compensation),
         );
     }
 
@@ -109,6 +109,57 @@ class ScheduleRulesTest extends TestCase
         $this->assertContains('daily_limit', $result->codes());
         $this->assertFalse($result->canPublish());
         $this->assertSame(['2027-01-05'], $result->blocks()[0]->dates);
+    }
+
+    /** 4 dias de 8h30 e 1 de 8h00 (seg–sex) = 42h: a semana fecha, o dia passa das 8h24. */
+    private function compensatedWeek(): array
+    {
+        $days = [];
+        foreach (['04', '05', '06', '07'] as $d) {
+            $days["2027-01-{$d}"] = ['07:00', '16:30']; // 8h30 de trabalho
+        }
+        $days['2027-01-08'] = ['07:00', '16:00']; // 8h00
+
+        return $days;
+    }
+
+    public function test_dia_de_8h30_sem_compensacao_bloqueia_e_sugere_o_acordo(): void
+    {
+        $result = $this->validate([$this->employee()], [1 => $this->compensatedWeek()]);
+
+        $this->assertSame(['daily_limit'], array_values(array_unique($result->codes())));
+        $this->assertCount(4, $result->blocks());
+        $this->assertStringContainsString('compensação semanal', $result->blocks()[0]->message);
+    }
+
+    public function test_setor_com_compensacao_aceita_8h30_quando_a_semana_fecha_42h(): void
+    {
+        $result = $this->validate([$this->employee()], [1 => $this->compensatedWeek()], compensation: true);
+
+        $this->assertSame([], $result->codes());
+        $this->assertTrue($result->canPublish());
+    }
+
+    public function test_compensacao_tem_teto_de_duas_horas_por_dia(): void
+    {
+        // 07:00–18:24 = 10h24 de trabalho (8h24 + 2h): no teto. 07:00–18:30 passa.
+        $ok = $this->validate([$this->employee()], [1 => ['2027-01-05' => ['07:00', '18:24']]], compensation: true);
+        $this->assertNotContains('daily_limit', $ok->codes());
+
+        $over = $this->validate([$this->employee()], [1 => ['2027-01-05' => ['07:00', '18:30']]], compensation: true);
+        $this->assertContains('daily_limit', $over->codes());
+        $this->assertStringContainsString('10h24', $over->blocks()[0]->message);
+    }
+
+    public function test_compensacao_nao_libera_a_semana(): void
+    {
+        $days = $this->compensatedWeek();
+        $days['2027-01-08'] = ['07:00', '16:30']; // 5 × 8h30 = 42h30
+
+        $result = $this->validate([$this->employee()], [1 => $days], compensation: true);
+
+        $this->assertContains('weekly_limit', $result->codes());
+        $this->assertNotContains('daily_limit', $result->codes());
     }
 
     public function test_seis_dias_na_semana_passam_das_42h_e_deixam_uma_folga(): void

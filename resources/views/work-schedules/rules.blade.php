@@ -30,7 +30,7 @@
                 </p>
             </div>
 
-            <form method="POST" action="{{ route('work-schedules.rules.store') }}" class="grid grid-cols-1 items-end gap-4 border-b border-line p-5 sm:grid-cols-6 sm:px-6">
+            <form method="POST" action="{{ route('work-schedules.rules.store') }}" class="grid grid-cols-1 items-end gap-4 border-b border-line p-5 sm:grid-cols-7 sm:px-6">
                 @csrf
                 <div>
                     <x-input-label for="valid_from" value="Vale a partir de" class="mb-1.5" />
@@ -52,13 +52,17 @@
                     <x-input-label for="rest_days_per_week" value="Folgas na semana" class="mb-1.5" />
                     <x-text-input type="number" name="rest_days_per_week" id="rest_days_per_week" required min="1" max="2" value="{{ old('rest_days_per_week', 2) }}" />
                 </div>
+                <div>
+                    <x-input-label for="compensation_extra_hours" value="Extra na compensação" class="mb-1.5" />
+                    <x-text-input name="compensation_extra_hours" id="compensation_extra_hours" required placeholder="02:00" value="{{ old('compensation_extra_hours', '02:00') }}" class="font-mono" />
+                </div>
                 <x-primary-button class="justify-center"><x-icon name="plus" /> Cadastrar</x-primary-button>
-                <div class="sm:col-span-6">
+                <div class="sm:col-span-7">
                     <x-input-label for="notes" value="Observação (de onde vem a regra)" class="mb-1.5" />
                     <x-text-input name="notes" id="notes" maxlength="255" value="{{ old('notes') }}" placeholder="Convenção coletiva 2027, decisão do STF…" />
                 </div>
-                @foreach (['valid_from', 'weekly_hours', 'daily_hours', 'break_minutes', 'rest_days_per_week', 'notes'] as $field)
-                    <x-input-error :messages="$errors->get($field)" class="sm:col-span-6" />
+                @foreach (['valid_from', 'weekly_hours', 'daily_hours', 'break_minutes', 'rest_days_per_week', 'compensation_extra_hours', 'notes'] as $field)
+                    <x-input-error :messages="$errors->get($field)" class="sm:col-span-7" />
                 @endforeach
             </form>
 
@@ -71,6 +75,7 @@
                             <th class="{{ $th }}">Dia</th>
                             <th class="{{ $th }}">Intervalo</th>
                             <th class="{{ $th }}">Folgas</th>
+                            <th class="{{ $th }}">Extra na compensação</th>
                             <th class="{{ $th }}">Observação</th>
                             <th class="{{ $th }} text-right">Ações</th>
                         </tr>
@@ -88,6 +93,7 @@
                                 <td class="{{ $td }} text-ink-2">{{ R::formatMinutes($rule->daily_minutes) }}</td>
                                 <td class="{{ $td }} text-ink-2">{{ R::formatMinutes($rule->break_minutes) }}</td>
                                 <td class="{{ $td }} text-ink-2">{{ $rule->rest_days_per_week }}</td>
+                                <td class="{{ $td }} text-ink-2">+{{ R::formatMinutes($rule->compensation_extra_minutes) }}</td>
                                 <td class="{{ $td }} text-ink-2">{{ $rule->notes ?: '—' }}</td>
                                 <td class="{{ $td }} text-right">
                                     <form method="POST" action="{{ route('work-schedules.rules.destroy', $rule) }}" onsubmit="return confirm('Excluir esta regra? As escalas passam a seguir a regra anterior.');">
@@ -104,6 +110,42 @@
                     </tbody>
                 </table>
             </div>
+        </section>
+
+        <section class="overflow-hidden rounded-card bg-surface shadow-card">
+            <div class="border-b border-line p-5 sm:px-6">
+                <h3 class="font-display text-base font-semibold text-ink">Compensação semanal</h3>
+                <p class="mt-1 text-sm text-ink-2">
+                    Marque os setores que têm acordo de compensação: neles o dia do 5x2 pode passar do limite
+                    @if ($current)
+                        em até {{ R::formatMinutes($current->compensation_extra_minutes) }} (até {{ R::formatMinutes($current->daily_minutes + $current->compensation_extra_minutes) }} por dia),
+                    @endif
+                    desde que a semana não passe do limite semanal. Exemplo: 4 dias de 8h30 e 1 de 8h00 fecham 42h.
+                    Sem a marca, o dia acima do limite bloqueia a escala.
+                </p>
+            </div>
+
+            @if ($sectors->isEmpty())
+                <p class="p-5 text-sm text-ink-3 sm:px-6">Nenhum setor cadastrado.</p>
+            @else
+                <form method="POST" action="{{ route('work-schedules.rules.compensation.update') }}" class="p-5 sm:px-6">
+                    @csrf
+                    @method('PUT')
+                    <div class="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($sectors as $sector)
+                            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-subtle">
+                                <input type="checkbox" name="sectors[]" value="{{ $sector->id }}" @checked($sector->work_schedule_compensation)
+                                       class="h-4 w-4 rounded border-line-strong text-grena-ink">
+                                {{ $sector->name }}
+                            </label>
+                        @endforeach
+                    </div>
+                    <x-input-error :messages="$errors->get('sectors')" class="mt-2" />
+                    <div class="mt-4 flex justify-end">
+                        <x-primary-button><x-icon name="check" /> Salvar setores</x-primary-button>
+                    </div>
+                </form>
+            @endif
         </section>
 
         <section class="overflow-hidden rounded-card bg-surface shadow-card">

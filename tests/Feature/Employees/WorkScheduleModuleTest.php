@@ -43,6 +43,7 @@ class WorkScheduleModuleTest extends TestCase
             'database/migrations/2026_10_20_100000_prepare_employees_for_registry.php',
             'database/migrations/2026_12_21_100000_add_work_model_and_sex_to_employees.php',
             'database/migrations/2026_12_21_100100_create_work_schedule_tables.php',
+            'database/migrations/2026_12_21_100200_add_weekly_compensation_to_work_schedules.php',
             // O layout consulta notificações e avisos em toda tela.
             'database/migrations/2026_06_10_000001_create_notifications_table.php',
             'database/migrations/2026_06_10_000002_create_avisos_table.php',
@@ -139,9 +140,10 @@ class WorkScheduleModuleTest extends TestCase
         $this->actingAs($ti)->get(route('work-schedules.rules.index'))->assertOk()->assertSee('8h24');
         $this->actingAs($ti)->post(route('work-schedules.rules.store'), [
             'valid_from' => '2028-01-01', 'weekly_hours' => '36:00', 'daily_hours' => '08:00',
-            'break_minutes' => 60, 'rest_days_per_week' => 2,
+            'break_minutes' => 60, 'rest_days_per_week' => 2, 'compensation_extra_hours' => '01:30',
         ])->assertRedirect();
         $this->assertSame(36 * 60, WorkScheduleRule::whereDate('valid_from', '2028-01-01')->value('weekly_minutes'));
+        $this->assertSame(90, WorkScheduleRule::whereDate('valid_from', '2028-01-01')->value('compensation_extra_minutes'));
 
         $this->actingAs($ti)->post(route('work-schedules.rules.holidays.store'), ['date' => '2027-01-01', 'name' => 'Confraternização'])->assertRedirect();
         $this->assertTrue(Holiday::whereDate('date', '2027-01-01')->exists());
@@ -305,6 +307,41 @@ class WorkScheduleModuleTest extends TestCase
         $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$joao->id => ['2027-01-05' => (string) $outros->id]]])
             ->assertStatus(422)->assertJson(['message' => 'A grade tem um turno que não é deste setor. Recarregue a tela.']);
         $this->assertSame(21, $schedule->entries()->count());
+    }
+
+    public function test_compensacao_semanal_marcada_pelo_rh_libera_o_dia_de_8h30(): void
+    {
+        $schedule = $this->openJanuary();
+        $long = $this->shift('L', '07:00', '16:30');  // 8h30 de trabalho
+        $short = $this->shift('C', '07:00', '16:00'); // 8h00
+        $cells = [$this->maria->id => [
+            '2027-01-04' => (string) $long->id, '2027-01-05' => (string) $long->id, '2027-01-06' => (string) $long->id,
+            '2027-01-07' => (string) $long->id, '2027-01-08' => (string) $short->id,
+        ]];
+        $dailyBlocks = fn ($response) => collect($response->json('issues'))->where('code', 'daily_limit')->count();
+
+        $before = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])->assertOk();
+        $this->assertSame(4, $dailyBlocks($before));
+
+        // O próprio setor não marca a compensação: é do RH, em Regras da Escala.
+        $this->actingAs($this->coordinator)->put(route('work-schedules.rules.compensation.update'), ['sectors' => [$this->sectorId('Portaria')]])
+            ->assertForbidden();
+
+        $ti = $this->makeUser('TI');
+        $this->joinSector($ti, 'TI');
+        $this->actingAs($ti)->get(route('work-schedules.rules.index'))->assertOk()->assertSee('Compensação semanal')->assertSee('Portaria');
+        $this->actingAs($ti)->put(route('work-schedules.rules.compensation.update'), ['sectors' => [$this->sectorId('Portaria')]])
+            ->assertRedirect(route('work-schedules.rules.index'));
+        $this->assertTrue((bool) DB::table('sectors')->where('id', $this->sectorId('Portaria'))->value('work_schedule_compensation'));
+        $this->assertFalse((bool) DB::table('sectors')->where('id', $this->sectorId('Comercial'))->value('work_schedule_compensation'));
+
+        $after = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])->assertOk();
+        $this->assertSame(0, $dailyBlocks($after));
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()->assertSee('Compensação semanal');
+
+        // Desmarcar tudo volta a bloquear.
+        $this->actingAs($ti)->put(route('work-schedules.rules.compensation.update'), [])->assertRedirect();
+        $this->assertSame(0, DB::table('sectors')->where('work_schedule_compensation', true)->count());
     }
 
     public function test_turno_de_outro_setor_e_recusado_e_turno_usado_fica_inativo(): void

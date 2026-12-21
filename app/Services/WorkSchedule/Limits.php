@@ -16,7 +16,15 @@ final class Limits
         public readonly int $dailyMinutes,
         public readonly int $breakMinutes,
         public readonly int $restDaysPerWeek,
+        /** Quanto o dia pode passar do limite diário no setor com compensação semanal. */
+        public readonly int $compensationExtraMinutes = 0,
     ) {
+    }
+
+    /** O teto do dia no 5x2: com compensação semanal, o limite mais o extra. */
+    public function dailyCap(bool $weeklyCompensation): int
+    {
+        return $this->dailyMinutes + ($weeklyCompensation ? $this->compensationExtraMinutes : 0);
     }
 
     /** 5x2 e 12x36 descansam 11h e 36h entre um turno e o outro. */

@@ -78,7 +78,10 @@ final class ScheduleContextBuilder
             ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])
             ->all();
 
-        return new ScheduleContext($monthStart, $context->employees, $shifts, $limits, $holidays);
+        return new ScheduleContext(
+            $monthStart, $context->employees, $shifts, $limits, $holidays,
+            (bool) $schedule->sector?->work_schedule_compensation,
+        );
     }
 
     /** @return list<Limits> */
@@ -88,6 +91,7 @@ final class ScheduleContextBuilder
             ->map(fn (WorkScheduleRule $r) => new Limits(
                 CarbonImmutable::parse($r->valid_from)->startOfDay(),
                 $r->weekly_minutes, $r->daily_minutes, $r->break_minutes, $r->rest_days_per_week,
+                (int) $r->compensation_extra_minutes,
             ))->all();
     }
 

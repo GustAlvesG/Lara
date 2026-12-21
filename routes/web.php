@@ -974,6 +974,7 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::post('/limites', 'storeRule')->name('store');
                 Route::delete('/limites/{rule}', 'destroyRule')->name('destroy');
+                Route::put('/compensacao', 'updateCompensation')->name('compensation.update');
                 Route::post('/feriados', 'storeHoliday')->name('holidays.store');
                 Route::delete('/feriados/{holiday}', 'destroyHoliday')->name('holidays.destroy');
             });

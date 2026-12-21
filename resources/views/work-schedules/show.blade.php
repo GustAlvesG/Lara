@@ -148,6 +148,9 @@
                     <span data-status="{{ $value }}" @if ($schedule->status !== $value) hidden @endif><x-pill :kind="$kind">{{ WorkSchedule::STATUSES[$value] ?? $value }}</x-pill></span>
                 @endforeach
             </span>
+            @if ($schedule->sector->work_schedule_compensation)
+                <x-pill kind="info" title="O dia pode passar do limite até {{ Fmt::hours($limits->dailyCap(true)) }}; a semana continua em {{ Fmt::hours($limits->weeklyMinutes) }}.">Compensação semanal</x-pill>
+            @endif
             @if ($schedule->current_version > 0)
                 <span class="text-sm text-ink-3">· versão publicada: {{ $schedule->current_version }}</span>
             @endif
@@ -413,6 +416,13 @@
                         <strong class="text-ink">5x2:</strong> até {{ Fmt::hours($limits->dailyMinutes) }} de trabalho por dia (mais {{ Fmt::hours($limits->breakMinutes) }} de intervalo, descontado sozinho),
                         até {{ Fmt::hours($limits->weeklyMinutes) }} de segunda a domingo e {{ $limits->restDaysPerWeek }} folgas na semana.
                     </p>
+                    @if ($schedule->sector->work_schedule_compensation)
+                        <p class="mt-2">
+                            <strong class="text-ink">Compensação semanal:</strong> este setor tem acordo de compensação, então o dia pode ir até
+                            {{ Fmt::hours($limits->dailyCap(true)) }} ({{ Fmt::hours($limits->dailyMinutes) }} + {{ Fmt::hours($limits->compensationExtraMinutes) }}),
+                            desde que a semana não passe de {{ Fmt::hours($limits->weeklyMinutes) }}. Exemplo: 4 dias de 8h30 e 1 de 8h00.
+                        </p>
+                    @endif
                     <p class="mt-2"><strong class="text-ink">12x36:</strong> plantão de até 12h e 36h de descanso depois dele.</p>
                     <p class="mt-2"><strong class="text-ink">Todos:</strong> 11h de descanso entre um dia e outro, no máximo 6 dias seguidos e, para funcionárias, 2 domingos de folga no mês.</p>
                     <p class="mt-2 text-xs text-ink-3">Férias, afastamento e feriado trabalhado só avisam.</p>
