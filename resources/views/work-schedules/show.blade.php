@@ -49,6 +49,11 @@
     semanal. É prévia (drawWeeks, mesma régua do minutesOf): decide a
     conferência.
 
+    Folga e bloqueios na folha (22/12/2026): a folga aparece escrita na grade
+    (.ws-off) e tem botão próprio na folha (data-off, "Folga nesses dias"). A
+    folha mostra no alto os bloqueios e avisos da conferência daquele
+    funcionário (#ws-sheet-issues, evento ws:validated) e marca o dia.
+
     Dias fora do contrato não se pintam; férias e afastamento se pintam (só
     avisam), mas os preenchimentos em lote os deixam de folga.
 --}}
@@ -227,6 +232,7 @@
         .ws-grid .ws-edge { opacity: .6; }
         .ws-grid th.ws-edge + th:not(.ws-edge), .ws-grid td.ws-edge + td:not(.ws-edge) { padding-left: 10px; }
         .ws-c.is-edge { cursor: default !important; transform: none !important; }
+        .ws-off { font-size: 9px; font-weight: 600; letter-spacing: .01em; color: rgb(var(--ink-3)); text-transform: lowercase; }
         .ws-t { display: grid; font-size: 10px; line-height: 1.1; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
         .ws-c.is-manual::before { content: '✎'; position: absolute; top: -1px; left: 2px; font-size: 8px; line-height: 1; color: rgb(var(--ink-3)); }
         .ws-grid .ws-wk { padding: 3px 6px; text-align: center; font-size: 11px; font-weight: 700; color: rgb(var(--ink-3)); font-variant-numeric: tabular-nums;
@@ -290,6 +296,17 @@
         .ws-sheet input[type="time"].is-suggested { color: rgb(var(--ink-3)); font-style: italic; border-style: dashed; }
         .ws-sheet .is-bad { color: rgb(var(--danger)); font-weight: 700; }
         .ws-sheet .is-ok { color: rgb(var(--ok)); font-weight: 700; }
+        .ws-sheet tr.is-blocked > th { box-shadow: inset 3px 0 0 rgb(var(--danger)); }
+        .ws-sheet tr.is-warned > th { box-shadow: inset 3px 0 0 rgb(var(--warn)); }
+        .ws-sheet .ws-iss { color: rgb(var(--danger)); font-weight: 700; }
+        .ws-sheet .ws-iss.is-warn { color: rgb(var(--warn)); }
+        .ws-sheet .ws-off-btn { height: 1.75rem; padding: 0 .6rem; border-radius: 9999px; border: 1px solid rgb(var(--line-strong)); font-size: 12px; font-weight: 700; color: rgb(var(--ink-2)); background: rgb(var(--surface)); }
+        .ws-sheet .ws-off-btn:hover:not(:disabled) { border-color: rgb(var(--ink-3)); }
+        .ws-sheet .ws-off-btn[aria-pressed="true"] { background: rgb(var(--subtle)); color: rgb(var(--ink)); border-color: rgb(var(--ink-3)); }
+        .ws-sheet .ws-off-btn:disabled { opacity: .35; }
+        .ws-sheet .ws-off-pill { display: inline-block; padding: 1px 8px; border-radius: 9999px; background: rgb(var(--subtle)); border: 1px solid rgb(var(--line-strong)); font-size: 11px; font-weight: 700; color: rgb(var(--ink-2)); }
+        #ws-sheet-issues li { cursor: pointer; }
+        #ws-sheet-issues li:hover { text-decoration: underline; }
         .ws-sheet .ws-nav { width: 2.25rem; height: 2.25rem; border-radius: 9999px; display: grid; place-items: center; font-size: 1.25rem; color: rgb(var(--ink-2)); }
         .ws-sheet .ws-nav:hover:not(:disabled) { background: rgb(var(--subtle)); }
         .ws-sheet .ws-nav:disabled { opacity: .3; }
@@ -589,7 +606,7 @@
                                             <div class="{{ implode(' ', $classes) }}" data-e="{{ $employee->id }}" data-d="{{ $date }}" @if ($editable) tabindex="-1" @endif
                                                  @if ($shift) style="--h: {{ $shift['hue'] }}" @endif
                                                  @if ($shift && $comp) data-comp="{{ $compLabel($comp) }}" @endif
-                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : ($manual ? 'Digitado ' . $entry->start_time . ' a ' . $entry->end_time : 'Folga') }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{!! $entry ? $timesHtml($entry->start_time, $entry->end_time) : '' !!}</div>
+                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : ($manual ? 'Digitado ' . $entry->start_time . ' a ' . $entry->end_time : 'Folga') }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{!! $entry ? $timesHtml($entry->start_time, $entry->end_time) : (isset($outside[$employee->id][$date]) ? '' : '<span class="ws-off">folga</span>') !!}</div>
                                         </td>
                                         @if ($day->dayOfWeekIso === 7){!! $weekTd($employee, $day) !!}@endif
                                     @endforeach
@@ -859,18 +876,21 @@
                     @endforeach
                 </span>
                 <x-secondary-button size="sm" id="ws-qf-apply">Preencher esses dias</x-secondary-button>
+                <x-secondary-button size="sm" id="ws-qf-off" title="Marca folga nos dias da semana escolhidos">Folga nesses dias</x-secondary-button>
                 <p id="ws-qf-error" class="w-full text-xs font-bold text-danger" hidden></p>
             </div>
+            {{-- Bloqueios e avisos da Conferência só deste funcionário (atualiza a cada salvamento). --}}
+            <div id="ws-sheet-issues" class="border-b border-line px-4 py-2 text-sm" aria-live="polite"></div>
             <div class="min-h-0 flex-1 overflow-y-auto">
                 <table>
-                    <thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Trabalho</th><th></th></tr></thead>
+                    <thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th></th><th>Trabalho</th><th></th></tr></thead>
                     <tbody id="ws-sheet-body"></tbody>
                 </table>
             </div>
             <div class="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-xs text-ink-3">
                 <p class="min-w-0 flex-1">
                     Ao digitar a entrada, o Lara sugere a saída (em cinza): é só trocar se for outra.
-                    Entrada e saída vazias = folga. O intervalo ({{ Fmt::hours($limits->breakMinutes) }}) sai sozinho. Cada dia vai para a grade e salva na hora;
+                    <strong>Folga</strong> marca o dia de folga (ou deixe entrada e saída vazias). Os bloqueios da Conferência aparecem no alto e no dia. O intervalo ({{ Fmt::hours($limits->breakMinutes) }}) sai sozinho. Cada dia vai para a grade e salva na hora;
                     as contas aqui são uma prévia: quem decide é a <strong>Conferência</strong>. Ctrl+Z na grade desfaz.
                 </p>
                 <x-primary-button size="sm" type="button" data-sheet-close>Pronto</x-primary-button>
@@ -933,7 +953,7 @@
                 const s = v !== '' && !manual ? shifts[sid(v)] : null;
                 const adj = s ? adjOf(v) : 0;
                 const [ta, tb] = manual ? v.split('-') : (s ? [s.start, addMin(s.end, adj)] : ['', '']);
-                el.innerHTML = ta ? `<span class="ws-t"><span>${ta}</span><span>${tb}</span></span>` : '';
+                el.innerHTML = ta ? `<span class="ws-t"><span>${ta}</span><span>${tb}</span></span>` : (isOutside(e, d) ? '' : '<span class="ws-off">folga</span>');
                 el.classList.toggle('is-work', !!s || manual);
                 el.classList.toggle('is-manual', manual);
                 if (s) el.style.setProperty('--h', s.hue); else el.style.removeProperty('--h');
@@ -1376,9 +1396,10 @@
                             + `<th><b class="text-ink">${WD[iso % 7]}</b> ${dm(d)}${tag ? `<div class="text-[11px] text-ink-3">${esc(tag)}</div>` : ''}</th>`
                             + `<td><input type="time" step="60" data-in value="${tin}" ${out ? 'disabled' : ''} aria-label="Entrada em ${dm(d)}"></td>`
                             + `<td><input type="time" step="60" data-out value="${tout}" ${out ? 'disabled' : ''} aria-label="Saída em ${dm(d)}"></td>`
+                            + `<td><button type="button" class="ws-off-btn" data-off aria-pressed="${v === '' ? 'true' : 'false'}" ${out ? 'disabled' : ''} title="Folga em ${dm(d)}">Folga</button></td>`
                             + `<td data-work class="font-mono"></td><td data-note class="text-xs"></td></tr>`;
                     });
-                    html += `<tr class="ws-week-sum" data-week="${wi}"><td colspan="5"></td></tr>`;
+                    html += `<tr class="ws-week-sum" data-week="${wi}"><td colspan="6"></td></tr>`;
                 });
                 sheetBody.innerHTML = html;
                 sheetTotals();
@@ -1393,10 +1414,11 @@
                     const tin = $('[data-in]', tr).value, tout = $('[data-out]', tr).value;
                     const work = $('[data-work]', tr), note = $('[data-note]', tr);
                     tr.classList.toggle('is-off', v === '');
+                    $('[data-off]', tr).setAttribute('aria-pressed', v === '' ? 'true' : 'false');
                     note.className = 'text-xs';
                     if ((tin === '') !== (tout === '')) { work.textContent = ''; note.textContent = tin === '' ? 'falta a entrada' : 'falta a saída'; note.classList.add('is-bad'); return; }
                     if (tin !== '' && tin === tout) { work.textContent = ''; note.textContent = 'entrada e saída iguais'; note.classList.add('is-bad'); return; }
-                    work.textContent = v === '' ? 'folga' : fmtHours(min);
+                    if (v === '') work.innerHTML = '<span class="ws-off-pill">Folga</span>'; else work.textContent = fmtHours(min);
                     note.textContent = '';
                     if (v !== '' && is5x2 && min > B.limits.dailyCap) { note.textContent = 'passa de ' + fmtHours(B.limits.dailyCap); note.classList.add('is-bad'); }
                     else if (v !== '' && is5x2 && min > B.limits.daily) { note.textContent = 'compensação: acima de ' + fmtHours(B.limits.daily); }
@@ -1417,7 +1439,60 @@
                         + (is5x2 ? ` de ${fmtHours(B.limits.weekly)}` : '') + esc(neighbor)
                         + ` · <span class="${fewOff ? 'is-bad' : ''}">${off} folga(s)</span>`;
                 });
+                sheetIssues();
             }
+
+            // Bloqueios e avisos da Conferência deste funcionário: no alto da folha
+            // e marcados no dia. Vêm do último salvamento; enquanto o próximo não
+            // volta, aparece "Conferindo…".
+            let lastIssues = (B.result && B.result.issues) || [];
+            let sheetChecking = false;
+            function sheetIssues() {
+                const e = sheetE(), box = $('#ws-sheet-issues');
+                const mine = lastIssues.filter((i) => String(i.employee_id) === String(e));
+                const blocks = mine.filter((i) => i.severity === 'block'), warns = mine.filter((i) => i.severity === 'warn');
+                const byDay = {};
+                mine.forEach((i) => (i.dates || []).forEach((d) => (byDay[d] ??= []).push(i)));
+                $$('tr[data-sd]', sheetBody).forEach((tr) => {
+                    const list = byDay[tr.dataset.sd] || [];
+                    const hasBlock = list.some((i) => i.severity === 'block');
+                    tr.classList.toggle('is-blocked', hasBlock);
+                    tr.classList.toggle('is-warned', !hasBlock && list.length > 0);
+                    tr.title = list.map((i) => (i.severity === 'block' ? 'Bloqueio: ' : 'Aviso: ') + i.message).join('\n');
+                    const note = $('[data-note]', tr);
+                    if (list.length && note.textContent === '') {
+                        note.innerHTML = `<span class="ws-iss ${hasBlock ? '' : 'is-warn'}">${hasBlock ? 'bloqueio' : 'aviso'}${list.length > 1 ? ' (' + list.length + ')' : ''}</span>`;
+                    }
+                });
+                const li = (i) => `<li data-goto="${esc((i.dates || [])[0] || '')}">${esc(i.message)}</li>`;
+                let html = sheetChecking ? '<p class="text-xs text-ink-3">Conferindo…</p>' : '';
+                if (blocks.length) html += `<p class="font-bold text-danger">${blocks.length} bloqueio(s) — não publica</p><ul class="mt-1 list-disc pl-5 text-ink-2">${blocks.map(li).join('')}</ul>`;
+                if (warns.length) html += `<p class="mt-1 font-bold text-warn">${warns.length} aviso(s)</p><ul class="mt-1 list-disc pl-5 text-ink-2">${warns.map(li).join('')}</ul>`;
+                if (!mine.length && !sheetChecking) html += '<p class="text-ok">Nenhum bloqueio nem aviso para ' + esc(B.names[e]) + '.</p>';
+                box.innerHTML = html;
+            }
+            $('#ws-sheet-issues').addEventListener('click', (ev) => {
+                const li = ev.target.closest('[data-goto]');
+                const tr = li && li.dataset.goto ? $(`tr[data-sd="${li.dataset.goto}"]`, sheetBody) : null;
+                if (tr) { tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('[data-in]', tr)?.focus(); }
+            });
+            document.addEventListener('ws:dirty', () => { sheetChecking = true; if (sheet.open) sheetIssues(); });
+            document.addEventListener('ws:validated', (ev) => {
+                lastIssues = ev.detail || [];
+                sheetChecking = false;
+                if (sheet.open) sheetTotals();
+            });
+
+            // Botão Folga do dia: limpa entrada e saída e grava a folga.
+            sheetBody.addEventListener('click', (ev) => {
+                const b = ev.target.closest('[data-off]');
+                if (!b || b.disabled) return;
+                const tr = b.closest('tr[data-sd]'), e = sheetE(), d = tr.dataset.sd;
+                $('[data-in]', tr).value = ''; $('[data-out]', tr).value = '';
+                keepTyped($('[data-out]', tr));
+                if (grid[e][d] !== '') { begin(); set(e, d, ''); commit(); }
+                sheetTotals();
+            });
 
             // Digitou entrada e saída: o dia vai para a grade. Igual ao turno que já
             // estava, fica o turno; as duas vazias, folga; só uma, espera a outra.
@@ -1464,6 +1539,16 @@
             $('#ws-qf-in').addEventListener('change', () => suggestInto(sheetE(), $('#ws-qf-in'), $('#ws-qf-out')));
             $('#ws-qf-out').addEventListener('change', () => keepTyped($('#ws-qf-out')));
             $$('#ws-qf-days [data-iso]').forEach((b) => b.addEventListener('click', () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true')));
+            $('#ws-qf-off').addEventListener('click', () => {
+                const isos = $$('#ws-qf-days [aria-pressed="true"]').map((b) => Number(b.dataset.iso)), err = $('#ws-qf-error');
+                err.hidden = true;
+                if (!isos.length) { err.textContent = 'Escolha ao menos um dia da semana.'; err.hidden = false; return; }
+                const e = sheetE();
+                begin();
+                days.forEach((d) => { if (isos.includes(isoDay(d))) set(e, d, ''); });
+                commit();
+                renderSheet();
+            });
             $('#ws-qf-apply').addEventListener('click', () => {
                 const tin = $('#ws-qf-in').value, tout = $('#ws-qf-out').value, err = $('#ws-qf-error');
                 const isos = $$('#ws-qf-days [aria-pressed="true"]').map((b) => Number(b.dataset.iso));
@@ -1484,6 +1569,7 @@
             let timer = null, saving = false, again = false, dirty = false;
             const saveState = (state, text) => { saveEl.dataset.state = state; saveEl.textContent = text; };
             function scheduleSave() {
+                document.dispatchEvent(new Event('ws:dirty'));
                 dirty = true;
                 saveState('dirty', 'Mudanças ainda não salvas…');
                 lockPublish();
@@ -1532,6 +1618,7 @@
                     $('[data-total-days="' + e + '"]').textContent = t.days;
                 });
                 drawIssues(data);
+                document.dispatchEvent(new CustomEvent('ws:validated', { detail: data.issues || [] }));
                 $$('#ws-status [data-status]').forEach((p) => { p.hidden = p.dataset.status !== data.status; });
                 unlockPublish(data);
             }

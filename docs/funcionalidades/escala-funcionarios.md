@@ -121,7 +121,11 @@ domingo que fecha a semana.
    "Preencher esses dias"): o turno ativo do setor com a mesma entrada que cabe no modelo (5x2 até
    `dailyCap`; 12x36 acima do limite do dia), senão 5x2 = `daily` + intervalo e 12x36 =
    `Limits::SHIFT_MAX_12X36`. A saída sugerida fica em cinza (`is-suggested`) e acompanha a
-   entrada até alguém digitar a saída; igual ao horário do turno que já estava, o turno fica. "Preencher esses dias" põe
+   entrada até alguém digitar a saída; o botão **Folga** da linha (e "Folga nesses dias" no alto)
+   grava `''`. No alto, `#ws-sheet-issues` lista os bloqueios e avisos do funcionário vindos da
+   última conferência (`apply` dispara `ws:validated` com `issues`; `scheduleSave` dispara
+   `ws:dirty` e a folha mostra "Conferindo…"); o dia em `issue.dates` ganha `is-blocked`/`is-warned`.
+   Na grade e na tela da versão a folga aparece escrita (`.ws-off`), não como quadrado vazio; igual ao horário do turno que já estava, o turno fica. "Preencher esses dias" põe
    um horário nos dias da semana escolhidos (deixa de folga férias e afastamento). O `saveGrid`
    reconhece o formato em `WorkScheduleService::parseManual` (recusa hora que não existe e entrada
    igual à saída; saída antes da entrada = passa da meia-noite) e grava `work_shift_id` nulo com os

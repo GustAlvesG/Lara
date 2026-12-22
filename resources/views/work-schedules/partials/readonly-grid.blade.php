@@ -37,7 +37,7 @@
                             @if ($entry)
                                 {{ $entry['start'] }}<br>{{ $entry['end'] }}
                             @else
-                                —
+                                <span class="text-[10px] font-semibold lowercase">folga</span>
                             @endif
                         </td>
                     @endforeach
