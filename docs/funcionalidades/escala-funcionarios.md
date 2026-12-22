@@ -117,7 +117,11 @@ domingo que fecha a semana.
    `<dialog id="ws-sheet">`, um dia por linha com **Entrada** e **Saída** (`input type="time"`) e,
    depois de cada domingo, o total da semana de segunda a domingo (com os dias do mês vizinho de
    `edgeEntries`) e as folgas. Dia completo vai para a grade na hora como `"HH:MM-HH:MM"`; as duas
-   vazias = folga; igual ao horário do turno que já estava, o turno fica. "Preencher esses dias" põe
+   vazias = folga; digitou a entrada, a folha **sugere a saída** (`suggestOut`, só JS, também no
+   "Preencher esses dias"): o turno ativo do setor com a mesma entrada que cabe no modelo (5x2 até
+   `dailyCap`; 12x36 acima do limite do dia), senão 5x2 = `daily` + intervalo e 12x36 =
+   `Limits::SHIFT_MAX_12X36`. A saída sugerida fica em cinza (`is-suggested`) e acompanha a
+   entrada até alguém digitar a saída; igual ao horário do turno que já estava, o turno fica. "Preencher esses dias" põe
    um horário nos dias da semana escolhidos (deixa de folga férias e afastamento). O `saveGrid`
    reconhece o formato em `WorkScheduleService::parseManual` (recusa hora que não existe e entrada
    igual à saída; saída antes da entrada = passa da meia-noite) e grava `work_shift_id` nulo com os

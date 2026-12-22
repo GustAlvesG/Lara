@@ -455,7 +455,8 @@ class WorkScheduleModuleTest extends TestCase
 
         // A grade devolve o horário digitado e mostra o ✎.
         $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
-            ->assertSee('Digitado 07:00 a 16:30')->assertSee('is-manual', false);
+            ->assertSee('Digitado 07:00 a 16:30')->assertSee('is-manual', false)
+            ->assertSee('o Lara sugere a saída');
 
         // Dez horas de trabalho bloqueiam mesmo com o acordo (teto 10h24 não, 11h sim).
         $long = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-04' => '07:00-19:00']]])->assertOk();

@@ -27,7 +27,8 @@
 
     Método manual (22/12/2026): "Digitar horários" (na barra e no ⋯ da linha)
     abre a folha #ws-sheet de um funcionário, um dia por linha com entrada e
-    saída. O dia completo vira "07:00-16:24" na grade (sem turno; ✎ no canto),
+    saída (digitou a entrada, sugere a saída: turno do setor com essa entrada,
+    senão limite do dia + intervalo no 5x2 ou 12h no 12x36). O dia completo vira "07:00-16:24" na grade (sem turno; ✎ no canto),
     entra no desfazer e no salvamento automático. O intervalo sai sozinho. As
     contas da folha (minutesOf, mesma régua do WorkTime) são prévia; quem
     decide é a conferência do servidor. Sem turno cadastrado a grade já é
@@ -196,6 +197,7 @@
             'break' => $limits->breakMinutes,
             'daily' => $limits->dailyMinutes,
             'dailyCap' => $limits->dailyCap((bool) $schedule->sector?->work_schedule_compensation),
+            'shift12x36' => \App\Services\WorkSchedule\Limits::SHIFT_MAX_12X36,
             'weekly' => $limits->weeklyMinutes,
         ],
         'edge' => (object) array_map(fn ($row) => (object) array_map(fn ($x) => $x['minutes'], $row), $edgeEntries),
@@ -285,6 +287,7 @@
         .ws-sheet input[type="time"] { height: 2rem; border-radius: .6rem; border: 1px solid rgb(var(--line-strong)); background: rgb(var(--surface)); padding: 0 .4rem;
                     font: 600 13px/1 ui-monospace, monospace; color: rgb(var(--ink)); }
         .ws-sheet input[type="time"]:disabled { opacity: .45; }
+        .ws-sheet input[type="time"].is-suggested { color: rgb(var(--ink-3)); font-style: italic; border-style: dashed; }
         .ws-sheet .is-bad { color: rgb(var(--danger)); font-weight: 700; }
         .ws-sheet .is-ok { color: rgb(var(--ok)); font-weight: 700; }
         .ws-sheet .ws-nav { width: 2.25rem; height: 2.25rem; border-radius: 9999px; display: grid; place-items: center; font-size: 1.25rem; color: rgb(var(--ink-2)); }
@@ -866,6 +869,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-xs text-ink-3">
                 <p class="min-w-0 flex-1">
+                    Ao digitar a entrada, o Lara sugere a saída (em cinza): é só trocar se for outra.
                     Entrada e saída vazias = folga. O intervalo ({{ Fmt::hours($limits->breakMinutes) }}) sai sozinho. Cada dia vai para a grade e salva na hora;
                     as contas aqui são uma prévia: quem decide é a <strong>Conferência</strong>. Ctrl+Z na grade desfaz.
                 </p>
@@ -1417,9 +1421,33 @@
 
             // Digitou entrada e saída: o dia vai para a grade. Igual ao turno que já
             // estava, fica o turno; as duas vazias, folga; só uma, espera a outra.
+            // Saída sugerida para a entrada digitada: o turno do setor que começa
+            // nessa hora e cabe no modelo; senão, 5x2 = limite do dia + intervalo
+            // (07:00 → 16:24) e 12x36 = plantão de 12h (07:00 → 19:00).
+            function suggestOut(e, tin) {
+                const is12 = B.models[e] === '12x36';
+                const fits = (x) => x.active && x.start === tin && (is12 ? x.minutes > B.limits.daily : x.minutes <= B.limits.dailyCap);
+                const s = Object.values(shifts).find(fits);
+                if (s) return s.end;
+                if (is12) return addMin(tin, B.limits.shift12x36);
+                const d = B.limits.daily;
+                return addMin(tin, d + (d + B.limits.break > 360 ? B.limits.break : (d + 15 > 240 ? 15 : 0)));
+            }
+            // Só preenche a saída vazia ou a que ainda é sugestão; digitou a saída, ela fica.
+            function suggestInto(e, inEl, outEl) {
+                if (outEl.value !== '' && outEl.dataset.suggested !== '1') return;
+                const next = inEl.value === '' ? '' : suggestOut(e, inEl.value);
+                outEl.value = next;
+                outEl.classList.toggle('is-suggested', next !== '');
+                outEl.dataset.suggested = next === '' ? '' : '1';
+            }
+            function keepTyped(outEl) { outEl.dataset.suggested = ''; outEl.classList.remove('is-suggested'); }
+
             sheetBody.addEventListener('change', (ev) => {
                 const tr = ev.target.closest('tr[data-sd]');
                 if (!tr) return;
+                if (ev.target.matches('[data-in]')) suggestInto(sheetE(), ev.target, $('[data-out]', tr));
+                else if (ev.target.matches('[data-out]')) keepTyped(ev.target);
                 const e = sheetE(), d = tr.dataset.sd, v = grid[e][d];
                 const tin = $('[data-in]', tr).value, tout = $('[data-out]', tr).value;
                 let next = null;
@@ -1433,6 +1461,8 @@
             });
 
             // Preencher de uma vez os dias da semana escolhidos (férias, afastamento e fora do contrato ficam de folga).
+            $('#ws-qf-in').addEventListener('change', () => suggestInto(sheetE(), $('#ws-qf-in'), $('#ws-qf-out')));
+            $('#ws-qf-out').addEventListener('change', () => keepTyped($('#ws-qf-out')));
             $$('#ws-qf-days [data-iso]').forEach((b) => b.addEventListener('click', () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true')));
             $('#ws-qf-apply').addEventListener('click', () => {
                 const tin = $('#ws-qf-in').value, tout = $('#ws-qf-out').value, err = $('#ws-qf-error');
