@@ -556,7 +556,15 @@ class WorkScheduleModuleTest extends TestCase
             'employee_id' => $this->maria->id, 'date' => '2026-12-30', 'work_shift_id' => $shift->id,
             'start_time' => '07:00', 'end_time' => '16:24',
         ]);
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $january), ['cells' => $cells])->assertOk();
         $html = $this->actingAs($this->coordinator)->get(route('work-schedules.show', $january))->assertOk()->getContent();
+        // Coluna "Sem." depois de cada domingo (5 semanas), com o mês vizinho: 30/12 + 01 e 02/01 = 25h12.
+        $this->assertSame(5, substr_count($html, '<th class="ws-wk"'));
+        $this->assertMatchesRegularExpression('/data-week="' . $this->maria->id . '\|2026-12-28"[^>]*>25h12</', $html);
+        $this->assertMatchesRegularExpression('/data-week="' . $this->maria->id . '\|2027-01-04"[^>]*>—</', $html);
+        // Na célula, entrada em cima e saída embaixo (também no dia do mês vizinho).
+        $this->assertStringContainsString('<span class="ws-t"><span>07:00</span><span>16:24</span></span>', $html);
+        $this->assertStringContainsString('is-edge-work" title="30/12', $html);
         $this->assertStringContainsString('Mês vizinho (só leitura, conta na semana)', $html);
         $this->assertStringContainsString('30/12 · 07:00 a 16:24 (8h24) · escala de dezembro · Portaria · conta na semana de 28/12 a 03/01', $html);
         $this->assertStringContainsString('28/12 · nada na escala de dezembro', $html);

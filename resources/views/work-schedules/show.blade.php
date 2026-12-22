@@ -27,7 +27,7 @@
 
     Método manual (22/12/2026): "Digitar horários" (na barra e no ⋯ da linha)
     abre a folha #ws-sheet de um funcionário, um dia por linha com entrada e
-    saída. O dia completo vira "07:00-16:24" na grade (sem turno; mostra ✎),
+    saída. O dia completo vira "07:00-16:24" na grade (sem turno; ✎ no canto),
     entra no desfazer e no salvamento automático. O intervalo sai sozinho. As
     contas da folha (minutesOf, mesma régua do WorkTime) são prévia; quem
     decide é a conferência do servidor. Sem turno cadastrado a grade já é
@@ -39,6 +39,14 @@
     a 31/12), com o que o funcionário tem em qualquer escala. São os mesmos
     dias que o ScheduleValidator soma nas horas e folgas da semana. Essas
     células não têm data-e/data-d: o pincel e o teclado não as alcançam.
+
+    Horário e semana na grade (22/12/2026): a célula mostra entrada em cima e
+    saída embaixo em letra miúda (.ws-t; a cor diz o turno, a sigla fica no
+    title; o dia digitado ganha um ✎ pequeno no canto). Depois de cada
+    domingo, a coluna "Sem." (.ws-wk, data-week="func|segunda") soma a semana
+    de segunda a domingo com o mês vizinho; vermelha no 5x2 acima do limite
+    semanal. É prévia (drawWeeks, mesma régua do minutesOf): decide a
+    conferência.
 
     Dias fora do contrato não se pintam; férias e afastamento se pintam (só
     avisam), mas os preenchimentos em lote os deixam de folga.
@@ -117,6 +125,12 @@
         return $sign . ($abs < 60 ? $abs : Fmt::hours($abs));
     };
 
+    // Entrada em cima, saída embaixo, em letra miúda: a cor do turno continua
+    // dizendo qual é; a sigla fica no title (22/12/2026).
+    $timesHtml = fn (?string $start, ?string $end) => $start && $end
+        ? '<span class="ws-t"><span>' . e($start) . '</span><span>' . e($end) . '</span></span>'
+        : '';
+
     // Dias do mês vizinho que fecham a 1ª e a última semana (segunda a domingo):
     // só leitura, para ver o que entra na conta da semana que atravessa o mês.
     $edgeWeek = function (CarbonImmutable $day) {
@@ -127,16 +141,42 @@
         return '<th class="ws-edge" title="' . e($day->format('d/m') . ' · ' . $weekdayNames[$day->dayOfWeekIso] . ' · escala de ' . $day->locale('pt_BR')->translatedFormat('F') . ' (só leitura): conta na semana de ' . $edgeWeek($day)) . '">'
             . '<span class="ws-day"><b>' . $day->format('d') . '</b>' . e($weekdays[$day->dayOfWeekIso]) . '</span></th>';
     };
-    $edgeTd = function (int $employeeId, CarbonImmutable $day) use ($edgeEntries, $edgeWeek) {
+    $edgeTd = function (int $employeeId, CarbonImmutable $day) use ($edgeEntries, $edgeWeek, $timesHtml) {
         $date = $day->toDateString();
         $entry = $edgeEntries[$employeeId][$date] ?? null;
         $month = $day->locale('pt_BR')->translatedFormat('F');
         $title = $entry
             ? $day->format('d/m') . ' · ' . $entry['time'] . ' (' . Fmt::hours($entry['minutes']) . ') · escala de ' . $month . ($entry['sector'] !== '' ? ' · ' . $entry['sector'] : '') . ' · conta na semana de ' . $edgeWeek($day)
             : $day->format('d/m') . ' · nada na escala de ' . $month;
-        return '<td class="ws-edge"><div class="ws-c is-edge' . ($entry ? ' is-edge-work' : '') . '" title="' . e($title) . '">' . e($entry['code'] ?? '') . '</div></td>';
+        return '<td class="ws-edge"><div class="ws-c is-edge' . ($entry ? ' is-edge-work' : '') . '" title="' . e($title) . '">' . ($entry ? $timesHtml(...explode(' a ', $entry['time'])) : '') . '</div></td>';
     };
     $edgeCount = count($edgeBefore) + count($edgeAfter);
+
+    // Total da semana (segunda a domingo), numa coluna depois de cada domingo.
+    // Soma o mês vizinho na 1ª e na última semana; o JS refaz a cada mudança.
+    $weekCount = collect($days)->concat($edgeAfter)->filter(fn ($d) => $d->dayOfWeekIso === 7)->count();
+    $dayMinutes = function (int $employeeId, CarbonImmutable $day) use ($entries, $edgeEntries, $limits): int {
+        $date = $day->toDateString();
+        if (isset($edgeEntries[$employeeId][$date])) {
+            return $edgeEntries[$employeeId][$date]['minutes'];
+        }
+        $entry = $entries[$employeeId][$date] ?? null;
+        return $entry ? WorkTime::workMinutes(WorkTime::spanMinutes($entry->start_time, $entry->end_time), $limits->breakMinutes) : 0;
+    };
+    $weekTh = function (CarbonImmutable $sunday) {
+        return '<th class="ws-wk" title="' . e('Total da semana de ' . $sunday->subDays(6)->format('d/m') . ' a ' . $sunday->format('d/m') . ' (segunda a domingo)') . '">'
+            . '<span class="ws-day"><b>Sem.</b>' . $sunday->subDays(6)->format('d') . '–' . $sunday->format('d') . '</span></th>';
+    };
+    $weekTd = function ($employee, CarbonImmutable $sunday) use ($dayMinutes, $limits) {
+        $monday = $sunday->subDays(6);
+        $minutes = 0;
+        for ($d = $monday; $d <= $sunday; $d = $d->addDay()) {
+            $minutes += $dayMinutes($employee->id, $d);
+        }
+        $over = $employee->work_model === Employee::MODEL_5X2 && $minutes > $limits->weeklyMinutes;
+        return '<td class="ws-wk' . ($over ? ' is-over' : '') . '" data-week="' . $employee->id . '|' . $monday->toDateString() . '"'
+            . ' title="' . e('Semana de ' . $monday->format('d/m') . ' a ' . $sunday->format('d/m') . ': ' . Fmt::hours($minutes)) . '">' . e($minutes ? Fmt::hours($minutes) : '—') . '</td>';
+    };
 
     $boot = [
         'saveUrl' => route('work-schedules.save', $schedule),
@@ -159,6 +199,8 @@
             'weekly' => $limits->weeklyMinutes,
         ],
         'edge' => (object) array_map(fn ($row) => (object) array_map(fn ($x) => $x['minutes'], $row), $edgeEntries),
+        'weeks' => collect($edgeBefore)->concat($days)->concat($edgeAfter)
+            ->map(fn ($d) => $d->toDateString())->chunk(7)->map(fn ($w) => $w->values())->values(),
         'monthNames' => [
             'before' => $edgeBefore ? $edgeBefore[0]->locale('pt_BR')->translatedFormat('F') : '',
             'after' => $edgeAfter ? $edgeAfter[0]->locale('pt_BR')->translatedFormat('F') : '',
@@ -183,6 +225,13 @@
         .ws-grid .ws-edge { opacity: .6; }
         .ws-grid th.ws-edge + th:not(.ws-edge), .ws-grid td.ws-edge + td:not(.ws-edge) { padding-left: 10px; }
         .ws-c.is-edge { cursor: default !important; transform: none !important; }
+        .ws-t { display: grid; font-size: 10px; line-height: 1.1; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+        .ws-c.is-manual::before { content: '✎'; position: absolute; top: -1px; left: 2px; font-size: 8px; line-height: 1; color: rgb(var(--ink-3)); }
+        .ws-grid .ws-wk { padding: 3px 6px; text-align: center; font-size: 11px; font-weight: 700; color: rgb(var(--ink-3)); font-variant-numeric: tabular-nums;
+                          background: rgb(var(--subtle)); border-left: 1px solid rgb(var(--line)); border-right: 1px solid rgb(var(--line)); }
+        .ws-grid tbody tr:hover > td.ws-wk { background: rgb(var(--line)); }
+        .ws-grid td.ws-wk.is-over { color: rgb(var(--danger)); }
+        .ws-grid th.ws-wk .ws-day b { font-size: 11px; color: rgb(var(--ink-2)); }
         .ws-c.is-edge-work { border: 1px solid rgb(var(--line-strong)); background: rgb(var(--subtle)); color: rgb(var(--ink-2)); }
         .ws-day { display: grid; line-height: 1.15; text-align: center; font-size: 11px; color: rgb(var(--ink-3)); font-weight: 700; }
         .ws-day b { font-size: 13px; color: rgb(var(--ink)); justify-self: center; }
@@ -478,8 +527,9 @@
                                             @isset($holidays[$date])<span class="ws-hol"></span>@endisset
                                         </span>
                                     </th>
+                                    @if ($day->dayOfWeekIso === 7){!! $weekTh($day) !!}@endif
                                 @endforeach
-                                @foreach ($edgeAfter as $day){!! $edgeTh($day) !!}@endforeach
+                                @foreach ($edgeAfter as $day){!! $edgeTh($day) !!}@if ($day->dayOfWeekIso === 7){!! $weekTh($day) !!}@endif @endforeach
                                 <th class="ws-total text-xs font-bold text-ink-3">Mês</th>
                             </tr>
                         </thead>
@@ -536,10 +586,11 @@
                                             <div class="{{ implode(' ', $classes) }}" data-e="{{ $employee->id }}" data-d="{{ $date }}" @if ($editable) tabindex="-1" @endif
                                                  @if ($shift) style="--h: {{ $shift['hue'] }}" @endif
                                                  @if ($shift && $comp) data-comp="{{ $compLabel($comp) }}" @endif
-                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : ($manual ? 'Digitado ' . $entry->start_time . ' a ' . $entry->end_time : 'Folga') }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{{ $manual ? '✎' : ($shift['code'] ?? '') }}</div>
+                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : ($manual ? 'Digitado ' . $entry->start_time . ' a ' . $entry->end_time : 'Folga') }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{!! $entry ? $timesHtml($entry->start_time, $entry->end_time) : '' !!}</div>
                                         </td>
+                                        @if ($day->dayOfWeekIso === 7){!! $weekTd($employee, $day) !!}@endif
                                     @endforeach
-                                    @foreach ($edgeAfter as $day){!! $edgeTd($employee->id, $day) !!}@endforeach
+                                    @foreach ($edgeAfter as $day){!! $edgeTd($employee->id, $day) !!}@if ($day->dayOfWeekIso === 7){!! $weekTd($employee, $day) !!}@endif @endforeach
                                     <td class="ws-total">
                                         <div class="font-bold text-ink" data-total-hours="{{ $employee->id }}">{{ Fmt::hours($totals[$employee->id]['minutes']) }}</div>
                                         <div class="text-xs text-ink-3"><span data-total-days="{{ $employee->id }}">{{ $totals[$employee->id]['days'] }}</span> dia(s)</div>
@@ -547,7 +598,7 @@
                                 </tr>
                             @endforeach
                             <tr id="ws-f-empty" hidden>
-                                <td class="ws-name text-sm text-ink-3" colspan="{{ count($days) + $edgeCount + 2 }}" style="position: static">
+                                <td class="ws-name text-sm text-ink-3" colspan="{{ count($days) + $edgeCount + $weekCount + 2 }}" style="position: static">
                                     Ninguém com esta função e modalidade. <button type="button" class="font-bold text-grena-ink hover:underline" data-f-clear>Limpar filtros</button>
                                 </td>
                             </tr>
@@ -559,8 +610,9 @@
                                 @foreach ($days as $day)
                                     @php $date = $day->toDateString(); @endphp
                                     <td class="text-center text-xs font-bold text-ink-2 {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}" data-cover="{{ $date }}">{{ collect($grid)->filter(fn ($row) => $row[$date] !== '')->count() }}</td>
+                                    @if ($day->dayOfWeekIso === 7)<td class="ws-wk"></td>@endif
                                 @endforeach
-                                @foreach ($edgeAfter as $day)<td class="ws-edge"></td>@endforeach
+                                @foreach ($edgeAfter as $day)<td class="ws-edge"></td>@if ($day->dayOfWeekIso === 7)<td class="ws-wk"></td>@endif @endforeach
                                 <td class="ws-total"></td>
                             </tr>
                         </tfoot>
@@ -574,6 +626,8 @@
                     <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="box-shadow: inset 0 -3px 0 rgb(var(--warn))"></span> Férias ou afastamento (RH)</span>
                     <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="background: repeating-linear-gradient(45deg, rgb(var(--line-strong)), rgb(var(--line-strong)) 2px, transparent 2px, transparent 4px)"></span> Fora do contrato</span>
                     <span><span class="inline-block h-2 w-2 rounded-full align-middle" style="background: rgb(var(--warn))"></span> Feriado</span>
+                    <span><b class="text-ink-2">✎</b> Horário digitado</span>
+                    <span title="Segunda a domingo, com os dias do mês vizinho. No 5x2 fica vermelho acima do limite da semana."><b class="text-ink-2">Sem.</b> Total da semana (seg a dom)</span>
                     @if ($edgeCount)
                         <span title="A semana vai de segunda a domingo: os dias do mês vizinho entram na conta das horas e das folgas dela."><span class="inline-block h-2.5 w-2.5 rounded-sm border border-line-strong align-middle" style="background: rgb(var(--subtle)); opacity: .6"></span> Mês vizinho (só leitura, conta na semana)</span>
                     @endif
@@ -874,7 +928,8 @@
                 const manual = isManual(v);
                 const s = v !== '' && !manual ? shifts[sid(v)] : null;
                 const adj = s ? adjOf(v) : 0;
-                el.textContent = manual ? '✎' : (s ? s.code : '');
+                const [ta, tb] = manual ? v.split('-') : (s ? [s.start, addMin(s.end, adj)] : ['', '']);
+                el.innerHTML = ta ? `<span class="ws-t"><span>${ta}</span><span>${tb}</span></span>` : '';
                 el.classList.toggle('is-work', !!s || manual);
                 el.classList.toggle('is-manual', manual);
                 if (s) el.style.setProperty('--h', s.hue); else el.style.removeProperty('--h');
@@ -884,7 +939,7 @@
                 el.classList.toggle('is-warn', flag === 'warn');
                 const [, m, dd] = d.split('-');
                 el.title = B.names[e] + ' · ' + dd + '/' + m + ' · '
-                    + (manual ? 'Digitado ' + v.replace('-', ' a ') : (s ? s.name + ' ' + s.start + ' a ' + addMin(s.end, adj) + (adj ? ' (compensação ' + compLabel(adj) + ' min)' : '') : 'Folga'))
+                    + (manual ? 'Digitado ' + v.replace('-', ' a ') : (s ? s.name + ' (' + s.code + ') ' + s.start + ' a ' + addMin(s.end, adj) + (adj ? ' (compensação ' + compLabel(adj) + ' min)' : '') : 'Folga'))
                     + (isAbsent(e, d) ? ' · ' + B.absent[e][d] + ' (RH)' : '')
                     + (isOutside(e, d) ? ' · ' + B.outside[e][d] : '');
             }
@@ -895,6 +950,20 @@
                 days.forEach((d) => { const v = grid[e][d]; if (v !== '') { min += minutesOf(v); n++; } });
                 $('[data-total-hours="' + e + '"]').textContent = fmtHours(min);
                 $('[data-total-days="' + e + '"]').textContent = n;
+                drawWeeks(e);
+            }
+            // Coluna "Sem." depois de cada domingo: segunda a domingo, com o mês vizinho.
+            function drawWeeks(e) {
+                B.weeks.forEach((week) => {
+                    const td = $('[data-week="' + e + '|' + week[0] + '"]');
+                    if (!td) return;
+                    const min = week.reduce((sum, d) => sum + (d in grid[e] ? minutesOf(grid[e][d]) : ((B.edge[e] && B.edge[e][d]) || 0)), 0);
+                    td.textContent = min ? fmtHours(min) : '—';
+                    td.classList.toggle('is-over', B.models[e] === '5x2' && min > B.limits.weekly);
+                    const dm2 = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+                    td.title = 'Semana de ' + dm2(week[0]) + ' a ' + dm2(week[6]) + ': ' + fmtHours(min)
+                        + (B.models[e] === '5x2' ? ' de ' + fmtHours(B.limits.weekly) : '');
+                });
             }
             const drawCover = (d) => window.wsCover(d); // conta só as linhas visíveis (filtro)
 

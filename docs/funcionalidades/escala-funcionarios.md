@@ -121,12 +121,16 @@ domingo que fecha a semana.
    um horário nos dias da semana escolhidos (deixa de folga férias e afastamento). O `saveGrid`
    reconhece o formato em `WorkScheduleService::parseManual` (recusa hora que não existe e entrada
    igual à saída; saída antes da entrada = passa da meia-noite) e grava `work_shift_id` nulo com os
-   horários digitados. Na grade o dia mostra **✎** (classe `is-manual`); o pincel de turno troca, a
+   horários digitados. Na grade o dia mostra o horário com um **✎** no canto (classe `is-manual`); o pincel de turno troca, a
    compensação não se aplica (o horário já é o exato). As contas da folha (`minutesOf`, mesma régua
    do `WorkTime`) são prévia: decide a conferência do servidor. Sem turno cadastrado a grade já é
    editável (`$editable = $canEdit`). Snapshot, PDF, versão e Minha escala já usam os horários
    (código do turno vazio). A tela da versão (`partials/readonly-grid`) mostra em cada dia entrada e
    saída, uma sobre a outra, nunca a sigla do turno (22/12/2026); a sigla fica no `title`.
+   A grade de montagem também (`.ws-t`, letra miúda; a cor diz o turno) e, depois de cada domingo,
+   tem a coluna **Sem.** (`.ws-wk`, `data-week="func|segunda"`): horas da semana de segunda a
+   domingo, com o mês vizinho (`$edgeEntries`); vermelha no 5x2 acima de `weeklyMinutes`. O
+   servidor desenha a primeira vez e o `drawWeeks` refaz a cada mudança (prévia; decide a conferência).
    **Limpar a escala (N)** na barra deixa de folga o mês inteiro de quem está marcado na caixa ao
    lado do nome (com confirmação; entra no desfazer e no salvamento automático).
    **PDF** (21/12/2026): A4 **em pé**, uma tabela por **semana de domingo a sábado** (dia de fora do
