@@ -232,7 +232,7 @@ No quadro **Publicar**, embaixo da grade:
 3. Com **aviso**, escreva a **Justificativa dos avisos**.
 4. Clique em **Publicar**. Aparece "Escala publicada (versão N).". Por enquanto, o Lara não manda notificação aos funcionários: avise a equipe e use o PDF para o mural.
 
-Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, **Ver** abre a escala daquela versão, e **PDF** baixa a escala para o mural.
+Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, **Ver** abre a escala daquela versão (cada dia mostra a entrada em cima e a saída embaixo; passe o mouse para ver o turno), e **PDF** baixa a escala para o mural.
 
 **O PDF**: folha A4 em pé, uma tabela por semana, de **domingo a sábado**, com o horário de cada um no dia (**07:00 a 16:24**) ou **Folga**. O dia de compensação mostra o ajuste. No fim, o total de dias e horas do mês. Clique em **PDF** e escolha:
 

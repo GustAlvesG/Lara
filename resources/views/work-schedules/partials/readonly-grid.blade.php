@@ -1,6 +1,8 @@
 {{--
     Grade de uma versão publicada (snapshot congelado). Usada na tela da
-    versão; o PDF tem a sua, com CSS próprio.
+    versão; o PDF tem a sua, com CSS próprio. Cada dia mostra entrada e
+    saída (uma sobre a outra), não a letra do turno (22/12/2026); o turno
+    fica no title.
 --}}
 @php $weekdays = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']; @endphp
 
@@ -31,8 +33,12 @@
                             $entry = $entries[$employee['id']][$day->toDateString()] ?? null;
                             $minutes += $entry['work_minutes'] ?? 0;
                         @endphp
-                        <td class="px-1 py-2 text-center text-xs {{ $entry ? 'font-bold text-ink' : 'text-ink-3' }}" title="{{ $entry ? $entry['start'] . '–' . $entry['end'] : 'Folga' }}">
-                            {{ $entry ? ($entry['code'] ?: $entry['start']) : '—' }}
+                        <td class="whitespace-nowrap px-1 py-2 text-center text-xs leading-tight {{ $entry ? 'font-bold text-ink' : 'text-ink-3' }}" title="{{ $entry ? $entry['start'] . ' a ' . $entry['end'] . ($entry['code'] ? ' (turno ' . $entry['code'] . ')' : ' (digitado)') : 'Folga' }}">
+                            @if ($entry)
+                                {{ $entry['start'] }}<br>{{ $entry['end'] }}
+                            @else
+                                —
+                            @endif
                         </td>
                     @endforeach
                     <td class="whitespace-nowrap px-4 py-2 text-right text-xs font-bold text-ink">{{ \App\Services\WorkSchedule\Fmt::hours($minutes) }}</td>

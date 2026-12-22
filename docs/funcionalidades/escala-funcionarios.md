@@ -125,7 +125,8 @@ domingo que fecha a semana.
    compensação não se aplica (o horário já é o exato). As contas da folha (`minutesOf`, mesma régua
    do `WorkTime`) são prévia: decide a conferência do servidor. Sem turno cadastrado a grade já é
    editável (`$editable = $canEdit`). Snapshot, PDF, versão e Minha escala já usam os horários
-   (código do turno vazio).
+   (código do turno vazio). A tela da versão (`partials/readonly-grid`) mostra em cada dia entrada e
+   saída, uma sobre a outra, nunca a sigla do turno (22/12/2026); a sigla fica no `title`.
    **Limpar a escala (N)** na barra deixa de folga o mês inteiro de quem está marcado na caixa ao
    lado do nome (com confirmação; entra no desfazer e no salvamento automático).
    **PDF** (21/12/2026): A4 **em pé**, uma tabela por **semana de domingo a sábado** (dia de fora do

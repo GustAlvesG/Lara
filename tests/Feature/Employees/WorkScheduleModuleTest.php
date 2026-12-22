@@ -206,7 +206,9 @@ class WorkScheduleModuleTest extends TestCase
         // A primeira versão ficou como estava.
         $this->assertCount(21, $schedule->versions()->where('version', 1)->first()->snapshot['entries']);
 
-        $this->actingAs($this->coordinator)->get(route('work-schedules.versions.show', [$schedule, $version]))->assertOk()->assertSee('versão 2');
+        $this->actingAs($this->coordinator)->get(route('work-schedules.versions.show', [$schedule, $version]))->assertOk()->assertSee('versão 2')
+            // Entrada e saída no dia, não a sigla do turno.
+            ->assertSee('07:00<br>16:24', false)->assertSee('07:00 a 16:24 (turno M)');
         $this->actingAs($this->coordinator)->get(route('work-schedules.versions.pdf', [$schedule, $version]))
             ->assertOk()->assertHeader('content-type', 'application/pdf');
     }
