@@ -32,6 +32,7 @@ O escopo foi reduzido pelo usuário em 21/12/2026:
 | Semana | As 42h são contadas de **segunda a domingo**. Só para o 5x2: a 12x36 não passa pela trava semanal e não ganha aviso de média mensal. |
 | Limite diário | **8h24 de trabalho + 1h de intervalo**. O intervalo não é marcado na escala: o cálculo desconta sozinho. |
 | Compensação semanal (21/12/2026) | **Por setor**, marcada pelo RH em Regras da Escala (`sectors.work_schedule_compensation`), porque depende de acordo assinado; o próprio setor não marca. No setor marcado, o dia do 5x2 pode passar do limite em até **2h extras** (`work_schedule_rules.compensation_extra_minutes`, com a vigência da regra; 8h24 + 2h = 10h24). A semana continua no limite semanal. Exemplo: 4 dias de 8h30 e 1 de 8h00 = 42h. Os dias de compensação **se marcam na grade** (pincel Compensação, ajuste da saída sobre o turno), sem cadastrar turno especial. |
+| Método manual (22/12/2026) | Além de pintar turnos, a gestão pode **digitar a entrada e a saída** de cada dia (folha por funcionário). O intervalo continua descontado sozinho; as travas e os totais são os mesmos, porque partem dos horários. Não precisa de turno cadastrado. |
 | Férias e afastamento | Só **avisam**. |
 | Menores e estagiários | Fora do escopo: não há regra para eles. |
 
@@ -111,6 +112,20 @@ domingo que fecha a semana.
    acima de `COMPENSATION_INPUT_MAX` (240 min, só sanidade da entrada) e ajuste que apaga o turno, e
    grava `end_time` = saída do turno + ajuste e `compensation_minutes` = ajuste. Até onde o dia pode ir
    continua com a `DailyLimitRule` (o acordo do setor). O dia mostra o selo (`+6`, `−24`).
+   **Método manual** (22/12/2026): o botão **Digitar horários** (na barra: de quem está marcado ou,
+   sem ninguém marcado, dos visíveis; no ⋯ da linha: daquele funcionário) abre a folha
+   `<dialog id="ws-sheet">`, um dia por linha com **Entrada** e **Saída** (`input type="time"`) e,
+   depois de cada domingo, o total da semana de segunda a domingo (com os dias do mês vizinho de
+   `edgeEntries`) e as folgas. Dia completo vai para a grade na hora como `"HH:MM-HH:MM"`; as duas
+   vazias = folga; igual ao horário do turno que já estava, o turno fica. "Preencher esses dias" põe
+   um horário nos dias da semana escolhidos (deixa de folga férias e afastamento). O `saveGrid`
+   reconhece o formato em `WorkScheduleService::parseManual` (recusa hora que não existe e entrada
+   igual à saída; saída antes da entrada = passa da meia-noite) e grava `work_shift_id` nulo com os
+   horários digitados. Na grade o dia mostra **✎** (classe `is-manual`); o pincel de turno troca, a
+   compensação não se aplica (o horário já é o exato). As contas da folha (`minutesOf`, mesma régua
+   do `WorkTime`) são prévia: decide a conferência do servidor. Sem turno cadastrado a grade já é
+   editável (`$editable = $canEdit`). Snapshot, PDF, versão e Minha escala já usam os horários
+   (código do turno vazio).
    **Limpar a escala (N)** na barra deixa de folga o mês inteiro de quem está marcado na caixa ao
    lado do nome (com confirmação; entra no desfazer e no salvamento automático).
    **PDF** (21/12/2026): A4 **em pé**, uma tabela por **semana de domingo a sábado** (dia de fora do
@@ -158,7 +173,7 @@ setor. Setores de acesso total (Gerência, Diretoria, TI) têm `todas`.
 | `holidays` | `date` (única), `name`. É o primeiro calendário de feriados do Lara. O `App\Support\BusinessDays` continua sem usá-lo. |
 | `work_shifts` | Turnos do setor: `code` (sigla de até 4), `start_time`/`end_time` (`HH:MM`), `active`. |
 | `work_schedules` | Uma por `sector_id` + `month` (1º dia do mês). `status`, `current_version`. |
-| `work_schedule_entries` | Dia de trabalho do rascunho: `employee_id`, `date`, `work_shift_id`, horários copiados. Dia sem linha = folga. `compensation_minutes` (21/12/2026, padrão 0): ajuste da saída do dia marcado como compensação; `end_time` já vem ajustado. O snapshot da versão leva `compensation` em cada dia. |
+| `work_schedule_entries` | Dia de trabalho do rascunho: `employee_id`, `date`, `work_shift_id`, horários copiados. Dia sem linha = folga. `work_shift_id` nulo = horário digitado (método manual, 22/12/2026). `compensation_minutes` (21/12/2026, padrão 0): ajuste da saída do dia marcado como compensação; `end_time` já vem ajustado. O snapshot da versão leva `compensation` em cada dia. |
 | `work_schedule_versions` | Publicações congeladas: `snapshot` (JSON com funcionários, dias, horas e avisos aceitos), `justification`, `change_reason`, `published_by/at`. Nunca editadas. |
 
 Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,

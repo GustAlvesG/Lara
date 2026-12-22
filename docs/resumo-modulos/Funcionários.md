@@ -60,7 +60,9 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   em Regras da Escala): o dia vai até o limite + `compensation_extra_minutes` da regra (2h), via
   `Limits::dailyCap()`; a semana não muda. Os dias de compensação se marcam **na grade** (pincel
   Compensação): valor do dia `"<shift_id>@<ajuste>"`, gravado em `work_schedule_entries.compensation_minutes`
-  com `end_time` já ajustado; nada de turno especial. PDF da versão: A4 em pé, semanas de domingo a
+  com `end_time` já ajustado; nada de turno especial. **Método manual** (22/12/2026): a folha
+  "Digitar horários" põe `"HH:MM-HH:MM"` no dia (`WorkScheduleService::parseManual`), gravado com
+  `work_shift_id` nulo; mesmas travas, intervalo automático, ✎ na grade. PDF da versão: A4 em pé, semanas de domingo a
   sábado, `HH:MM a HH:MM`, e `?funcionarios[]=` para tirar só de alguns. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
   mensal. Todos: 11h entre turnos, 6 dias seguidos, funcionária com 2 domingos de folga no mês.
 - Gravar só pelo `WorkScheduleService`. Versão publicada (`work_schedule_versions`) é imutável;

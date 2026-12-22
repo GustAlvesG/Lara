@@ -25,6 +25,14 @@
     "Limpar a escala (N)" põe folga no mês inteiro de quem está marcado na
     caixa ao lado do nome (dá para desfazer).
 
+    Método manual (22/12/2026): "Digitar horários" (na barra e no ⋯ da linha)
+    abre a folha #ws-sheet de um funcionário, um dia por linha com entrada e
+    saída. O dia completo vira "07:00-16:24" na grade (sem turno; mostra ✎),
+    entra no desfazer e no salvamento automático. O intervalo sai sozinho. As
+    contas da folha (minutesOf, mesma régua do WorkTime) são prévia; quem
+    decide é a conferência do servidor. Sem turno cadastrado a grade já é
+    editável.
+
     Semana que atravessa o mês (21/12/2026): a semana é de segunda a domingo,
     então a grade mostra antes do dia 1 e depois do último dia, só para
     leitura, os dias do mês vizinho que fecham essas semanas (janeiro/2027: 28
@@ -48,7 +56,7 @@
     $statusKind = ['draft' => 'off', 'published' => 'ok', 'changed' => 'warn'];
     $flags = $result->cellFlags();
     $names = $employees->mapWithKeys(fn ($e) => [$e->id => $e->name])->all();
-    $editable = $canEdit && $shifts->isNotEmpty();
+    $editable = $canEdit; // sem turno cadastrado ainda dá para digitar os horários (método manual)
     $today = now()->toDateString();
     $hues = [215, 150, 30, 275, 190, 335, 95, 55];
 
@@ -79,10 +87,13 @@
         foreach ($days as $day) {
             $date = $day->toDateString();
             $entry = $entries[$employee->id][$date] ?? null;
-            // "12" ou "12@6" (dia de compensação: a saída andou 6 minutos).
-            $grid[$employee->id][$date] = $entry?->work_shift_id
-                ? $entry->work_shift_id . ($entry->compensation_minutes ? '@' . $entry->compensation_minutes : '')
-                : '';
+            // "12" ou "12@6" (dia de compensação: a saída andou 6 minutos), ou
+            // "07:00-16:24" (horário digitado, sem turno: método manual).
+            $grid[$employee->id][$date] = match (true) {
+                $entry === null => '',
+                (bool) $entry->work_shift_id => $entry->work_shift_id . ($entry->compensation_minutes ? '@' . $entry->compensation_minutes : ''),
+                default => $entry->start_time . '-' . $entry->end_time,
+            };
             if ($reason = $profile->notEmployedReason($date)) {
                 $outside[$employee->id][$date] = $reason;
             } elseif ($absence = $profile->absenceOn($date)) {
@@ -140,6 +151,18 @@
         'status' => $schedule->status,
         'result' => $result->toArray(),
         'compMax' => \App\Services\WorkSchedule\WorkScheduleService::COMPENSATION_INPUT_MAX,
+        // Para a folha "Digitar horários" estimar na hora (quem decide é a conferência do servidor).
+        'limits' => [
+            'break' => $limits->breakMinutes,
+            'daily' => $limits->dailyMinutes,
+            'dailyCap' => $limits->dailyCap((bool) $schedule->sector?->work_schedule_compensation),
+            'weekly' => $limits->weeklyMinutes,
+        ],
+        'edge' => (object) array_map(fn ($row) => (object) array_map(fn ($x) => $x['minutes'], $row), $edgeEntries),
+        'monthNames' => [
+            'before' => $edgeBefore ? $edgeBefore[0]->locale('pt_BR')->translatedFormat('F') : '',
+            'after' => $edgeAfter ? $edgeAfter[0]->locale('pt_BR')->translatedFormat('F') : '',
+        ],
     ];
 @endphp
 
@@ -176,7 +199,9 @@
         .ws-c:focus { outline: none; }
         .ws-c:focus-visible { outline: 3px solid rgb(var(--grena)); outline-offset: 1px; }
         .ws-c.is-work { border: 1px solid hsl(var(--h) 45% 72%); background: hsl(var(--h) 85% 92%); color: hsl(var(--h) 60% 26%); }
+        .ws-c.is-manual { border: 1px solid rgb(var(--ink-3)); background: rgb(var(--surface)); color: rgb(var(--ink)); font-size: 14px; }
         .dark .ws-c.is-work { border-color: hsl(var(--h) 35% 38%); background: hsl(var(--h) 35% 24%); color: hsl(var(--h) 85% 85%); }
+        .dark .ws-c.is-manual { border-color: rgb(var(--ink-3)); background: rgb(var(--surface)); color: rgb(var(--ink)); }
         .ws-c.is-outside { border: 0; cursor: not-allowed !important; transform: none !important;
                 background: repeating-linear-gradient(45deg, rgb(var(--line)), rgb(var(--line)) 3px, transparent 3px, transparent 7px); }
         .ws-c.is-absent { box-shadow: inset 0 -4px 0 rgb(var(--warn)); }
@@ -198,6 +223,24 @@
         .ws-seg button[aria-pressed="true"] { background: rgb(var(--grena)); color: #fff; }
         .ws-seg button:disabled { opacity: .45; cursor: not-allowed; }
 
+        .ws-sheet { width: min(46rem, calc(100vw - 1.5rem)); max-height: calc(100vh - 2rem); padding: 0; border: 1px solid rgb(var(--line)); border-radius: 1.25rem;
+                    background: rgb(var(--surface)); color: rgb(var(--ink)); box-shadow: var(--shadow-pop); }
+        .ws-sheet[open] { display: flex; flex-direction: column; }
+        .ws-sheet::backdrop { background: rgb(0 0 0 / .45); }
+        .ws-sheet table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+        .ws-sheet thead th { position: sticky; top: 0; z-index: 1; background: rgb(var(--surface)); border-bottom: 1px solid rgb(var(--line)); padding: 6px 8px; text-align: left; font-size: 11px; color: rgb(var(--ink-3)); }
+        .ws-sheet tbody td, .ws-sheet tbody th { padding: 3px 8px; border-bottom: 1px solid rgb(var(--line) / .6); text-align: left; font-weight: 400; }
+        .ws-sheet tr.is-weekend > * { background: rgb(var(--subtle)); }
+        .ws-sheet tr.is-off { color: rgb(var(--ink-3)); }
+        .ws-sheet tr.ws-week-sum > td { background: rgb(var(--subtle)); font-size: 12px; font-weight: 700; color: rgb(var(--ink-2)); padding: 6px 8px; border-bottom: 2px solid rgb(var(--line)); }
+        .ws-sheet input[type="time"] { height: 2rem; border-radius: .6rem; border: 1px solid rgb(var(--line-strong)); background: rgb(var(--surface)); padding: 0 .4rem;
+                    font: 600 13px/1 ui-monospace, monospace; color: rgb(var(--ink)); }
+        .ws-sheet input[type="time"]:disabled { opacity: .45; }
+        .ws-sheet .is-bad { color: rgb(var(--danger)); font-weight: 700; }
+        .ws-sheet .is-ok { color: rgb(var(--ok)); font-weight: 700; }
+        .ws-sheet .ws-nav { width: 2.25rem; height: 2.25rem; border-radius: 9999px; display: grid; place-items: center; font-size: 1.25rem; color: rgb(var(--ink-2)); }
+        .ws-sheet .ws-nav:hover:not(:disabled) { background: rgb(var(--subtle)); }
+        .ws-sheet .ws-nav:disabled { opacity: .3; }
         .ws-menu { position: fixed; z-index: 50; min-width: 15rem; border-radius: 1rem; border: 1px solid rgb(var(--line)); background: rgb(var(--surface)); box-shadow: var(--shadow-pop); padding: .4rem; }
         .ws-menu button { display: block; width: 100%; text-align: left; padding: .5rem .75rem; border-radius: .6rem; font-size: 13px; color: rgb(var(--ink)); }
         .ws-menu button:hover { background: rgb(var(--subtle)); }
@@ -250,7 +293,7 @@
 
         @if ($shifts->isEmpty())
             <x-empty-state icon="clock">
-                Este setor ainda não tem turnos. Cadastre a entrada e a saída de cada turno antes de montar a escala.
+                Este setor ainda não tem turnos. Cadastre a entrada e a saída de cada turno para pintar a grade, ou digite os horários de cada funcionário em <strong>Digitar horários</strong>.
                 @if ($canEdit)
                     <a href="{{ route('work-schedules.shifts.index', ['sector_id' => $schedule->sector_id, 'voltar' => route('work-schedules.show', $schedule, false)]) }}" class="font-bold text-grena-ink hover:underline">Cadastrar turnos</a>.
                 @endif
@@ -305,6 +348,9 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <x-secondary-button size="sm" id="ws-pattern-toggle" aria-expanded="false" aria-controls="ws-pattern">
                                 <x-icon name="bolt" /> Preencher com padrão
+                            </x-secondary-button>
+                            <x-secondary-button size="sm" id="ws-type-open" title="Digitar a entrada e a saída de cada dia (método manual): de quem está marcado ou, sem ninguém marcado, do primeiro da lista">
+                                <x-icon name="pencil" /> Digitar horários
                             </x-secondary-button>
                             <x-secondary-button size="sm" id="ws-undo" disabled title="Desfazer (Ctrl+Z)"><x-icon name="undo" /> Desfazer</x-secondary-button>
                             <x-secondary-button size="sm" id="ws-redo" disabled title="Refazer (Ctrl+Y)"><x-icon name="redo" /> Refazer</x-secondary-button>
@@ -478,8 +524,10 @@
                                             $comp = (int) $comp;
                                             $shift = $shiftId !== '' ? ($shiftData[$shiftId] ?? null) : null;
                                             $entry = $entries[$employee->id][$date] ?? null;
+                                            $manual = !$shift && $entry !== null;
                                             $classes = ['ws-c'];
                                             if ($shift) { $classes[] = 'is-work'; }
+                                            if ($manual) { $classes[] = 'is-work'; $classes[] = 'is-manual'; }
                                             if (isset($outside[$employee->id][$date])) { $classes[] = 'is-outside'; }
                                             if (isset($absent[$employee->id][$date])) { $classes[] = 'is-absent'; }
                                             if ($flag = $flags[$employee->id][$date] ?? null) { $classes[] = 'is-' . $flag; }
@@ -488,7 +536,7 @@
                                             <div class="{{ implode(' ', $classes) }}" data-e="{{ $employee->id }}" data-d="{{ $date }}" @if ($editable) tabindex="-1" @endif
                                                  @if ($shift) style="--h: {{ $shift['hue'] }}" @endif
                                                  @if ($shift && $comp) data-comp="{{ $compLabel($comp) }}" @endif
-                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : 'Folga' }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{{ $shift['code'] ?? '' }}</div>
+                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : ($manual ? 'Digitado ' . $entry->start_time . ' a ' . $entry->end_time : 'Folga') }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{{ $manual ? '✎' : ($shift['code'] ?? '') }}</div>
                                         </td>
                                     @endforeach
                                     @foreach ($edgeAfter as $day){!! $edgeTd($employee->id, $day) !!}@endforeach
@@ -720,6 +768,7 @@
 
     @if ($editable && $employees->isNotEmpty())
         <div class="ws-menu" id="ws-menu" hidden role="menu">
+            <button type="button" data-action="type" role="menuitem">Digitar horários (entrada e saída)</button>
             <button type="button" data-action="repeat-week" role="menuitem">Repetir a 1ª semana no mês</button>
             <button type="button" data-action="copy" role="menuitem">Copiar a escala de…</button>
             <div id="ws-menu-copy" hidden class="px-2 pb-2">
@@ -732,6 +781,43 @@
             </div>
             <button type="button" data-action="clear" role="menuitem" class="text-danger">Limpar o mês (tudo folga)</button>
         </div>
+
+        {{-- Método manual: a folha de um funcionário, um dia por linha, com entrada e saída digitadas. --}}
+        <dialog class="ws-sheet" id="ws-sheet" aria-labelledby="ws-sheet-title">
+            <div class="flex items-center gap-2 border-b border-line px-4 py-3">
+                <button type="button" class="ws-nav" data-sheet-nav="-1" aria-label="Funcionário anterior" title="Anterior">‹</button>
+                <div class="min-w-0 flex-1">
+                    <h2 id="ws-sheet-title" class="truncate font-display text-lg font-semibold text-ink"></h2>
+                    <p id="ws-sheet-sub" class="text-xs text-ink-3"></p>
+                </div>
+                <button type="button" class="ws-nav" data-sheet-nav="1" aria-label="Próximo funcionário" title="Próximo">›</button>
+                <button type="button" class="ws-nav" data-sheet-close aria-label="Fechar" title="Fechar (Esc)">×</button>
+            </div>
+            <div class="flex flex-wrap items-end gap-2 border-b border-line bg-subtle px-4 py-3 text-sm text-ink-2">
+                <label class="grid gap-1 text-xs font-bold text-ink-3">Entrada <input type="time" step="60" id="ws-qf-in"></label>
+                <label class="grid gap-1 text-xs font-bold text-ink-3">Saída <input type="time" step="60" id="ws-qf-out"></label>
+                <span class="ws-seg" id="ws-qf-days" role="group" aria-label="Em quais dias da semana">
+                    @foreach ($weekdayNames as $iso => $label)
+                        <button type="button" data-iso="{{ $iso }}" aria-pressed="{{ $iso <= 5 ? 'true' : 'false' }}">{{ $label }}</button>
+                    @endforeach
+                </span>
+                <x-secondary-button size="sm" id="ws-qf-apply">Preencher esses dias</x-secondary-button>
+                <p id="ws-qf-error" class="w-full text-xs font-bold text-danger" hidden></p>
+            </div>
+            <div class="min-h-0 flex-1 overflow-y-auto">
+                <table>
+                    <thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Trabalho</th><th></th></tr></thead>
+                    <tbody id="ws-sheet-body"></tbody>
+                </table>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-xs text-ink-3">
+                <p class="min-w-0 flex-1">
+                    Entrada e saída vazias = folga. O intervalo ({{ Fmt::hours($limits->breakMinutes) }}) sai sozinho. Cada dia vai para a grade e salva na hora;
+                    as contas aqui são uma prévia: quem decide é a <strong>Conferência</strong>. Ctrl+Z na grade desfaz.
+                </p>
+                <x-primary-button size="sm" type="button" data-sheet-close>Pronto</x-primary-button>
+            </div>
+        </dialog>
 
         <script>
         (function () {
@@ -756,13 +842,26 @@
             const shownIds = () => empIds.filter(isShown);
 
             // ---------- desenho ----------
-            // Valor do dia: '' (folga), "12" (turno) ou "12@6" (turno com a saída
-            // ajustada em +6 min: compensação marcada na grade).
+            // Valor do dia: '' (folga), "12" (turno), "12@6" (turno com a saída
+            // ajustada em +6 min: compensação marcada na grade) ou "07:00-16:24"
+            // (horário digitado, sem turno: método manual).
             let flags = B.result.cells || {};
             const sid = (v) => String(v).split('@')[0];
             const adjOf = (v) => Number(String(v).split('@')[1] || 0);
             const fmtHours = (min) => { const h = Math.floor(min / 60), m = min % 60; return m ? h + 'h' + String(m).padStart(2, '0') : h + 'h'; };
             const compLabel = (m) => (m > 0 ? '+' : '−') + (Math.abs(m) < 60 ? Math.abs(m) : fmtHours(Math.abs(m)));
+            const isManual = (v) => /^\d{2}:\d{2}-\d{2}:\d{2}$/.test(String(v));
+            const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+            // Mesmas contas do WorkTime: saída antes da entrada passa da meia-noite;
+            // mais de 6h desconta o intervalo da regra, de 4h a 6h 15 min, até 4h nada.
+            const spanOf = (a, b) => { const x = toMin(b) - toMin(a); return x <= 0 ? x + 1440 : x; };
+            const workOf = (span) => Math.max(0, span - (span > 360 ? B.limits.break : (span > 240 ? 15 : 0)));
+            function minutesOf(v) {
+                if (v === '') return 0;
+                if (isManual(v)) { const [a, b] = v.split('-'); return workOf(spanOf(a, b)); }
+                const s = shifts[sid(v)];
+                return s ? s.minutes + adjOf(v) : 0;
+            }
             const addMin = (t, m) => {
                 const [h, mi] = t.split(':').map(Number);
                 const x = ((h * 60 + mi + m) % 1440 + 1440) % 1440;
@@ -772,10 +871,12 @@
             function draw(e, d) {
                 const el = cell[e][d];
                 const v = grid[e][d];
-                const s = v !== '' ? shifts[sid(v)] : null;
+                const manual = isManual(v);
+                const s = v !== '' && !manual ? shifts[sid(v)] : null;
                 const adj = s ? adjOf(v) : 0;
-                el.textContent = s ? s.code : '';
-                el.classList.toggle('is-work', !!s);
+                el.textContent = manual ? '✎' : (s ? s.code : '');
+                el.classList.toggle('is-work', !!s || manual);
+                el.classList.toggle('is-manual', manual);
                 if (s) el.style.setProperty('--h', s.hue); else el.style.removeProperty('--h');
                 if (adj) el.dataset.comp = compLabel(adj); else delete el.dataset.comp;
                 const flag = (flags[e] || {})[d];
@@ -783,7 +884,7 @@
                 el.classList.toggle('is-warn', flag === 'warn');
                 const [, m, dd] = d.split('-');
                 el.title = B.names[e] + ' · ' + dd + '/' + m + ' · '
-                    + (s ? s.name + ' ' + s.start + ' a ' + addMin(s.end, adj) + (adj ? ' (compensação ' + compLabel(adj) + ' min)' : '') : 'Folga')
+                    + (manual ? 'Digitado ' + v.replace('-', ' a ') : (s ? s.name + ' ' + s.start + ' a ' + addMin(s.end, adj) + (adj ? ' (compensação ' + compLabel(adj) + ' min)' : '') : 'Folga'))
                     + (isAbsent(e, d) ? ' · ' + B.absent[e][d] + ' (RH)' : '')
                     + (isOutside(e, d) ? ' · ' + B.outside[e][d] : '');
             }
@@ -791,7 +892,7 @@
             // Estimativa imediata; o salvamento troca pelos números do servidor.
             function drawTotals(e) {
                 let min = 0, n = 0;
-                days.forEach((d) => { const v = grid[e][d], s = shifts[sid(v)]; if (s) { min += s.minutes + adjOf(v); n++; } });
+                days.forEach((d) => { const v = grid[e][d]; if (v !== '') { min += minutesOf(v); n++; } });
                 $('[data-total-hours="' + e + '"]').textContent = fmtHours(min);
                 $('[data-total-days="' + e + '"]').textContent = n;
             }
@@ -823,6 +924,7 @@
                 Object.entries(changes).forEach(([k, v]) => { const [e, d] = k.split('|'); back[k] = grid[e][d]; grid[e][d] = v; draw(e, d); });
                 to.push(back);
                 changed(changes);
+                document.dispatchEvent(new Event('ws:swapped')); // a folha aberta se redesenha
             }
             function changed(changes) {
                 const es = new Set(), ds = new Set();
@@ -873,7 +975,7 @@
             // Valor do dia com a compensação posta (on) ou tirada.
             function compValue(e, d, on, amount) {
                 const v = grid[e][d];
-                if (v === '') return v;
+                if (v === '' || isManual(v)) return v; // horário digitado já é o horário exato
                 return on && amount ? sid(v) + '@' + amount : sid(v);
             }
             // O que o pincel põe neste dia (o arrasto guarda {comp, amount}).
@@ -965,7 +1067,7 @@
             });
 
             document.addEventListener('keydown', (ev) => {
-                if (ev.target.closest('input, textarea, select, [contenteditable]')) return;
+                if (ev.target.closest('input, textarea, select, [contenteditable], #ws-sheet')) return;
                 const k = ev.key.toLowerCase();
                 if ((ev.ctrlKey || ev.metaKey) && k === 'z' && !ev.shiftKey) { ev.preventDefault(); swap(undo, redo); }
                 else if ((ev.ctrlKey || ev.metaKey) && (k === 'y' || (k === 'z' && ev.shiftKey))) { ev.preventDefault(); swap(redo, undo); }
@@ -1005,6 +1107,7 @@
                 const e = menuFor;
                 if (!action || !e) return;
                 if (action === 'copy') { copyBox.hidden = false; copySelect.focus(); return; }
+                if (action === 'type') { closeMenu(); openSheet(e, shownIds()); return; }
                 begin();
                 if (action === 'repeat-week') days.forEach((d, i) => { if (i >= 7) fill(e, d, grid[e][days[i % 7]]); });
                 if (action === 'clear') days.forEach((d) => set(e, d, ''));
@@ -1120,6 +1223,161 @@
                 } finally {
                     button.disabled = false;
                 }
+            });
+
+            // ---------- método manual: digitar entrada e saída ----------
+            // Uma folha por funcionário, um dia por linha. Cada dia completo vai
+            // para a grade na hora ("07:00-16:24", sem turno) e entra no
+            // desfazer e no salvamento automático. As contas aqui são prévia: a
+            // conferência do servidor (ScheduleValidator) é quem decide.
+            const sheet = $('#ws-sheet');
+            const sheetBody = $('#ws-sheet-body');
+            const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+            const dateOf = (d) => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)); };
+            const ymd = (dt) => dt.toISOString().slice(0, 10);
+            const isoDay = (d) => dateOf(d).getUTCDay() || 7; // 1 = segunda … 7 = domingo
+            const dm = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+            let sheetList = [], sheetAt = 0;
+            const sheetE = () => sheetList[sheetAt];
+
+            // Horários que a linha mostra para o valor da grade.
+            function timesOf(v) {
+                if (v === '') return ['', ''];
+                if (isManual(v)) return v.split('-');
+                const s = shifts[sid(v)];
+                return s ? [s.start, addMin(s.end, adjOf(v))] : ['', ''];
+            }
+            // Semanas de segunda a domingo que tocam o mês (com os dias do mês vizinho).
+            function sheetWeeks() {
+                const weeks = [];
+                let monday = dateOf(days[0]);
+                monday.setUTCDate(monday.getUTCDate() - (isoDay(days[0]) - 1));
+                while (ymd(monday) <= days[days.length - 1]) {
+                    const w = [];
+                    for (let i = 0; i < 7; i++) { const x = new Date(monday); x.setUTCDate(x.getUTCDate() + i); w.push(ymd(x)); }
+                    weeks.push(w);
+                    monday.setUTCDate(monday.getUTCDate() + 7);
+                }
+                return weeks;
+            }
+
+            function openSheet(e, list) {
+                sheetList = list.length ? list : [e];
+                sheetAt = Math.max(0, sheetList.indexOf(String(e)));
+                $('#ws-qf-error').hidden = true;
+                renderSheet();
+                if (!sheet.open) sheet.showModal();
+                const firstInput = $('input[data-in]:not(:disabled)', sheetBody);
+                if (firstInput) firstInput.focus();
+            }
+            $('#ws-type-open').addEventListener('click', () => {
+                const checked = checkedIds();
+                const list = checked.length ? checked : shownIds();
+                if (list.length) openSheet(list[0], list);
+            });
+            $$('[data-sheet-close]', sheet).forEach((b) => b.addEventListener('click', () => sheet.close()));
+            sheet.addEventListener('click', (ev) => { if (ev.target === sheet) sheet.close(); }); // clique fora
+            $$('[data-sheet-nav]', sheet).forEach((b) => b.addEventListener('click', () => {
+                sheetAt = Math.min(Math.max(sheetAt + Number(b.dataset.sheetNav), 0), sheetList.length - 1);
+                renderSheet();
+            }));
+            document.addEventListener('ws:swapped', () => { if (sheet.open) renderSheet(); });
+
+            function renderSheet() {
+                const e = sheetE();
+                $('#ws-sheet-title').textContent = 'Digitar horários — ' + B.names[e];
+                $('#ws-sheet-sub').textContent = (B.models[e] || 'sem modelo') + (sheetList.length > 1 ? ' · ' + (sheetAt + 1) + ' de ' + sheetList.length : '');
+                $('[data-sheet-nav="-1"]', sheet).disabled = sheetAt === 0;
+                $('[data-sheet-nav="1"]', sheet).disabled = sheetAt >= sheetList.length - 1;
+                let html = '';
+                sheetWeeks().forEach((week, wi) => {
+                    week.forEach((d) => {
+                        if (!days.includes(d)) return;
+                        const v = grid[e][d];
+                        const [tin, tout] = timesOf(v);
+                        const s = v !== '' && !isManual(v) ? shifts[sid(v)] : null;
+                        const out = isOutside(e, d);
+                        const tag = out ? B.outside[e][d] : [s ? 'turno ' + s.code : '', isAbsent(e, d) ? B.absent[e][d] + ' (RH)' : ''].filter(Boolean).join(' · ');
+                        const iso = isoDay(d);
+                        html += `<tr data-sd="${d}" class="${iso >= 6 ? 'is-weekend' : ''} ${v === '' ? 'is-off' : ''}">`
+                            + `<th><b class="text-ink">${WD[iso % 7]}</b> ${dm(d)}${tag ? `<div class="text-[11px] text-ink-3">${esc(tag)}</div>` : ''}</th>`
+                            + `<td><input type="time" step="60" data-in value="${tin}" ${out ? 'disabled' : ''} aria-label="Entrada em ${dm(d)}"></td>`
+                            + `<td><input type="time" step="60" data-out value="${tout}" ${out ? 'disabled' : ''} aria-label="Saída em ${dm(d)}"></td>`
+                            + `<td data-work class="font-mono"></td><td data-note class="text-xs"></td></tr>`;
+                    });
+                    html += `<tr class="ws-week-sum" data-week="${wi}"><td colspan="5"></td></tr>`;
+                });
+                sheetBody.innerHTML = html;
+                sheetTotals();
+            }
+
+            // Trabalho de cada dia, avisos e o total de cada semana (com o mês vizinho).
+            function sheetTotals() {
+                const e = sheetE();
+                const is5x2 = B.models[e] === '5x2';
+                $$('tr[data-sd]', sheetBody).forEach((tr) => {
+                    const d = tr.dataset.sd, v = grid[e][d], min = minutesOf(v);
+                    const tin = $('[data-in]', tr).value, tout = $('[data-out]', tr).value;
+                    const work = $('[data-work]', tr), note = $('[data-note]', tr);
+                    tr.classList.toggle('is-off', v === '');
+                    note.className = 'text-xs';
+                    if ((tin === '') !== (tout === '')) { work.textContent = ''; note.textContent = tin === '' ? 'falta a entrada' : 'falta a saída'; note.classList.add('is-bad'); return; }
+                    if (tin !== '' && tin === tout) { work.textContent = ''; note.textContent = 'entrada e saída iguais'; note.classList.add('is-bad'); return; }
+                    work.textContent = v === '' ? 'folga' : fmtHours(min);
+                    note.textContent = '';
+                    if (v !== '' && is5x2 && min > B.limits.dailyCap) { note.textContent = 'passa de ' + fmtHours(B.limits.dailyCap); note.classList.add('is-bad'); }
+                    else if (v !== '' && is5x2 && min > B.limits.daily) { note.textContent = 'compensação: acima de ' + fmtHours(B.limits.daily); }
+                });
+                sheetWeeks().forEach((week, wi) => {
+                    let min = 0, off = 0, edge = 0;
+                    week.forEach((d) => {
+                        let m;
+                        if (days.includes(d)) m = minutesOf(grid[e][d]);
+                        else { m = (B.edge[e] && B.edge[e][d]) || 0; edge += m; }
+                        min += m; if (!m) off++;
+                    });
+                    const cell = $(`tr[data-week="${wi}"] td`, sheetBody);
+                    const over = is5x2 && min > B.limits.weekly;
+                    const fewOff = is5x2 && off < 2;
+                    const neighbor = edge ? ` (com ${fmtHours(edge)} de ${week[0] < days[0] ? B.monthNames.before : B.monthNames.after})` : '';
+                    cell.innerHTML = `Semana ${dm(week[0])} a ${dm(week[6])}: <span class="${over ? 'is-bad' : (is5x2 ? 'is-ok' : '')}">${fmtHours(min)}</span>`
+                        + (is5x2 ? ` de ${fmtHours(B.limits.weekly)}` : '') + esc(neighbor)
+                        + ` · <span class="${fewOff ? 'is-bad' : ''}">${off} folga(s)</span>`;
+                });
+            }
+
+            // Digitou entrada e saída: o dia vai para a grade. Igual ao turno que já
+            // estava, fica o turno; as duas vazias, folga; só uma, espera a outra.
+            sheetBody.addEventListener('change', (ev) => {
+                const tr = ev.target.closest('tr[data-sd]');
+                if (!tr) return;
+                const e = sheetE(), d = tr.dataset.sd, v = grid[e][d];
+                const tin = $('[data-in]', tr).value, tout = $('[data-out]', tr).value;
+                let next = null;
+                if (tin === '' && tout === '') next = '';
+                else if (tin !== '' && tout !== '' && tin !== tout) {
+                    const [a, b] = timesOf(v);
+                    next = (v !== '' && a === tin && b === tout) ? v : tin + '-' + tout;
+                }
+                if (next !== null && next !== v) { begin(); set(e, d, next); commit(); }
+                sheetTotals();
+            });
+
+            // Preencher de uma vez os dias da semana escolhidos (férias, afastamento e fora do contrato ficam de folga).
+            $$('#ws-qf-days [data-iso]').forEach((b) => b.addEventListener('click', () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true')));
+            $('#ws-qf-apply').addEventListener('click', () => {
+                const tin = $('#ws-qf-in').value, tout = $('#ws-qf-out').value, err = $('#ws-qf-error');
+                const isos = $$('#ws-qf-days [aria-pressed="true"]').map((b) => Number(b.dataset.iso));
+                err.hidden = true;
+                const fail = (t) => { err.textContent = t; err.hidden = false; };
+                if (!tin || !tout) return fail('Digite a entrada e a saída.');
+                if (tin === tout) return fail('A entrada e a saída são iguais.');
+                if (!isos.length) return fail('Escolha ao menos um dia da semana.');
+                const e = sheetE();
+                begin();
+                days.forEach((d) => { if (isos.includes(isoDay(d))) fill(e, d, tin + '-' + tout); });
+                commit();
+                renderSheet();
             });
 
             // ---------- salvamento automático ----------

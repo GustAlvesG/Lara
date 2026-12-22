@@ -1,6 +1,6 @@
 ---
 modulo: Funcionários
-palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro
+palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro, digitar horários, método manual, entrada e saída, horário manual, sem turno
 ---
 
 # Funcionários — guia de uso
@@ -132,7 +132,7 @@ Um funcionário excluído continua ocupando a matrícula: para trazê-lo de volt
 ## Cadastrar os turnos do setor
 <!-- telas: work-schedules.index -->
 
-Antes da primeira escala, o setor cadastra os seus turnos. Na tela **Escalas**, clique em **Turnos** (ou, dentro de uma escala, em **Turnos do setor**):
+Antes da primeira escala, o setor cadastra os seus turnos (ou digita os horários de cada um: veja **Digitar os horários**, em Montar a escala do mês). Na tela **Escalas**, clique em **Turnos** (ou, dentro de uma escala, em **Turnos do setor**):
 
 1. Escolha o **Setor** (aparecem só os seus).
 2. Preencha **Nome** (ex.: "Manhã"), **Sigla na grade** (até 4 letras, ex.: "M"), **Entrada** e **Saída**.
@@ -187,7 +187,18 @@ Quando o setor compensa na semana (por exemplo, 4 dias de 8h30 e 1 de 8h00 no lu
 
 Passando o mouse no dia aparece o horário já ajustado (ex.: 07:00 a 16:30). Trocar o turno do dia pelo pincel tira a compensação. Dia acima de 8h24 só passa se o setor tiver o acordo de **compensação semanal** marcado pelo RH (veja **Regras da Escala**).
 
-**Ações da linha**: o botão **⋯** ao lado do nome tem **Repetir a 1ª semana no mês** (os 7 primeiros dias se repetem até o fim do mês), **Copiar a escala de…** (copia o mês de outro funcionário) e **Limpar o mês (tudo folga)**. Repetir e copiar deixam de folga os dias de férias e afastamento.
+**Digitar os horários (método manual)**
+
+Quando o horário não segue um turno cadastrado, digite a entrada e a saída de cada dia. Não precisa cadastrar turno.
+
+1. Clique em **Digitar horários** na barra (abre quem está marcado; sem ninguém marcado, o primeiro da lista) ou no **⋯** ao lado do nome, em **Digitar horários (entrada e saída)**.
+2. Aparece a folha do funcionário, um dia por linha. Digite a **Entrada** e a **Saída**; Tab passa para a próxima caixa. Para folga, deixe as duas vazias. Saída antes da entrada é horário que passa da meia-noite (ex.: 22:00 a 07:24).
+3. Para vários dias iguais, use o alto da folha: digite **Entrada** e **Saída**, escolha os dias da semana (já vem Seg a Sex) e clique em **Preencher esses dias**. Férias e afastamento ficam de folga.
+4. Use **‹** e **›** para passar ao próximo funcionário e **Pronto** para fechar.
+
+O **intervalo de 1 hora sai sozinho**: não digite a saída e a volta do almoço. Ao lado de cada dia aparece o trabalho já calculado (ex.: 07:00 a 16:24 = 8h24) e um aviso em vermelho se passar do limite do dia. Depois de cada domingo, a folha mostra o total da semana de segunda a domingo, com os dias do mês vizinho quando a semana vira o mês, e quantas folgas ela tem. Cada dia vai para a grade e salva na hora; na grade ele aparece com **✎**, e passar o mouse mostra o horário. As contas da folha são uma prévia: quem decide é a **Conferência**. Ctrl+Z na grade desfaz. Na grade dá para trocar o dia digitado por um turno com o pincel; a compensação não vale para dia digitado, porque o horário já é o exato.
+
+**Ações da linha**: o botão **⋯** ao lado do nome tem **Digitar horários (entrada e saída)**, **Repetir a 1ª semana no mês** (os 7 primeiros dias se repetem até o fim do mês), **Copiar a escala de…** (copia o mês de outro funcionário) e **Limpar o mês (tudo folga)**. Repetir e copiar deixam de folga os dias de férias e afastamento.
 
 **Não há botão Salvar**: o Lara grava o rascunho sozinho logo depois de cada mudança. Ao lado de Desfazer aparece **Mudanças ainda não salvas…**, **Salvando…** ou **Tudo salvo às HH:MM**. Se a gravação falhar, aparece a mensagem em vermelho: clique nela para tentar de novo. O navegador avisa se você tentar sair antes de gravar. Os funcionários **só veem a escala publicada**.
 

@@ -61,7 +61,8 @@ final class WorkScheduleService
     /**
      * Grava a grade inteira: cells[employee_id][Y-m-d] = id do turno ('' = folga),
      * ou "id@ajuste" no dia marcado como compensação ("12@6", "12@-24": a saída
-     * anda esse tanto de minutos sobre o turno).
+     * anda esse tanto de minutos sobre o turno), ou "HH:MM-HH:MM" no dia de
+     * horário digitado (método manual: sem turno, work_shift_id nulo).
      */
     public function saveGrid(WorkSchedule $schedule, array $cells, User $user): void
     {
@@ -205,9 +206,10 @@ final class WorkScheduleService
      * Converte e confere a grade da tela: só funcionários desta escala, só dias
      * do mês, só turnos do setor. Dia que já tinha o mesmo turno (e o mesmo
      * ajuste de compensação) mantém os horários gravados (mudar o turno depois
-     * não mexe no que já foi montado).
+     * não mexe no que já foi montado). Dia digitado ("07:00-16:24") grava os
+     * horários como vieram, sem turno.
      *
-     * @return array<int, array<string, array{start: string, end: string, shift_id: int, compensation: int}>>
+     * @return array<int, array<string, array{start: string, end: string, shift_id: ?int, compensation: int}>>
      */
     private function gridFromCells(WorkSchedule $schedule, Collection $employees, array $cells): array
     {
@@ -235,11 +237,16 @@ final class WorkScheduleService
                     continue;
                 }
 
-                [$shiftId, $compensation] = self::parseCell($value);
-
                 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date) || $date < $start || $date > $end) {
                     throw new WorkScheduleException('A grade tem um dia fora do mês. Recarregue a tela.');
                 }
+
+                if ($manual = self::parseManual($value, (string) $date)) {
+                    $grid[$employeeId][$date] = $manual + ['shift_id' => null, 'compensation' => 0];
+                    continue;
+                }
+
+                [$shiftId, $compensation] = self::parseCell($value);
 
                 $shift = $shifts->get($shiftId);
 
@@ -267,6 +274,35 @@ final class WorkScheduleService
         }
 
         return $grid;
+    }
+
+    /**
+     * Dia digitado (método manual): "07:00-16:24" → ['start' => '07:00', 'end' => '16:24'].
+     * Saída antes da entrada é turno que passa da meia-noite. Não é horário
+     * digitado (é turno): null.
+     *
+     * @return array{start: string, end: string}|null
+     */
+    public static function parseManual(mixed $value, string $date = ''): ?array
+    {
+        if (!preg_match('/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/', trim((string) $value), $m)) {
+            return null;
+        }
+
+        $times = [];
+        foreach ([$m[1], $m[2]] as $time) {
+            [$h, $i] = array_map('intval', explode(':', $time));
+            if ($h > 23 || $i > 59) {
+                throw new WorkScheduleException(sprintf('O horário %s%s não existe.', $time, $date !== '' ? ' em ' . Fmt::day($date) : ''));
+            }
+            $times[] = sprintf('%02d:%02d', $h, $i);
+        }
+
+        if ($times[0] === $times[1]) {
+            throw new WorkScheduleException(sprintf('A entrada e a saída%s são iguais (%s).', $date !== '' ? ' de ' . Fmt::day($date) : '', $times[0]));
+        }
+
+        return ['start' => $times[0], 'end' => $times[1]];
     }
 
     /**

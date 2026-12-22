@@ -420,6 +420,61 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertSame('16:30', $snapshot['2027-01-04']['end']);
     }
 
+    /** Método manual (22/12/2026): a gestão digita entrada e saída; sem turno, o Lara calcula e confere igual. */
+    public function test_metodo_manual_grava_horario_digitado_sem_turno_e_confere(): void
+    {
+        $schedule = $this->openJanuary();
+
+        // Sem nenhum turno cadastrado a grade já é editável: dá para digitar.
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('id="ws-type-open"', false)->assertSee('id="ws-sheet"', false)->assertSee('Digitar horários');
+
+        // Seg a qui 07:00–16:30 (8h30) e sex 08:00–17:00 (8h): 42h na semana.
+        $cells = [$this->maria->id => [
+            '2027-01-04' => '07:00-16:30', '2027-01-05' => '07:00-16:30', '2027-01-06' => '07:00-16:30',
+            '2027-01-07' => '07:00-16:30', '2027-01-08' => '08:00-17:00',
+            '2027-01-11' => '22:00-07:24', // passa da meia-noite: 9h24 - 1h = 8h24
+        ]];
+        $dailyBlocks = fn ($response) => collect($response->json('issues'))->where('code', 'daily_limit')->count();
+
+        $before = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])->assertOk();
+        $this->assertSame(4, $dailyBlocks($before), 'Sem o acordo do setor, os 4 dias de 8h30 passam de 8h24.');
+
+        DB::table('sectors')->where('id', $this->sectorId('Portaria'))->update(['work_schedule_compensation' => true]);
+        $after = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])
+            ->assertOk()->assertJsonPath('totals.' . $this->maria->id . '.label', '50h24');
+        $this->assertSame(0, $dailyBlocks($after));
+        $this->assertSame([], collect($after->json('issues'))->where('code', 'weekly_limit')->all());
+
+        $monday = $schedule->entries()->whereDate('date', '2027-01-04')->first();
+        $this->assertNull($monday->work_shift_id);
+        $this->assertSame(['07:00', '16:30', 0], [$monday->start_time, $monday->end_time, $monday->compensation_minutes]);
+        $this->assertSame(0, WorkShift::count(), 'Nenhum turno criado.');
+
+        // A grade devolve o horário digitado e mostra o ✎.
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('Digitado 07:00 a 16:30')->assertSee('is-manual', false);
+
+        // Dez horas de trabalho bloqueiam mesmo com o acordo (teto 10h24 não, 11h sim).
+        $long = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-04' => '07:00-19:00']]])->assertOk();
+        $this->assertSame(1, $dailyBlocks($long));
+
+        // Horário que não existe, entrada igual à saída e lixo são recusados, sem mexer na grade.
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-05' => '25:00-16:00']]])
+            ->assertStatus(422)->assertJson(['message' => 'O horário 25:00 em 05/01 não existe.']);
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-05' => '07:00-07:00']]])
+            ->assertStatus(422)->assertJson(['message' => 'A entrada e a saída de 05/01 são iguais (07:00).']);
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-05' => '07:00-16:30@6']]])
+            ->assertStatus(422);
+        $this->assertSame(1, $schedule->entries()->count());
+
+        // Publicada: a versão guarda os horários; Minha escala e PDF usam os horários, não o turno.
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-04' => '07:00-16:24']]])->assertOk();
+        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))->assertSessionHas('success');
+        $snapshot = collect($schedule->fresh()->latestVersion()->snapshot['entries'])->keyBy('date');
+        $this->assertSame(['07:00', '16:24', ''], [$snapshot['2027-01-04']['start'], $snapshot['2027-01-04']['end'], $snapshot['2027-01-04']['code']]);
+    }
+
     /** PDF (21/12/2026): A4 em pé, semanas de domingo a sábado, "HH:MM a HH:MM" e só de quem for escolhido. */
     public function test_pdf_em_pe_por_semana_e_so_dos_escolhidos(): void
     {

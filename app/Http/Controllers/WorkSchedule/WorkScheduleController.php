@@ -418,7 +418,7 @@ class WorkScheduleController extends Controller
         foreach ($entries as $entry) {
             $date = $entry->date->toDateString();
             $edge[$entry->employee_id][$date] = [
-                'code' => (string) ($entry->shift?->code ?? '•'),
+                'code' => (string) ($entry->shift?->code ?? '✎'),
                 'time' => $entry->start_time . ' a ' . $entry->end_time,
                 'sector' => (string) ($entry->schedule?->sector?->name ?? ''),
                 'minutes' => WorkTime::workMinutes(
