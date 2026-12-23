@@ -211,7 +211,7 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 
 - **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou menos de **2 folgas** na semana de segunda a domingo. No setor com **compensação semanal**, o dia vai até **10h24** (8h24 + 2h), e as 42 horas da semana continuam valendo.
 - **12x36**: plantão de mais de **12 horas** ou menos de **36 horas de descanso** depois dele. O 12x36 não passa pela conta das 42 horas da semana.
-- **Todos**: menos de **11 horas de descanso** entre um dia de trabalho e o outro, mais de **6 dias seguidos** de trabalho e turnos sobrepostos.
+- **Todos**: menos de **11 horas de descanso** entre um dia de trabalho e o outro, mais de **5 dias seguidos** de trabalho e turnos sobrepostos. Os dias seguidos contam mesmo virando a semana ou o mês: folgar segunda e terça numa semana e sábado e domingo na seguinte cumpre as 2 folgas de cada semana, mas dá 10 dias seguidos e bloqueia.
 - **Funcionárias**: menos de **2 domingos de folga no mês**.
 - Funcionário sem **modelo de trabalho** ou sem **sexo** no cadastro, dia **antes da admissão** ou **depois da rescisão**, e o mesmo dia já marcado na escala de **outro setor**.
 

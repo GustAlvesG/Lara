@@ -50,6 +50,7 @@ final class Limits
     public const REST_BETWEEN_5X2 = 11 * 60;
     public const REST_BETWEEN_12X36 = 36 * 60;
     public const SHIFT_MAX_12X36 = 12 * 60;
-    public const MAX_CONSECUTIVE_DAYS = 6;
+    /** Política do clube (23/12/2026): no máximo 5 dias seguidos — mais rígida que a CLT (6). */
+    public const MAX_CONSECUTIVE_DAYS = 5;
     public const FEMALE_SUNDAYS_OFF = 2;
 }

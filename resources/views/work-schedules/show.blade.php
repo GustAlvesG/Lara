@@ -709,7 +709,7 @@
                     <summary class="cursor-pointer font-display text-base font-semibold text-ink">Regras que a escala confere</summary>
                     <p class="mt-3">
                         <strong class="text-ink">5x2:</strong> até {{ Fmt::hours($limits->dailyMinutes) }} de trabalho por dia (mais {{ Fmt::hours($limits->breakMinutes) }} de intervalo, descontado sozinho),
-                        até {{ Fmt::hours($limits->weeklyMinutes) }} de segunda a domingo e {{ $limits->restDaysPerWeek }} folgas na semana.
+                        até {{ Fmt::hours($limits->weeklyMinutes) }} de segunda a domingo e {{ $limits->restDaysPerWeek }} folgas dentro de cada semana (segunda a domingo).
                     </p>
                     @if ($schedule->sector->work_schedule_compensation)
                         <p class="mt-2">
@@ -719,7 +719,7 @@
                         </p>
                     @endif
                     <p class="mt-2"><strong class="text-ink">12x36:</strong> plantão de até 12h e 36h de descanso depois dele.</p>
-                    <p class="mt-2"><strong class="text-ink">Todos:</strong> 11h de descanso entre um dia e outro, no máximo 6 dias seguidos e, para funcionárias, 2 domingos de folga no mês.</p>
+                    <p class="mt-2"><strong class="text-ink">Todos:</strong> 11h de descanso entre um dia e outro, no máximo {{ \App\Services\WorkSchedule\Limits::MAX_CONSECUTIVE_DAYS }} dias seguidos (mesmo virando a semana) e, para funcionárias, 2 domingos de folga no mês.</p>
                     <p class="mt-2 text-xs text-ink-3">Férias, afastamento e feriado trabalhado só avisam.</p>
                 </details>
 

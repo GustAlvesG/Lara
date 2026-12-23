@@ -67,7 +67,7 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   `work_shift_id` nulo; mesmas travas, intervalo automático, ✎ na grade. A grade mostra entrada/saída em cada dia e a coluna **Sem.**
   (total seg–dom, com o mês vizinho) depois de cada domingo. PDF da versão: A4 em pé, semanas de domingo a
   sábado, `HH:MM a HH:MM`, e `?funcionarios[]=` para tirar só de alguns. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
-  mensal. Todos: 11h entre turnos, 6 dias seguidos, funcionária com 2 domingos de folga no mês.
+  mensal. Todos: 11h entre turnos, 5 dias seguidos (`Limits::MAX_CONSECUTIVE_DAYS`, política do clube desde 23/12/2026), funcionária com 2 domingos de folga no mês.
 - Gravar só pelo `WorkScheduleService`. Versão publicada (`work_schedule_versions`) é imutável;
   mudar gera a seguinte, com motivo. A notificação da publicação aos usuários de mesma matrícula
   está **desligada** desde 21/12/2026 (`WorkScheduleService::NOTIFY_ON_PUBLISH`); a "Minha escala"

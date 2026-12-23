@@ -9,9 +9,10 @@ use App\Services\WorkSchedule\ScheduleContext;
 use Carbon\CarbonImmutable;
 
 /**
- * No máximo 6 dias seguidos de trabalho (repouso depois do 7º dia é pago em
- * dobro — OJ 410 do TST). Conta pelo dia em que o turno começa e atravessa a
- * borda do mês.
+ * No máximo `Limits::MAX_CONSECUTIVE_DAYS` (5) dias seguidos de trabalho —
+ * política do clube desde 23/12/2026, mais rígida que a CLT (repouso depois do
+ * 7º dia é pago em dobro, OJ 410 do TST). Conta pelo dia em que o turno começa
+ * e atravessa a borda do mês e a semana (sexta a terça seguidas também conta).
  */
 final class ConsecutiveDaysRule implements ScheduleRule
 {

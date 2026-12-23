@@ -202,15 +202,32 @@ class ScheduleRulesTest extends TestCase
         $this->assertContains('rest_between', $result->codes());
     }
 
-    public function test_sete_dias_seguidos_bloqueiam(): void
+    public function test_seis_dias_seguidos_bloqueiam_e_cinco_passam(): void
     {
         $days = [];
-        foreach (range(4, 10) as $d) {
+        foreach (range(4, 8) as $d) {
             $days[sprintf('2027-01-%02d', $d)] = ['08:00', '12:00']; // 4h: sem estourar horas
+        }
+        $this->assertNotContains('consecutive_days', $this->validate([$this->employee()], [1 => $days])->codes());
+
+        $days['2027-01-09'] = ['08:00', '12:00'];
+        $result = $this->validate([$this->employee()], [1 => $days]);
+        $this->assertContains('consecutive_days', $result->codes());
+        $this->assertSame(['2027-01-09'], $result->blocks()[array_search('consecutive_days', array_map(fn ($i) => $i->code, $result->blocks()))]->dates);
+    }
+
+    public function test_dias_seguidos_atravessam_a_semana(): void
+    {
+        // Folga seg/ter na semana de 04/01 e sáb/dom na de 11/01: duas folgas em cada
+        // semana, mas qua 06 a sex 15 dá 10 dias seguidos — bloqueia.
+        $days = [];
+        foreach (range(6, 15) as $d) {
+            $days[sprintf('2027-01-%02d', $d)] = ['08:00', '12:00'];
         }
 
         $result = $this->validate([$this->employee()], [1 => $days]);
 
+        $this->assertNotContains('weekly_rest', $result->codes());
         $this->assertContains('consecutive_days', $result->codes());
     }
 
