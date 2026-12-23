@@ -4,7 +4,21 @@
 
 - **PHP** >= 8.2 (com extensões `pdo_mysql` e, para a base externa, `pdo_sqlsrv`/`sqlsrv`)
 - **Composer** 2.x
-- **Node.js** + npm (build do front-end com Vite)
+- **Node.js** 18, 20 ou 22+ e npm (build do front-end com Vite 6 — exigência do Vite desde 23/12/2026)
+
+### Dependências do front-end e alertas do npm
+
+O `package.json` só tem dependências de build (nada vai para o navegador sem passar pelo Vite).
+Em 23/12/2026 o `npm ci` do deploy acusava 20 vulnerabilidades (3 críticas); foram zeradas
+subindo o Vite 5 → **6.4.6** e o `laravel-vite-plugin` → **1.3** (o Vite 5 inteiro está na
+faixa vulnerável) e atualizando o `package-lock.json`. Os mínimos do `package.json` ficaram nas
+versões corrigidas, para o lock não voltar atrás.
+
+Para revisar de novo: `npm audit`. Prefira `npm audit fix` (sem `--force`) e, quando ele pedir
+versão maior, suba à mão o mínimo que resolve e rode `npm run build`. O `--force` pula versões
+maiores sem perguntar (no caso acima, iria direto ao Vite 8). Mude `package.json` e
+`package-lock.json` sempre juntos: o deploy de produção usa `npm ci`, que recusa os dois fora
+de sincronia.
 - **MySQL** 8.x (banco principal)
 - **SQL Server** (opcional — base externa MultiClubes para sócios/acessos)
 
