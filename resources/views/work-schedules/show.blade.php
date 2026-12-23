@@ -348,6 +348,9 @@
             @if ($schedule->sector->work_schedule_compensation)
                 <x-pill kind="info" title="O dia pode passar do limite até {{ Fmt::hours($limits->dailyCap(true)) }}; a semana continua em {{ Fmt::hours($limits->weeklyMinutes) }}.">Compensação semanal</x-pill>
             @endif
+            @if ($schedule->sector->work_schedule_break_minutes)
+                <x-pill kind="info" title="Este setor tem intervalo próprio (Regras da Escala): a escala desconta {{ Fmt::hours($limits->breakMinutes) }} nos dias acima de 6 horas.">Intervalo {{ Fmt::hours($limits->breakMinutes) }}</x-pill>
+            @endif
             @if ($schedule->current_version > 0)
                 <span class="text-sm text-ink-3">· versão publicada: {{ $schedule->current_version }}</span>
             @endif

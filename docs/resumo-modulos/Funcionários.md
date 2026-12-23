@@ -53,7 +53,9 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   outras escalas do funcionário (borda do mês, outro setor).
 - **Números com vigência** em `work_schedule_rules` (EC 141/2026: 42h desde 16/12/2026, 40h desde
   16/12/2027; 8h24/dia pela liminar do STF). Nunca escreva 44h, 42h, 8h24 ou 220 no código.
-- 5x2: 8h24 + 1h de intervalo (descontado sozinho por `WorkTime`), 42h de **segunda a domingo**, 2
+- 5x2: 8h24 + 1h de intervalo (descontado sozinho por `WorkTime`; o setor pode ter intervalo
+  próprio, de 1h a 2h, em `sectors.work_schedule_break_minutes`, marcado pelo RH — use sempre
+  `ScheduleContext::limitsOn()`, que já aplica o do setor), 42h de **segunda a domingo**, 2
   folgas. A semana que atravessa o mês soma o rascunho da escala vizinha (`ScheduleContextBuilder`,
   14 dias para cada lado, qualquer setor); a grade mostra esses dias só para leitura
   (`WorkScheduleController::edgeDays/edgeEntries`). Setor com **compensação semanal** (`sectors.work_schedule_compensation`, marcado pelo RH

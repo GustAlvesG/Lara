@@ -341,4 +341,48 @@ class ScheduleRulesTest extends TestCase
         $this->assertSame('2027-01-02', $plantoes[0]);
         $this->assertNotContains('2027-01-01', $plantoes);
     }
+
+    // --- Intervalo do setor ------------------------------------------------------
+
+    public function test_intervalo_do_setor_fica_entre_o_da_regra_e_o_maximo(): void
+    {
+        $limits = $this->limits()[0];
+
+        $this->assertSame(60, $limits->withSectorBreak(null)->breakMinutes);
+        $this->assertSame(60, $limits->withSectorBreak(45)->breakMinutes, 'Nunca abaixo do da regra.');
+        $this->assertSame(90, $limits->withSectorBreak(90)->breakMinutes);
+        $this->assertSame(Limits::BREAK_MAX, $limits->withSectorBreak(300)->breakMinutes, 'Nunca acima do máximo da CLT.');
+        $this->assertSame($limits->dailyMinutes, $limits->withSectorBreak(90)->dailyMinutes, 'O limite do dia não muda.');
+    }
+
+    public function test_intervalo_do_setor_muda_a_conta_do_dia_e_as_travas(): void
+    {
+        $month = CarbonImmutable::parse('2027-01-01');
+        $context = new ScheduleContext($month, [], [], $this->limits(), sectorBreakMinutes: 90);
+
+        // 07:00–16:54 com 1h30 de intervalo = 8h24; com a regra (1h) seria 8h54.
+        $this->assertSame(504, ScheduleContextBuilder::shift($context, 1, '2027-01-05', '07:00', '16:54', true)->workMinutes);
+        // Dia de outra escala conta com o intervalo do setor dela.
+        $this->assertSame(534, ScheduleContextBuilder::shift($context, 1, '2027-01-05', '07:00', '16:54', false, 'Outro', null)->workMinutes);
+        $this->assertSame(504, ScheduleContextBuilder::shift($context, 1, '2027-01-05', '07:00', '16:54', false, 'Outro', 90)->workMinutes);
+        $this->assertSame(90, $context->limitsOn('2027-01-05')->breakMinutes);
+        $this->assertSame(60, $context->ruleLimitsOn('2027-01-05')->breakMinutes);
+
+        // A semana de 5 dias de 07:00–16:54 fecha 42h: passa limpa com 1h30, bloqueia com 1h.
+        $days = array_fill_keys(PatternGenerator::fiveByTwo($month, [6, 7]), ['07:00', '16:54']);
+        $build = function (?int $break) use ($month, $days) {
+            $context = new ScheduleContext($month, [], [], $this->limits(), sectorBreakMinutes: $break);
+            $shifts = [];
+            foreach ($days as $date => [$start, $end]) {
+                $shifts[] = ScheduleContextBuilder::shift($context, 1, $date, $start, $end, true);
+            }
+
+            return (new ScheduleValidator())->validate(
+                new ScheduleContext($month, [1 => $this->employee(sex: 'F')], $shifts, $this->limits(), [], false, $break),
+            );
+        };
+        $this->assertSame([], $build(90)->codes());
+        $this->assertContains('daily_limit', $build(null)->codes());
+        $this->assertContains('weekly_limit', $build(null)->codes());
+    }
 }

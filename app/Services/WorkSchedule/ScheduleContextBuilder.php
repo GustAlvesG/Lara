@@ -32,12 +32,14 @@ final class ScheduleContextBuilder
         $employees ??= $schedule->employees();
         $limits = self::limits();
         $monthStart = $schedule->monthStart();
+        $sectorBreak = $schedule->sector?->work_schedule_break_minutes;
 
         $context = new ScheduleContext(
             monthStart: $monthStart,
             employees: $employees->mapWithKeys(fn (Employee $e) => [$e->id => EmployeeProfile::fromEmployee($e)])->all(),
             shifts: [],
             limits: $limits,
+            sectorBreakMinutes: $sectorBreak,
         );
 
         $shifts = [];
@@ -57,7 +59,7 @@ final class ScheduleContextBuilder
         }
 
         $others = WorkScheduleEntry::query()
-            ->with('schedule.sector:id,name')
+            ->with('schedule.sector:id,name,work_schedule_break_minutes')
             ->whereIn('employee_id', $employees->pluck('id'))
             ->where('work_schedule_id', '<>', $schedule->id)
             ->whereDate('date', '>=', $monthStart->subDays(self::MARGIN_DAYS)->toDateString())
@@ -68,6 +70,7 @@ final class ScheduleContextBuilder
             $shifts[] = self::shift(
                 $context, $entry->employee_id, $entry->date->toDateString(), $entry->start_time, $entry->end_time,
                 false, $entry->schedule?->sector?->name ?? '',
+                $entry->schedule?->sector?->work_schedule_break_minutes,
             );
         }
 
@@ -81,6 +84,7 @@ final class ScheduleContextBuilder
         return new ScheduleContext(
             $monthStart, $context->employees, $shifts, $limits, $holidays,
             (bool) $schedule->sector?->work_schedule_compensation,
+            $sectorBreak,
         );
     }
 
@@ -95,11 +99,15 @@ final class ScheduleContextBuilder
             ))->all();
     }
 
-    public static function shift(ScheduleContext $context, int $employeeId, string $date, string $start, string $end, bool $own, string $source = ''): WorkedShift
+    /**
+     * Dia de outra escala (`$own` falso) conta com o intervalo do setor dela
+     * (`$otherSectorBreak`); o desta escala, com o do setor desta.
+     */
+    public static function shift(ScheduleContext $context, int $employeeId, string $date, string $start, string $end, bool $own, string $source = '', ?int $otherSectorBreak = null): WorkedShift
     {
         $startAt = CarbonImmutable::parse("{$date} {$start}");
         $span = WorkTime::spanMinutes($start, $end);
-        $break = $context->limitsOn($date)->breakMinutes;
+        $break = ($own ? $context->limitsOn($date) : $context->ruleLimitsOn($date)->withSectorBreak($otherSectorBreak))->breakMinutes;
 
         return new WorkedShift(
             employeeId: $employeeId,

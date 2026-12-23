@@ -26,6 +26,7 @@ final class ScheduleContext
      * @param  list<Limits>  $limits
      * @param  array<string, string>  $holidays  'Y-m-d' => nome
      * @param  bool  $weeklyCompensation  o setor tem acordo de compensação semanal (o dia pode passar do limite; a semana, não)
+     * @param  int|null  $sectorBreakMinutes  intervalo do setor (nulo = o da regra); nunca abaixo do da regra
      */
     public function __construct(
         public readonly CarbonImmutable $monthStart,
@@ -34,6 +35,7 @@ final class ScheduleContext
         array $limits,
         public readonly array $holidays = [],
         public readonly bool $weeklyCompensation = false,
+        public readonly ?int $sectorBreakMinutes = null,
     ) {
         if ($limits === []) {
             throw new InvalidArgumentException('Nenhuma regra de jornada cadastrada.');
@@ -61,8 +63,14 @@ final class ScheduleContext
         return $date >= $this->monthStart->toDateString() && $date <= $this->monthEnd()->toDateString();
     }
 
-    /** A regra vigente no dia; antes da primeira, a primeira. */
+    /** A regra vigente no dia, com o intervalo do setor desta escala. */
     public function limitsOn(CarbonInterface|string $date): Limits
+    {
+        return $this->ruleLimitsOn($date)->withSectorBreak($this->sectorBreakMinutes);
+    }
+
+    /** A regra vigente no dia, como cadastrada (sem o setor); antes da primeira, a primeira. */
+    public function ruleLimitsOn(CarbonInterface|string $date): Limits
     {
         $day = is_string($date) ? CarbonImmutable::parse($date) : CarbonImmutable::instance($date);
         $current = $this->limits[0];

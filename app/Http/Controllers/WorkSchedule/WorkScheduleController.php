@@ -403,7 +403,7 @@ class WorkScheduleController extends Controller
         }
 
         $entries = WorkScheduleEntry::query()
-            ->with(['shift:id,code', 'schedule.sector:id,name'])
+            ->with(['shift:id,code', 'schedule.sector:id,name,work_schedule_break_minutes'])
             ->whereIn('employee_id', $employees->pluck('id'))
             ->where(function ($q) use ($ranges) {
                 foreach ($ranges as $range) {
@@ -423,7 +423,7 @@ class WorkScheduleController extends Controller
                 'sector' => (string) ($entry->schedule?->sector?->name ?? ''),
                 'minutes' => WorkTime::workMinutes(
                     WorkTime::spanMinutes($entry->start_time, $entry->end_time),
-                    $context->limitsOn($date)->breakMinutes,
+                    $context->ruleLimitsOn($date)->withSectorBreak($entry->schedule?->sector?->work_schedule_break_minutes)->breakMinutes,
                 ),
             ];
         }

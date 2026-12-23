@@ -45,6 +45,7 @@ class WorkScheduleModuleTest extends TestCase
             'database/migrations/2026_12_21_100100_create_work_schedule_tables.php',
             'database/migrations/2026_12_21_100200_add_weekly_compensation_to_work_schedules.php',
             'database/migrations/2026_12_21_100300_add_compensation_to_work_schedule_entries.php',
+            'database/migrations/2026_12_23_100000_add_break_minutes_to_sectors.php',
             // O layout consulta notificações e avisos em toda tela.
             'database/migrations/2026_06_10_000001_create_notifications_table.php',
             'database/migrations/2026_06_10_000002_create_avisos_table.php',
@@ -610,5 +611,50 @@ class WorkScheduleModuleTest extends TestCase
 
         $this->actingAs($ti)->get(route('employees.show', $this->maria))->assertOk()
             ->assertSee('Modelo de trabalho')->assertSee('Feminino');
+    }
+
+    public function test_intervalo_por_setor_marcado_pelo_rh_muda_a_conta(): void
+    {
+        $schedule = $this->openJanuary();
+        // Seg a sex 07:00–16:54: 8h54 com 1h de intervalo; 8h24 com 1h30.
+        $cells = [$this->maria->id => array_fill_keys(['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'], '07:00-16:54')];
+        $blocks = fn ($response) => collect($response->json('issues'))->where('severity', 'block')->pluck('code')->unique()->values()->all();
+
+        $before = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])->assertOk();
+        $this->assertContains('daily_limit', $blocks($before));
+
+        // O setor não marca o próprio intervalo: é do RH, em Regras da Escala.
+        $this->actingAs($this->coordinator)->put(route('work-schedules.rules.breaks.update'), ['breaks' => [$this->sectorId('Portaria') => '1:30']])
+            ->assertForbidden();
+
+        $ti = $this->makeUser('TI');
+        $this->joinSector($ti, 'TI');
+        $this->actingAs($ti)->get(route('work-schedules.rules.index'))->assertOk()->assertSee('Intervalo por setor');
+
+        // Fora da faixa (do intervalo da regra ao máximo da CLT) é recusado.
+        $this->actingAs($ti)->from(route('work-schedules.rules.index'))
+            ->put(route('work-schedules.rules.breaks.update'), ['breaks' => [$this->sectorId('Portaria') => '0:45']])
+            ->assertRedirect()->assertSessionHasErrors('breaks.' . $this->sectorId('Portaria'));
+        $this->actingAs($ti)->from(route('work-schedules.rules.index'))
+            ->put(route('work-schedules.rules.breaks.update'), ['breaks' => [$this->sectorId('Portaria') => '2:30']])
+            ->assertSessionHasErrors('breaks.' . $this->sectorId('Portaria'));
+        $this->assertNull(DB::table('sectors')->where('id', $this->sectorId('Portaria'))->value('work_schedule_break_minutes'));
+
+        $this->actingAs($ti)->put(route('work-schedules.rules.breaks.update'), ['breaks' => [$this->sectorId('Portaria') => '1:30', $this->sectorId('Comercial') => '']])
+            ->assertRedirect(route('work-schedules.rules.index'));
+        $this->assertSame(90, (int) DB::table('sectors')->where('id', $this->sectorId('Portaria'))->value('work_schedule_break_minutes'));
+        $this->assertNull(DB::table('sectors')->where('id', $this->sectorId('Comercial'))->value('work_schedule_break_minutes'));
+
+        // Com 1h30, a mesma semana fecha 42h e passa limpa.
+        $after = $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])->assertOk();
+        $this->assertSame([], $blocks($after));
+        $this->assertSame('42h', $after->json('totals.' . $this->maria->id . '.label'));
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()->assertSee('Intervalo 1h30');
+        $this->actingAs($this->coordinator)->get(route('work-schedules.shifts.index', ['sector_id' => $this->sectorId('Portaria')]))
+            ->assertOk()->assertSee('desconta 90 minutos');
+
+        // Igual ao da regra = volta a seguir a regra.
+        $this->actingAs($ti)->put(route('work-schedules.rules.breaks.update'), ['breaks' => [$this->sectorId('Portaria') => '1:00']])->assertRedirect();
+        $this->assertNull(DB::table('sectors')->where('id', $this->sectorId('Portaria'))->value('work_schedule_break_minutes'));
     }
 }

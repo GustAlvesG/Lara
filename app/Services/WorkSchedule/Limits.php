@@ -27,6 +27,25 @@ final class Limits
         return $this->dailyMinutes + ($weeklyCompensation ? $this->compensationExtraMinutes : 0);
     }
 
+    /**
+     * Os mesmos limites com o intervalo do setor (`sectors.work_schedule_break_minutes`).
+     * Nunca abaixo do intervalo da regra: o setor só alonga o intervalo.
+     */
+    public function withSectorBreak(?int $minutes): self
+    {
+        if ($minutes === null || $minutes <= $this->breakMinutes) {
+            return $this;
+        }
+
+        return new self(
+            $this->validFrom, $this->weeklyMinutes, $this->dailyMinutes, min($minutes, self::BREAK_MAX),
+            $this->restDaysPerWeek, $this->compensationExtraMinutes,
+        );
+    }
+
+    /** CLT art. 71: acima de 6h, o intervalo vai de 1h (o da regra) a 2h, no máximo. */
+    public const BREAK_MAX = 2 * 60;
+
     /** 5x2 e 12x36 descansam 11h e 36h entre um turno e o outro. */
     public const REST_BETWEEN_5X2 = 11 * 60;
     public const REST_BETWEEN_12X36 = 36 * 60;

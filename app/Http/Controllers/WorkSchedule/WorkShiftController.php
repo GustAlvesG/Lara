@@ -36,7 +36,11 @@ class WorkShiftController extends Controller
             'sectors' => $sectors,
             'sectorId' => $sectorId,
             'shifts' => WorkShift::where('sector_id', $sectorId)->withCount('entries')->orderBy('start_time')->get(),
-            'breakMinutes' => WorkScheduleRule::effectiveOn(CarbonImmutable::now())?->break_minutes ?? 60,
+            // O intervalo do setor (Regras da Escala), nunca abaixo do da regra.
+            'breakMinutes' => max(
+                WorkScheduleRule::effectiveOn(CarbonImmutable::now())?->break_minutes ?? 60,
+                min((int) Sector::whereKey($sectorId)->value('work_schedule_break_minutes'), \App\Services\WorkSchedule\Limits::BREAK_MAX),
+            ),
             'back' => $request->query('voltar'),
         ]);
     }

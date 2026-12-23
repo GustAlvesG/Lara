@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Sector;
 use App\Models\WorkSchedule\Holiday;
 use App\Models\WorkSchedule\WorkScheduleRule;
+use App\Services\WorkSchedule\Fmt;
+use App\Services\WorkSchedule\Limits;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -22,7 +24,8 @@ class WorkScheduleRuleController extends Controller
             'rules' => WorkScheduleRule::orderByDesc('valid_from')->get(),
             'current' => WorkScheduleRule::effectiveOn(now()),
             'holidays' => Holiday::whereYear('date', '>=', now()->year - 1)->orderBy('date')->get(),
-            'sectors' => Sector::orderBy('name')->get(['id', 'name', 'work_schedule_compensation']),
+            'sectors' => Sector::orderBy('name')->get(['id', 'name', 'work_schedule_compensation', 'work_schedule_break_minutes']),
+            'breakMax' => Limits::BREAK_MAX,
         ]);
     }
 
@@ -94,6 +97,60 @@ class WorkScheduleRuleController extends Controller
         };
 
         return redirect()->route('work-schedules.rules.index')->with('success', $message . ' As escalas passam a conferir assim a partir de agora; as versões já publicadas não mudam.');
+    }
+
+    /**
+     * O intervalo de refeição de cada setor (23/12/2026). Vazio = o da regra
+     * vigente. Para não furar as outras regras, fica entre o intervalo da
+     * regra (o mínimo) e o máximo da CLT (`Limits::BREAK_MAX`). Quem marca é o
+     * RH, como a compensação. Vale na hora para os rascunhos; versão publicada
+     * não muda.
+     */
+    public function updateBreaks(Request $request)
+    {
+        $min = WorkScheduleRule::effectiveOn(now())?->break_minutes ?? 60;
+        $max = Limits::BREAK_MAX;
+
+        $data = $request->validate([
+            'breaks' => ['nullable', 'array'],
+            'breaks.*' => ['nullable', 'regex:/^\d{1,2}:[0-5]\d$/'],
+        ], ['breaks.*.regex' => 'Use horas e minutos, como 1:30.']);
+
+        $sectorIds = Sector::pluck('id')->all();
+        $errors = [];
+        $values = [];
+        foreach ($data['breaks'] ?? [] as $sectorId => $value) {
+            if (!in_array((int) $sectorId, $sectorIds, true)) {
+                continue;
+            }
+            if ($value === null || $value === '') {
+                $values[(int) $sectorId] = null;
+                continue;
+            }
+            $minutes = $this->minutes($value);
+            if ($minutes < $min || $minutes > $max) {
+                $errors["breaks.{$sectorId}"] = sprintf('O intervalo vai de %s (o da regra) a %s.', Fmt::hours($min), Fmt::hours($max));
+                continue;
+            }
+            $values[(int) $sectorId] = $minutes === $min ? null : $minutes; // igual ao da regra = segue a regra
+        }
+
+        if ($errors !== []) {
+            return back()->withErrors($errors)->withInput();
+        }
+
+        foreach ($values as $sectorId => $minutes) {
+            Sector::whereKey($sectorId)->update(['work_schedule_break_minutes' => $minutes]);
+        }
+
+        $custom = count(array_filter($values, fn ($m) => $m !== null));
+        $message = match ($custom) {
+            0 => 'Todos os setores seguem o intervalo da regra.',
+            1 => '1 setor com intervalo próprio.',
+            default => "{$custom} setores com intervalo próprio.",
+        };
+
+        return redirect()->route('work-schedules.rules.index')->with('success', $message . ' As escalas passam a contar assim a partir de agora; as versões já publicadas não mudam.');
     }
 
     public function storeHoliday(Request $request)

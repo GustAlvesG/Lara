@@ -148,6 +148,46 @@
             @endif
         </section>
 
+        @php $ruleBreak = $current?->break_minutes ?? 60; @endphp
+        <section class="overflow-hidden rounded-card bg-surface shadow-card">
+            <div class="border-b border-line p-5 sm:px-6">
+                <h3 class="font-display text-base font-semibold text-ink">Intervalo por setor</h3>
+                <p class="mt-1 text-sm text-ink-2">
+                    O intervalo de refeição que a escala desconta sozinha em cada setor (acima de 6 horas de permanência).
+                    Vazio = o da regra ({{ R::formatMinutes($ruleBreak) }}). Para não furar as outras regras, vai de
+                    {{ R::formatMinutes($ruleBreak) }} a {{ R::formatMinutes($breakMax) }} (CLT, art. 71); o limite do dia e da semana não mudam:
+                    com intervalo de 1h30, o dia de {{ $current ? R::formatMinutes($current->daily_minutes) : '8h24' }} vai, por exemplo, de 07:00 a
+                    {{ \App\Services\WorkSchedule\WorkTime::addMinutes('07:00', ($current?->daily_minutes ?? 504) + 90) }}.
+                </p>
+            </div>
+
+            @if ($sectors->isEmpty())
+                <p class="p-5 text-sm text-ink-3 sm:px-6">Nenhum setor cadastrado.</p>
+            @else
+                <form method="POST" action="{{ route('work-schedules.rules.breaks.update') }}" class="p-5 sm:px-6">
+                    @csrf
+                    @method('PUT')
+                    <div class="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($sectors as $sector)
+                            @php $value = old('breaks.' . $sector->id, $sector->work_schedule_break_minutes ? sprintf('%d:%02d', intdiv($sector->work_schedule_break_minutes, 60), $sector->work_schedule_break_minutes % 60) : ''); @endphp
+                            <div>
+                                <label class="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-subtle">
+                                    <span class="min-w-0 truncate">{{ $sector->name }}</span>
+                                    <input type="text" name="breaks[{{ $sector->id }}]" value="{{ $value }}" inputmode="numeric" pattern="\d{1,2}:[0-5]\d"
+                                           placeholder="{{ sprintf('%d:%02d', intdiv($ruleBreak, 60), $ruleBreak % 60) }}" aria-label="Intervalo de {{ $sector->name }} (horas:minutos)"
+                                           class="w-20 rounded-lg border-line-strong bg-surface px-2 py-1 text-right font-mono text-sm {{ $value !== '' ? 'font-bold text-grena-ink' : '' }}">
+                                </label>
+                                <x-input-error :messages="$errors->get('breaks.' . $sector->id)" class="px-2" />
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                        <x-primary-button><x-icon name="check" /> Salvar intervalos</x-primary-button>
+                    </div>
+                </form>
+            @endif
+        </section>
+
         <section class="overflow-hidden rounded-card bg-surface shadow-card">
             <div class="border-b border-line p-5 sm:px-6">
                 <h3 class="font-display text-base font-semibold text-ink">Feriados</h3>
