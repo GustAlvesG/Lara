@@ -197,8 +197,12 @@ final class Permissions
     // alcança a escala dos setores em que está; `todas` alcança todos, para o
     // RH). Montar o rascunho e publicar são separados; as regras da lei
     // (limites com vigência) e os feriados são do RH.
+    // Desde 23/12/2026 o setor não publica sozinho: `publicar` (o nome ficou,
+    // para não desfazer os vínculos com os setores) passou a ENVIAR ao RH, e
+    // quem publica é o RH com `aprovar` (aprova ou devolve com motivo).
     public const FUNCIONARIOS_ESCALA_EDITAR = 'funcionarios.escala.editar';
     public const FUNCIONARIOS_ESCALA_PUBLICAR = 'funcionarios.escala.publicar';
+    public const FUNCIONARIOS_ESCALA_APROVAR = 'funcionarios.escala.aprovar';
     public const FUNCIONARIOS_ESCALA_TODAS = 'funcionarios.escala.todas';
     public const FUNCIONARIOS_ESCALA_REGRAS = 'funcionarios.escala.regras';
 
@@ -345,8 +349,9 @@ final class Permissions
 
         self::FUNCIONARIOS_GERENCIAR => ['Funcionários', 'Cadastro de funcionários, férias, afastamentos e importação por planilha'],
         self::FUNCIONARIOS_ESCALA_EDITAR => ['Funcionários', 'Escala: montar a escala do próprio setor (turnos, dias e padrões)'],
-        self::FUNCIONARIOS_ESCALA_PUBLICAR => ['Funcionários', 'Escala: publicar a escala do próprio setor'],
-        self::FUNCIONARIOS_ESCALA_TODAS => ['Funcionários', 'Escala: ver as escalas de todos os setores (e montar ou publicar, com as permissões acima)'],
+        self::FUNCIONARIOS_ESCALA_PUBLICAR => ['Funcionários', 'Escala: enviar a escala do próprio setor ao RH para aprovação (e retirar o envio)'],
+        self::FUNCIONARIOS_ESCALA_APROVAR => ['Funcionários', 'Escala: aprovar (publicar) ou devolver ao setor as escalas enviadas ao RH'],
+        self::FUNCIONARIOS_ESCALA_TODAS => ['Funcionários', 'Escala: ver as escalas de todos os setores (e montar, enviar ou aprovar, com as permissões acima)'],
         self::FUNCIONARIOS_ESCALA_REGRAS => ['Funcionários', 'Escala: limites de jornada com vigência e feriados'],
 
         self::DISPARO_EMAILS => ['Disparo de E-mails', 'Criar campanhas, importar listas de destinatários, enviar e manter o "Não enviar para"'],
@@ -379,7 +384,7 @@ final class Permissions
         // Escalas de funcionários: a lista abre para quem monta, publica, vê
         // todas ou cuida das regras; cada ação confere a sua.
         'acessar-escalas' => [
-            self::FUNCIONARIOS_ESCALA_EDITAR, self::FUNCIONARIOS_ESCALA_PUBLICAR,
+            self::FUNCIONARIOS_ESCALA_EDITAR, self::FUNCIONARIOS_ESCALA_PUBLICAR, self::FUNCIONARIOS_ESCALA_APROVAR,
             self::FUNCIONARIOS_ESCALA_TODAS, self::FUNCIONARIOS_ESCALA_REGRAS,
         ],
         // Motos elétricas do SIV: quem cadastra também consulta.

@@ -10,7 +10,7 @@
 <h3 class="font-display text-base font-semibold text-ink">Conferência</h3>
 
 @if ($result->issues === [])
-    <p class="mt-2 text-sm text-ok">Nenhum bloqueio nem aviso. A escala pode ser publicada.</p>
+    <p class="mt-2 text-sm text-ok">Nenhum bloqueio nem aviso. A escala pode ser enviada ao RH.</p>
 @endif
 
 @if ($blocks !== [])

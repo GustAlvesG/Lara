@@ -8,7 +8,9 @@ Desde 21/12/2026. Faz parte do módulo **Funcionários** (menu Funcionários ›
 O setor monta a escala de trabalho do mês dos seus funcionários: um turno por dia; dia sem turno é
 folga. Enquanto o setor monta, o Lara confere as regras da jornada e marca o dia com problema.
 **Bloqueio** impede publicar. **Aviso** deixa publicar, desde que alguém escreva a justificativa.
-Publicar congela uma **versão** (com PDF para o mural). Desde 21/12/2026 a publicação **não avisa**
+Desde 23/12/2026 o setor **não publica**: ele **envia ao RH**, e a escala só é publicada quando o RH
+**aprova** (ou volta ao setor, se o RH **devolver** com o motivo).
+Aprovar congela uma **versão** (com PDF para o mural). Desde 21/12/2026 a publicação **não avisa**
 os funcionários (desligado "por enquanto", `WorkScheduleService::NOTIFY_ON_PUBLISH = false`). Mudar a escala depois gera a versão seguinte, com motivo. As anteriores ficam como estavam.
 
 Quem monta é **o próprio setor**, não o RH. O RH lança férias e afastamentos na ficha do
@@ -36,6 +38,7 @@ O escopo foi reduzido pelo usuário em 21/12/2026:
 | Método manual (22/12/2026) | Além de pintar turnos, a gestão pode **digitar a entrada e a saída** de cada dia (folha por funcionário). O intervalo continua descontado sozinho; as travas e os totais são os mesmos, porque partem dos horários. Não precisa de turno cadastrado. |
 | Férias e afastamento | Só **avisam**. |
 | Menores e estagiários | Fora do escopo: não há regra para eles. |
+| Aprovação do RH (23/12/2026) | O setor monta e **envia ao RH**; só a aprovação do RH publica. Enviada, a grade **trava para todos** (nem o RH edita: ele devolve). O RH **aprova** (vira a versão) ou **devolve com motivo** (obrigatório); quem enviou pode **retirar o envio** para mexer. Toda versão passa pelo RH, inclusive a alteração de escala já publicada — a versão anterior continua valendo até a nova ser aprovada. Na aprovação o Lara confere de novo: se a escala passou a ter bloqueio (regra, cadastro ou escala vizinha mudou), não aprova. Sem notificação por enquanto: o RH vê a fila no alto da tela Escalas. |
 
 ## As travas
 
@@ -151,28 +154,42 @@ domingo que fecha a semana.
    grade (`window.wsCheckedIds`).
    `POST …/validar` (confere sem gravar) continua disponível. Dias fora do contrato não se pintam;
    férias e afastamento se pintam (só avisam), mas repetir, copiar e padrão os deixam de folga.
-5. **Publicar** (`funcionarios.escala.publicar`): não publica com bloqueio. Com aviso, exige a
-   justificativa. Se a escala já foi publicada, exige o motivo da alteração. Sem mudança desde a
-   última versão, não publica de novo. Cria `work_schedule_versions` com o snapshot. O aviso no sino
+5. **Enviar ao RH** (`funcionarios.escala.publicar`, `POST …/{schedule}/enviar`,
+   `WorkScheduleService::submit`): não envia com bloqueio. Com aviso, exige a justificativa. Se a
+   escala já foi publicada, exige o motivo da alteração. Sem mudança desde a última versão, não envia.
+   Status vira `pending`, grava `submitted_by/at`, `submit_justification` e `submit_change_reason`
+   e apaga a devolução anterior. Enquanto `pending`, `saveGrid` e `applyPattern` recusam
+   ("A escala está com o RH para aprovação. Retire o envio para alterar.") e a tela abre só para
+   leitura (`canEdit` falso no controller). **Retirar o envio** (`…/retirar`, mesma permissão,
+   `recall`) volta a `draft`/`changed`.
+   **Aprovar** (`funcionarios.escala.aprovar`, `…/aprovar`, `approve`): confere de novo; com
+   bloqueio, ou aviso sem justificativa no envio, recusa ("Devolva ao setor…"). Senão cria
+   `work_schedule_versions` com o snapshot, `submitted_by/at` de quem enviou e `published_by/at` de
+   quem aprovou. **Devolver** (`…/devolver`, `returnToSector`): motivo obrigatório; volta a
+   `draft`/`changed` com `returned_by/at` e `return_reason`, que a tela mostra no alto até o próximo
+   envio (`WorkSchedule::isReturned()`; na lista, selo "Devolvida pelo RH"). A tela **Escalas**
+   mostra a quem aprova a fila "Aguardando a aprovação do RH", de qualquer mês. O aviso no sino
    aos usuários de mesma matrícula (`WorkSchedulePublished`) está **desligado** desde 21/12/2026
    (`WorkScheduleService::NOTIFY_ON_PUBLISH`); o código continua pronto para religar.
 6. **Minha escala** (`/minha-escala`, sem permissão): o funcionário vê os próprios dias na última
    versão publicada, nunca o rascunho. Era aberta pela notificação; com ela desligada, só pelo
    endereço (não há item no menu).
 
-Situação da escala (`work_schedules.status`): `draft` (nunca publicada), `published` (o rascunho é
-igual à última versão) e `changed` (publicada e alterada depois).
+Situação da escala (`work_schedules.status`): `draft` (nunca publicada), `pending` (enviada ao RH,
+"Aguardando o RH", desde 23/12/2026), `published` (o rascunho é igual à última versão) e `changed`
+(publicada e alterada depois). Devolvida não é status: é `draft`/`changed` com `return_reason`.
 
 ## Quem alcança o quê
 
 | Permissão | O que libera |
 |---|---|
 | `funcionarios.escala.editar` | Turnos, montar, conferir, aplicar padrão e salvar, nos **próprios setores**. |
-| `funcionarios.escala.publicar` | Publicar, nos **próprios setores**. |
-| `funcionarios.escala.todas` | Alcançar **todos** os setores (para o RH). Montar ou publicar continua pedindo as duas de cima. |
+| `funcionarios.escala.publicar` | **Enviar ao RH** e retirar o envio, nos **próprios setores** (o nome ficou de antes de 23/12/2026, quando o setor publicava sozinho). |
+| `funcionarios.escala.aprovar` | **Aprovar** (publicar) ou **devolver** as escalas enviadas, dos setores que alcança (23/12/2026; para o RH, junto com `todas`). |
+| `funcionarios.escala.todas` | Alcançar **todos** os setores (para o RH). Montar, enviar ou aprovar continua pedindo as de cima. |
 | `funcionarios.escala.regras` | Limites com vigência e feriados. |
 
-O item de menu **Escalas** pede `acessar-escalas` (qualquer uma das quatro, `Permissions::ANY_OF`).
+O item de menu **Escalas** pede `acessar-escalas` (qualquer uma das cinco, `Permissions::ANY_OF`).
 A régua de setor fica em `App\Services\WorkSchedule\ScheduleAccess`: cada um alcança os setores em
 que está (`User::sectorIds()`). As rotas conferem a permissão da ação, e o controller confere o
 setor. Setores de acesso total (Gerência, Diretoria, TI) têm `todas`.
@@ -187,23 +204,26 @@ setor. Setores de acesso total (Gerência, Diretoria, TI) têm `todas`.
 | `sectors.work_schedule_compensation` | Setor com acordo de compensação semanal (boolean, padrão falso). Gravado só em `PUT /funcionarios/escalas/regras/compensacao` (`work-schedules.rules.compensation.update`, permissão `funcionarios.escala.regras`). Lido pelo `ScheduleContextBuilder` → `ScheduleContext::$weeklyCompensation` → `Limits::dailyCap()`. Vale na hora para os rascunhos; versão publicada não muda. |
 | `holidays` | `date` (única), `name`. É o primeiro calendário de feriados do Lara. O `App\Support\BusinessDays` continua sem usá-lo. |
 | `work_shifts` | Turnos do setor: `code` (sigla de até 4), `start_time`/`end_time` (`HH:MM`), `active`. |
-| `work_schedules` | Uma por `sector_id` + `month` (1º dia do mês). `status`, `current_version`. |
+| `work_schedules` | Uma por `sector_id` + `month` (1º dia do mês). `status`, `current_version`. Envio ao RH (23/12/2026): `submitted_by/at`, `submit_justification`, `submit_change_reason` (só enquanto `pending`); última devolução: `returned_by/at`, `return_reason` (some no envio seguinte). |
 | `work_schedule_entries` | Dia de trabalho do rascunho: `employee_id`, `date`, `work_shift_id`, horários copiados. Dia sem linha = folga. `work_shift_id` nulo = horário digitado (método manual, 22/12/2026). `compensation_minutes` (21/12/2026, padrão 0): ajuste da saída do dia marcado como compensação; `end_time` já vem ajustado. O snapshot da versão leva `compensation` em cada dia. |
-| `work_schedule_versions` | Publicações congeladas: `snapshot` (JSON com funcionários, dias, horas e avisos aceitos), `justification`, `change_reason`, `published_by/at`. Nunca editadas. |
+| `work_schedule_versions` | Publicações congeladas: `snapshot` (JSON com funcionários, dias, horas e avisos aceitos), `justification`, `change_reason`, `published_by/at` (quem aprovou), `submitted_by/at` (quem enviou; nulo nas versões de antes de 23/12/2026). Nunca editadas. |
 
 Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 `2026_12_21_100100_create_work_schedule_tables` (idempotente, índices com nome curto),
 `2026_12_21_100200_add_weekly_compensation_to_work_schedules` (idempotente),
-`2026_12_21_100300_add_compensation_to_work_schedule_entries` (idempotente).
+`2026_12_21_100300_add_compensation_to_work_schedule_entries` (idempotente),
+`2026_12_23_100000_add_break_minutes_to_sectors` (idempotente),
+`2026_12_23_100200_add_approval_to_work_schedules` (idempotente).
 
 ## Implantação
 
 1. `php artisan migrate` (cria as tabelas e as duas regras da EC 141/2026).
-2. `PermissionCatalogSeeder` cria as 4 permissões (os scripts de deploy já rodam).
+2. `PermissionCatalogSeeder` cria as 5 permissões (os scripts de deploy já rodam).
 3. `route:cache` e `npm run build` (os scripts de deploy já rodam).
 4. Na tela **Setores**: dar `funcionarios.escala.editar` e `funcionarios.escala.publicar` aos
-   setores que montam a própria escala (ou só aos coordenadores), e `funcionarios.escala.todas` e
-   `funcionarios.escala.regras` ao RH.
+   setores que montam a própria escala (ou só aos coordenadores), e `funcionarios.escala.todas`,
+   `funcionarios.escala.aprovar` e `funcionarios.escala.regras` ao RH. Sem ninguém com `aprovar`,
+   nenhuma escala é publicada.
 5. O RH completa o **modelo de trabalho** e o **sexo** dos funcionários, de vários de uma vez em
    **Funcionários › Completar modelo e sexo** (`/funcionarios/completar`), pela ficha ou pela
    planilha. Sem isso, a escala de quem não tem esses dados não publica.
@@ -212,13 +232,13 @@ Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 ## Referência técnica
 
 - Motor, puro e sem banco: `App\Services\WorkSchedule\{ScheduleValidator, ValidationResult, Issue, ScheduleContext, EmployeeProfile, WorkedShift, Limits, WorkTime, PatternGenerator, Fmt}` e `Rules\*`
-- Banco: `ScheduleContextBuilder` (monta o contexto), `WorkScheduleService` (**único caminho de gravação**: `open`, `saveGrid`, `applyPattern`, `publish`), `ScheduleAccess`
+- Banco: `ScheduleContextBuilder` (monta o contexto), `WorkScheduleService` (**único caminho de gravação**: `open`, `saveGrid`, `applyPattern`, `submit`, `recall`, `approve`, `returnToSector`), `ScheduleAccess`
 - Models: `App\Models\WorkSchedule\{WorkSchedule, WorkScheduleEntry, WorkScheduleVersion, WorkShift, WorkScheduleRule, Holiday}`
 - Controllers: `App\Http\Controllers\WorkSchedule\{WorkScheduleController, WorkShiftController, WorkScheduleRuleController, MyWorkScheduleController}`
 - Telas: `resources/views/work-schedules/*` (o PDF usa `pdf.blade.php`, com CSS próprio para o dompdf)
 - Notificação: `App\Notifications\WorkSchedulePublished` (canal `database`, como os avisos) — desligada desde 21/12/2026 por `WorkScheduleService::NOTIFY_ON_PUBLISH`
 - Rotas: `work-schedules.*` em `/funcionarios/escalas`, registradas **antes** do grupo `employees.*` (lá `/{employee}` casaria "escalas"), e `work-schedules.mine` em `/minha-escala`
-- Testes: `tests/Unit/WorkSchedule/ScheduleRulesTest.php` (as travas) e `tests/Feature/Employees/WorkScheduleModuleTest.php` (telas, régua de setor, publicação, PDF, Minha escala)
+- Testes: `tests/Unit/WorkSchedule/ScheduleRulesTest.php` (as travas) e `tests/Feature/Employees/WorkScheduleModuleTest.php` (telas, régua de setor, envio e aprovação do RH, PDF, Minha escala)
 
 **Regra nova:** classe em `Rules\`, linha em `ScheduleValidator::rules()`, teste em
 `ScheduleRulesTest`, linha na tabela "As travas" acima e no guia. **Número novo** (limite, prazo):

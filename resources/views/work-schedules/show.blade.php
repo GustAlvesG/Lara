@@ -54,6 +54,13 @@
     folha mostra no alto os bloqueios e avisos da conferência daquele
     funcionário (#ws-sheet-issues, evento ws:validated) e marca o dia.
 
+    Aprovação do RH (23/12/2026): o setor não publica; "Enviar ao RH"
+    (work-schedules.submit) põe a escala em pending e a grade vira só leitura
+    ($canEdit falso no controller) para todos. Quem tem
+    funcionarios.escala.aprovar vê o cartão #ws-review (aprovar = publicar a
+    versão; devolver pede motivo). Quem enviou pode "Retirar o envio". A
+    devolução aparece no alto (#ws-returned-note) até o próximo envio.
+
     Dias fora do contrato não se pintam; férias e afastamento se pintam (só
     avisam), mas os preenchimentos em lote os deixam de folga.
 --}}
@@ -67,7 +74,7 @@
 
     $weekdays = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     $weekdayNames = [1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb', 7 => 'Dom'];
-    $statusKind = ['draft' => 'off', 'published' => 'ok', 'changed' => 'warn'];
+    $statusKind = WorkSchedule::STATUS_KINDS;
     $flags = $result->cellFlags();
     $names = $employees->mapWithKeys(fn ($e) => [$e->id => $e->name])->all();
     $editable = $canEdit; // sem turno cadastrado ainda dá para digitar os horários (método manual)
@@ -362,6 +369,23 @@
         </x-page-title>
 
         @include('partials.alerts')
+
+        @if ($schedule->isPending())
+            <div class="rounded-card border border-grena/30 bg-grena-tint p-4 text-sm text-grena-ink sm:px-5" id="ws-pending-note">
+                <strong>Com o RH para aprovação</strong> desde {{ $schedule->submitted_at?->format('d/m/Y H:i') }}, enviada por {{ $schedule->submitter?->name ?? '—' }}.
+                A grade fica travada até o RH aprovar (aí a escala é publicada) ou devolver.
+                @if ($canPublish && !$canApprove)
+                    Para mexer antes disso, use <strong>Retirar o envio</strong>, mais abaixo.
+                @endif
+            </div>
+        @elseif ($schedule->isReturned())
+            <div class="rounded-card border border-danger/30 bg-danger-soft p-4 text-sm text-ink sm:px-5" id="ws-returned-note">
+                <strong class="text-danger">Devolvida pelo RH</strong>
+                em {{ $schedule->returned_at?->format('d/m/Y H:i') }} por {{ $schedule->returner?->name ?? '—' }}:
+                <span class="whitespace-pre-line">{{ $schedule->return_reason }}</span>
+                <span class="block text-ink-2">Corrija e envie ao RH de novo.</span>
+            </div>
+        @endif
 
         @if ($shifts->isEmpty())
             <x-empty-state icon="clock">
@@ -668,12 +692,58 @@
             </section>
 
             <div class="grid gap-5">
-                @if ($canPublish && $employees->isNotEmpty())
-                    <form method="POST" action="{{ route('work-schedules.publish', $schedule) }}" class="rounded-card bg-surface p-5 shadow-card sm:px-6" id="ws-publish">
-                        @csrf
-                        <h3 class="font-display text-base font-semibold text-ink">Publicar</h3>
+                @if ($schedule->isPending() && ($canApprove || $canPublish))
+                    {{-- Com o RH (23/12/2026): quem aprova aprova ou devolve; quem enviou pode retirar. --}}
+                    <section class="rounded-card bg-surface p-5 shadow-card sm:px-6" id="ws-review">
+                        <h3 class="font-display text-base font-semibold text-ink">{{ $canApprove ? 'Aprovação do RH' : 'Enviada ao RH' }}</h3>
                         <p class="mt-1 text-sm text-ink-2">
-                            Publicar congela esta escala numa versão (com PDF). Com bloqueio, não publica.
+                            Enviada {{ $schedule->submitted_at?->format('d/m/Y H:i') }} por {{ $schedule->submitter?->name ?? '—' }}.
+                            @if ($canApprove)
+                                Aprovar congela esta escala numa versão publicada (com PDF). Se algo não estiver certo, devolva ao setor com o motivo.
+                            @endif
+                        </p>
+                        @if ($schedule->submit_change_reason)
+                            <p class="mt-3 text-sm"><strong class="text-ink">Motivo da alteração:</strong> <span class="whitespace-pre-line text-ink-2">{{ $schedule->submit_change_reason }}</span></p>
+                        @endif
+                        @if ($schedule->submit_justification)
+                            <p class="mt-2 text-sm"><strong class="text-ink">Justificativa dos avisos:</strong> <span class="whitespace-pre-line text-ink-2">{{ $schedule->submit_justification }}</span></p>
+                        @endif
+
+                        @if ($canApprove)
+                            <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
+                                @if (!$result->canPublish())
+                                    <span class="text-sm text-danger">A escala tem bloqueio agora: devolva ao setor.</span>
+                                @endif
+                                <form method="POST" action="{{ route('work-schedules.approve', $schedule) }}">
+                                    @csrf
+                                    <x-primary-button id="ws-approve-button" :disabled="!$result->canPublish()"><x-icon name="check" /> Aprovar e publicar</x-primary-button>
+                                </form>
+                            </div>
+                            <form method="POST" action="{{ route('work-schedules.return', $schedule) }}" class="mt-4 border-t border-line pt-4">
+                                @csrf
+                                <x-input-label for="return_reason" class="mb-1.5">Devolver ao setor <span class="text-danger">*</span></x-input-label>
+                                <textarea name="return_reason" id="return_reason" rows="2" maxlength="2000" required class="w-full rounded-xl border border-line-strong bg-surface p-3 text-ink"
+                                          placeholder="O que o setor precisa corrigir (ex.: a Ana está sem folga no domingo 17).">{{ old('return_reason') }}</textarea>
+                                <div class="mt-2 flex justify-end">
+                                    <x-secondary-button type="submit"><x-icon name="undo" /> Devolver ao setor</x-secondary-button>
+                                </div>
+                            </form>
+                        @endif
+
+                        @if ($canPublish)
+                            <form method="POST" action="{{ route('work-schedules.recall', $schedule) }}" class="mt-4 flex flex-wrap items-center justify-end gap-3 {{ $canApprove ? 'border-t border-line pt-4' : '' }}">
+                                @csrf
+                                <span class="text-sm text-ink-3">Precisa mexer antes do RH decidir?</span>
+                                <x-secondary-button type="submit">Retirar o envio</x-secondary-button>
+                            </form>
+                        @endif
+                    </section>
+                @elseif ($canPublish && !$schedule->isPending() && $employees->isNotEmpty())
+                    <form method="POST" action="{{ route('work-schedules.submit', $schedule) }}" class="rounded-card bg-surface p-5 shadow-card sm:px-6" id="ws-publish">
+                        @csrf
+                        <h3 class="font-display text-base font-semibold text-ink">Enviar ao RH</h3>
+                        <p class="mt-1 text-sm text-ink-2">
+                            A escala só é publicada depois que o RH aprova. Enviada, a grade fica travada até o RH aprovar ou devolver. Com bloqueio, não envia.
                         </p>
 
                         <div class="mt-4" id="ws-justification" @if ($result->warnings() === []) hidden @endif>
@@ -693,13 +763,13 @@
                         <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
                             <span class="text-sm text-ink-3" id="ws-publish-note">
                                 @if (!$result->canPublish())
-                                    Corrija os bloqueios para publicar.
+                                    Corrija os bloqueios para enviar.
                                 @elseif ($schedule->status === WorkSchedule::STATUS_PUBLISHED)
                                     Nada mudou desde a última publicação.
                                 @endif
                             </span>
                             <x-primary-button id="ws-publish-button" :disabled="!$result->canPublish() || $schedule->status === WorkSchedule::STATUS_PUBLISHED">
-                                <x-icon name="check" /> Publicar
+                                <x-icon name="arrow-right" /> Enviar ao RH
                             </x-primary-button>
                         </div>
                     </form>
@@ -732,7 +802,11 @@
                                 <li class="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
                                     <div>
                                         <span class="font-bold text-ink">Versão {{ $version->version }}</span>
-                                        <span class="text-ink-2">· {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}</span>
+                                        @if ($version->submitter)
+                                            <span class="text-ink-2">· enviada por {{ $version->submitter->name }}, aprovada {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}</span>
+                                        @else
+                                            <span class="text-ink-2">· {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}</span>
+                                        @endif
                                         @if ($version->change_reason)
                                             <p class="text-ink-2">Motivo: {{ $version->change_reason }}</p>
                                         @endif
@@ -1632,7 +1706,7 @@
                 const list = (items) => items.map((i) =>
                     `<li class="ws-issue" data-issue-e="${esc(i.employee_id)}" data-issue-d="${esc((i.dates || []).join(','))}" title="Mostrar na grade"><strong class="text-ink">${esc(B.names[i.employee_id] || '')}</strong>: ${esc(i.message)}</li>`).join('');
                 let html = '<h3 class="font-display text-base font-semibold text-ink">Conferência</h3>';
-                if (!data.issues.length) html += '<p class="mt-2 text-sm text-ok">Nenhum bloqueio nem aviso. A escala pode ser publicada.</p>';
+                if (!data.issues.length) html += '<p class="mt-2 text-sm text-ok">Nenhum bloqueio nem aviso. A escala pode ser enviada ao RH.</p>';
                 if (blocks.length) html += `<p class="mt-3 text-sm font-bold text-danger">${blocks.length} bloqueio(s) — não publica</p><ul class="mt-1 text-sm text-ink-2">${list(blocks)}</ul>`;
                 if (warns.length) html += `<p class="mt-3 text-sm font-bold text-warn">${warns.length} aviso(s) — publica com justificativa</p><ul class="mt-1 text-sm text-ink-2">${list(warns)}</ul>`;
                 if (data.issues.length) html += '<p class="mt-3 text-xs text-ink-3">Clique num item para ver os dias na grade.</p>';
@@ -1659,13 +1733,13 @@
             function lockPublish() {
                 if (!publishButton) return;
                 publishButton.disabled = true;
-                publishNote.textContent = 'Aguarde o salvamento para publicar.';
+                publishNote.textContent = 'Aguarde o salvamento para enviar.';
             }
             function unlockPublish(data) {
                 if (!publishButton) return;
                 const published = data.status === 'published';
                 publishButton.disabled = !data.can_publish || published;
-                publishNote.textContent = !data.can_publish ? 'Corrija os bloqueios para publicar.' : (published ? 'Nada mudou desde a última publicação.' : '');
+                publishNote.textContent = !data.can_publish ? 'Corrija os bloqueios para enviar.' : (published ? 'Nada mudou desde a última publicação.' : '');
             }
         })();
         </script>

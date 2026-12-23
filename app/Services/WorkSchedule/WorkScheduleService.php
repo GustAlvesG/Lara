@@ -15,9 +15,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * Único caminho de gravação da escala: abrir, salvar a grade, aplicar padrão
- * e publicar. A versão publicada é congelada (WorkScheduleVersion) — mudar
- * depois gera a versão seguinte, com motivo.
+ * Único caminho de gravação da escala: abrir, salvar a grade, aplicar padrão,
+ * enviar ao RH, retirar o envio, aprovar (publicar) e devolver. Desde
+ * 23/12/2026 só o RH publica: o setor envia (status pending, grade travada) e
+ * o RH aprova ou devolve com motivo. A versão publicada é congelada
+ * (WorkScheduleVersion) — mudar depois gera a versão seguinte, com motivo.
  */
 final class WorkScheduleService
 {
@@ -66,6 +68,7 @@ final class WorkScheduleService
      */
     public function saveGrid(WorkSchedule $schedule, array $cells, User $user): void
     {
+        $this->assertEditable($schedule);
         $employees = $schedule->employees();
         $grid = $this->gridFromCells($schedule, $employees, $cells);
 
@@ -87,6 +90,7 @@ final class WorkScheduleService
      */
     public function applyPattern(WorkSchedule $schedule, Employee $employee, string $pattern, WorkShift $shift, array $options, User $user): int
     {
+        $this->assertEditable($schedule);
         $dates = $this->previewPattern($schedule, collect([$employee]), $pattern, $shift, $options)[$employee->id];
 
         DB::transaction(function () use ($schedule, $employee, $shift, $dates, $user) {
@@ -147,23 +151,27 @@ final class WorkScheduleService
     }
 
     /**
-     * Publica o rascunho como nova versão. Bloqueio impede; aviso exige
-     * justificativa; republicar exige o motivo da alteração.
+     * O setor envia a escala ao RH (23/12/2026): só então ela pode ser
+     * publicada. Bloqueio impede; aviso exige justificativa; escala já
+     * publicada exige o motivo da alteração. Enviada, a grade trava
+     * (status pending) até o RH aprovar ou devolver, ou o setor retirar.
      */
-    public function publish(WorkSchedule $schedule, User $user, ?string $justification, ?string $reason): WorkScheduleVersion
+    public function submit(WorkSchedule $schedule, User $user, ?string $justification, ?string $reason): void
     {
-        $employees = $schedule->employees();
-        $context = $this->builder->build($schedule, $employees);
-        $result = $this->validator->validate($context);
+        if ($schedule->isPending()) {
+            throw new WorkScheduleException('Esta escala já está com o RH para aprovação.');
+        }
+
+        $result = $this->validator->validate($this->builder->build($schedule, $schedule->employees()));
 
         if (!$result->canPublish()) {
             throw new WorkScheduleException(sprintf(
-                'A escala tem %d bloqueio(s). Corrija os dias marcados em vermelho antes de publicar.', count($result->blocks()),
+                'A escala tem %d bloqueio(s). Corrija os dias marcados em vermelho antes de enviar ao RH.', count($result->blocks()),
             ));
         }
 
         if ($result->warnings() !== [] && blank($justification)) {
-            throw new WorkScheduleException('A escala tem avisos: escreva a justificativa para publicar.');
+            throw new WorkScheduleException('A escala tem avisos: escreva a justificativa para enviar ao RH.');
         }
 
         if ($schedule->current_version > 0 && $schedule->status === WorkSchedule::STATUS_PUBLISHED) {
@@ -174,14 +182,62 @@ final class WorkScheduleService
             throw new WorkScheduleException('Esta escala já foi publicada: escreva o motivo da alteração.');
         }
 
-        $version = DB::transaction(function () use ($schedule, $user, $justification, $reason, $employees, $context, $result) {
+        $schedule->update([
+            'status' => WorkSchedule::STATUS_PENDING,
+            'submitted_by' => $user->id,
+            'submitted_at' => now(),
+            'submit_justification' => $result->warnings() === [] ? null : trim((string) $justification),
+            'submit_change_reason' => $schedule->current_version > 0 ? trim((string) $reason) : null,
+            'returned_by' => null,
+            'returned_at' => null,
+            'return_reason' => null,
+            'updated_by' => $user->id,
+        ]);
+    }
+
+    /** O setor retira o envio para voltar a mexer na grade. */
+    public function recall(WorkSchedule $schedule, User $user): void
+    {
+        $this->assertPending($schedule);
+
+        $schedule->update($this->unsubmitted($schedule) + ['updated_by' => $user->id]);
+    }
+
+    /**
+     * O RH aprova: o rascunho enviado vira a versão publicada. Confere de novo
+     * (as regras, o cadastro ou a escala vizinha podem ter mudado depois do
+     * envio): com bloqueio, ou com aviso novo sem justificativa, não aprova —
+     * o RH devolve ao setor.
+     */
+    public function approve(WorkSchedule $schedule, User $user): WorkScheduleVersion
+    {
+        $this->assertPending($schedule);
+
+        $employees = $schedule->employees();
+        $context = $this->builder->build($schedule, $employees);
+        $result = $this->validator->validate($context);
+
+        if (!$result->canPublish()) {
+            throw new WorkScheduleException(sprintf(
+                'Desde o envio, a escala passou a ter %d bloqueio(s) (mudou uma regra, um cadastro ou a escala vizinha). Devolva ao setor para corrigir.',
+                count($result->blocks()),
+            ));
+        }
+
+        if ($result->warnings() !== [] && blank($schedule->submit_justification)) {
+            throw new WorkScheduleException('Desde o envio, a escala passou a ter avisos sem justificativa. Devolva ao setor para justificar.');
+        }
+
+        $version = DB::transaction(function () use ($schedule, $user, $employees, $context, $result) {
             $number = $schedule->current_version + 1;
 
             $version = $schedule->versions()->create([
                 'version' => $number,
                 'snapshot' => $this->snapshot($schedule, $employees, $context, $result),
-                'justification' => $result->warnings() === [] ? null : trim((string) $justification),
-                'change_reason' => $number > 1 ? trim((string) $reason) : null,
+                'justification' => $result->warnings() === [] ? null : $schedule->submit_justification,
+                'change_reason' => $number > 1 ? $schedule->submit_change_reason : null,
+                'submitted_by' => $schedule->submitted_by,
+                'submitted_at' => $schedule->submitted_at,
                 'published_by' => $user->id,
                 'published_at' => now(),
             ]);
@@ -189,6 +245,10 @@ final class WorkScheduleService
             $schedule->update([
                 'status' => WorkSchedule::STATUS_PUBLISHED,
                 'current_version' => $number,
+                'submitted_by' => null,
+                'submitted_at' => null,
+                'submit_justification' => null,
+                'submit_change_reason' => null,
                 'updated_by' => $user->id,
             ]);
 
@@ -200,6 +260,50 @@ final class WorkScheduleService
         }
 
         return $version;
+    }
+
+    /** O RH devolve ao setor, com motivo; a grade destrava. */
+    public function returnToSector(WorkSchedule $schedule, User $user, ?string $reason): void
+    {
+        $this->assertPending($schedule);
+
+        if (blank($reason)) {
+            throw new WorkScheduleException('Escreva o motivo da devolução: é ele que o setor vai ler.');
+        }
+
+        $schedule->update($this->unsubmitted($schedule) + [
+            'returned_by' => $user->id,
+            'returned_at' => now(),
+            'return_reason' => trim($reason),
+            'updated_by' => $user->id,
+        ]);
+    }
+
+    private function assertPending(WorkSchedule $schedule): void
+    {
+        if (!$schedule->isPending()) {
+            throw new WorkScheduleException('Esta escala não está com o RH para aprovação. Recarregue a tela.');
+        }
+    }
+
+    /** Enquanto está com o RH, ninguém mexe na grade. */
+    private function assertEditable(WorkSchedule $schedule): void
+    {
+        if ($schedule->fresh()?->isPending()) {
+            throw new WorkScheduleException('A escala está com o RH para aprovação. Retire o envio para alterar.');
+        }
+    }
+
+    /** Volta ao rascunho (ou "alterada", se já tem versão), sem o envio. */
+    private function unsubmitted(WorkSchedule $schedule): array
+    {
+        return [
+            'status' => $schedule->current_version > 0 ? WorkSchedule::STATUS_CHANGED : WorkSchedule::STATUS_DRAFT,
+            'submitted_by' => null,
+            'submitted_at' => null,
+            'submit_justification' => null,
+            'submit_change_reason' => null,
+        ];
     }
 
     /**

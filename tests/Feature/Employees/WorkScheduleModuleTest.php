@@ -46,6 +46,7 @@ class WorkScheduleModuleTest extends TestCase
             'database/migrations/2026_12_21_100200_add_weekly_compensation_to_work_schedules.php',
             'database/migrations/2026_12_21_100300_add_compensation_to_work_schedule_entries.php',
             'database/migrations/2026_12_23_100000_add_break_minutes_to_sectors.php',
+            'database/migrations/2026_12_23_100200_add_approval_to_work_schedules.php',
             // O layout consulta notificações e avisos em toda tela.
             'database/migrations/2026_06_10_000001_create_notifications_table.php',
             'database/migrations/2026_06_10_000002_create_avisos_table.php',
@@ -80,6 +81,28 @@ class WorkScheduleModuleTest extends TestCase
                 'coordinators_only' => false,
             ]);
         }
+    }
+
+    private ?User $hr = null;
+
+    /** Quem aprova: o RH (aprovar + todas). */
+    private function hr(): User
+    {
+        if ($this->hr === null) {
+            $this->grant('RH', [P::FUNCIONARIOS_ESCALA_APROVAR, P::FUNCIONARIOS_ESCALA_TODAS]);
+            $this->hr = $this->makeUser('Analista do RH');
+            $this->joinSector($this->hr, 'RH');
+        }
+
+        return $this->hr;
+    }
+
+    /** Desde 23/12/2026 o setor envia e o RH aprova: só então publica. */
+    private function publishViaHr(WorkSchedule $schedule, array $data = []): void
+    {
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule), $data)->assertSessionHas('success');
+        $this->assertSame(WorkSchedule::STATUS_PENDING, $schedule->fresh()->status);
+        $this->actingAs($this->hr())->post(route('work-schedules.approve', $schedule))->assertSessionHas('success');
     }
 
     private function openJanuary(): WorkSchedule
@@ -177,8 +200,7 @@ class WorkScheduleModuleTest extends TestCase
             ->assertRedirect(route('work-schedules.show', $schedule));
         $this->assertSame(21, $schedule->entries()->count());
 
-        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))
-            ->assertSessionHas('success');
+        $this->publishViaHr($schedule);
 
         $schedule->refresh();
         $this->assertSame(WorkSchedule::STATUS_PUBLISHED, $schedule->status);
@@ -195,11 +217,10 @@ class WorkScheduleModuleTest extends TestCase
         $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => $this->weekdays($shift, ['2027-01-29'])]);
         $this->assertSame(WorkSchedule::STATUS_CHANGED, $schedule->fresh()->status);
 
-        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))
             ->assertSessionHas('error', fn ($m) => str_contains($m, 'motivo da alteração'));
 
-        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule), ['change_reason' => 'Folga trocada com o RH.'])
-            ->assertSessionHas('success');
+        $this->publishViaHr($schedule, ['change_reason' => 'Folga trocada com o RH.']);
 
         $version = $schedule->fresh()->latestVersion();
         $this->assertSame(2, $version->version);
@@ -214,6 +235,89 @@ class WorkScheduleModuleTest extends TestCase
             ->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 
+    /** Aprovação do RH (23/12/2026): o setor envia, a grade trava, o RH aprova ou devolve com motivo. */
+    public function test_escala_so_publica_com_a_aprovacao_do_rh(): void
+    {
+        $schedule = $this->openJanuary();
+        $shift = $this->shift();
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => $this->weekdays($shift)]);
+
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('Enviar ao RH')->assertDontSee('Aprovar e publicar');
+
+        // O setor não aprova a própria escala.
+        $this->actingAs($this->coordinator)->post(route('work-schedules.approve', $schedule))->assertForbidden();
+
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))->assertSessionHas('success');
+        $schedule->refresh();
+        $this->assertSame(WorkSchedule::STATUS_PENDING, $schedule->status);
+        $this->assertSame(0, $schedule->versions()->count(), 'Enviada ainda não é publicada.');
+        $this->assertSame($this->coordinator->id, $schedule->submitted_by);
+
+        // Com o RH, a grade trava (salvar e padrão), e não reenvia.
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => []])
+            ->assertStatus(422)->assertJson(['message' => 'A escala está com o RH para aprovação. Retire o envio para alterar.']);
+        $this->assertSame(21, $schedule->entries()->count());
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'já está com o RH'));
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('Com o RH para aprovação')->assertSee('Retirar o envio')->assertDontSee('id="ws-type-open"', false);
+
+        // Retirar o envio destrava; reenviar volta a travar.
+        $this->actingAs($this->coordinator)->post(route('work-schedules.recall', $schedule))->assertSessionHas('success');
+        $this->assertSame(WorkSchedule::STATUS_DRAFT, $schedule->fresh()->status);
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))->assertSessionHas('success');
+
+        // O RH vê a fila na lista e o cartão de aprovação na escala.
+        $this->actingAs($this->hr())->get(route('work-schedules.index'))->assertOk()
+            ->assertSee('Aguardando a aprovação do RH')->assertSee('Coordenação Portaria');
+        $this->actingAs($this->hr())->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('Aprovação do RH')->assertSee('Aprovar e publicar')->assertSee('Devolver ao setor');
+
+        // Devolver pede motivo; devolvida, o setor lê o motivo e volta a mexer.
+        $this->actingAs($this->hr())->post(route('work-schedules.return', $schedule), ['return_reason' => ''])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'motivo da devolução'));
+        $this->actingAs($this->hr())->post(route('work-schedules.return', $schedule), ['return_reason' => 'A Maria precisa folgar no dia 15.'])
+            ->assertSessionHas('success');
+        $schedule->refresh();
+        $this->assertSame(WorkSchedule::STATUS_DRAFT, $schedule->status);
+        $this->assertTrue($schedule->isReturned());
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('Devolvida pelo RH')->assertSee('A Maria precisa folgar no dia 15.');
+        $this->actingAs($this->coordinator)->get(route('work-schedules.index', ['mes' => '2027-01']))->assertOk()->assertSee('Devolvida pelo RH');
+        $this->actingAs($this->hr())->post(route('work-schedules.approve', $schedule))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'não está com o RH'));
+
+        // Corrige, reenvia (a devolução some) e o RH aprova: aí publica.
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => $this->weekdays($shift, ['2027-01-15'])]);
+        $this->publishViaHr($schedule);
+        $schedule->refresh();
+        $this->assertSame(WorkSchedule::STATUS_PUBLISHED, $schedule->status);
+        $this->assertFalse($schedule->isReturned());
+        $this->assertNull($schedule->return_reason);
+        $version = $schedule->latestVersion();
+        $this->assertSame([1, $this->coordinator->id, $this->hr()->id], [$version->version, $version->submitted_by, $version->published_by]);
+        $this->assertCount(20, $version->snapshot['entries']);
+        $this->actingAs($this->coordinator)->get(route('work-schedules.versions.show', [$schedule, $version]))->assertOk()
+            ->assertSee('enviada por Coordenação Portaria')->assertSee('aprovada pelo RH');
+    }
+
+    public function test_rh_nao_aprova_se_a_escala_passou_a_ter_bloqueio(): void
+    {
+        $schedule = $this->openJanuary();
+        $shift = $this->shift();
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => $this->weekdays($shift)]);
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))->assertSessionHas('success');
+
+        // Depois do envio, a regra baixou o limite do dia: a escala passou a ter bloqueio.
+        WorkScheduleRule::query()->update(['daily_minutes' => 8 * 60]);
+
+        $this->actingAs($this->hr())->post(route('work-schedules.approve', $schedule))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'Devolva ao setor'));
+        $this->assertSame(0, $schedule->versions()->count());
+        $this->assertSame(WorkSchedule::STATUS_PENDING, $schedule->fresh()->status);
+    }
+
     public function test_bloqueio_impede_publicar(): void
     {
         $schedule = $this->openJanuary();
@@ -221,8 +325,9 @@ class WorkScheduleModuleTest extends TestCase
 
         $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-05' => (string) $shift->id]]]);
 
-        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))
             ->assertSessionHas('error', fn ($m) => str_contains($m, 'bloqueio'));
+        $this->assertSame(WorkSchedule::STATUS_DRAFT, $schedule->fresh()->status);
 
         $this->assertSame(0, $schedule->versions()->count());
     }
@@ -235,11 +340,10 @@ class WorkScheduleModuleTest extends TestCase
 
         $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-05' => (string) $shift->id]]]);
 
-        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))
             ->assertSessionHas('error', fn ($m) => str_contains($m, 'justificativa'));
 
-        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule), ['justification' => 'Férias remarcadas.'])
-            ->assertSessionHas('success');
+        $this->publishViaHr($schedule, ['justification' => 'Férias remarcadas.']);
 
         $version = $schedule->fresh()->latestVersion();
         $this->assertSame('Férias remarcadas.', $version->justification);
@@ -417,7 +521,7 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertSame(5, $schedule->entries()->count(), 'Nada mudou com a grade recusada.');
 
         // Publicada, a versão guarda a compensação e o PDF mostra "HH:MM a HH:MM".
-        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))->assertSessionHas('success');
+        $this->publishViaHr($schedule);
         $snapshot = collect($schedule->fresh()->latestVersion()->snapshot['entries'])->keyBy('date');
         $this->assertSame(6, $snapshot['2027-01-04']['compensation']);
         $this->assertSame('16:30', $snapshot['2027-01-04']['end']);
@@ -476,7 +580,7 @@ class WorkScheduleModuleTest extends TestCase
 
         // Publicada: a versão guarda os horários; Minha escala e PDF usam os horários, não o turno.
         $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => ['2027-01-04' => '07:00-16:24']]])->assertOk();
-        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))->assertSessionHas('success');
+        $this->publishViaHr($schedule);
         $snapshot = collect($schedule->fresh()->latestVersion()->snapshot['entries'])->keyBy('date');
         $this->assertSame(['07:00', '16:24', ''], [$snapshot['2027-01-04']['start'], $snapshot['2027-01-04']['end'], $snapshot['2027-01-04']['code']]);
     }
@@ -493,7 +597,7 @@ class WorkScheduleModuleTest extends TestCase
         $cells = $this->weekdays($shift);
         $cells[$joao->id] = ['2027-01-04' => (string) $shift->id];
         $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => $cells]);
-        $this->actingAs($this->coordinator)->post(route('work-schedules.publish', $schedule))->assertSessionHas('success');
+        $this->publishViaHr($schedule);
         $version = $schedule->fresh()->latestVersion();
 
         $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()

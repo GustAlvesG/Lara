@@ -40,7 +40,7 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
 - **O setor monta a escala do mês** (`/funcionarios/escalas`, rotas `work-schedules.*`); o RH só
   lança férias e afastamentos, que na escala **apenas avisam**. Régua do setor em
   `ScheduleAccess` (`funcionarios.escala.todas` alcança todos). Permissões: `funcionarios.escala.editar`,
-  `.publicar`, `.todas`, `.regras`; o menu pede `acessar-escalas` (ANY_OF).
+  `.publicar` (desde 23/12/2026 = enviar ao RH), `.aprovar` (RH aprova = publica, ou devolve com motivo), `.todas`, `.regras`; o menu pede `acessar-escalas` (ANY_OF).
 - **Perfil**: `employees.work_model` (`5x2`/`12x36`) e `employees.sex` (`M`/`F`). Sem eles, quem
   tem dia marcado bloqueia a publicação.
 - **Travas** em `App\Services\WorkSchedule\Rules\*`, listadas em `ScheduleValidator::rules()`: a mesma
@@ -68,6 +68,9 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   (total seg–dom, com o mês vizinho) depois de cada domingo. PDF da versão: A4 em pé, semanas de domingo a
   sábado, `HH:MM a HH:MM`, e `?funcionarios[]=` para tirar só de alguns. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
   mensal. Todos: 11h entre turnos, 5 dias seguidos (`Limits::MAX_CONSECUTIVE_DAYS`, política do clube desde 23/12/2026), funcionária com 2 domingos de folga no mês.
+- Aprovação do RH (23/12/2026): setor `submit` → status `pending` (grade travada; `saveGrid`/`applyPattern`
+  recusam) → RH `approve` (cria a versão; confere de novo) ou `returnToSector` (motivo obrigatório,
+  `return_reason`); o setor pode `recall`. Fila "Aguardando a aprovação do RH" no alto da lista.
 - Gravar só pelo `WorkScheduleService`. Versão publicada (`work_schedule_versions`) é imutável;
   mudar gera a seguinte, com motivo. A notificação da publicação aos usuários de mesma matrícula
   está **desligada** desde 21/12/2026 (`WorkScheduleService::NOTIFY_ON_PUBLISH`); a "Minha escala"

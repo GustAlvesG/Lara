@@ -2,7 +2,12 @@
 <x-app-layout :bootstrap-grid="false">
     <x-page wide>
         <x-page-title :title="'Escala — ' . ($version->snapshot['sector'] ?? $schedule->sector?->name) . ' · versão ' . $version->version" :back="route('work-schedules.show', $schedule)">
-            {{ $schedule->monthLabel() }} · publicada em {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}
+            {{ $schedule->monthLabel() }} ·
+            @if ($version->submitter)
+                enviada por {{ $version->submitter->name }} · aprovada pelo RH em {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}
+            @else
+                publicada em {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}
+            @endif
             <x-slot:actions>
                 @include('work-schedules.partials.pdf-picker', ['size' => 'md'])
             </x-slot:actions>

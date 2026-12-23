@@ -1,6 +1,6 @@
 ---
 modulo: Funcionários
-palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro, digitar horários, método manual, entrada e saída, horário manual, sem turno, intervalo por setor, intervalo de 1h30, almoço, refeição, horário de almoço
+palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro, digitar horários, método manual, entrada e saída, horário manual, sem turno, intervalo por setor, intervalo de 1h30, almoço, refeição, horário de almoço, enviar ao RH, aprovar escala, aprovação do RH, devolver escala, escala devolvida, retirar o envio, aguardando o RH, escala travada
 ---
 
 # Funcionários — guia de uso
@@ -9,7 +9,7 @@ O módulo **Funcionários** é o cadastro de quem trabalha no clube, mantido pel
 
 Esse cadastro é o que **confirma quem é funcionário** em dois lugares do Lara: no **pedido de carro de aplicativo** pelo WhatsApp (a portaria vê se quem pediu é funcionário apto) e na **frota** do SIV (só funcionário apto retira veículo da empresa). Funcionário desligado, de férias ou afastado fica **bloqueado** nesses dois lugares enquanto a situação valer.
 
-O módulo também tem as **Escalas**: cada setor monta a escala de trabalho do mês dos seus funcionários, e o Lara confere as regras da jornada antes de publicar (veja "Montar a escala do mês").
+O módulo também tem as **Escalas**: cada setor monta a escala de trabalho do mês dos seus funcionários, e o Lara confere as regras da jornada, e o setor envia ao RH: a escala só é publicada quando o RH aprova (veja "Montar a escala do mês" e "Enviar ao RH, aprovar e alterar a escala").
 
 Funcionário não é o mesmo que usuário do Lara. Os dois só são tratados como a mesma pessoa quando a **matrícula** do usuário é igual à do funcionário; nesse caso, o setor do funcionário também passa a valer para o usuário.
 
@@ -19,8 +19,9 @@ Funcionário não é o mesmo que usuário do Lara. Os dois só são tratados com
 |---|---|
 | Ver a lista, cadastrar, editar, desligar, registrar férias e afastamentos, excluir, restaurar e importar planilha (**Funcionários**) | Funcionários › Cadastro de funcionários, férias, afastamentos e importação por planilha |
 | Cadastrar os turnos e montar a escala do **próprio setor** (**Escalas**) | Funcionários › Escala: montar a escala do próprio setor (turnos, dias e padrões) |
-| Publicar a escala do **próprio setor** | Funcionários › Escala: publicar a escala do próprio setor |
-| Ver as escalas de **todos** os setores (normalmente o RH) | Funcionários › Escala: ver as escalas de todos os setores (e montar ou publicar, com as permissões acima) |
+| **Enviar ao RH** a escala do **próprio setor** (e retirar o envio) | Funcionários › Escala: enviar a escala do próprio setor ao RH para aprovação (e retirar o envio) |
+| **Aprovar** (publicar) ou **devolver** as escalas enviadas (o RH) | Funcionários › Escala: aprovar (publicar) ou devolver ao setor as escalas enviadas ao RH |
+| Ver as escalas de **todos** os setores (normalmente o RH) | Funcionários › Escala: ver as escalas de todos os setores (e montar, enviar ou aprovar, com as permissões acima) |
 | Cadastrar os limites da jornada e os feriados (**Regras da Escala**) | Funcionários › Escala: limites de jornada com vigência e feriados |
 
 Quem libera é a TI ou a Gerência, na tela **Setores** (ou só para uma pessoa, na tela **Usuários**); o coordenador do setor pede a liberação e coloca a equipe no setor pela tela **Meu setor** — normalmente ela fica com o RH. Toda a tela Funcionários depende da primeira permissão; sem ela, o item não aparece no menu. As Escalas são separadas: quem monta a escala do setor não precisa ver o cadastro de funcionários. Quem não tem a permissão continua sendo conferido pelo cadastro (no carro de aplicativo e na frota), só não vê nem altera os dados.
@@ -145,7 +146,7 @@ Na lista dá para mudar nome, sigla, horários e **Ativo**, e clicar em **Salvar
 ## Montar a escala do mês
 <!-- telas: work-schedules.index -->
 
-Na tela **Escalas**, escolha o **Mês** e clique em **Ver**. A lista mostra os seus setores e a situação da escala: **Ainda não montada**, **Rascunho**, **Publicada** ou **Alterada, não publicada**. Clique em **Montar** (ou **Abrir**).
+Na tela **Escalas**, escolha o **Mês** e clique em **Ver**. A lista mostra os seus setores e a situação da escala: **Ainda não montada**, **Rascunho**, **Aguardando o RH**, **Publicada** ou **Alterada, não publicada** (com o selo **Devolvida pelo RH** quando o RH devolveu; passe o mouse para ler o motivo). Clique em **Montar** (ou **Abrir**).
 
 A grade tem um funcionário por linha e um dia por coluna. Cada turno tem uma cor, e cada dia de trabalho mostra, em letra pequena, a **entrada em cima e a saída embaixo** (passe o mouse para ver o nome e a sigla do turno). O dia de folga aparece escrito **folga**, com contorno tracejado. Fim de semana fica com fundo cinza, feriado com fundo amarelo claro e um ponto amarelo no número do dia, e hoje aparece destacado. Dia antes da admissão ou depois da rescisão fica listrado e não se marca. Depois de cada domingo, a coluna **Sem.** mostra o **total de horas da semana, de segunda a domingo**, já contando os dias do mês vizinho quando a semana vira o mês; no 5x2 o número fica vermelho se passar do limite da semana (42 horas). A coluna **Mês** soma as horas de trabalho e os dias, e a linha **Trabalhando no dia**, no rodapé, conta quantos trabalham em cada dia.
 
@@ -222,24 +223,33 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 
 A semana que atravessa o mês soma os dias da escala do mês vizinho. Exemplo: janeiro/2027 começa numa sexta-feira, então a primeira semana vai de segunda 28/12 a domingo 03/01 e conta as horas e as folgas de 28 a 31/12 (da escala de dezembro, de qualquer setor) junto com 01 a 03/01. Para você enxergar isso, a grade mostra esses dias do mês vizinho em cinza, antes do dia 1 (e depois do último dia, quando o mês não acaba num domingo). Eles são **só para leitura**: passe o mouse para ver o horário e o setor; para mudar, abra a escala daquele mês. Se o mês vizinho ainda não foi montado, os dias dele contam como folga, e a semana é conferida de novo quando ele for montado. Os limites (42h, 8h24, 2 folgas) seguem a regra vigente em **Regras da Escala**: em 16/12/2027 a semana cai para 40 horas.
 
-## Publicar e alterar a escala
+## Enviar ao RH, aprovar e alterar a escala
 <!-- telas: work-schedules.index -->
 
-No quadro **Publicar**, embaixo da grade:
+O setor não publica a escala sozinho: ele **envia ao RH**, e a escala só é **publicada** quando o RH **aprova**.
 
-1. Espere gravar: enquanto houver mudança não gravada, o botão fica desligado ("Aguarde o salvamento para publicar.").
-2. Com **bloqueio**, não publica ("Corrija os bloqueios para publicar.").
+**O setor envia.** No quadro **Enviar ao RH**, embaixo da grade:
+
+1. Espere gravar: enquanto houver mudança não gravada, o botão fica desligado ("Aguarde o salvamento para enviar.").
+2. Com **bloqueio**, não envia ("Corrija os bloqueios para enviar.").
 3. Com **aviso**, escreva a **Justificativa dos avisos**.
-4. Clique em **Publicar**. Aparece "Escala publicada (versão N).". Por enquanto, o Lara não manda notificação aos funcionários: avise a equipe e use o PDF para o mural.
+4. Clique em **Enviar ao RH**. A situação vira **Aguardando o RH** e a grade **fica travada**: ninguém mexe até o RH decidir. Para mexer antes disso, clique em **Retirar o envio** (a escala volta a ser editável; depois envie de novo).
 
-Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, **Ver** abre a escala daquela versão (cada dia mostra a entrada em cima e a saída embaixo; passe o mouse para ver o turno), e **PDF** baixa a escala para o mural.
+**O RH aprova ou devolve.** No alto da tela **Escalas**, o RH vê a lista **Aguardando a aprovação do RH** (de qualquer mês), com o setor, o mês e quem enviou. Clique em **Conferir**: a escala abre só para leitura, com a Conferência e o quadro **Aprovação do RH** (justificativa e motivo da alteração escritos pelo setor).
+
+- **Aprovar e publicar**: a escala vira a versão publicada ("Escala aprovada e publicada (versão N)."). O Lara confere as regras de novo; se desde o envio a escala passou a ter bloqueio (mudou uma regra, um cadastro ou a escala do mês vizinho), não aprova: devolva ao setor.
+- **Devolver ao setor**: escreva o que precisa ser corrigido (obrigatório) e clique em **Devolver ao setor**. A grade destrava para o setor, e o motivo aparece em vermelho no alto da escala ("Devolvida pelo RH") até o setor enviar de novo.
+
+Por enquanto, o Lara não manda notificação ao RH nem aos funcionários: avise o RH de que enviou, e depois a equipe, e use o PDF para o mural.
+
+Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, cada uma diz quem enviou e quem aprovou. Em **Versões publicadas**, **Ver** abre a escala daquela versão (cada dia mostra a entrada em cima e a saída embaixo; passe o mouse para ver o turno), e **PDF** baixa a escala para o mural.
 
 **O PDF**: folha A4 em pé, uma tabela por semana, de **domingo a sábado**, com o horário de cada um no dia (**07:00 a 16:24**) ou **Folga**. O dia de compensação mostra o ajuste. No fim, o total de dias e horas do mês. Clique em **PDF** e escolha:
 
 - **Todos**: a escala inteira;
 - **Só alguns**: marque os funcionários (com muitos nomes aparece a busca) e clique em **Baixar PDF de N funcionários**. Se você tiver marcado gente na grade (caixa ao lado do nome), a lista já vem com eles marcados.
 
-Para **alterar** uma escala publicada: mude a grade (ao gravar, a situação vira **Alterada, não publicada**), escreva o **Motivo da alteração** e publique de novo. Sai a versão seguinte; as anteriores ficam guardadas como estavam.
+Para **alterar** uma escala publicada: mude a grade (ao gravar, a situação vira **Alterada, não publicada**), escreva o **Motivo da alteração** e envie ao RH de novo. A versão publicada continua valendo até o RH aprovar a nova; aprovada, sai a versão seguinte, e as anteriores ficam guardadas como estavam.
 
 ## Ver a minha escala
 
@@ -302,10 +312,20 @@ O vínculo é só pela **matrícula**: a matrícula do usuário (na tela Usuári
 
 É de propósito: a regra só acrescenta, porque o acesso ao setor antigo pode ter sido dado de forma intencional. Para tirar o usuário do setor antigo, use a tela **Setores**.
 
-### "A escala tem N bloqueio(s). Corrija os dias marcados em vermelho antes de publicar."
+### "A escala tem N bloqueio(s). Corrija os dias marcados em vermelho antes de enviar ao RH."
 <!-- telas: work-schedules.index -->
 
-Algum dia fere uma regra da jornada. Leia o quadro **Conferência** da escala: cada linha diz o funcionário, o dia e o motivo (ex.: "Semana de 05/01 a 11/01: 44h de trabalho; o limite é 42h."). Clique no item da Conferência para ver os dias na grade, troque o turno ou dê folga nos dias com contorno vermelho, espere aparecer **Tudo salvo** e publique.
+Algum dia fere uma regra da jornada. Leia o quadro **Conferência** da escala: cada linha diz o funcionário, o dia e o motivo (ex.: "Semana de 05/01 a 11/01: 44h de trabalho; o limite é 42h."). Clique no item da Conferência para ver os dias na grade, troque o turno ou dê folga nos dias com contorno vermelho, espere aparecer **Tudo salvo** e envie ao RH.
+
+### "A escala está com o RH para aprovação. Retire o envio para alterar."
+<!-- telas: work-schedules.index -->
+
+A escala foi enviada ao RH e a grade fica travada até o RH aprovar ou devolver. Se precisar mexer antes, clique em **Retirar o envio** no quadro **Enviada ao RH** (embaixo da grade), faça as mudanças e envie de novo.
+
+### "Desde o envio, a escala passou a ter N bloqueio(s)…" (ao aprovar)
+<!-- telas: work-schedules.index -->
+
+Depois que o setor enviou, mudou algo que a escala usa: uma regra da jornada, o cadastro de um funcionário (férias, rescisão, modelo de trabalho) ou a escala do mês vizinho. O RH não consegue aprovar assim: clique em **Devolver ao setor** explicando o que mudou, e o setor corrige e envia de novo.
 
 ### O setor trabalha 8h30 em 4 dias e 8h00 em 1, mas a escala bloqueia os dias de 8h30
 
@@ -325,10 +345,10 @@ O funcionário foi cadastrado antes das Escalas. O RH completa **Modelo de traba
 
 A escala lista quem está no **setor** do cadastro de funcionários e está empregado em algum dia do mês (admitido até o fim do mês e sem rescisão antes do começo). Confira o setor e as datas na ficha. Quem trocou de setor aparece no setor novo.
 
-### "A escala tem avisos: escreva a justificativa para publicar."
+### "A escala tem avisos: escreva a justificativa para enviar ao RH."
 <!-- telas: work-schedules.index -->
 
-Há férias, afastamento ou feriado trabalhado na escala. Se estiver certo (por exemplo, as férias foram remarcadas com o RH), escreva o motivo em **Justificativa dos avisos** e publique. A justificativa fica guardada na versão.
+Há férias, afastamento ou feriado trabalhado na escala. Se estiver certo (por exemplo, as férias foram remarcadas com o RH), escreva o motivo em **Justificativa dos avisos** e envie ao RH. O RH lê a justificativa antes de aprovar, e ela fica guardada na versão.
 
 ### A Minha escala diz que meu usuário não está ligado a um funcionário
 

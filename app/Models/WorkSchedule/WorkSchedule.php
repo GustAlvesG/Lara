@@ -16,29 +16,71 @@ use Illuminate\Support\Collection;
  *
  * status:
  * - draft: nunca publicada;
+ * - pending: enviada ao RH, aguardando aprovação (23/12/2026) — a grade fica
+ *   travada até o RH aprovar (vira versão publicada) ou devolver;
  * - published: a versão atual é igual ao rascunho;
- * - changed: já publicada, mas alterada depois (republicar pede motivo).
+ * - changed: já publicada, mas alterada depois (o reenvio pede motivo).
+ *
+ * Devolvida pelo RH não é um status: volta a draft/changed com
+ * `return_reason` preenchido (isReturned), até o próximo envio.
  *
  * Gravar só pelo App\Services\WorkSchedule\WorkScheduleService.
  */
 class WorkSchedule extends Model
 {
     public const STATUS_DRAFT = 'draft';
+    public const STATUS_PENDING = 'pending';
     public const STATUS_PUBLISHED = 'published';
     public const STATUS_CHANGED = 'changed';
 
     public const STATUSES = [
         self::STATUS_DRAFT => 'Rascunho',
+        self::STATUS_PENDING => 'Aguardando o RH',
         self::STATUS_PUBLISHED => 'Publicada',
         self::STATUS_CHANGED => 'Alterada, não publicada',
     ];
 
-    protected $fillable = ['sector_id', 'month', 'status', 'current_version', 'created_by', 'updated_by'];
+    /** Cor do selo de cada status (x-pill). */
+    public const STATUS_KINDS = [
+        self::STATUS_DRAFT => 'off',
+        self::STATUS_PENDING => 'info',
+        self::STATUS_PUBLISHED => 'ok',
+        self::STATUS_CHANGED => 'warn',
+    ];
+
+    protected $fillable = [
+        'sector_id', 'month', 'status', 'current_version', 'created_by', 'updated_by',
+        'submitted_by', 'submitted_at', 'submit_justification', 'submit_change_reason',
+        'returned_by', 'returned_at', 'return_reason',
+    ];
 
     protected $casts = [
         'month' => 'date',
         'current_version' => 'integer',
+        'submitted_at' => 'datetime',
+        'returned_at' => 'datetime',
     ];
+
+    public function submitter()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'submitted_by');
+    }
+
+    public function returner()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'returned_by');
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === self::STATUS_PENDING;
+    }
+
+    /** Devolvida pelo RH e ainda não reenviada. */
+    public function isReturned(): bool
+    {
+        return filled($this->return_reason) && in_array($this->status, [self::STATUS_DRAFT, self::STATUS_CHANGED], true);
+    }
 
     public function sector()
     {
@@ -79,6 +121,11 @@ class WorkSchedule extends Model
     public function statusLabel(): string
     {
         return self::STATUSES[$this->status] ?? $this->status;
+    }
+
+    public function statusKind(): string
+    {
+        return self::STATUS_KINDS[$this->status] ?? 'off';
     }
 
     public function scopeForSectors(Builder $query, ?array $sectorIds): Builder

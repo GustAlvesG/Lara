@@ -998,7 +998,11 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::put('/{schedule}', 'save')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)->whereNumber('schedule')->name('save');
             Route::post('/{schedule}/validar', 'validateGrid')->middleware(['can:' . P::FUNCIONARIOS_ESCALA_EDITAR, 'throttle:120,1'])->whereNumber('schedule')->name('validate');
             Route::post('/{schedule}/padrao', 'pattern')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)->whereNumber('schedule')->name('pattern');
-            Route::post('/{schedule}/publicar', 'publish')->middleware('can:' . P::FUNCIONARIOS_ESCALA_PUBLICAR)->whereNumber('schedule')->name('publish');
+            // Aprovação do RH (23/12/2026): o setor envia (e pode retirar); o RH aprova (publica) ou devolve.
+            Route::post('/{schedule}/enviar', 'submit')->middleware('can:' . P::FUNCIONARIOS_ESCALA_PUBLICAR)->whereNumber('schedule')->name('submit');
+            Route::post('/{schedule}/retirar', 'recall')->middleware('can:' . P::FUNCIONARIOS_ESCALA_PUBLICAR)->whereNumber('schedule')->name('recall');
+            Route::post('/{schedule}/aprovar', 'approve')->middleware('can:' . P::FUNCIONARIOS_ESCALA_APROVAR)->whereNumber('schedule')->name('approve');
+            Route::post('/{schedule}/devolver', 'sendBack')->middleware('can:' . P::FUNCIONARIOS_ESCALA_APROVAR)->whereNumber('schedule')->name('return');
             Route::get('/{schedule}/versoes/{version}', 'version')->middleware('can:acessar-escalas')->whereNumber(['schedule', 'version'])->name('versions.show');
             Route::get('/{schedule}/versoes/{version}/pdf', 'pdf')->middleware('can:acessar-escalas')->whereNumber(['schedule', 'version'])->name('versions.pdf');
         });

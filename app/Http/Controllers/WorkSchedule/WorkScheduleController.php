@@ -55,10 +55,17 @@ class WorkScheduleController extends Controller
             ->get()
             ->keyBy('sector_id');
 
+        // Para o RH: tudo o que está aguardando aprovação, de qualquer mês.
+        $pending = $request->user()->can(P::FUNCIONARIOS_ESCALA_APROVAR)
+            ? WorkSchedule::forSectors($sectorIds)->where('status', WorkSchedule::STATUS_PENDING)
+                ->with(['sector:id,name', 'submitter:id,name'])->orderBy('submitted_at')->get()
+            : collect();
+
         return view('work-schedules.index', [
             'month' => $month,
             'sectors' => $sectors->filter(fn (Sector $s) => $s->employees_count > 0 || $schedules->has($s->id))->values(),
             'schedules' => $schedules,
+            'pending' => $pending,
         ]);
     }
 
@@ -79,7 +86,7 @@ class WorkScheduleController extends Controller
     public function show(Request $request, WorkSchedule $schedule)
     {
         $this->authorizeSector($request, $schedule);
-        $schedule->load('sector');
+        $schedule->load(['sector', 'submitter:id,name', 'returner:id,name']);
 
         $employees = $schedule->employees();
         $context = $this->builder->build($schedule, $employees);
@@ -114,9 +121,11 @@ class WorkScheduleController extends Controller
                 ->whereDate('date', '<=', $schedule->monthEnd()->toDateString())->get()
                 ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])->all(),
             'limits' => $context->limitsOn($schedule->monthStart()),
-            'versions' => $schedule->versions()->with('publisher:id,name')->get(),
-            'canEdit' => $request->user()->can(P::FUNCIONARIOS_ESCALA_EDITAR),
+            'versions' => $schedule->versions()->with(['publisher:id,name', 'submitter:id,name'])->get(),
+            // Enquanto está com o RH, a grade fica só para leitura (para todos).
+            'canEdit' => $request->user()->can(P::FUNCIONARIOS_ESCALA_EDITAR) && !$schedule->isPending(),
             'canPublish' => $request->user()->can(P::FUNCIONARIOS_ESCALA_PUBLICAR),
+            'canApprove' => $request->user()->can(P::FUNCIONARIOS_ESCALA_APROVAR),
         ]);
     }
 
@@ -223,7 +232,8 @@ class WorkScheduleController extends Controller
             ->with('success', "Padrão {$data['pattern']} aplicado a {$employee->name}: {$count} dia(s) de trabalho. Dias de férias, afastamento e fora do contrato ficaram de folga.");
     }
 
-    public function publish(Request $request, WorkSchedule $schedule)
+    /** O setor envia ao RH (23/12/2026): só o RH publica. */
+    public function submit(Request $request, WorkSchedule $schedule)
     {
         $this->authorizeSector($request, $schedule);
 
@@ -233,13 +243,57 @@ class WorkScheduleController extends Controller
         ]);
 
         try {
-            $version = $this->service->publish($schedule, $request->user(), $data['justification'] ?? null, $data['change_reason'] ?? null);
+            $this->service->submit($schedule, $request->user(), $data['justification'] ?? null, $data['change_reason'] ?? null);
         } catch (WorkScheduleException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
 
         return redirect()->route('work-schedules.show', $schedule)
-            ->with('success', "Escala publicada (versão {$version->version}). Os funcionários com usuário no Lara foram avisados.");
+            ->with('success', 'Escala enviada ao RH. Ela fica travada até o RH aprovar (aí é publicada) ou devolver.');
+    }
+
+    public function recall(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+
+        try {
+            $this->service->recall($schedule, $request->user());
+        } catch (WorkScheduleException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('work-schedules.show', $schedule)
+            ->with('success', 'Envio retirado. A escala voltou a ser editável; envie ao RH de novo quando terminar.');
+    }
+
+    public function approve(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+
+        try {
+            $version = $this->service->approve($schedule, $request->user());
+        } catch (WorkScheduleException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('work-schedules.show', $schedule)
+            ->with('success', "Escala aprovada e publicada (versão {$version->version}).");
+    }
+
+    public function sendBack(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+
+        $data = $request->validate(['return_reason' => ['nullable', 'string', 'max:2000']]);
+
+        try {
+            $this->service->returnToSector($schedule, $request->user(), $data['return_reason'] ?? null);
+        } catch (WorkScheduleException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('work-schedules.show', $schedule)
+            ->with('success', 'Escala devolvida ao setor, com o motivo. A grade voltou a ser editável para eles.');
     }
 
     public function version(Request $request, WorkSchedule $schedule, WorkScheduleVersion $version)
@@ -313,7 +367,7 @@ class WorkScheduleController extends Controller
     private function versionData(WorkSchedule $schedule, WorkScheduleVersion $version): array
     {
         $schedule->load('sector');
-        $version->load('publisher:id,name');
+        $version->load(['publisher:id,name', 'submitter:id,name']);
 
         $entries = [];
         foreach ($version->snapshot['entries'] ?? [] as $entry) {
