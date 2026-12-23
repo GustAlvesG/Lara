@@ -71,8 +71,14 @@ O `target` digitado decide o tipo (`registerAccess` / `validateTryToAccess`):
   `whereRaw(Cpf::digitsSql('tabela.coluna') . ' like ?')`. Há prestadores antigos gravados como
   `123.456.789-00`, e o cadastro novo grava só dígitos. Busca nova por CPF segue a mesma regra.
   Teste: `tests/Feature/CpfMaskedSearchTest.php`.
-- **Terceirizado:** regras do prestador, se houver, **substituem** as da empresa
-  (`validateRulesForAccess`). Precisa de alguma `include` ativa e nenhuma `exclude` ativa.
+- **Terceirizado:** regras do prestador **vigentes pela data**, se houver, **substituem** as da
+  empresa (`validateRulesForAccess`; desde 23/12/2026 a vencida não conta mais e ele volta às da
+  empresa). Precisa de alguma `include` ativa e nenhuma `exclude` ativa.
+- **Liberação rápida** (23/12/2026): botão **Liberar** na lista de Empresas, no perfil da
+  empresa e no do funcionário → `POST company.worker.rules.quick` (JSON) →
+  `CompanyService::quickRelease` (regra individual `include`, todos os dias, hoje/amanhã/período,
+  horário opcional). Uma janela só por tela: `companies/partials/quick-release` (Alpine, evento
+  `quick-release` para abrir e `quick-release:done` para a tela trocar o selo).
 - **Freelancer:** sem regra; vale contrato com janela de **30 min antes do início até o fim**
   (vira a meia-noite). Ignora cancelados e aditivados (vale o aditivo). Assinatura **não** é
   exigida na portaria.
@@ -135,5 +141,6 @@ O SIV usa `company_access_logs` e `uber_access_requests` para dizer quem estava 
 
 `tests/Feature/OneOffAccessTest.php`, `UberAccessValidationTest.php`, `UberRequestsSearchTest.php`,
 `UberAccessRequestWebhookTest.php`, `PruneUberAccessRequestMessagesTest.php`,
-`tests/Unit/FreelancerAccessWindowTest.php`, `tests/Feature/Rebrand/ExternosScreensTest.php`.
+`tests/Unit/FreelancerAccessWindowTest.php`, `tests/Feature/Rebrand/ExternosScreensTest.php`,
+`tests/Feature/CompanyQuickReleaseTest.php` (liberação rápida e volta às regras da empresa).
 Confira o isolamento SQLite do `phpunit.xml` antes de rodar.

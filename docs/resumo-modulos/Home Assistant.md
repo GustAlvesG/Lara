@@ -59,6 +59,12 @@ O manual devolve o estado **recalculado** (um "liga" pode perder para agendament
 - Recusas com `reason` estável (`window_closed`, `member_limit`, `place_reserved`…) — a tela
   decide pelo código. O sócio sai **sempre do JWT**, nunca do corpo da requisição.
 
+Mais uma porta de escrita (desde 23/12/2026): o **bloqueio de quadra com luz**. O
+`ScheduleRuleWriter` (Quadras) cria/reescreve/apaga um `HomeAssistantOverride`
+`schedule_override` amarrado pela coluna `schedule_rule_id` (prioridade 100, origem
+"Regra de locação"). Não grave nem apague esses agendamentos por fora do writer; o painel
+mostra o selo **Da regra de locação**. Ver `docs/funcionalidades/espacos-e-grupos.md` §3.
+
 ## Peças
 
 | Arquivo | Papel |
@@ -78,6 +84,7 @@ aberto ou alguém digitando.
 ## Testes
 
 `tests/Unit/HomeAssistant/*` (resolver, acesso, janela), `tests/Feature/HomeAssistantAutomationEndpointTest.php`,
-`HomeAssistantManualCommandTest.php`, `MemberLightingSelfServiceTest.php`, `ScheduleLightingTest.php` (agenda). Confira o isolamento
+`HomeAssistantManualCommandTest.php`, `MemberLightingSelfServiceTest.php`, `ScheduleLightingTest.php` (agenda),
+`ScheduleRuleWriterTest.php` (bloqueio com luz). Confira o isolamento
 SQLite do `phpunit.xml` antes de rodar. Teste com `login_token` que usa `Carbon::setTestNow`
 nasce com JWT vencido (401) — ver memória do JWT.

@@ -2,88 +2,116 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ScheduleRuleRequest;
+use App\Models\Contactor;
+use App\Models\PlaceGroup;
 use App\Models\ScheduleRules;
-use App\Http\Requests\StoreScheduleRulesRequest;
-use App\Http\Requests\UpdateScheduleRulesRequest;
-use App\Http\Controllers\ScheduleController;
-use App\Models\Schedule;
-use Illuminate\Http\Request;
+use App\Services\ScheduleRuleWriter;
 use App\Services\ScheduleRulesService;
 use App\Services\SchedulesService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
+/**
+ * Regras de locação de uma modalidade (quadras e espaços sociais). Telas em
+ * location/rule; o formulário envia por fetch e recebe JSON (erros por campo
+ * ou o endereço da modalidade). Gravar só pelo ScheduleRuleWriter, que também
+ * cuida do agendamento de luz do bloqueio. Rotas sob `reservas.configurar`.
+ */
 class ScheduleRulesController extends Controller
 {
+    protected ScheduleRulesService $scheduleRuleService;
+    protected SchedulesService $schedulesService;
 
     public function __construct(ScheduleRulesService $scheduleRuleService, SchedulesService $schedulesService)
     {
         $this->scheduleRuleService = $scheduleRuleService;
         $this->schedulesService = $schedulesService;
     }
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+
+    public function create(Request $request, int $groupId)
     {
-        //
+        $group = PlaceGroup::with('places')->findOrFail($groupId);
+
+        return view('location.rule.create', $this->formData($request, $group, null));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function store(ScheduleRuleRequest $request, ScheduleRuleWriter $writer): JsonResponse
     {
-        //
+        $rule = $writer->save(null, $request->validated(), $request->user());
+
+        return $this->saved($request, $rule, 'Regra criada.');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreScheduleRulesRequest $request)
+    public function edit(Request $request, int $id)
     {
-        try{
-            
-            $response = $this->scheduleRuleService->store($request);
-            
-            // Return to place-group show with success message
-            return redirect()->route('place-group.show', ['place_group' => $response['place_group_id']])
-                             ->with('success', 'Regra criada com sucesso!');
+        $rule = ScheduleRules::with(['places', 'lightingOverride.windows'])->findOrFail($id);
 
-        } catch (\Exception $e) {
-            // Handle the exception or log it
-            return redirect()->back()->withErrors(['error' => 'Failed to create Schedule Rule: ' . $e->getMessage()]);
+        return view('location.rule.edit', $this->formData($request, $this->groupOf($rule), $rule));
+    }
+
+    public function update(ScheduleRuleRequest $request, ScheduleRuleWriter $writer, int $id): JsonResponse
+    {
+        $rule = ScheduleRules::with(['places', 'lightingOverride.windows'])->findOrFail($id);
+
+        if ((int) $this->groupOf($rule)->id !== (int) $request->input('place_group_id')) {
+            abort(422, 'A regra é de outra modalidade.');
         }
+
+        $rule = $writer->save($rule, $request->validated(), $request->user());
+
+        return $this->saved($request, $rule, 'Regra atualizada.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(ScheduleRules $scheduleRules)
+    public function destroy(ScheduleRuleWriter $writer, int $id)
     {
-        //
+        $rule = ScheduleRules::with(['places', 'lightingOverride'])->findOrFail($id);
+        $group = $this->groupOf($rule);
+        $hadLights = $rule->lightingOverride !== null;
+
+        $writer->delete($rule);
+
+        return redirect()->route('place-group.show', $group->id)
+            ->with('success', $hadLights ? 'Regra excluída, junto com o agendamento de luz dela.' : 'Regra excluída.');
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(ScheduleRules $scheduleRules)
+    private function saved(Request $request, ScheduleRules $rule, string $message): JsonResponse
     {
-        //
+        $group = $this->groupOf($rule);
+
+        if ($rule->lightingOverride) {
+            $message .= ' As luzes acendem pelo agendamento "' . $rule->lightingOverride->name . '" do Home Assistant.';
+        }
+
+        $request->session()->flash('success', $message);
+
+        return response()->json([
+            'ok' => true,
+            'id' => $rule->id,
+            'redirect' => route('place-group.show', $group->id) . '#regras',
+        ]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateScheduleRulesRequest $request, ScheduleRules $scheduleRules)
+    private function groupOf(ScheduleRules $rule): PlaceGroup
     {
-        //
+        $groupId = $rule->places->first()?->place_group_id;
+        abort_unless($groupId, 404, 'Regra sem quadra vinculada.');
+
+        return PlaceGroup::with('places')->findOrFail($groupId);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(ScheduleRules $scheduleRules)
+    private function formData(Request $request, PlaceGroup $group, ?ScheduleRules $rule): array
     {
-        //
+        $places = $group->places->sortBy([['status_id', 'asc'], ['name', 'asc']])->values();
+        $contactors = Contactor::whereIn('id', $places->pluck('contactor_id')->filter()->unique())->pluck('name', 'id');
+
+        return [
+            'group' => $group,
+            'rule' => $rule,
+            'places' => $places,
+            'contactors' => $contactors,
+            'canLights' => ScheduleRuleWriter::canManageLights($request->user()),
+        ];
     }
 
     private function getRules($place_id)

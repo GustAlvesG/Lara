@@ -79,11 +79,59 @@ Regras ajustam os horários disponíveis de um ou mais espaços.
 | `include` | **Libera** horários adicionais (ex.: abrir um período extra no fim de semana). |
 | `exclude` | **Bloqueia** horários (ex.: manutenção das 12h às 13h). |
 
-Campos: `name`, `type`, `start_date`/`end_date` (vigência), `start_time`/`end_time` (faixa),
-`weekdays` (dias) e `places` (espaços afetados), além de `status_id`.
+Campos: `name`, `type`, `start_date`/`end_date` (vigência), `start_time`/`end_time` (faixa;
+os dois nulos = o dia inteiro), `weekdays` (dias) e `places` (espaços afetados). `status_id`
+existe, mas a grade não o lê: a regra vale pelas datas, e a tela mostra Vigente / Agendada /
+Encerrada (`ScheduleRules::phase()`).
 
-**Telas:** criadas/editadas a partir do grupo — `place-group.createScheduleRule`,
-`schedule-rules.store`, `…editScheduleRule`, `…updateScheduleRule`, `…destroyScheduleRule`.
+**Telas (refeitas em 23/12/2026):** criadas e editadas a partir do grupo, todas no
+`ScheduleRulesController` — `place-group.createScheduleRule`, `schedule-rules.store`,
+`place-group.editScheduleRule`, `place-group.updateScheduleRule`,
+`place-group.destroyScheduleRule` (nomes antigos mantidos; permissão `reservas.configurar`).
+O formulário (`location/rule/partials/form`, Alpine `ruleForm`) envia por `fetch` e recebe
+JSON: erro por campo (422) ou `redirect` para a modalidade. A validação é a
+`App\Http\Requests\ScheduleRuleRequest` (quadras precisam ser do grupo; término depois do
+início; ao menos um dia e uma quadra). A lista do grupo mostra cartões
+(`placeGroup/partials/rule-card`) com as frases do model (`periodLabel`, `timeLabel`,
+`weekdaysLabel`) e recolhe as encerradas.
+
+**Gravar só pelo `App\Services\ScheduleRuleWriter`** (`save`, `delete`).
+
+### Bloqueio com luz do Home Assistant (23/12/2026)
+
+Bloqueio (`exclude`) pode acender as luzes das quadras. Quem tem `home-assistant` ou
+`reservas.luz` responde "Acender as luzes durante o bloqueio?"; com **Sim**, o writer cria um
+`HomeAssistantOverride` modo `schedule_override`:
+
+| Campo | Valor |
+|---|---|
+| `name` | `Bloqueio: <nome da regra>` |
+| `schedule_rule_id` | a regra (coluna nova, sem FK; índice `hao_schedule_rule_idx`) |
+| `priority` | `ScheduleRuleWriter::LIGHT_PRIORITY` (100: acima dos agendamentos comuns, abaixo do comando rápido) |
+| `origin` | `Regra de locação` |
+| datas e dias | os da regra |
+| contatores | os das quadras da regra (sem repetir; quadra sem luz fica de fora) |
+| janela | uma só, `lights_on`–`lights_off`, estado `on` (pode passar da meia-noite) |
+
+A janela da luz não precisa ser a do bloqueio: o servidor só exige as duas horas e que sejam
+diferentes. Na tela, **Mesmo horário do bloqueio** manda as horas da regra; **Estender a luz**
+oferece "Acender antes do início" e "Apagar depois do fim" (Na hora, 15 min, 30 min, 1h) e
+as horas livres — ex.: bloqueio 18:00–20:00, luz 17:00–20:15. Mudar o horário do bloqueio
+leva a luz junto, mantendo a folga (a conta é feita no `ruleForm`, não no servidor). Regra
+salva com a luz diferente do bloqueio abre já em "Estender". Bloqueio do dia inteiro não tem
+o atalho: as duas horas são digitadas.
+
+Regras de sincronia:
+
+- Editar a regra reescreve o agendamento; desmarcar a luz, trocar para `include` ou excluir a
+  regra apaga o agendamento (janelas e vínculos juntos).
+- Sem permissão de luz, o pedido de luz é ignorado; se a regra já tinha luz, o agendamento
+  continua acompanhando datas, dias e quadras (a janela e o pausado ficam como estão).
+- Luz pedida sem nenhuma quadra com contator: 422 em `lights`, e nada é gravado.
+- No painel do Home Assistant o agendamento leva o selo **Da regra de locação**, com link
+  para a regra. Mexer nele pelo painel vale até a próxima edição da regra.
+- O formato de `/api/schedule/home-assistant/automation` não mudou: o Home Assistant só vê
+  mais um agendamento.
 
 ## Como as configurações afetam o sócio
 

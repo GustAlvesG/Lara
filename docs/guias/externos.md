@@ -42,7 +42,7 @@ Na tela **Externos › Empresas**, clique em **Nova empresa**. Abre o formulári
 
 Na lista, cada empresa aparece num cartão com o selo **Acesso** (alguém da empresa pode entrar agora) ou **Bloqueado**. Avisos como "Nenhuma regra cadastrada" ou "Nenhuma regra vigente" indicam que a empresa ainda não tem regra que libere a entrada — **sem regra de inclusão vigente ninguém da empresa entra**. Veja a seção sobre regras de acesso.
 
-Os cartões têm duas sanfonas: **Funcionários** (com o selo Acesso/Bloqueado de cada pessoa e o atalho **Adicionar Funcionário**) e **Regras** (com o atalho **Nova Regra**).
+Os cartões têm duas sanfonas: **Funcionários** (com o selo Acesso/Bloqueado de cada pessoa, o botão **Liberar** e o atalho **Adicionar Funcionário**) e **Regras** (com o atalho **Nova Regra**).
 
 ### Editar ou excluir uma empresa
 
@@ -96,12 +96,28 @@ Exemplo: inclusão de segunda a sexta, das 7h às 18h, e uma exclusão para o fe
 
 Na aba Regras de Acesso há as sub-abas **Vigentes**, **Expiradas** e **Todas**. Cada regra mostra tipo, vigência, dias, horário e quem criou ou alterou. Use o lápis para editar e a lixeira para excluir. Para apagar várias de uma vez, marque as caixas (ou **Selecionar visíveis**) e clique em **Excluir N regra(s)**. Excluir regra não apaga entradas já registradas.
 
+## Liberar um funcionário rapidamente, sem abrir o perfil
+<!-- telas: company.index -->
+
+Para deixar um funcionário entrar hoje, amanhã ou em alguns dias, sem montar uma regra completa (desde 23/12/2026):
+
+1. Em **Externos › Empresas**, abra a sanfona **Funcionários** da empresa, ou busque o nome em **Buscar empresa ou funcionário**.
+2. Clique em **Liberar** ao lado do nome. O botão também está na aba **Funcionários** do perfil da empresa e, como **Liberação rápida**, no perfil do funcionário.
+3. Em **Quando**, escolha **Hoje**, **Amanhã** ou **Período** (informe **De** e **Até**; não dá para começar antes de hoje).
+4. Se a entrada for só num horário, marque **Só em um horário** e informe o início e o fim. Sem isso, vale o dia inteiro.
+5. Se quiser, escreva uma **Observação** (ex.: "conserto do portão"). Em branco, a regra fica com o nome "Liberação rápida".
+6. Clique em **Liberar**.
+
+A página não recarrega: aparece a mensagem "Liberação criada para …" e o selo do funcionário muda para **Acesso** na hora. Por trás, o Lara cria uma **regra individual de inclusão** com todos os dias da semana no período escolhido; ela aparece no perfil do funcionário e na aba Regras de Acesso da empresa.
+
+Enquanto a liberação vale, as regras da empresa não contam para esse funcionário (veja a seção abaixo). Por isso, uma liberação **Só em um horário** deixa a pessoa bloqueada no resto daquele dia. Quando a liberação vence, ele volta sozinho às regras da empresa. Se a mensagem disser "Atenção: uma regra de exclusão do funcionário ainda bloqueia a entrada agora", há uma regra individual de exclusão valendo: confira no perfil do funcionário.
+
 ## Dar uma regra só para um funcionário (regra individual)
 <!-- telas: company.index -->
 
 Às vezes uma pessoa tem horário diferente do resto da empresa. Em **Externos › Empresas**, abra a empresa, vá na aba **Funcionários** e clique no ícone para ver o funcionário. No **Perfil do Funcionário**, clique em **Nova Regra Individual**. O formulário é o mesmo da regra da empresa (tipo, vigência, dias da semana, horário e observações).
 
-Atenção: **quando o funcionário tem regra individual, as regras gerais da empresa deixam de valer para ele** — só as regras individuais decidem. A tela avisa: "Este funcionário possui regras individuais. As regras gerais da empresa não se aplicam a ele". Por isso, a regra individual precisa cobrir todos os dias e horários em que a pessoa deve entrar, não só a exceção.
+Atenção: **enquanto o funcionário tem regra individual vigente, as regras gerais da empresa deixam de valer para ele** — só as regras individuais decidem. A tela avisa: "Este funcionário tem regras individuais vigentes. Enquanto elas valem, as regras gerais da empresa não se aplicam a ele". Por isso, a regra individual precisa cobrir todos os dias e horários em que a pessoa deve entrar no período dela, não só a exceção. Quando todas as regras individuais vencem (pela data), ele volta a seguir as regras da empresa (desde 23/12/2026; antes, uma regra individual vencida deixava a pessoa bloqueada).
 
 Se o funcionário não tem regra individual vigente, a tela mostra "Nenhuma regra individual vigente. Este funcionário segue as regras gerais da empresa." As regras individuais vencidas ficam em **Regras Fora de Vigência**, só para consulta.
 
@@ -209,7 +225,7 @@ A tela se atualiza sozinha a cada 30 segundos (desmarque **Atualizar sozinho** p
 ### Por que o terceirizado foi barrado na portaria?
 <!-- telas: company.access.logs -->
 
-Abra **Externos › Histórico** e procure pelo CPF (com ou sem pontos) ou pelo nome. Se o motivo for "Bloqueado pelas regras", a empresa (ou o funcionário) não tem uma regra de **Inclusão** valendo naquele dia e horário, ou tem uma regra de **Exclusão** valendo. Confira em **Externos › Empresas**, no perfil da empresa, a aba **Regras de Acesso** (sub-aba **Vigentes**): a data de término pode ter passado, o dia da semana pode estar desmarcado ou o horário pode não cobrir a chegada. Lembre: se o funcionário tem **regra individual**, só ela vale — as regras da empresa não se aplicam a ele.
+Abra **Externos › Histórico** e procure pelo CPF (com ou sem pontos) ou pelo nome. Se o motivo for "Bloqueado pelas regras", a empresa (ou o funcionário) não tem uma regra de **Inclusão** valendo naquele dia e horário, ou tem uma regra de **Exclusão** valendo. Confira em **Externos › Empresas**, no perfil da empresa, a aba **Regras de Acesso** (sub-aba **Vigentes**): a data de término pode ter passado, o dia da semana pode estar desmarcado ou o horário pode não cobrir a chegada. Lembre: se o funcionário tem **regra individual vigente**, só ela vale — as regras da empresa não se aplicam a ele enquanto ela durar.
 
 ### O Monitor diz "CPF não encontrado como terceirizado, freelancer, liberação pontual de hoje nem ingresso de evento com entrada aberta"
 <!-- telas: company.access.monitor -->

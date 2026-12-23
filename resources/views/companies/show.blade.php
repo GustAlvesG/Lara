@@ -162,6 +162,11 @@
                         @endif
                     </div>
                     <div class="flex gap-2 items-center shrink-0">
+                        {{-- Liberação rápida (23/12/2026): sem abrir o perfil, sem recarregar. --}}
+                        <button type="button"
+                                x-on:click="window.dispatchEvent(new CustomEvent('quick-release', {detail: {{ \Illuminate\Support\Js::from(['companyId' => $companyDetails->id, 'workerId' => $worker->id, 'name' => $worker->name, 'companyName' => $companyDetails->name]) }}}))"
+                                class="inline-flex h-8 items-center rounded-full bg-grena-tint px-3 text-xs font-bold text-grena-ink transition hover:bg-grena hover:text-white"
+                                title="Liberar a entrada sem abrir o perfil">Liberar</button>
                         <a href="{{ route('company.worker.show', [$companyDetails->id, $worker->id]) }}"
                            class="p-2 text-ink-3 hover:text-grena-ink transition" title="Ver Funcionário">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -430,4 +435,5 @@
         document.getElementById('tab-' + tabName).classList.add('tab-active');
     }
 </script>
+    @include('companies.partials.quick-release')
 </x-app-layout>

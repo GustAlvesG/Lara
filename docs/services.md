@@ -395,8 +395,8 @@ câmera aos externos registrados na portaria e aos pedidos de carro de aplicativ
 
 | Classe / método | Descrição |
 |--------|-----------|
-| `ElectricVehicleService::create` / `update` | Confere o sócio no MultiClubes (na edição, só se mudou), o chassi e a quantidade de fotos, e grava tudo junto; se o banco recusar, apaga os arquivos novos. |
-| `ElectricVehicleService::retire` / `reactivate` | Baixa (libera o chassi) e o desfazer, que confere o chassi de novo. |
+| `ElectricVehicleService::create` / `update` | Confere o sócio no MultiClubes (na edição, só se mudou), a identificação (`chassis`) e a quantidade de fotos, e grava tudo junto; se o banco recusar, apaga os arquivos novos. |
+| `ElectricVehicleService::retire` / `reactivate` | Baixa (libera a identificação) e o desfazer, que confere a identificação de novo. |
 | `ElectricVehicleMemberDirectory::search(string)` / `find(int)` | Sócios ativos de título ativo, por CPF, matrícula ou parte do nome; CPF mascarado. |
 | `PersonSearch::electricVehicles(array $person)` | Motos elétricas ativas da matrícula do sócio, as dele primeiro. |
 

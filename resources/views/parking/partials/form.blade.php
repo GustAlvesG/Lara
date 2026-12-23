@@ -45,9 +45,11 @@
                     <button type="button" role="tab" id="siv-aba-{{ $key }}" aria-controls="siv-busca-{{ $key }}"
                             x-on:click="tab = @js($key)"
                             x-bind:aria-selected="tab === @js($key) ? 'true' : 'false'"
-                            x-bind:class="tab === @js($key) ? 'bg-white text-[rgb(var(--siv-night))]' : 'text-white/75 hover:text-white'"
                             aria-selected="{{ $searchMode === $key ? 'true' : 'false' }}"
-                            class="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition {{ $searchMode === $key ? 'bg-white text-[rgb(var(--siv-night))]' : 'text-white/75' }}">
+                            {{-- Estado só pelo aria-selected: classe repetida no Blade e no :class
+                                 não sai ao trocar de aba (o Alpine só remove o que ele pôs) e deixava
+                                 as duas abas brancas com texto branco. --}}
+                            class="inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-bold text-white/80 transition hover:bg-white/10 hover:text-white aria-selected:bg-white aria-selected:text-[rgb(var(--siv-night))] aria-selected:shadow-sm aria-selected:hover:bg-white aria-selected:hover:text-[rgb(var(--siv-night))]">
                         <x-icon :name="$tabIcon" class="h-4 w-4" /> {{ $tabLabel }}
                     </button>
                 @endforeach

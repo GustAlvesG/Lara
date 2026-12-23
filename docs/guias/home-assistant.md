@@ -99,6 +99,12 @@ Antes de salvar, o rodapé mostra um resumo em texto, como "Liga das 18:00 às 2
 
 O controle manual do cartão sempre vence qualquer agendamento.
 
+### Agendamento que veio de um bloqueio de quadra
+
+Desde 23/12/2026, quem cria um bloqueio em **Quadras › Locais e Grupos** (regra de locação) pode responder **Sim** a "Acender as luzes durante o bloqueio?". O Lara cria aqui um agendamento **Por horário** chamado **Bloqueio: \<nome da regra\>**, com as mesmas datas, os mesmos dias e as luzes das quadras do bloqueio, e prioridade 100.
+
+Na lista, ele aparece com o selo **Da regra de locação** (para quem configura as quadras, o selo abre a regra). Mude datas, dias, quadras e o horário da luz **pela regra**: ao salvar a regra, o agendamento é reescrito. Excluir a regra apaga o agendamento junto. Pausar por aqui funciona.
+
 ## Pausar, editar ou remover um agendamento de iluminação
 <!-- telas: home-assistant.index -->
 

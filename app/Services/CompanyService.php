@@ -205,6 +205,38 @@ class CompanyService
         return $rule;
     }
 
+    /**
+     * Liberação rápida de um funcionário (23/12/2026), pela lista de Empresas
+     * ou pelo perfil da empresa, sem abrir o perfil do funcionário: uma regra
+     * individual de inclusão, todos os dias da semana, no período escolhido.
+     * Devolve a regra e se o funcionário entra agora.
+     *
+     * @param  array{start_date: string, end_date: string, start_time?: ?string, end_time?: ?string, description?: ?string}  $data
+     * @return array{rule: CompanyAccessRule, allowed: bool}
+     */
+    public function quickRelease(Company $company, CompanyWorker $worker, array $data): array
+    {
+        $rule = $this->storeAccessRule([
+            'company_id' => $company->id,
+            'company_worker_id' => $worker->id,
+            'type' => 'include',
+            'start_date' => $data['start_date'],
+            'end_date' => $data['end_date'],
+            'start_time' => $data['start_time'] ?? null,
+            'end_time' => $data['end_time'] ?? null,
+            'description' => filled($data['description'] ?? null) ? $data['description'] : 'Liberação rápida',
+            'days' => [1, 2, 3, 4, 5, 6, 7],
+        ]);
+
+        return ['rule' => $rule, 'allowed' => $this->validateRulesForAccess($company, $worker)];
+    }
+
+    /** O funcionário entra agora? (regras dele vigentes, senão as da empresa) */
+    public function workerAllowedNow(Company $company, CompanyWorker $worker): bool
+    {
+        return $this->validateRulesForAccess($company, $worker);
+    }
+
     public function updateAccessRule($data, CompanyAccessRule $rule): CompanyAccessRule
     {
         $fields = array_intersect_key($data, array_flip(['type', 'start_date', 'end_date', 'start_time', 'end_time', 'description']));
@@ -1212,7 +1244,12 @@ class CompanyService
             return $baseline;
         }
 
-        $workerRules = $company->rules()->with('weekdays')->where('company_worker_id', $worker->id)->get();
+        // Só as regras individuais VIGENTES (pela data) substituem as da empresa
+        // (23/12/2026). Antes, uma regra individual vencida — como a de uma
+        // liberação rápida de um dia — deixava o funcionário bloqueado para
+        // sempre, em vez de ele voltar às regras gerais, como dizem o perfil e o guia.
+        $workerRules = $company->rules()->with('weekdays')->where('company_worker_id', $worker->id)->get()
+            ->filter(fn (CompanyAccessRule $rule) => $rule->isWithinValidityPeriod($ctx['current_date']));
 
         if ($workerRules->isEmpty()) {
             return $baseline;

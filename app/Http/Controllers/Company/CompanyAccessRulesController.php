@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCompanyAccessRulesRequest;
 use App\Http\Requests\UpdateCompanyAccessRulesRequest;
 use App\Services\CompanyService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CompanyAccessRulesController extends Controller
@@ -47,6 +48,72 @@ class CompanyAccessRulesController extends Controller
                 ->with('error', 'Ocorreu um erro ao criar a regra de acesso: ' . $e->getMessage())
                 ->withInput();
         }
+    }
+
+    /**
+     * Liberação rápida (23/12/2026): cria a regra individual de inclusão sem
+     * sair da lista de Empresas e sem recarregar a página. Responde JSON com o
+     * acesso do funcionário recalculado, para a tela trocar o selo na hora.
+     * Como o resto de Empresas, vale para todo mundo logado.
+     */
+    public function quickRelease(Request $request, Company $company, CompanyWorker $worker): JsonResponse
+    {
+        abort_unless((int) $worker->company_id === (int) $company->id, 404);
+
+        $data = $request->validate([
+            'period' => ['required', 'in:today,tomorrow,range'],
+            'start_date' => ['exclude_unless:period,range', 'required', 'date', 'after_or_equal:today'],
+            'end_date' => ['exclude_unless:period,range', 'required', 'date', 'after_or_equal:start_date'],
+            'start_time' => ['nullable', 'date_format:H:i', 'required_with:end_time'],
+            'end_time' => ['nullable', 'date_format:H:i', 'required_with:start_time', 'after:start_time'],
+            'description' => ['nullable', 'string', 'max:500'],
+        ], [
+            'period.*' => 'Escolha quando liberar.',
+            'start_date.required' => 'Informe o primeiro dia.',
+            'start_date.after_or_equal' => 'O primeiro dia não pode ser antes de hoje.',
+            'end_date.required' => 'Informe o último dia.',
+            'end_date.after_or_equal' => 'O último dia não pode ser antes do primeiro.',
+            'start_time.required_with' => 'Informe os dois horários, ou nenhum.',
+            'end_time.required_with' => 'Informe os dois horários, ou nenhum.',
+            'start_time.date_format' => 'Horário inválido.',
+            'end_time.date_format' => 'Horário inválido.',
+            'end_time.after' => 'O horário final precisa ser depois do inicial.',
+            'description.max' => 'A observação pode ter no máximo 500 letras.',
+        ]);
+
+        [$start, $end] = match ($data['period']) {
+            'today' => [now()->toDateString(), now()->toDateString()],
+            'tomorrow' => [now()->addDay()->toDateString(), now()->addDay()->toDateString()],
+            'range' => [$data['start_date'], $data['end_date']],
+        };
+
+        $result = $this->companyService->quickRelease($company, $worker, [
+            'start_date' => $start,
+            'end_date' => $end,
+            'start_time' => $data['start_time'] ?? null,
+            'end_time' => $data['end_time'] ?? null,
+            'description' => $data['description'] ?? null,
+        ]);
+
+        $when = $start === $end
+            ? \Illuminate\Support\Carbon::parse($start)->format('d/m')
+            : \Illuminate\Support\Carbon::parse($start)->format('d/m') . ' a ' . \Illuminate\Support\Carbon::parse($end)->format('d/m');
+        $hours = ! empty($data['start_time']) ? ", das {$data['start_time']} às {$data['end_time']}" : '';
+        $message = "Liberação criada para {$worker->name}: {$when}{$hours}.";
+
+        $startsToday = $start === now()->toDateString();
+        if ($startsToday && ! $result['allowed'] && empty($data['start_time'])) {
+            $message .= ' Atenção: uma regra de exclusão do funcionário ainda bloqueia a entrada agora.';
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => $message,
+            'allowed' => $result['allowed'],
+            'worker_id' => $worker->id,
+            'company_id' => $company->id,
+            'rule_id' => $result['rule']->id,
+        ]);
     }
 
     public function edit(Company $company, CompanyAccessRule $rule)

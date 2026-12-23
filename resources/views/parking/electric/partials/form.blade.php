@@ -250,7 +250,7 @@
         <div class="mt-4 flex flex-col gap-5">
             <div>
                 <div x-show="!noChassis" @if ($config['noChassis']) x-cloak @endif>
-                    <x-input-label for="chassis" class="mb-1.5">Número do chassi <span class="text-danger">*</span></x-input-label>
+                    <x-input-label for="chassis" class="mb-1.5">Identificação <span class="text-danger">*</span></x-input-label>
                     <x-text-input type="text" name="chassis" id="chassis" maxlength="60" autocomplete="off" value="{{ $vehicle?->chassis }}"
                                   class="font-mono uppercase tracking-wider" />
                     <p class="{{ $hint }}">Pode digitar com espaço ou hífen: o Lara guarda só letras e números.</p>
@@ -259,14 +259,14 @@
 
                 <label class="mt-3 flex items-center gap-2 text-sm font-semibold text-ink">
                     <input type="checkbox" name="no_chassis" value="1" x-model="noChassis" class="rounded border-line-strong text-grena focus:ring-grena-tint">
-                    Sem chassi / ilegível
+                    Sem identificação / ilegível
                 </label>
 
                 <div x-show="noChassis" @unless ($config['noChassis']) x-cloak @endunless class="mt-3">
                     <x-input-label for="no_chassis_reason" class="mb-1.5">Motivo <span class="text-danger">*</span></x-input-label>
                     <x-text-input type="text" name="no_chassis_reason" id="no_chassis_reason" maxlength="255" value="{{ $vehicle?->no_chassis_reason }}"
                                   placeholder="Ex.: número raspado pelo uso" />
-                    <p class="{{ $hint }}">Sem o chassi, a portaria reconhece o veículo só pelas fotos: capriche nelas.</p>
+                    <p class="{{ $hint }}">Sem a identificação, a portaria reconhece o veículo só pelas fotos: capriche nelas.</p>
                     <p x-show="error('no_chassis_reason')" x-cloak class="mt-1.5 text-sm font-medium text-danger" x-text="error('no_chassis_reason')" role="alert"></p>
                 </div>
             </div>
@@ -296,7 +296,7 @@
             <h3 id="ev-fotos" class="font-display text-lg font-semibold tracking-tight text-ink">Fotos <span class="text-danger">*</span></h3>
             <p class="text-sm text-ink-3"><span x-text="total">{{ count($config['current']) }}</span> de {{ $max }}</p>
         </div>
-        <p class="mt-1 text-sm text-ink-2">De 1 a {{ $max }}: o veículo inteiro, de lado, e o número do chassi de perto.</p>
+        <p class="mt-1 text-sm text-ink-2">De 1 a {{ $max }}: o veículo inteiro, de lado, e a identificação de perto.</p>
 
         <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" x-show="total" @if ($config['current'] === []) x-cloak @endif>
             <template x-for="photo in current" :key="'c' + photo.id">

@@ -98,6 +98,19 @@
             @if($override->creator)
                 <span class="text-ink-3">por {{ $override->creator->name }}</span>
             @endif
+
+            {{-- Criado por um bloqueio das quadras (ScheduleRuleWriter): a regra manda nas datas,
+                 dias e quadras; editar a regra reescreve este agendamento. --}}
+            @if($override->schedule_rule_id)
+                @can(\App\Authorization\Permissions::RESERVAS_CONFIGURAR)
+                    <a href="{{ route('place-group.editScheduleRule', $override->schedule_rule_id) }}"
+                       class="px-1.5 py-0.5 rounded-md bg-danger-soft text-danger font-semibold hover:underline"
+                       title="Datas, dias e quadras vêm da regra de locação; mude por lá">Da regra de locação</a>
+                @else
+                    <span class="px-1.5 py-0.5 rounded-md bg-danger-soft text-danger font-semibold"
+                          title="Datas, dias e quadras vêm da regra de locação">Da regra de locação</span>
+                @endcan
+            @endif
         </div>
 
         {{-- Ações --}}

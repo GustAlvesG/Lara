@@ -106,6 +106,24 @@ usado pelo endpoint, pelo painel e pelo dashboard. A primeira regra que se aplic
 - `created_by` é nulo no comando que vem da API (autenticada por token, sem usuário); a
   procedência fica em `origin`.
 
+## Agendamento criado por bloqueio de quadra (23/12/2026)
+
+Mais uma porta de escrita: ao criar um **bloqueio** (regra de locação `exclude`) em Quadras,
+quem tem `home-assistant` ou `reservas.luz` pode responder **Sim** a "Acender as luzes durante o
+bloqueio?". O `App\Services\ScheduleRuleWriter` grava um agendamento comum:
+
+- `mode = schedule_override`, uma faixa `on` (`Acender às`–`Apagar às`), `priority = 100`,
+  `origin = 'Regra de locação'`, nome `Bloqueio: <regra>`;
+- datas, dias e contatores (os das quadras do bloqueio) copiados da regra;
+- `schedule_rule_id` aponta a regra (coluna de 23/12/2026, sem FK).
+
+A regra manda: editar a regra reescreve o agendamento, e excluir a regra (ou trocá-la para
+inclusão, ou desmarcar a luz) apaga o agendamento. No painel ele aparece com o selo
+**Da regra de locação**; pausar e editar pelo painel funcionam, mas a próxima edição da regra
+reescreve datas, dias, contatores e faixa (o pausado é mantido só quando quem edita a regra não
+tem permissão de luz). Nada muda no endpoint de automação: o Home Assistant só vê mais um
+agendamento. Detalhes da regra em [espacos-e-grupos.md](espacos-e-grupos.md) §3.
+
 ## Autoatendimento do sócio (fim de semana)
 
 No fim de semana **não há reserva de quadra**: o uso é livre. Até aqui isso deixava a luz sem

@@ -16,8 +16,10 @@ rotas).
 | [Sistema de Informações](informacoes.md) | Catálogo versionado de atividades/serviços do clube, com histórico de alterações. |
 | [Fila de Espera das modalidades](fila-de-espera.md) | InfoClube › Fila de Espera: não sócios por turma (sem vínculo com o MultiClubes), CPF obrigatório, várias filas por pessoa, ordem de chegada, ligações registradas sem mudar a posição, saída e reativação. [Guia](../guias/infoclube.md). |
 | [Placas de Carro / Estacionamento](estacionamento-placas.md) | Busca de veículos por placa e identificação do condutor provável. |
-| [Motos Elétricas](motos-eletricas.md) | SIV: cadastro das motos e scooters elétricas dos sócios (sem placa), com chassi e fotos, busca e API da guarita. |
+| [Motos Elétricas](motos-eletricas.md) | SIV: cadastro das motos e scooters elétricas dos sócios (sem placa), com identificação (chassi) e fotos, busca e API da guarita. |
 | [Motos Elétricas — prompt da guarita](../prompts/LaraExternos/motos-eletricas-consulta-prompt.md) | Prompt (14/12/2026) para o Lara Externos: tela de consulta de motos elétricas no Monitor de Acesso. |
+| [Motos Elétricas — "Identificação"](../prompts/LaraExternos/motos-eletricas-identificacao-prompt.md) | Prompt (23/12/2026) para o Lara Externos: o rótulo "Chassi" virou "Identificação" (a API continua com `chassis`). |
+| [Externos — liberação rápida](../prompts/LaraExternos/liberacao-rapida-regras-vigentes-prompt.md) | Prompt (23/12/2026) para o Lara Externos: liberação rápida pelo painel e regra individual vencida que volta às regras da empresa (API sem mudança). |
 | [Agendamento de Espaços](agendamento.md) | Reserva de quadras/salões pelo sócio: horários, colisão, limite e pagamento. |
 | [Espaços e Grupos (admin)](espacos-e-grupos.md) | Cadastro de grupos, espaços e regras de disponibilidade. |
 | [Reservas de Espaços Sociais](espacos-sociais.md) | Módulo Espaços Sociais (desde 26/11/2026; antes era aba de Reservas, hoje Quadras). Churrasqueiras e salões: agenda do mês com os espaços de cada dia, pré-reserva do dia, contrato, aprovação com desconto, pagamento no app, convidados na portaria. |

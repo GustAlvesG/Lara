@@ -185,4 +185,119 @@ class ReservasScreensTest extends TestCase
 
         $this->assertStringNotContainsString('Locais e Grupos', $html);
     }
+
+    /** O texto do Alpine vai em JSON (acento como \\u00ea, barra como \\/): volta ao que o navegador lê. */
+    private function semEscape(string $html): string
+    {
+        // Js::from põe o JSON dentro de uma string JS: as barras vêm repetidas.
+        $html = preg_replace_callback('/\\\\+u([0-9a-fA-F]{4})/', fn ($m) => mb_chr(hexdec($m[1]), 'UTF-8'), $html);
+
+        return preg_replace('#\\\\+/#', '/', $html);
+    }
+
+    /** Regra de locação de exemplo, sem banco (23/12/2026). */
+    private function regra(array $extra = []): \App\Models\ScheduleRules
+    {
+        $rule = (new \App\Models\ScheduleRules)->forceFill(array_merge([
+            'id' => 41, 'name' => 'Torneio de Natal', 'type' => 'exclude',
+            'start_date' => '2026-12-24', 'end_date' => '2026-12-26', 'start_time' => '18:00:00', 'end_time' => '22:00:00',
+        ], $extra));
+        $rule->setRelation('weekdays', collect([(new \App\Models\Weekday)->forceFill(['id' => 1]), (new \App\Models\Weekday)->forceFill(['id' => 7])]));
+        $rule->setRelation('places', collect([(new Place)->forceFill(['id' => 7, 'name' => 'Quadra 1', 'place_group_id' => 3])]));
+
+        return $rule;
+    }
+
+    private function grupoComQuadras(): PlaceGroup
+    {
+        $group = (new PlaceGroup)->forceFill(['id' => 3, 'name' => 'Tênis']);
+        $group->setRelation('places', collect([
+            (new Place)->forceFill(['id' => 7, 'name' => 'Quadra 1', 'status_id' => 1, 'contactor_id' => 2]),
+            (new Place)->forceFill(['id' => 8, 'name' => 'Saibro', 'status_id' => 1, 'contactor_id' => null]),
+        ]));
+
+        return $group;
+    }
+
+    public function test_nova_regra_pergunta_da_luz_a_quem_pode(): void
+    {
+        $group = $this->grupoComQuadras();
+        $dados = ['group' => $group, 'rule' => null, 'places' => $group->places, 'contactors' => collect([2 => 'Tênis 1 e 2']), 'canLights' => true];
+
+        $html = $this->semEscape($this->miolo($this->tela($this->recepcao(), 'place-group.createScheduleRule', ['id' => 3], 'location.rule.create', $dados)));
+
+        $this->assertStringContainsString('Nova regra de locação', $html);
+        $this->assertStringContainsString('Bloquear horários', $html);
+        $this->assertStringContainsString('Acender as luzes durante o bloqueio?', $html);
+        // A luz pode passar do bloqueio: acender antes e apagar depois.
+        $this->assertStringContainsString('Mesmo horário do bloqueio', $html);
+        $this->assertStringContainsString('Estender a luz', $html);
+        $this->assertStringContainsString('Acender antes do início', $html);
+        $this->assertStringContainsString('Apagar depois do fim', $html);
+        $this->assertStringContainsString('ruleForm(', $html);
+        $this->assertStringContainsString('Tênis 1 e 2', $html);
+        $this->assertStringContainsString(route('schedule-rules.store'), $html);
+        // Nada do formulário antigo (x-crud.create, Bootstrap).
+        $this->assertStringNotContainsString('col-10', $html);
+        $this->assertStringNotContainsString('Grupos de Espaços', $html);
+    }
+
+    public function test_editar_regra_com_luz_sem_permissao_de_luz(): void
+    {
+        $group = $this->grupoComQuadras();
+        $rule = $this->regra();
+        $override = (new \App\Models\HomeAssistantOverride)->forceFill(['name' => 'Bloqueio: Torneio de Natal', 'is_active' => true]);
+        $override->setRelation('windows', collect([(new \App\Models\HomeAssistantOverrideWindow)->forceFill(['turn_on_at' => '17:30', 'turn_off_at' => '23:00'])]));
+        $rule->setRelation('lightingOverride', $override);
+        $dados = ['group' => $group, 'rule' => $rule, 'places' => $group->places, 'contactors' => collect([2 => 'Tênis 1 e 2']), 'canLights' => false];
+
+        $html = $this->semEscape($this->miolo($this->tela($this->recepcao(), 'place-group.editScheduleRule', ['id' => 41], 'location.rule.edit', $dados)));
+
+        $this->assertStringContainsString('Torneio de Natal', $html);
+        $this->assertStringContainsString('Salvar alterações', $html);
+        $this->assertStringContainsString('17:30 às 23:00', $html);
+        $this->assertStringContainsString(route('place-group.updateScheduleRule', 41), $html);
+    }
+
+    public function test_lista_de_regras_com_luz_e_encerradas_recolhidas(): void
+    {
+        Carbon::setTestNow('2026-12-23 10:00:00');
+        $comLuz = $this->regra();
+        $override = (new \App\Models\HomeAssistantOverride)->forceFill(['name' => 'Bloqueio: Torneio de Natal', 'is_active' => true]);
+        $override->setRelation('windows', collect([(new \App\Models\HomeAssistantOverrideWindow)->forceFill(['turn_on_at' => '18:00:00', 'turn_off_at' => '22:00:00'])]));
+        $comLuz->setRelation('lightingOverride', $override);
+        $antiga = $this->regra(['id' => 42, 'name' => 'Reforma do saibro', 'start_date' => '2026-01-10', 'end_date' => '2026-02-10', 'start_time' => null, 'end_time' => null]);
+        $antiga->setRelation('lightingOverride', null);
+
+        $html = $this->semEscape((string) $this->view('location.placeGroup.partials.place-group-rules', [
+            'item' => (new PlaceGroup)->forceFill(['id' => 3]),
+            'rules' => collect([$antiga, $comLuz]),
+        ]));
+        Carbon::setTestNow();
+
+        $this->assertStringContainsString('Bloqueio', $html);
+        $this->assertStringContainsString('Agendada', $html);
+        $this->assertStringContainsString('Luz 18:00–22:00', $html);
+        $this->assertStringContainsString('Sáb e dom', $html);
+        $this->assertStringContainsString('Encerradas (1)', $html);
+        $this->assertStringContainsString('O dia inteiro', $html);
+        $this->assertStringContainsString('agendamento de luz dela no Home Assistant também sai', $html);
+    }
+
+    public function test_cartao_de_regra_no_formulario_do_local(): void
+    {
+        // filterRules entrega `places` como array de arrays, não como coleção.
+        $rule = $this->regra();
+        $rule->places = [['id' => 7, 'name' => 'Quadra 1'], ['id' => 8, 'name' => 'Saibro']];
+
+        $html = (string) $this->view('location.placeGroup.partials.rule-card', [
+            'rule' => $rule, 'checkbox' => true, 'place' => (new Place)->forceFill(['id' => 8]),
+        ]);
+
+        $this->assertStringContainsString('Quadra 1 e Saibro', $html);
+        $this->assertStringContainsString('Vale para este local', $html);
+        $this->assertMatchesRegularExpression('/value="41"\s+checked/', $html);
+        $this->assertStringNotContainsString('Editar', $html);
+    }
 }
+

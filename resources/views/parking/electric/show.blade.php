@@ -37,7 +37,7 @@
                 <x-input-label for="reason" class="mb-1.5">Motivo da baixa <span class="text-danger">*</span></x-input-label>
                 <x-text-input type="text" name="reason" id="reason" required minlength="3" maxlength="255" value="{{ old('reason') }}" placeholder="Ex.: vendeu a moto" />
                 <x-input-error :messages="$errors->get('reason')" class="mt-1.5" />
-                <p class="mt-1.5 text-xs text-ink-3">A moto sai da busca da portaria e o chassi fica livre para outro sócio. O cadastro continua guardado e pode ser reativado.</p>
+                <p class="mt-1.5 text-xs text-ink-3">A moto sai da busca da portaria e a identificação fica livre para outro sócio. O cadastro continua guardado e pode ser reativado.</p>
                 <div class="mt-4 flex flex-wrap justify-end gap-2.5">
                     <x-secondary-button x-on:click="retiring = false">Cancelar</x-secondary-button>
                     <x-primary-button><x-icon name="check" /> Confirmar baixa</x-primary-button>
@@ -66,11 +66,11 @@
             <section class="rounded-card bg-surface p-5 shadow-card sm:p-6" aria-label="Dados do cadastro">
                 <dl class="flex flex-col gap-4">
                     <div>
-                        <dt class="{{ $dt }}">Chassi</dt>
+                        <dt class="{{ $dt }}">Identificação</dt>
                         @if ($vehicle->chassis)
                             <dd class="mt-0.5 break-all font-mono text-xl font-semibold text-ink">{{ $vehicle->chassis }}</dd>
                         @else
-                            <dd class="mt-1"><x-pill kind="warn" :icon="false">Sem chassi / ilegível</x-pill></dd>
+                            <dd class="mt-1"><x-pill kind="warn" :icon="false">Sem identificação / ilegível</x-pill></dd>
                             <dd class="mt-1.5 text-sm text-ink-2">{{ $vehicle->no_chassis_reason }}</dd>
                         @endif
                     </div>

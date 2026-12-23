@@ -18,6 +18,9 @@ class HomeAssistantOverride extends Model
         'is_quick',
         'created_by',
         'origin',
+        // Agendamento criado por uma regra de locação (bloqueio com luz, 23/12/2026).
+        // Quem grava e apaga junto com a regra é o ScheduleRuleWriter.
+        'schedule_rule_id',
     ];
 
     protected $casts = [
@@ -42,6 +45,11 @@ class HomeAssistantOverride extends Model
     public function windows()
     {
         return $this->hasMany(HomeAssistantOverrideWindow::class);
+    }
+
+    public function scheduleRule()
+    {
+        return $this->belongsTo(ScheduleRules::class, 'schedule_rule_id');
     }
 
     public function creator()

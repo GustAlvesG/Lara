@@ -83,9 +83,9 @@
 
             @if ($groups->count() > 1)
                 <nav class="flex flex-wrap gap-2" aria-label="Filtrar por grupo">
-                    <a href="{{ $link(['grupo' => null, 'dia' => $day]) }}" data-agenda="group" class="{{ $chipLink }} {{ $groupId ? 'bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20' : 'bg-white text-ink' }}" @if (! $groupId) aria-current="true" @endif>Todos</a>
+                    <a href="{{ $link(['grupo' => null, 'dia' => $day]) }}" data-agenda="group" class="{{ $chipLink }} {{ $groupId ? 'bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20' : 'bg-white text-[rgb(var(--res-court))]' }}" @if (! $groupId) aria-current="true" @endif>Todos</a>
                     @foreach ($groups as $group)
-                        <a href="{{ $link(['grupo' => $group->id, 'dia' => $day]) }}" data-agenda="group" class="{{ $chipLink }} {{ $groupId === $group->id ? 'bg-white text-ink' : 'bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20' }}" @if ($groupId === $group->id) aria-current="true" @endif>{{ $group->name }}</a>
+                        <a href="{{ $link(['grupo' => $group->id, 'dia' => $day]) }}" data-agenda="group" class="{{ $chipLink }} {{ $groupId === $group->id ? 'bg-white text-[rgb(var(--res-court))]' : 'bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20' }}" @if ($groupId === $group->id) aria-current="true" @endif>{{ $group->name }}</a>
                     @endforeach
                 </nav>
             @endif

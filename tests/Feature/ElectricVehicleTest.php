@@ -152,7 +152,7 @@ class ElectricVehicleTest extends TestCase
         $this->actingAs($this->secretaria());
 
         $this->postJson(route('electric-vehicles.store'), $this->dados(['chassis' => ' - ']))
-            ->assertJsonPath('errors.chassis.0', 'Informe o chassi, ou marque "Sem chassi / ilegível".');
+            ->assertJsonPath('errors.chassis.0', 'Informe a identificação, ou marque "Sem identificação / ilegível".');
         $this->postJson(route('electric-vehicles.store'), $this->dados(['no_chassis' => '1']))
             ->assertJsonValidationErrorFor('no_chassis_reason');
         $this->assertSame(0, ElectricVehicle::count());
@@ -169,7 +169,7 @@ class ElectricVehicleTest extends TestCase
         $primeira = $this->cadastrar();
 
         $this->postJson(route('electric-vehicles.store'), $this->dados(['member_id' => 20, 'chassis' => 'LX500 ABC 123']))
-            ->assertJsonPath('errors.chassis.0', 'Este chassi já está cadastrado para Marina Costa (matrícula 12345). Se a moto mudou de dono, dê baixa naquele cadastro antes.');
+            ->assertJsonPath('errors.chassis.0', 'Esta identificação já está cadastrada para Marina Costa (matrícula 12345). Se a moto mudou de dono, dê baixa naquele cadastro antes.');
 
         $this->put(route('electric-vehicles.retire', $primeira), ['reason' => 'x'])->assertSessionHasErrors('reason');
         $this->put(route('electric-vehicles.retire', $primeira), ['reason' => 'Vendeu a moto'])
@@ -307,7 +307,7 @@ class ElectricVehicleTest extends TestCase
             ->assertSee('Marina Costa')->assertSee('LX500ABC123')->assertSee('Nova moto elétrica');
         $this->get(route('electric-vehicles.index', ['q' => 'nada disso']))->assertOk()->assertSee('Nada encontrado para');
         $this->get(route('electric-vehicles.index', ['q' => ['x'], 'status' => ['y']]))->assertOk();
-        $this->get(route('electric-vehicles.create'))->assertOk()->assertSee('Sem chassi / ilegível')->assertSee('evForm(', false);
+        $this->get(route('electric-vehicles.create'))->assertOk()->assertSee('Sem identificação / ilegível')->assertSee('evForm(', false);
         $this->get(route('electric-vehicles.edit', $v))->assertOk()->assertSee('LX500ABC123');
         $this->get(route('electric-vehicles.show', $v))->assertOk()
             ->assertSee('Segredo da secretaria')->assertSee('Dar baixa')

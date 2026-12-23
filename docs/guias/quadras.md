@@ -1,6 +1,6 @@
 ---
 modulo: Quadras
-palavras: reserva, agendamento, quadra, horário, agenda, reserva de quadra, pagamento, estorno, baixa manual, cancelar reserva, locais, grupos, modalidade, regra de locação, bloquear horário, conta do site, senha do site, login do sócio, esqueci a senha, CPF duplicado, perfil no site, administrador, dashboards do site, gráficos de vendas, luz da quadra, acender a luz, refletor, renovar luz
+palavras: reserva, agendamento, quadra, horário, agenda, reserva de quadra, pagamento, estorno, baixa manual, cancelar reserva, locais, grupos, modalidade, regra de locação, bloquear horário, conta do site, senha do site, login do sócio, esqueci a senha, CPF duplicado, perfil no site, administrador, dashboards do site, gráficos de vendas, luz da quadra, acender a luz, refletor, renovar luz, bloqueio, evento, luz do evento, acender luz no bloqueio, estender a luz, luz antes do evento, luz depois do evento, horário extra
 ---
 
 # Quadras — guia de uso
@@ -196,19 +196,40 @@ Clique em **Enviar** (novo) ou **Atualizar** (edição).
 ## Bloquear ou liberar horários com regras de locação
 <!-- telas: place-group.index -->
 
-Para fechar uma quadra em manutenção, num evento ou num feriado, ou para abrir horários extras, use as regras de locação. Em **Quadras › Locais e Grupos**, abra o grupo e clique em **Nova regra**.
+Para fechar uma quadra num evento, numa manutenção ou num feriado, ou para abrir horários extras, use as regras de locação. Em **Quadras › Locais e Grupos**, abra o grupo e clique em **Nova regra** (a tela mudou em 23/12/2026: tudo numa página só, com um resumo ao lado).
 
-1. **Nome da Regra** — aparece no horário bloqueado da agenda (ex.: "Manutenção").
-2. **Tipo de Regra**: **Inclusão** (abre horários a mais) ou **Exclusão** (bloqueia os horários).
-3. **Período de Vigência**: **Data de Início** (obrigatória) e **Data de Término** (vazia = tempo indeterminado).
-4. **Dias da Semana**: marque ao menos um.
-5. **Intervalo de Horário (Opcional)**: **Hora de Início** e **Hora de Término**. Sem horário, vale o dia inteiro.
-6. **Quadras**: marque ao menos um local do grupo.
-7. Clique em **Enviar**.
+1. **O que a regra faz**: **Bloquear horários** (ninguém reserva no período) ou **Abrir horários extras** (libera horários fora da grade da modalidade).
+2. **Nome**: aparece no horário bloqueado da agenda (ex.: "Torneio de Natal") e, se as luzes acenderem, no Home Assistant.
+3. **Quando**:
+   - **De** (obrigatório) e **Até**. **Só neste dia** copia a data de início; **Sem data final** deixa a regra valendo sem fim.
+   - **Dias da semana**: clique nos dias, ou use **Todos**, **Seg a sex** e **Fim de semana**.
+   - **Horário**: **Das** e **Às**, ou marque **O dia inteiro**. O término precisa ser depois do início, no mesmo dia.
+4. **Quadras**: clique nas quadras (ou em **Marcar todas**). A lâmpada ao lado do nome mostra que a quadra tem luz no Home Assistant.
+5. **Luzes das quadras** (só no bloqueio): veja a seção abaixo.
+6. Confira a frase do **Resumo** (ex.: "Bloqueia Quadra 1 e Quadra 2, das 18:00 às 22:00, aos sábados e domingos, de 24/12/2026 a 26/12/2026.") e clique em **Criar regra** (ou **Salvar alterações**).
 
-Na agenda, os horários atingidos por uma exclusão aparecem como **Bloqueado**, com o nome da regra. Para bloquear um dia de espaço social, veja o guia de Espaços Sociais.
+Se faltar alguma coisa, o Lara marca o campo em vermelho e nada do que você preencheu se perde.
 
-As regras existentes ficam na área **Regras de locação** do grupo, onde podem ser editadas ou removidas. Bloquear não cancela reservas já feitas: confira a agenda e cancele à parte o que for preciso.
+Na agenda, os horários atingidos por um bloqueio aparecem como **Bloqueado**, com o nome da regra. Para bloquear um dia de espaço social, veja o guia de Espaços Sociais.
+
+As regras ficam na área **Regras de locação** do grupo, em cartões: **Bloqueio** ou **Horário extra**, e **Vigente**, **Agendada** (começa depois de hoje) ou **Encerrada**. As encerradas ficam recolhidas em **Encerradas**. Use **Editar** ou a lixeira para excluir. Bloquear não cancela reservas já feitas: confira a agenda e cancele à parte o que for preciso.
+
+### Acender as luzes durante um bloqueio
+<!-- telas: place-group.index -->
+
+Bloqueio costuma ser evento, e evento precisa de luz. Ao criar um bloqueio, a tela pergunta **Acender as luzes durante o bloqueio?**:
+
+- **Sim, acender**: escolha o **Horário da luz**:
+  - **Mesmo horário do bloqueio**: a luz acende quando o bloqueio começa e apaga quando ele termina.
+  - **Estender a luz**: para acender antes ou apagar depois do bloqueio. Use os atalhos **Acender antes do início** e **Apagar depois do fim** (Na hora, 15 min, 30 min, 1h) ou digite a hora em **Acender às** e **Apagar às**. Exemplo: bloqueio das 18:00 às 20:00, luz das 17:00 às 20:15 (1h antes e 15 min depois). Se depois você mudar o horário do bloqueio, a luz vai junto e continua com a mesma folga.
+  - No bloqueio do **dia inteiro** não há atalho: digite a hora de acender e de apagar.
+
+  O Lara cria no **Home Assistant** um agendamento "Por horário" chamado **Bloqueio: \<nome da regra\>**, com as mesmas datas, os mesmos dias e as luzes das quadras marcadas. Apagar depois da meia-noite vale para a madrugada seguinte.
+- **Não**: a luz continua seguindo só as reservas e os agendamentos.
+
+A pergunta só aparece para quem tem a permissão **Home Assistant** ou **Quadras › Acender a luz da quadra pela agenda**, e só quando alguma quadra marcada tem luz cadastrada. Quem não tem essas permissões cria o bloqueio normalmente; para acender as luzes junto, peça a quem tem.
+
+O agendamento acompanha a regra: editar a regra (datas, dias, quadras, horário da luz) muda o agendamento, e excluir a regra ou trocá-la para **Abrir horários extras** apaga o agendamento. No cartão da regra, o selo **Luz 18:00–22:00** mostra que ela acende as luzes. No painel do Home Assistant, o agendamento aparece com o selo **Da regra de locação**.
 
 ## Resolver "esqueci a senha" do site do clube
 <!-- telas: site-accounts.index -->

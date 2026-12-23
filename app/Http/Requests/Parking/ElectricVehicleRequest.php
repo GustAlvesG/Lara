@@ -50,10 +50,10 @@ class ElectricVehicleRequest extends FormRequest
     {
         return [
             'member_id.*' => 'Busque e escolha o sócio.',
-            'chassis.required_if' => 'Informe o chassi, ou marque "Sem chassi / ilegível".',
-            'chassis.min' => 'O chassi precisa ter pelo menos 5 letras ou números.',
-            'chassis.max' => 'O chassi pode ter no máximo 30 letras ou números.',
-            'no_chassis_reason.*' => 'Explique por que o veículo está sem chassi (de 3 a 255 letras).',
+            'chassis.required_if' => 'Informe a identificação, ou marque "Sem identificação / ilegível".',
+            'chassis.min' => 'A identificação precisa ter pelo menos 5 letras ou números.',
+            'chassis.max' => 'A identificação pode ter no máximo 30 letras ou números.',
+            'no_chassis_reason.*' => 'Explique por que o veículo está sem identificação (de 3 a 255 letras).',
             'brand_model.max' => 'Marca e modelo: no máximo 80 letras.',
             'color.max' => 'Cor: no máximo 40 letras.',
             'notes.max' => 'Observação: no máximo 1000 letras.',

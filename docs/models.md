@@ -21,6 +21,7 @@ deletes, scopes globais, etc.).
 - **Tabela:** `schedule_rules` · **SoftDeletes** · eager load de `weekdays` por padrão
 - **`$fillable`:** `name`, `status_id`, `type`, `start_time`, `end_time`, `start_date`, `end_date`
 - **Relacionamentos:** `places()` belongsToMany Place (pivô `place_schedule_rule`) · `weekdays()` belongsToMany Weekday (pivô `week_days_schedule_rule`)
+- **Desde 23/12/2026:** `lightingOverride()` hasOne `HomeAssistantOverride` (`schedule_rule_id`, a luz do bloqueio) · frases `weekdaysLabel()`, `timeLabel()`, `periodLabel()` · `phase()` (vigente/agendada/encerrada; `status_id` não é lido pela grade) · gravar só pelo `ScheduleRuleWriter`.
 
 ### SchedulePayment
 - **Tabela:** `schedule_payments`

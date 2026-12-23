@@ -152,7 +152,21 @@ A regra criada aqui vale para **todos os funcionários** da empresa.
 
 **URL:** `lara.clubedosfuncionarios.com.br/company/{company_id}/worker/{worker_id}/rules/create`  
 **Botão:** "Nova Regra Individual" no perfil do funcionário  
-A regra criada aqui vale **somente para aquele funcionário** e sobrescreve as regras da empresa.
+A regra criada aqui vale **somente para aquele funcionário** e sobrescreve as regras da empresa enquanto estiver vigente.
+
+#### Liberação rápida (23/12/2026)
+
+**Botão:** "Liberar" ao lado do funcionário na lista de Empresas (sanfona Funcionários e resultados da busca) e na aba Funcionários do perfil da empresa; "Liberação rápida" no perfil do funcionário.  
+**Rota:** `POST /company/{company}/worker/{worker}/rules/quick` (`company.worker.rules.quick`, `CompanyAccessRulesController::quickRelease`), JSON, sem permissão própria (como o resto de Empresas).
+
+| Campo | Regra |
+|---|---|
+| `period` | `today`, `tomorrow` ou `range` |
+| `start_date`, `end_date` | só em `range`; início não antes de hoje, fim não antes do início |
+| `start_time`, `end_time` | opcionais, os dois ou nenhum, fim depois do início |
+| `description` | opcional (padrão "Liberação rápida") |
+
+Cria pela `CompanyService::quickRelease` uma regra individual `include`, todos os dias da semana, no período. Resposta: `{ok, message, allowed, worker_id, company_id, rule_id}` — `allowed` é o acesso recalculado agora, usado pela tela para trocar o selo sem recarregar (evento `quick-release:done` da janela `companies/partials/quick-release`). Funcionário de outra empresa: 404. Teste: `tests/Feature/CompanyQuickReleaseTest.php`.
 
 ---
 
@@ -188,8 +202,10 @@ Para cada funcionário no momento do acesso:
 
 **Prioridade de regras:**
 
-1. Se o funcionário tem **regras individuais** → somente elas são usadas
-2. Se **não tem regras individuais** → as regras gerais da empresa são usadas
+1. Se o funcionário tem **regras individuais vigentes** (hoje dentro de `start_date`–`end_date`) → somente elas são usadas
+2. Se **não tem regras individuais vigentes** → as regras gerais da empresa são usadas
+
+Até 23/12/2026 bastava existir regra individual, mesmo vencida, para as da empresa deixarem de valer — e o funcionário ficava bloqueado para sempre depois de uma liberação de um dia. Agora a regra individual vencida (ou futura) não conta (`CompanyService::validateRulesForAccess`).
 
 Uma regra está "ativa agora" quando a data atual está dentro do período de vigência, o dia da semana está marcado, e o horário atual está dentro da faixa (se definida).
 

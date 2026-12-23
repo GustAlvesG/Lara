@@ -98,17 +98,25 @@
         <div class="bg-surface rounded-2xl shadow-pop border border-line overflow-hidden">
             <div class="flex items-center justify-between px-6 py-4 border-b border-line bg-subtle">
                 <h3 class="text-lg font-extrabold text-ink">Regras de Acesso Individuais</h3>
-                <a href="{{ route('company.worker.rules.create', [$company->id, $worker->id]) }}"
-                   class="px-4 py-2 bg-grena text-white rounded-lg font-bold text-xs shadow-card hover:bg-grena-hover transition">
-                    Nova Regra Individual
-                </a>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button"
+                            x-data x-on:click="window.dispatchEvent(new CustomEvent('quick-release', {detail: {{ \Illuminate\Support\Js::from(['companyId' => $company->id, 'workerId' => $worker->id, 'name' => $worker->name, 'companyName' => $company->name]) }}}))"
+                            class="px-4 py-2 bg-grena-tint text-grena-ink rounded-lg font-bold text-xs hover:bg-grena hover:text-white transition">
+                        Liberação rápida
+                    </button>
+                    <a href="{{ route('company.worker.rules.create', [$company->id, $worker->id]) }}"
+                       class="px-4 py-2 bg-grena text-white rounded-lg font-bold text-xs shadow-card hover:bg-grena-hover transition">
+                        Nova Regra Individual
+                    </a>
+                </div>
             </div>
 
             <div class="p-6 space-y-4">
-                @if($worker->rules->isNotEmpty())
+                {{-- Só as vigentes substituem as da empresa (23/12/2026): vencida, volta a regra geral. --}}
+                @if($activeRules->isNotEmpty())
                     <div class="flex items-start gap-2 p-3 rounded-xl bg-warn-soft border border-warn/40 text-warn text-xs font-medium">
                         <svg class="w-4 h-4 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                        <span>Este funcionário possui regras individuais. As regras gerais da empresa <strong>não se aplicam</strong> a ele — apenas as regras abaixo determinam o acesso.</span>
+                        <span>Este funcionário tem regras individuais vigentes. Enquanto elas valem, as regras gerais da empresa <strong>não se aplicam</strong> a ele — apenas as regras abaixo determinam o acesso. Quando vencerem, ele volta a seguir as regras da empresa.</span>
                     </div>
                 @endif
 
@@ -137,4 +145,7 @@
 
     </div>
 
+    @include('companies.partials.quick-release')
+    {{-- No perfil a lista de regras é da própria página: recarrega para mostrar a nova. --}}
+    <div x-data x-on:quick-release:done.window="setTimeout(() => window.location.reload(), 1200)"></div>
 </x-app-layout>

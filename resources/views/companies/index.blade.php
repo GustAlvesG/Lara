@@ -60,7 +60,7 @@
                             $rulesCount   = $company->rules->count();
                         @endphp
 
-                        <div class="elements" data-company-id="{{ $company->id }}" data-details-url="{{ route('company.access-details', $company->id) }}">
+                        <div class="elements" data-company-id="{{ $company->id }}" data-company-name="{{ $company->name }}" data-details-url="{{ route('company.access-details', $company->id) }}">
                             <div class="flex h-full flex-col overflow-hidden rounded-card bg-surface shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-pop motion-reduce:hover:translate-y-0">
 
                                 <!-- Imagem + título: link para o perfil -->
@@ -184,9 +184,35 @@
         </div>
     </x-page>
 
+    @include('companies.partials.quick-release')
+
     <x-slot name="js">
         <script src="{{ asset('js/information/filter.js') }}"></script>
         <script>
+        // Escapa texto vindo do banco antes de virar HTML.
+        function escapeText(str) {
+            return String(str ?? '').replace(/[&<>"']/g, s => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[s]);
+        }
+
+        // Botão "Liberar" (liberação rápida, 23/12/2026): abre a janela de
+        // companies/partials/quick-release sem sair da lista.
+        function releaseButton(companyId, workerId, name, companyName) {
+            return `<button type="button" data-quick-release data-company-id="${companyId}" data-worker-id="${workerId}"
+                        data-name="${name}" data-company-name="${companyName}"
+                        class="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-grena-tint px-3 text-xs font-bold text-grena-ink transition hover:bg-grena hover:text-white"
+                        title="Liberar a entrada sem abrir o perfil">Liberar</button>`;
+        }
+
+        document.addEventListener('click', function (event) {
+            const btn = event.target.closest('[data-quick-release]');
+            if (!btn) return;
+            event.preventDefault();
+            window.dispatchEvent(new CustomEvent('quick-release', {detail: {
+                companyId: btn.dataset.companyId, workerId: btn.dataset.workerId,
+                name: btn.dataset.name, companyName: btn.dataset.companyName,
+            }}));
+        });
+
         (function () {
             const input      = document.getElementById('search-filter-text');
             const section    = document.getElementById('worker-results-section');
@@ -196,6 +222,7 @@
             let timer;
 
             function renderCard(w) {
+                w = Object.assign({}, w, {name: escapeText(w.name), company_name: escapeText(w.company_name), position: escapeText(w.position)});
                 const initials = w.name.split(' ').filter(Boolean).slice(0, 2).map(n => n[0]).join('').toUpperCase();
                 const avatar   = w.image
                     ? `<img src="${w.image}" alt="${w.name}" class="w-full h-full object-cover">`
@@ -206,13 +233,12 @@
                 const positionHtml = w.position  ? `<p class="text-xs text-ink-2">${w.position}</p>` : '';
 
                 return `
-                <a href="${w.worker_url}" class="block hover:scale-[1.02] transition duration-200">
-                    <div class="bg-surface rounded-xl border border-line shadow-card p-4 flex items-center gap-4">
-                        <div class="w-14 h-14 rounded-full bg-grena-tint flex items-center justify-center overflow-hidden flex-shrink-0">
+                <div class="bg-surface rounded-xl border border-line shadow-card p-4 flex items-center gap-4 transition hover:border-line-strong">
+                        <a href="${w.worker_url}" class="w-14 h-14 rounded-full bg-grena-tint flex items-center justify-center overflow-hidden flex-shrink-0">
                             ${avatar}
-                        </div>
+                        </a>
                         <div class="min-w-0 flex-1">
-                            <p class="font-bold text-ink truncate">${w.name}</p>
+                            <a href="${w.worker_url}" class="block font-bold text-ink truncate hover:text-grena-ink">${w.name}</a>
                             ${positionHtml}
                             ${cpfHtml}
                             ${phoneHtml}
@@ -226,8 +252,8 @@
                                 ${w.company_name}
                             </span>
                         </div>
-                    </div>
-                </a>`;
+                        ${releaseButton(w.company_id, w.id, w.name, w.company_name)}
+                    </div>`;
             }
 
             // Mantém visíveis as empresas que possuem funcionários correspondentes à busca,
@@ -293,6 +319,31 @@
                 })[s]);
             }
 
+            function accessBadge(allowed) {
+                return allowed
+                    ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-ok-soft text-ok whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-ok"></span>Acesso</span>'
+                    : '<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-danger-soft text-danger whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-danger"></span>Bloqueado</span>';
+            }
+
+            // Liberação rápida salva: troca o selo do funcionário e faz as regras
+            // da empresa recarregarem na próxima abertura (a nova regra está lá).
+            window.addEventListener('quick-release:done', function (event) {
+                const d = event.detail;
+                const card = document.querySelector(`#elements-container .elements[data-company-id="${d.companyId}"]`);
+                if (!card) return;
+                delete detailsCache[card.dataset.detailsUrl];
+                const row = card.querySelector(`[data-worker-row="${d.workerId}"] [data-access-badge]`);
+                if (row) row.innerHTML = accessBadge(d.allowed);
+                const rules = card.querySelector('[data-accordion="rules"]');
+                if (rules) {
+                    delete rules.dataset.loaded;
+                    if (!rules.querySelector('.accordion-panel').classList.contains('hidden')) {
+                        rules.querySelector('.accordion-panel').classList.add('hidden');
+                        rules.querySelector('button').click();
+                    }
+                }
+            });
+
             function fetchDetails(url) {
                 if (!detailsCache[url]) {
                     detailsCache[url] = fetch(url)
@@ -305,7 +356,7 @@
                 return detailsCache[url];
             }
 
-            function renderWorkers(list, workers) {
+            function renderWorkers(list, workers, card) {
                 if (!workers.length) {
                     list.innerHTML = '<li class="text-xs italic text-ink-3 py-1">Nenhum funcionário cadastrado.</li>';
                     return;
@@ -314,12 +365,11 @@
                 workers.sort((a, b) => a.name.localeCompare(b.name));
 
                 list.innerHTML = workers.map(w => {
-                    const badge = w.allowed
-                        ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-ok-soft text-ok whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-ok"></span>Acesso</span>'
-                        : '<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-danger-soft text-danger whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-danger"></span>Bloqueado</span>';
-                    return `<li class="flex items-center justify-between gap-2 py-1 border-b border-line last:border-0">
-                        <a href="${w.url}" class="text-sm text-ink hover:text-grena-ink truncate">${escapeHtml(w.name)}</a>
-                        ${badge}
+                    const badge = accessBadge(w.allowed);
+                    return `<li class="flex items-center justify-between gap-2 py-1 border-b border-line last:border-0" data-worker-row="${w.id}">
+                        <a href="${w.url}" class="min-w-0 flex-1 text-sm text-ink hover:text-grena-ink truncate">${escapeHtml(w.name)}</a>
+                        <span data-access-badge>${badge}</span>
+                        ${releaseButton(card.dataset.companyId, w.id, escapeHtml(w.name), escapeHtml(card.dataset.companyName))}
                     </li>`;
                 }).join('');
             }
@@ -374,7 +424,7 @@
 
                 fetchDetails(card.dataset.detailsUrl)
                     .then(data => {
-                        if (type === 'workers') renderWorkers(list, data.workers || []);
+                        if (type === 'workers') renderWorkers(list, data.workers || [], card);
                         else renderRules(list, data.rules || []);
                         wrapper.dataset.loaded = 'true';
                     })

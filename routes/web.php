@@ -579,6 +579,8 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
         Route::group(['prefix' => '{company}/worker/{worker}/rules'], function () {
             Route::get('/create', [CompanyRulesController::class, 'createForWorker'])->name('company.worker.rules.create');
             Route::post('/', [CompanyRulesController::class, 'store'])->name('company.worker.rules.store');
+            // Liberação rápida pela lista, sem abrir o perfil (JSON, 23/12/2026).
+            Route::post('/quick', [CompanyRulesController::class, 'quickRelease'])->name('company.worker.rules.quick');
         });
     });
 
@@ -615,11 +617,12 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
         Route::resource('place-group', PlaceGroupController::class);
 
         Route::group(['prefix' => 'place-group'], function () {
-            Route::get('/{id}/schedule/rule/create', [PlaceGroupController::class, 'createScheduleRule'])->name('place-group.createScheduleRule');
+            // Regras de locação (23/12/2026: telas novas, envio por fetch, luz do bloqueio).
+            Route::get('/{id}/schedule/rule/create', [ScheduleRulesController::class, 'create'])->whereNumber('id')->name('place-group.createScheduleRule');
             Route::post('/schedule/rule', [ScheduleRulesController::class, 'store'])->name('schedule-rules.store');
-            Route::get('/schedule/rule/{id}/edit', [PlaceGroupController::class, 'editScheduleRule'])->name('place-group.editScheduleRule');
-            Route::put('/schedule/rule/{id}', [PlaceGroupController::class, 'updateScheduleRule'])->name('place-group.updateScheduleRule');
-            Route::delete('/schedule/rule/{id}', [PlaceGroupController::class, 'destroyScheduleRule'])->name('place-group.destroyScheduleRule');
+            Route::get('/schedule/rule/{id}/edit', [ScheduleRulesController::class, 'edit'])->whereNumber('id')->name('place-group.editScheduleRule');
+            Route::put('/schedule/rule/{id}', [ScheduleRulesController::class, 'update'])->whereNumber('id')->name('place-group.updateScheduleRule');
+            Route::delete('/schedule/rule/{id}', [ScheduleRulesController::class, 'destroy'])->whereNumber('id')->name('place-group.destroyScheduleRule');
 
             Route::get('/{id}/place/create', [PlaceGroupController::class, 'createPlace'])->name('place-group.createPlace');
             Route::post('/place', [PlaceGroupController::class, 'storePlace'])->name('place-group.storePlace');

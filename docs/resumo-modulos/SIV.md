@@ -98,13 +98,14 @@ URL com `FtpController::imageUrl()` (codifica espaço e `&`). Não há `storage:
 
 ## Motos elétricas (14/12/2026)
 
-Motos e scooters elétricas dos sócios, sem placa: sócio (MultiClubes), chassi e 1 a 3 fotos. Só
+Motos e scooters elétricas dos sócios, sem placa: sócio (MultiClubes), identificação e 1 a 3 fotos. Só
 cadastro e consulta, não mexe na cancela. Completo em
 [motos-eletricas.md](../funcionalidades/motos-eletricas.md).
 
 - Gravar **só** pelo `App\Services\Parking\ElectricVehicleService`: nome e matrícula vêm do
   MultiClubes na hora (`ElectricVehicleMemberDirectory`, só sócio ativo) e ficam copiados.
-- Chassi único **entre os ativos** pela coluna `active_chassis` (nula na baixa e no "sem chassi").
+- Na tela é **Identificação** (desde 23/12/2026); no código, banco e API segue `chassis` — não renomeie.
+- Identificação única **entre os ativos** pela coluna `active_chassis` (nula na baixa e no "sem identificação").
   Não troque por índice em `chassis`: o mesmo veículo volta no nome de outro sócio.
 - Nada se exclui: baixa (`retired_at`) e reativar.
 - Fotos no disco privado `local` (`siv/motos-eletricas/{id}`), só pelas rotas com permissão ou

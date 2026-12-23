@@ -30,7 +30,7 @@ class ElectricVehicleApiController extends Controller
             return response()->json([
                 'ok' => false,
                 'error' => 'term_required',
-                'message' => 'Informe a matrícula, o nome, o chassi, o modelo ou a cor (pelo menos 2 letras ou números).',
+                'message' => 'Informe a matrícula, o nome, a identificação, o modelo ou a cor (pelo menos 2 letras ou números).',
             ], 422);
         }
 

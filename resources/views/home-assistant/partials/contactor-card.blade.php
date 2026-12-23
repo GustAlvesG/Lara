@@ -125,7 +125,7 @@
                 @disabled($control === 'on')
                 title="Liga agora e mantém ligado até o fim do dia"
                 class="inline-flex items-center justify-center gap-1.5 py-2 rounded-lg transition
-                    {{ $control === 'on' ? 'bg-ink text-white shadow-card cursor-default' : 'text-ink-2 hover:text-ink' }}">
+                    {{ $control === 'on' ? 'bg-ok text-white dark:text-canvas shadow-card cursor-default' : 'text-ink-2 hover:text-ink' }}">
                 Ligado
             </button>
             <button type="submit" name="state" value="off"

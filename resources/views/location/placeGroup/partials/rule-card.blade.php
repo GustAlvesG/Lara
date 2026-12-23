@@ -1,145 +1,84 @@
+{{--
+    Cartão de uma regra de locação (23/12/2026). Na modalidade, com Editar e
+    Excluir; no formulário do local (`$checkbox`), com a caixa "Vale para este
+    local". A regra vale pelas datas (Vigente / Agendada / Encerrada): o
+    status_id da tabela não é lido pela grade de horários.
+--}}
 @php
-    // Lógica de Cores e Estilos baseada no Tipo
-    $isInclude = $rule->type == 'include';
-    $mainColor = $isInclude ? 'indigo' : 'red';
-    
-    // Status
-    $isActive = $rule->status_id == 1;
-    $statusClasses = $isActive 
-        ? 'bg-ok-soft text-ok border-ok/40' 
-        : 'bg-subtle text-ink-2 border-line';
-
-    // Badge de Tipo
-    $typeBadge = $isInclude 
-        ? 'bg-grena-tint text-grena-ink border-grena/40' 
-        : 'bg-danger-soft text-danger border-danger/40';
+    $isExclude = $rule->isExclude();
+    $phase = $rule->phase();
+    $phaseKind = [
+        \App\Models\ScheduleRules::PHASE_ACTIVE => ['ok', 'Vigente'],
+        \App\Models\ScheduleRules::PHASE_UPCOMING => ['warn', 'Agendada'],
+        \App\Models\ScheduleRules::PHASE_ENDED => ['off', 'Encerrada'],
+    ][$phase];
+    $lights = $rule->relationLoaded('lightingOverride') ? $rule->lightingOverride : null;
+    // No formulário do local (PlaceGroupController::filterRules) `places` chega como array de arrays.
+    $placeList = collect($rule->places ?? []);
+    $placeNames = $placeList->map(fn ($p) => is_array($p) ? ($p['name'] ?? '') : $p->name)->filter();
+    $lightWindow = $lights?->windows->first();
 @endphp
 
-<div class="group relative bg-surface rounded-3xl shadow-card hover:shadow-pop border border-line transition-all duration-300 overflow-hidden">
-    
-    <!-- Barra Lateral de Identificação -->
-    <div class="absolute left-0 top-0 bottom-0 w-1.5 {{ $isInclude ? 'bg-grena' : 'bg-danger' }}"></div>
+<article class="relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface p-5 pl-6 transition hover:border-line-strong {{ $phase === \App\Models\ScheduleRules::PHASE_ENDED ? 'opacity-70' : '' }}">
+    <span class="absolute inset-y-0 left-0 w-1.5 {{ $isExclude ? 'bg-danger' : 'bg-grena' }}" aria-hidden="true"></span>
 
-    <div class="p-5 pl-7">
-        <!-- Cabeçalho: Nome e Status -->
-        <div class="flex justify-between items-start">
-            <div class="flex-grow">
-                <div class="flex items-center gap-2 mb-1">
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border {{ $typeBadge }}">
-                        {{ $isInclude ? 'Inclusão' : 'Exclusão' }}
-                    </span>
-                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border {{ $statusClasses }}">
-                        {{ $isActive ? 'Ativo' : 'Inativo' }}
-                    </span>
-                </div>
-                <h3 class="text-lg font-extrabold text-ink leading-tight">
-                    {{ $rule->name ?? 'Regra #' . $loop->iteration }}
-                </h3>
-            </div>
-
-            <!-- Preço/Horário em destaque -->
-            <div class="flex-shrink-0 text-right">
-                <div class="bg-ink text-canvas px-3 py-1.5 rounded-xl shadow-card border border-line-strong">
-                    <p class="text-[8px] font-black text-ink-3 uppercase tracking-widest leading-none mb-1 text-center">Horário</p>
-                    <p class="text-sm text-center font-black whitespace-nowrap leading-none">
-                        @if ($rule->start_time == $rule->end_time && $rule->start_time == null)
-                            <span class="text-xs text-ink-3">Todos</span>
-                        @else
-                            {{ $rule->start_time ? \Carbon\Carbon::parse($rule->start_time)->format('H:i') : '--:--' }} 
-                            - 
-                            {{ $rule->end_time ? \Carbon\Carbon::parse($rule->end_time)->format('H:i') : '--:--' }}
-                        @endif
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Conteúdo Principal -->
-        <div class="space-y-4">
-            <!-- Vigência (Data) -->
-            <div class="flex items-center text-xs text-ink-2">
-                <svg class="w-4 h-4 mr-2 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                </svg>
-                <span class="font-bold">Vigência:</span>
-                @if ($rule->start_date == $rule->end_date && $rule->start_date == null)
-                    <span class="ml-1 italic">Período não definido</span>
-                @else
-                    <span class="ml-1 text-ink font-extrabold">
-                        {{ $rule->start_date ? \Carbon\Carbon::parse($rule->start_date)->format('d/m/y') : '∞' }}
-                        <span class="mx-1 text-ink-3">à</span>
-                        {{ $rule->end_date ? \Carbon\Carbon::parse($rule->end_date)->format('d/m/y') : '∞' }}
-                    </span>
-                @endif
-            </div>
-
-            <!-- Dias da Semana (Visual) -->
-            <div class="flex gap-1.5 overflow-x-auto pb-1 hide-scrollbar">
-                @php
-                    $allDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'];
-                    // Verifica se weekdays é uma relação ou array para extrair nomes
-                    $activeDays = $rule->weekdays ? $rule->weekdays->pluck('short_name_pt')->map(fn($day) => ucfirst($day))->toArray() : [];
-                @endphp
-                @foreach($allDays as $day)
-                    @php $isActiveDay = in_array($day, $activeDays); @endphp
-                    <div class="w-8 h-8 flex items-center justify-center rounded-lg text-[10px] font-black transition-all duration-300
-                        {{ $isActiveDay 
-                            ? ($isInclude ? 'bg-grena text-white' : 'bg-danger text-white dark:text-canvas') 
-                            : 'bg-subtle text-ink-3' }}">
-                        {{ substr($day, 0, 1) }}
-                    </div>
-                @endforeach
-            </div>
-
-            <!-- LISTAGEM DE LOCAIS (NOVO) -->
-            @if($rule->places && count($rule->places) > 0)
-            <div class="pt-2">
-                <p class="text-[9px] font-black text-ink-3 uppercase tracking-widest mb-2">Locais Vinculados</p>
-                <div class="flex flex-wrap gap-1.5">
-                    @foreach($rule->places as $placeItem)
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-subtle border border-line text-[10px] font-bold text-ink-2 transition hover:border-grena/40">
-                            <svg class="w-2.5 h-2.5 mr-1 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
-                            {{ $placeItem->name ?? '' }}
-                        </span>
-                    @endforeach
-                </div>
-            </div>
-            @endif
-        </div>
-
-
-        <!-- Footer: Ações ou Checkbox -->
-        <div class="mt-6 flex items-center justify-between">
-            @isset($checkbox)
-                <label class="flex items-center cursor-pointer group/check">
-                    <input type="checkbox" name="rules[]" value="{{ $rule->id }}" 
-                        @if (isset($rule->places) && isset($place) && collect($rule->places)->contains('id', $place->id)) checked @endif
-                        class="w-5 h-5 rounded border-line-strong text-grena-ink focus:ring-grena-tint transition cursor-pointer">
-                    <span class="ml-2 text-sm font-bold text-ink-2 group-hover/check:text-grena-ink">Habilitar para este local</span>
-                </label>
-            @else
-                <div class="flex gap-2 w-full">
-                    <a href="{{ route('place-group.editScheduleRule', $rule->id) }}" 
-                       class="flex-1 inline-flex justify-center items-center px-4 py-2 bg-grena-tint text-grena-ink font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-grena-hover hover:text-white transition duration-200 shadow-card border border-grena/40">
-                        <svg class="w-3 h-3 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                        Editar
-                    </a>
-                    <form action="{{ route('place-group.destroyScheduleRule',$rule->id) }}" method="POST" class="flex-shrink-0">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" 
-                                onclick="return confirm('Tem certeza que deseja deletar?')"
-                                class="p-2 bg-danger-soft text-danger rounded-xl hover:bg-danger hover:text-white dark:hover:text-canvas transition duration-200 border border-danger/40">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                        </button>
-                    </form>
-                </div>
-            @endisset
-        </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+        <x-pill :kind="$isExclude ? 'danger' : 'info'" :icon="false">{{ $isExclude ? 'Bloqueio' : 'Horário extra' }}</x-pill>
+        <x-pill :kind="$phaseKind[0]">{{ $phaseKind[1] }}</x-pill>
+        @if ($lights)
+            <span class="inline-flex h-[26px] items-center gap-1 rounded-full bg-warn-soft px-2.5 text-[12.5px] font-bold text-warn"
+                  title="Agendamento do Home Assistant: {{ $lights->name }}{{ $lights->is_active ? '' : ' (pausado)' }}">
+                <x-icon name="bulb" class="h-3.5 w-3.5" />
+                Luz {{ $lightWindow ? substr($lightWindow->turn_on_at, 0, 5) . '–' . substr($lightWindow->turn_off_at, 0, 5) : '' }}{{ $lights->is_active ? '' : ' · pausada' }}
+            </span>
+        @endif
     </div>
-</div>
 
-<style>
-    .hide-scrollbar::-webkit-scrollbar { display: none; }
-    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-</style>
+    <h3 class="mt-2.5 text-base font-bold leading-snug text-ink">{{ $rule->name ?: 'Regra sem nome' }}</h3>
+
+    <dl class="mt-3 flex flex-col gap-1.5 text-sm text-ink-2">
+        <div class="flex items-start gap-2">
+            <dt class="sr-only">Período</dt>
+            <x-icon name="calendar" class="mt-0.5 h-4 w-4 shrink-0 text-ink-3" />
+            <dd>{{ $rule->periodLabel() }}</dd>
+        </div>
+        <div class="flex items-start gap-2">
+            <dt class="sr-only">Dias e horário</dt>
+            <x-icon name="clock" class="mt-0.5 h-4 w-4 shrink-0 text-ink-3" />
+            <dd><span class="font-semibold text-ink">{{ $rule->timeLabel() }}</span> · {{ $rule->weekdaysLabel() }}</dd>
+        </div>
+        @if ($placeNames->isNotEmpty())
+            <div class="flex items-start gap-2">
+                <dt class="sr-only">Quadras</dt>
+                <x-icon name="grid" class="mt-0.5 h-4 w-4 shrink-0 text-ink-3" />
+                <dd>{{ $placeNames->join(', ', ' e ') }}</dd>
+            </div>
+        @endif
+    </dl>
+
+    <div class="mt-auto pt-4">
+        @isset($checkbox)
+            <label class="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-2 hover:text-ink">
+                <input type="checkbox" name="rules[]" value="{{ $rule->id }}"
+                    @if (isset($place) && $placeList->contains(fn ($p) => (int) (is_array($p) ? ($p['id'] ?? 0) : $p->id) === (int) $place->id)) checked @endif
+                    class="h-5 w-5 rounded border-line-strong text-grena focus:ring-grena-tint">
+                Vale para este local
+            </label>
+        @else
+            <div class="flex items-center gap-2">
+                <x-secondary-button-a href="{{ route('place-group.editScheduleRule', $rule->id) }}" class="flex-1 justify-center">
+                    <x-icon name="pencil" class="h-4 w-4" /> Editar
+                </x-secondary-button-a>
+                <form action="{{ route('place-group.destroyScheduleRule', $rule->id) }}" method="POST"
+                      onsubmit="return confirm(@js($lights ? 'Excluir a regra "' . $rule->name . '"? O agendamento de luz dela no Home Assistant também sai.' : 'Excluir a regra "' . $rule->name . '"?'))">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" aria-label="Excluir a regra {{ $rule->name }}" title="Excluir"
+                            class="grid h-10 w-10 place-items-center rounded-full text-ink-3 transition hover:bg-danger-soft hover:text-danger focus:outline-none focus-visible:ring-4 focus-visible:ring-grena-tint">
+                        <x-icon name="trash" class="h-4 w-4" />
+                    </button>
+                </form>
+            </div>
+        @endisset
+    </div>
+</article>

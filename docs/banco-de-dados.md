@@ -18,7 +18,7 @@ Visão geral do esquema: migrações, seeders e factories. Os detalhes de cada e
 | **Sócios** | `members` |
 | **Espaços** | `place_groups`, `places`, `weekdays`, `week_days_place_group` (pivô), `place_conflicts` (pares de espaços que não podem ser usados no mesmo dia) |
 | **Espaços sociais** | `social_bookings`, `social_booking_items`, `social_booking_guests`, `social_beverages` |
-| **Agendamento** | `schedule_rules`, `place_schedule_rule` (pivô), `week_days_schedule_rule` (pivô), `schedules`, `schedule_payments`, `status`, `status_config` |
+| **Agendamento** | `schedule_rules`, `place_schedule_rule` (pivô), `week_days_schedule_rule` (pivô), `schedules`, `schedule_payments`, `status`, `status_config`. Bloqueio com luz: `home_assistant_overrides.schedule_rule_id` (23/12/2026, sem FK, índice `hao_schedule_rule_idx`) |
 | **Freelancers** | `freelancers`, `function_freelancers`, `freelancer_services` |
 | **Funcionários** | `employees` (cadastro do RH; CPF só dígitos, `sector_id` obrigatório, `source`), `employee_absences` |
 | **Banco de horas** | `time_entries`, `time_adjustments`, `banco_de_horas` (e `employees`, acima) |

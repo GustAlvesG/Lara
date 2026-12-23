@@ -20,7 +20,7 @@
 
         @include('partials.alerts')
 
-        <x-search-bar placeholder="Matrícula, nome, chassi, modelo ou cor" :filters="['status']">
+        <x-search-bar placeholder="Matrícula, nome, identificação, modelo ou cor" :filters="['status']">
             <x-slot:controls>
                 <x-select-input name="status" aria-label="Situação" class="!h-12 !w-auto !rounded-full" onchange="this.form.submit()">
                     @foreach ($statuses as $value => $label)
@@ -33,7 +33,7 @@
         @if ($vehicles->isEmpty())
             <x-empty-state icon="bolt">
                 @if ($term !== '')
-                    Nada encontrado para <b class="text-ink">{{ $term }}</b>. A matrícula precisa estar inteira; do chassi, basta um pedaço.
+                    Nada encontrado para <b class="text-ink">{{ $term }}</b>. A matrícula precisa estar inteira; da identificação, basta um pedaço.
                 @elseif ($status === 'baixados')
                     Nenhum cadastro com baixa.
                 @else

@@ -231,7 +231,7 @@ class ElectricVehicleService
             ->first();
 
         if ($other) {
-            $this->fail('chassis', "Este chassi já está cadastrado para {$other->member_name} (matrícula {$other->title_code}). Se a moto mudou de dono, dê baixa naquele cadastro antes.");
+            $this->fail('chassis', "Esta identificação já está cadastrada para {$other->member_name} (matrícula {$other->title_code}). Se a moto mudou de dono, dê baixa naquele cadastro antes.");
         }
     }
 
@@ -241,7 +241,7 @@ class ElectricVehicleService
         try {
             $write();
         } catch (UniqueConstraintViolationException) {
-            $this->fail('chassis', 'Este chassi acabou de ser cadastrado por outra pessoa. Busque pelo chassi para conferir.');
+            $this->fail('chassis', 'Esta identificação acabou de ser cadastrada por outra pessoa. Busque pela identificação para conferir.');
         }
     }
 

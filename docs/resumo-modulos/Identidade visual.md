@@ -314,6 +314,15 @@ que gravam algo (Enter na busca não pode enviar o formulário).
   ícones gigantes).
 - **Classe montada por variável não entra no build** (`"bg-{$cor}-100"`). Escreva a classe
   inteira, ou use estilo inline com tokens.
+- **Aba ou botão alternável com Alpine: o estado vai só por `aria-selected`/`aria-pressed`**
+  (`aria-selected:bg-white aria-selected:text-…`), nunca a mesma cor no `class` do Blade **e** no
+  `:class`. O Alpine só remove a classe que ele mesmo pôs: a cor que o Blade escreveu fica para
+  sempre, e duas cores de texto brigam pela ordem do CSS. Foi o que deixou as abas
+  Placa | Pessoa | Horário do SIV brancas com texto branco (corrigido em 23/12/2026).
+- **Fundo claro fixo pede texto de cor fixa.** `bg-white text-ink` some no tema escuro (`ink`
+  vira quase branco). Em faixa escura dos dois temas, use a cor da faixa
+  (`text-[rgb(var(--siv-night))]`, `text-[rgb(var(--res-court))]`); em botão "ligado", `bg-ok
+  text-white dark:text-canvas`, não `bg-ink text-white`.
 - **`@class([...])` dentro de `class="..."` não funciona** — vira texto no atributo. Use o
   `@class` no lugar do `class`, ou um `x-pill`.
 - **Campos de formulário**: uma camada base em `app.css` já dá tokens a `input`/`select`/`textarea`;

@@ -22,7 +22,7 @@
         @if ($vehicle->chassis)
             <span class="min-w-0 break-all font-mono text-[13px] text-ink">{{ $vehicle->chassis }}</span>
         @else
-            <x-pill kind="warn" :icon="false">Sem chassi</x-pill>
+            <x-pill kind="warn" :icon="false">Sem identificação</x-pill>
         @endif
         @unless ($vehicle->isActive())
             <x-pill kind="off">Baixa</x-pill>

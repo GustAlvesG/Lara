@@ -25,40 +25,7 @@ class ScheduleRulesService
     }
 
 
-    public function store(Request $request){
-
-        $validated = $request->all();
-
-        foreach ($validated['places'] as $key => $place) {
-            $places[] = $place;
-        }
-        foreach($validated['weekdays'] as $key => $day){
-            $days[] = $day;
-        }
-        
-        DB::beginTransaction();
-        try {
-            // Logic to store a ScheduleRule
-            $rule = ScheduleRules::create($validated);
-
-            if(isset($places)){
-                $rule->places()->attach($places);
-            }
-
-            if(isset($days)){
-                $rule->weekdays()->attach($days);
-            }
-
-            DB::commit();
-        } catch (\Exception $e) {
-            DB::rollBack();
-            throw $e;
-        }
-
-        $group = Place::find($places[0])->group;
-
-        return ['rule' => $rule, 'place_group_id' => $group->id];
-    }
+    // Gravar regra: App\Services\ScheduleRuleWriter (23/12/2026).
 
     public function getFilteredRulesByPlaceGroup($placeGroup){
 
@@ -70,7 +37,7 @@ class ScheduleRulesService
 
         $rules = ScheduleRules::whereHas('places', function($query) use ($placeGroup) {
             $query->where('place_group_id', $placeGroup->id);
-        })->with('places')->get();
+        })->with(['places', 'lightingOverride.windows'])->get();
        
 
         return $rules;

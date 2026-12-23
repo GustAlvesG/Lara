@@ -129,6 +129,12 @@ antigas com `str_contains(..., 'http')` continuam certas. Na API da iluminação
 
 ## Regras que costumam pegar
 
+- **Regra de locação** (bloqueio ou horário extra): gravar só pelo `ScheduleRuleWriter`, que
+  também cria, reescreve e apaga o agendamento de luz do Home Assistant amarrado ao bloqueio
+  (`home_assistant_overrides.schedule_rule_id`). Validação no `ScheduleRuleRequest`; tela com
+  envio por `fetch` (JSON). Detalhes em `docs/funcionalidades/espacos-e-grupos.md` §3
+  (desde 23/12/2026).
+
 - **Grade** em `ScheduleRulesService::getTimeOptions()`: slots → dia da semana → janela de venda
   → antecedência → include/exclude → colisão → encerrados → preço.
 - **Colisão** (`checkColide`) compara só as horas no espaço; cancelado e expirado não ocupam.
@@ -168,6 +174,7 @@ Rede: `RedeItauService` (token em cache 55 s, `getTransaction`, `refundPayment` 
 | `app/Http/Controllers/ScheduleLightingController.php` | Acender a luz da quadra pela agenda. |
 | `app/Http/Controllers/SchedulePaymentController.php` | Pagamento, baixa manual (`storeManual`), consulta na Rede, estorno. |
 | `app/Services/SchedulesService.php`, `ScheduleRulesService.php`, `SchedulePricingService.php`, `PlaceGroupService.php`, `PlaceService.php` | Regras. |
+| `app/Services/ScheduleRuleWriter.php`, `app/Http/Requests/ScheduleRuleRequest.php` | Gravação e validação das regras de locação (com a luz do bloqueio). |
 | `app/Services/RedeItauService.php`, `SchedulePaymentService.php`, `ManualPaymentService.php` | Pagamento. |
 | `app/Services/SchedulePaymentReport.php` | Filtros da lista de pagamentos e extração CSV. |
 | `resources/views/payments/partials/manual-fields.blade.php` | Campos da baixa manual (forma, data, comprovante). |
@@ -184,5 +191,5 @@ Rede: `RedeItauService` (token em cache 55 s, `getTransaction`, `refundPayment` 
 `tests/Feature/Social/*` (fluxo e API, sobre as migrations reais via `Tests\Concerns\CreatesSocialBookingSchema`),
 `tests/Feature/Rebrand/EspacosSociaisScreensTest.php`, `tests/Feature/Payments/ManualPaymentTest.php`,
 `tests/Feature/Rebrand/BaixaManualScreensTest.php`, `tests/Feature/Payments/PaymentReportTest.php`,
-`tests/Feature/ScheduleLightingTest.php`.
+`tests/Feature/ScheduleLightingTest.php`, `tests/Feature/ScheduleRuleWriterTest.php` (regras de locação e luz do bloqueio).
 Confira o isolamento SQLite do `phpunit.xml` antes de rodar.

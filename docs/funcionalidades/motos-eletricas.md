@@ -2,7 +2,9 @@
 
 ## O que é
 
-Cadastro das motos e scooters elétricas dos sócios (14/12/2026). Elas **não têm placa**, então a câmera da portaria não as identifica. A secretaria cadastra o sócio, o número do chassi e de 1 a 3 fotos; a portaria consulta no Lara ou no app da guarita.
+Cadastro das motos e scooters elétricas dos sócios (14/12/2026). Elas **não têm placa**, então a câmera da portaria não as identifica. A secretaria cadastra o sócio, a identificação (normalmente o número do chassi) e de 1 a 3 fotos; a portaria consulta no Lara ou no app da guarita.
+
+> **Nome na tela (23/12/2026):** as telas, as mensagens e o guia dizem **Identificação** (antes, "Chassi"), porque nem toda moto tem o chassi legível e às vezes se usa outro número gravado. No código, no banco e na API o campo continua `chassis` / `active_chassis` / `no_chassis` — não renomeie: a API da guarita depende dele.
 
 É só cadastro e consulta: **não abre cancela nem registra entrada**.
 
@@ -28,14 +30,14 @@ As duas nascem sem setor (catálogo `App\Authorization\Permissions`, criado no d
 | `PUT /electric-vehicles/{id}/reactivate` | `.reactivate` | Desfaz a baixa |
 | `GET /electric-vehicles/members?term=` | `.members` | Busca de sócio do formulário (JSON) |
 
-O formulário (`parking/electric/partials/form`, Alpine `evForm`) envia por `fetch`. Assim, um erro de chassi repetido não faz a pessoa perder as fotos já tiradas. As fotos são reduzidas no aparelho antes de subir.
+O formulário (`parking/electric/partials/form`, Alpine `evForm`) envia por `fetch`. Assim, um erro de identificação repetida não faz a pessoa perder as fotos já tiradas. As fotos são reduzidas no aparelho antes de subir.
 
 ## Regras
 
 - **Sócio:** titular ou dependente ativo, de título ativo e fora dos tipos especiais (`TitleMemberLookup::EXCLUDED_TITLE_TYPES`). Nome e matrícula vêm do MultiClubes **ao gravar**, nunca do formulário, e ficam copiados no cadastro: a busca funciona com o MultiClubes fora do ar. A cópia não se atualiza sozinha se o sócio mudar de título.
 - **Edição:** só volta ao MultiClubes quando o sócio muda.
-- **Chassi:** guardado em maiúsculas, só letras e números (5 a 30). Obrigatório, ou **Sem chassi / ilegível** com o motivo.
-- **Chassi único entre os ativos:** a coluna `active_chassis` repete o chassi enquanto o cadastro está ativo e tem índice único. Na baixa ela fica nula, e o mesmo chassi pode ser cadastrado para outro sócio.
+- **Identificação** (`chassis`): guardada em maiúsculas, só letras e números (5 a 30). Obrigatória, ou **Sem identificação / ilegível** com o motivo.
+- **Identificação única entre os ativos:** a coluna `active_chassis` repete a identificação enquanto o cadastro está ativo e tem índice único. Na baixa ela fica nula, e a mesma identificação pode ser cadastrado para outro sócio.
 - **Fotos:** de 1 a 3. JPG, PNG ou WEBP de até 15 MB, reprocessadas pelo `App\Services\Images\PhotoReencoder` (gira pelo EXIF, tira a localização, grava JPEG de até 1600 px e miniatura de 480 px). Ficam no disco **privado** `local`, em `storage/app/siv/motos-eletricas/{id}/`, sem URL pública.
 - **Nada se exclui:** quem vendeu recebe baixa, que pode ser desfeita. Cadastro com baixa não se edita.
 
@@ -45,7 +47,7 @@ O formulário (`parking/electric/partials/form`, Alpine `evForm`) envia por `fet
 
 - matrícula **inteira** (um pedaço traria outra família);
 - parte do nome, da marca/modelo ou da cor;
-- chassi inteiro ou um pedaço de 3 ou mais letras e números, com ou sem espaço e hífen;
+- identificação inteira ou um pedaço de 3 ou mais letras e números, com ou sem espaço e hífen;
 - com várias palavras, todas precisam casar, cada uma em qualquer campo ("scooter vermelha").
 
 Na **busca por pessoa** do SIV, o resultado de um sócio mostra também as motos elétricas ativas da matrícula dele (`PersonSearch::electricVehicles`), para quem tem uma das duas permissões.
@@ -77,10 +79,10 @@ Escopo `portaria` (`api_token:portaria`), só consulta e só cadastros ativos. C
 }
 ```
 
-- `chassis` vem `null` quando não há chassi ou ele está ilegível.
+- `chassis` (a identificação) vem `null` quando não há identificação ou ela está ilegível. O app da guarita mostra esse campo com o rótulo **Identificação**.
 - Termo curto demais ou longo demais: 422 com `error: term_required`.
 - A foto (`path`) devolve `image/jpeg` e pede o **mesmo token**. Cadastro com baixa responde 404.
-- CPF, telefone, observação e o motivo do "sem chassi" não saem na API.
+- CPF, telefone, observação e o motivo do "sem identificação" não saem na API.
 
 Mudou o formato? Atualize o prompt [motos-eletricas-consulta-prompt.md](../prompts/LaraExternos/motos-eletricas-consulta-prompt.md).
 
