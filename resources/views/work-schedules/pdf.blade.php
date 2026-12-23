@@ -1,13 +1,14 @@
 {{--
     PDF da versão publicada, para o mural. Desde 21/12/2026: A4 em pé, uma
-    tabela por semana de domingo a sábado, "HH:MM a HH:MM" na linha de cada
+    tabela por semana de segunda a domingo (desde 23/12/2026; era domingo a
+    sábado), "HH:MM a HH:MM" na linha de cada
     funcionário, e dá para tirar só de alguns (funcionarios[] na URL; o
     controller já filtrou $employees). CSS próprio: o dompdf não lê o Tailwind.
 --}}
 @php
     use App\Services\WorkSchedule\Fmt;
 
-    $dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    $dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     $hasCompensation = false;
 @endphp
 <!DOCTYPE html>
@@ -110,7 +111,7 @@
         </tbody>
     </table>
 
-    <p class="legend">Horário de entrada a saída; o intervalo de refeição fica dentro dele. Semanas de domingo a sábado.
+    <p class="legend">Horário de entrada a saída; o intervalo de refeição fica dentro dele. Semanas de segunda a domingo.
         @if ($hasCompensation) "Compensação": a saída do dia mudou sobre o turno (acordo de compensação semanal). @endif
         @foreach ($holidays as $date => $name) · {{ \Illuminate\Support\Carbon::parse($date)->format('d/m') }}: {{ $name }} @endforeach
     </p>

@@ -304,7 +304,7 @@ class WorkScheduleController extends Controller
     }
 
     /**
-     * PDF da versão (A4 em pé, uma tabela por semana de domingo a sábado, com
+     * PDF da versão (A4 em pé, uma tabela por semana de segunda a domingo, com
      * "HH:MM a HH:MM" em cada dia). `funcionarios[]` tira o PDF só de quem foi
      * escolhido; sem ele, sai todo mundo da versão.
      */
@@ -341,8 +341,9 @@ class WorkScheduleController extends Controller
     }
 
     /**
-     * Semanas do PDF, de domingo a sábado, cobrindo o mês. Dia de fora do mês
-     * fica null (célula vazia).
+     * Semanas do PDF, de segunda a domingo (a mesma semana das regras, desde
+     * 23/12/2026; antes era domingo a sábado), cobrindo o mês. Dia de fora do
+     * mês fica null (célula vazia).
      *
      * @return list<list<CarbonImmutable|null>>
      */
@@ -350,7 +351,7 @@ class WorkScheduleController extends Controller
     {
         $start = $schedule->monthStart();
         $end = $schedule->monthEnd();
-        $day = $start->subDays($start->dayOfWeek); // dayOfWeek: 0 = domingo
+        $day = $start->subDays($start->dayOfWeekIso - 1); // dayOfWeekIso: 1 = segunda
         $weeks = [];
 
         while ($day->lte($end)) {

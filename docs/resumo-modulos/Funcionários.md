@@ -65,9 +65,9 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   com `end_time` já ajustado; nada de turno especial. **Método manual** (22/12/2026): a folha
   "Digitar horários" põe `"HH:MM-HH:MM"` no dia (`WorkScheduleService::parseManual`), gravado com
   `work_shift_id` nulo; mesmas travas, intervalo automático, ✎ na grade. A grade mostra entrada/saída em cada dia e a coluna **Sem.**
-  (total seg–dom, com o mês vizinho) depois de cada domingo. PDF da versão: A4 em pé, semanas de domingo a
-  sábado, `HH:MM a HH:MM`, e `?funcionarios[]=` para tirar só de alguns. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
-  mensal. Todos: 11h entre turnos, 5 dias seguidos (`Limits::MAX_CONSECUTIVE_DAYS`, política do clube desde 23/12/2026), funcionária com 2 domingos de folga no mês.
+  (total seg–dom, com o mês vizinho) depois de cada domingo. PDF da versão: A4 em pé, semanas de segunda a
+  domingo (desde 23/12/2026), `HH:MM a HH:MM`, e `?funcionarios[]=` para tirar só de alguns. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
+  mensal. Todos: 11h entre turnos, 6 dias seguidos (`Limits::MAX_CONSECUTIVE_DAYS`, teto da CLT; foi 5 por algumas horas em 23/12/2026), funcionária com 2 domingos de folga no mês.
 - Aprovação do RH (23/12/2026): setor `submit` → status `pending` (grade travada; `saveGrid`/`applyPattern`
   recusam) → RH `approve` (cria a versão; confere de novo) ou `returnToSector` (motivo obrigatório,
   `return_reason`); o setor pode `recall`. Fila "Aguardando a aprovação do RH" no alto da lista.

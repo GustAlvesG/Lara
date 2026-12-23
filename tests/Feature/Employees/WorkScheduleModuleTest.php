@@ -585,7 +585,7 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertSame(['07:00', '16:24', ''], [$snapshot['2027-01-04']['start'], $snapshot['2027-01-04']['end'], $snapshot['2027-01-04']['code']]);
     }
 
-    /** PDF (21/12/2026): A4 em pé, semanas de domingo a sábado, "HH:MM a HH:MM" e só de quem for escolhido. */
+    /** PDF (21/12/2026): A4 em pé, semanas de segunda a domingo (desde 23/12/2026), "HH:MM a HH:MM" e só de quem for escolhido. */
     public function test_pdf_em_pe_por_semana_e_so_dos_escolhidos(): void
     {
         $joao = Employee::create([
@@ -614,18 +614,22 @@ class WorkScheduleModuleTest extends TestCase
             ->get(route('work-schedules.versions.pdf', [$schedule, $version, 'funcionarios' => [999999]]))
             ->assertRedirect(route('work-schedules.show', $schedule))->assertSessionHas('error');
 
-        // O HTML do PDF: janeiro/2027 começa numa sexta, então a 1ª semana vai de 01/01 a 02/01 (domingo a quinta vazios).
+        // O HTML do PDF (segunda a domingo desde 23/12/2026): janeiro/2027 começa numa
+        // sexta, então a 1ª semana vai de 01/01 a 03/01 (segunda a quinta vazias).
         $controller = app(\App\Http\Controllers\WorkSchedule\WorkScheduleController::class);
         $weeks = (fn () => $this->weeks($schedule))->call($controller);
-        $this->assertCount(6, $weeks);
+        $this->assertCount(5, $weeks);
         $this->assertNull($weeks[0][0]);
-        $this->assertSame('2027-01-01', $weeks[0][5]->toDateString());
-        $this->assertSame('2027-01-31', $weeks[5][0]->toDateString());
+        $this->assertSame('2027-01-01', $weeks[0][4]->toDateString());
+        $this->assertSame('2027-01-03', $weeks[0][6]->toDateString());
+        $this->assertSame('2027-01-31', $weeks[4][6]->toDateString());
 
         $data = (fn () => $this->versionData($schedule, $version))->call($controller);
         $html = view('work-schedules.pdf', $data + ['weeks' => $weeks, 'total' => 2])->render();
         $this->assertStringContainsString('07:00 a 16:24', $html);
-        $this->assertStringContainsString('Semana de 03/01 a 09/01', $html);
+        $this->assertStringContainsString('Semana de 04/01 a 10/01', $html);
+        $this->assertStringContainsString('Seg 04/01', $html);
+        $this->assertStringContainsString('Semanas de segunda a domingo', $html);
         $this->assertStringContainsString('Folga', $html);
     }
 

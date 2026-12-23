@@ -56,7 +56,7 @@ a mesma para a conferência na tela e para a publicação.
 | `shift_length` | Bloqueio | Plantão com mais de 12h de permanência. | 12x36 |
 | `rest_between` | Bloqueio | Descanso entre o fim de um turno e o começo do seguinte: menos de 11h no 5x2 (CLT art. 66) ou de 36h no 12x36. | Todos |
 | `overlap` | Bloqueio | Turnos que se sobrepõem. | Todos |
-| `consecutive_days` | Bloqueio | Mais de 5 dias seguidos de trabalho (`Limits::MAX_CONSECUTIVE_DAYS`; política do clube desde 23/12/2026, mais rígida que a CLT, cujo teto é 6 — OJ 410 do TST). A sequência atravessa a semana e o mês: as 2 folgas de cada semana (`weekly_rest`) não bastam se ficarem em pontas opostas (ex.: folga seg/ter numa semana e sáb/dom na seguinte dá 10 dias seguidos). | Todos |
+| `consecutive_days` | Bloqueio | Mais de 6 dias seguidos de trabalho (`Limits::MAX_CONSECUTIVE_DAYS`; o teto da CLT — OJ 410 do TST. Em 23/12/2026 foi 5 por algumas horas e voltou a 6 no mesmo dia, a pedido do clube). A sequência atravessa a semana e o mês: as 2 folgas de cada semana (`weekly_rest`) não bastam se ficarem em pontas opostas (ex.: folga seg/ter numa semana e sáb/dom na seguinte dá 10 dias seguidos). | Todos |
 | `female_sundays` | Bloqueio | Funcionária com menos de 2 domingos de folga no mês. | Todos |
 | `absence` | Aviso | Escalado em férias ou afastamento lançado pelo RH. | Todos |
 | `holiday` | Aviso | Trabalho em feriado cadastrado (pagar em dobro ou dar folga compensatória). O 12x36 não avisa: o feriado já é compensado (CLT art. 59-A). | 5x2 |
@@ -145,7 +145,7 @@ domingo que fecha a semana.
    servidor desenha a primeira vez e o `drawWeeks` refaz a cada mudança (prévia; decide a conferência).
    **Limpar a escala (N)** na barra deixa de folga o mês inteiro de quem está marcado na caixa ao
    lado do nome (com confirmação; entra no desfazer e no salvamento automático).
-   **PDF** (21/12/2026): A4 **em pé**, uma tabela por **semana de domingo a sábado** (dia de fora do
+   **PDF** (21/12/2026): A4 **em pé**, uma tabela por **semana de segunda a domingo** (a mesma semana das regras; até 23/12/2026 era domingo a sábado) (dia de fora do
    mês fica cinza), `HH:MM a HH:MM` (ou "Folga") na linha de cada funcionário, "compensação ±X" no dia
    ajustado e, no fim, o total do mês (dias e horas). `GET …/versoes/{v}/pdf?funcionarios[]=…` tira
    só de quem foi escolhido (arquivo `…-parcial.pdf`); id que não está na versão é ignorado e, se não

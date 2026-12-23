@@ -202,18 +202,18 @@ class ScheduleRulesTest extends TestCase
         $this->assertContains('rest_between', $result->codes());
     }
 
-    public function test_seis_dias_seguidos_bloqueiam_e_cinco_passam(): void
+    public function test_sete_dias_seguidos_bloqueiam_e_seis_passam(): void
     {
         $days = [];
-        foreach (range(4, 8) as $d) {
+        foreach (range(4, 9) as $d) {
             $days[sprintf('2027-01-%02d', $d)] = ['08:00', '12:00']; // 4h: sem estourar horas
         }
         $this->assertNotContains('consecutive_days', $this->validate([$this->employee()], [1 => $days])->codes());
 
-        $days['2027-01-09'] = ['08:00', '12:00'];
+        $days['2027-01-10'] = ['08:00', '12:00'];
         $result = $this->validate([$this->employee()], [1 => $days]);
         $this->assertContains('consecutive_days', $result->codes());
-        $this->assertSame(['2027-01-09'], $result->blocks()[array_search('consecutive_days', array_map(fn ($i) => $i->code, $result->blocks()))]->dates);
+        $this->assertSame(['2027-01-10'], $result->blocks()[array_search('consecutive_days', array_map(fn ($i) => $i->code, $result->blocks()))]->dates);
     }
 
     public function test_dias_seguidos_atravessam_a_semana(): void

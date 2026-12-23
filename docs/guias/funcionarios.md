@@ -212,7 +212,7 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 
 - **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou menos de **2 folgas** na semana de segunda a domingo. No setor com **compensação semanal**, o dia vai até **10h24** (8h24 + 2h), e as 42 horas da semana continuam valendo.
 - **12x36**: plantão de mais de **12 horas** ou menos de **36 horas de descanso** depois dele. O 12x36 não passa pela conta das 42 horas da semana.
-- **Todos**: menos de **11 horas de descanso** entre um dia de trabalho e o outro, mais de **5 dias seguidos** de trabalho e turnos sobrepostos. Os dias seguidos contam mesmo virando a semana ou o mês: folgar segunda e terça numa semana e sábado e domingo na seguinte cumpre as 2 folgas de cada semana, mas dá 10 dias seguidos e bloqueia.
+- **Todos**: menos de **11 horas de descanso** entre um dia de trabalho e o outro, mais de **6 dias seguidos** de trabalho e turnos sobrepostos. Os dias seguidos contam mesmo virando a semana ou o mês: folgar segunda e terça numa semana e sábado e domingo na seguinte cumpre as 2 folgas de cada semana, mas dá 10 dias seguidos e bloqueia.
 - **Funcionárias**: menos de **2 domingos de folga no mês**.
 - Funcionário sem **modelo de trabalho** ou sem **sexo** no cadastro, dia **antes da admissão** ou **depois da rescisão**, e o mesmo dia já marcado na escala de **outro setor**.
 
@@ -244,7 +244,7 @@ Por enquanto, o Lara não manda notificação ao RH nem aos funcionários: avise
 
 Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, cada uma diz quem enviou e quem aprovou. Em **Versões publicadas**, **Ver** abre a escala daquela versão (cada dia mostra a entrada em cima e a saída embaixo; passe o mouse para ver o turno), e **PDF** baixa a escala para o mural.
 
-**O PDF**: folha A4 em pé, uma tabela por semana, de **domingo a sábado**, com o horário de cada um no dia (**07:00 a 16:24**) ou **Folga**. O dia de compensação mostra o ajuste. No fim, o total de dias e horas do mês. Clique em **PDF** e escolha:
+**O PDF**: folha A4 em pé, uma tabela por semana, de **segunda a domingo** (a mesma semana das 42h e das 2 folgas), com o horário de cada um no dia (**07:00 a 16:24**) ou **Folga**. O dia de compensação mostra o ajuste. No fim, o total de dias e horas do mês. Clique em **PDF** e escolha:
 
 - **Todos**: a escala inteira;
 - **Só alguns**: marque os funcionários (com muitos nomes aparece a busca) e clique em **Baixar PDF de N funcionários**. Se você tiver marcado gente na grade (caixa ao lado do nome), a lista já vem com eles marcados.
