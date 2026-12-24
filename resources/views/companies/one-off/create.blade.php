@@ -26,9 +26,13 @@
 
             <x-slot name="fields">
 
-                {{-- A mesma captura do cadastro de freelancer (câmera ou importação), sem foto atual. --}}
-                @include('freelancer.freelancers.partials.photo', ['freelancer' => null])
-                <p class="-mt-4 text-center text-xs text-ink-3">Foto opcional.</p>
+                {{-- A mesma captura do cadastro de freelancer (câmera ou importação), sem foto atual.
+                     Fica dentro de um bloco próprio: o partial usa md:col-span-2, que neste grid de
+                     uma coluna criaria uma segunda coluna e espalharia os campos em duas. --}}
+                <div class="flex flex-col items-center gap-2">
+                    @include('freelancer.freelancers.partials.photo', ['freelancer' => null])
+                    <p class="text-center text-xs text-ink-3">Foto opcional.</p>
+                </div>
 
                 <div>
                     <label for="name" class="block text-sm font-bold text-ink mb-1">Nome Completo</label>
