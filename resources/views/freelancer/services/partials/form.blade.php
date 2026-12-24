@@ -110,6 +110,14 @@
             <p class="mt-1 text-xs text-ink-3">Apenas o evento/local. Esclarecimentos vão no campo abaixo.</p>
         </div>
 
+        {{-- Locais de acesso da portaria (24/12/2026): onde o contrato libera a entrada. --}}
+        @unless($locked)
+        <div class="md:col-span-2">
+            <x-access-areas-field :selected="$service?->ownAccessAreaCodes() ?? []" label="Acesso na portaria"
+                hint="Onde o contrato libera a entrada. Quem é liberado para o Parque Aquático também entra no Clube." />
+        </div>
+        @endunless
+
         <div class="md:col-span-2">
             <label class="block text-sm font-bold text-ink mb-1">Descrição / Justificativa</label>
             <textarea name="description" rows="3" @disabled($locked)

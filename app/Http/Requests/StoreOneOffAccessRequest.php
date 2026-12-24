@@ -35,7 +35,7 @@ class StoreOneOffAccessRequest extends FormRequest
             'reason' => ['required', 'string', 'max:1000'],
             // Foto opcional, em data URL (câmera ou importação do formulário).
             'image'  => ['nullable', 'string', 'max:3000000', 'regex:/^data:image\/(jpeg|png|webp);base64,/'],
-        ];
+        ] + app(\App\Services\Access\AccessAreas::class)->validationRules();
     }
 
     public function attributes(): array

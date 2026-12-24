@@ -57,6 +57,7 @@ class TicketEventDashboard
             'cancelled' => ['count' => $totals['cancelled'], 'refunded' => $totals['refunded']],
             'capacity' => $this->capacityBlock($event, $sold),
             'sessions' => $this->sessions($event, $paid, $courtesy),
+            'area_entries' => $this->areaEntries($event),
             'series' => $this->series($paid, $courtesy),
             'types' => $this->types($event, $paid, $courtesy),
             'methods' => $this->finance->byMethod($event)->map(fn (array $row) => $row + [
@@ -121,6 +122,22 @@ class TicketEventDashboard
             'occupancy' => round($people / $event->capacity * 100, 1),
             'per_day' => $event->hasDays(),
         ];
+    }
+
+    /**
+     * Entradas nos locais de entrada múltipla (Parque Aquático), desde
+     * 24/12/2026: por dia (ou o evento todo), pessoas diferentes e entradas.
+     *
+     * @return list<array{label: string, areas: array<string, array{name: string, entries: int, tickets: int}>}>
+     */
+    private function areaEntries(TicketEvent $event): array
+    {
+        $checkin = app(\App\Services\Ticket\TicketCheckinService::class);
+        $rows = $event->hasDays()
+            ? $event->days->map(fn (TicketEventDay $d) => ['label' => $d->label(), 'areas' => $checkin->areaCounts($event, $d)])->all()
+            : [['label' => 'Evento', 'areas' => $checkin->areaCounts($event)]];
+
+        return array_values(array_filter($rows, fn (array $r) => collect($r['areas'])->sum('entries') > 0));
     }
 
     /**

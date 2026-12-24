@@ -63,6 +63,8 @@ class TicketPresenter
                     'description' => $row['type']->description,
                     'validity' => $row['type']->validity(),
                     'day_id' => $row['type']->ticket_event_day_id,
+                    // Locais de acesso (24/12/2026): onde o ingresso entra (Clube; Clube + Parque Aquático).
+                    'areas' => $this->areas($row['type'], $event),
                     // Lugar marcado (mesa, bistrô…): escolhido no mapa `map_id`; não é entrada.
                     'kind' => $row['type']->kind(),
                     'map_id' => $row['type']->ticket_map_id,
@@ -173,6 +175,24 @@ class TicketPresenter
             // Na ordem das mesas (M1, M2… M10) para quem lista; o desenho usa x/y.
             }, TicketSeat::sortByLabel(collect($layout['seats']), fn (array $row) => $row['seat']->label)->all()),
         ];
+    }
+
+    /**
+     * Os locais em que o ingresso do tipo entra (o tipo, senão o evento;
+     * nenhum = Clube), com `single_entry`: no Clube uma entrada por dia, no
+     * Parque Aquático entra e sai. Desde 24/12/2026.
+     *
+     * @return list<array{code: string, name: string, single_entry: bool}>
+     */
+    public function areas(?TicketType $type, ?TicketEvent $event): array
+    {
+        $areas = app(\App\Services\Access\AccessAreas::class);
+
+        return array_map(fn (string $code) => [
+            'code' => $code,
+            'name' => $areas->name($code),
+            'single_entry' => $areas->singleEntry($code),
+        ], $areas->firstGranted($type, $event));
     }
 
     public function day(TicketEventDay $day): array
@@ -297,6 +317,7 @@ class TicketPresenter
             'holder_cpf' => Cpf::mask($ticket->holder_cpf),
             'type' => ['id' => $ticket->ticket_type_id, 'name' => $ticket->type?->name],
             'validity' => $ticket->type?->validity(),
+            'areas' => $this->areas($ticket->type, $ticket->event),
             'day' => $ticket->type?->day ? $this->day($ticket->type->day) : null,
             'lot' => ['id' => $ticket->ticket_lot_id, 'name' => $ticket->lot?->name],
             // Lugar marcado: a mesa/bistrô/camarote; o ingresso não é entrada.

@@ -23,7 +23,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Locais de acesso (24/12/2026): o catálogo é lido uma vez por
+        // requisição (ou job) — o Monitor consulta vários CPFs por segundo.
+        $this->app->scoped(\App\Services\Access\AccessAreas::class);
     }
 
     /**

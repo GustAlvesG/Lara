@@ -33,6 +33,24 @@ empresa / Novo funcionário, faixa do crachá (empresas, com acesso agora — `a
 bloqueadas agora, funcionários), busca `#search-filter-text` (o mesmo `js/information/filter.js`
 e a busca de funcionários) e os cartões de sempre, com sombra de cartão e subida no hover.
 
+## Locais de acesso (24/12/2026)
+
+O Monitor tem local (Clube, Parque Aquático; o Parque inclui o Clube) e cada liberação diz onde
+vale — regras, telas e API em
+[docs/funcionalidades/locais-de-acesso.md](../funcionalidades/locais-de-acesso.md).
+
+- Toda conta de local passa pelo `App\Services\Access\AccessAreas`; liberação sem local = só o
+  Clube. Gravar locais só pelo trait `GrantsAccessAreas::syncAccessAreas` (regra de exclusão com
+  `close: false`).
+- `CompanyService::atArea()` antes de consultar/registrar; linha nova de acesso passa por
+  `applyArea()` e todo registro pelo `log()` (grava `access_area_id`). Não chame
+  `CompanyAccessLog::create` direto no serviço.
+- Terceirizado, freelancer e liberação pontual entram e saem nos dois locais; a **liberação
+  pontual vale o dia todo** desde 24/12/2026 (não se gasta mais). Só o ingresso tem entrada única
+  (no Clube).
+- A API da portaria aceita `access_area` (vazio = Clube) e tem `GET /api/company-access/areas`.
+  Mudou isso, gere o prompt em `docs/prompts/LaraExternos/`.
+
 ## Em uma frase
 
 Quem **não é sócio** e entra no clube: terceirizados de empresas parceiras (regras de dia e
@@ -82,9 +100,10 @@ O `target` digitado decide o tipo (`registerAccess` / `validateTryToAccess`):
 - **Freelancer:** sem regra; vale contrato com janela de **30 min antes do início até o fim**
   (vira a meia-noite). Ignora cancelados e aditivados (vale o aditivo). Assinatura **não** é
   exigida na portaria.
-- **Liberação pontual** (`OneOffAccessService`, `one_off_accesses`): uma por CPF aberta, só no
-  dia de criação, gasta no primeiro **registro** (consultar não gasta), consumo atômico
-  (`UPDATE … WHERE used_at IS NULL`). Vence sozinha na virada do dia, sem job.
+- **Liberação pontual** (`OneOffAccessService`, `one_off_accesses`): uma por CPF (não cancelada)
+  por dia, só no dia de criação. Desde 24/12/2026 **vale o dia todo** (entra e sai, nos locais
+  marcados); o primeiro registro grava a hora da primeira entrada em `used_at`. Vence sozinha
+  na virada do dia, sem job; pode ser cancelada mesmo depois de usada.
 - **Ingresso** (`TicketCheckinService`, `company_access_logs.ticket_id`): só eventos com a
   entrada aberta (horas antes do início até o fim); registrar faz o check-in (uma entrada,
   atômico); fora da janela, nega. A busca só roda se a tabela `tickets` existe
@@ -142,5 +161,6 @@ O SIV usa `company_access_logs` e `uber_access_requests` para dizer quem estava 
 `tests/Feature/OneOffAccessTest.php`, `UberAccessValidationTest.php`, `UberRequestsSearchTest.php`,
 `UberAccessRequestWebhookTest.php`, `PruneUberAccessRequestMessagesTest.php`,
 `tests/Unit/FreelancerAccessWindowTest.php`, `tests/Feature/Rebrand/ExternosScreensTest.php`,
-`tests/Feature/CompanyQuickReleaseTest.php` (liberação rápida e volta às regras da empresa).
+`tests/Feature/CompanyQuickReleaseTest.php` (liberação rápida e volta às regras da empresa),
+`tests/Feature/AccessAreasPortariaTest.php` e `AccessAreasCatalogTest.php` (locais de acesso).
 Confira o isolamento SQLite do `phpunit.xml` antes de rodar.

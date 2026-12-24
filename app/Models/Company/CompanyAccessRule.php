@@ -11,7 +11,29 @@ use App\Models\User;
 class CompanyAccessRule extends Model
 {
     /** @use HasFactory<\Database\Factories\CompanyAccessRulesFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, \App\Models\Concerns\GrantsAccessAreas;
+
+    /**
+     * Locais que a regra de exclusão bloqueia, como foram marcados (sem
+     * fechar). Nenhum = o Clube — e bloquear o Clube derruba o resto
+     * (`AccessAreas::subtract`), como a exclusão de antes dos locais.
+     *
+     * @return list<string>
+     */
+    public function excludedAccessAreaCodes(): array
+    {
+        return $this->ownAccessAreaCodes() ?: [\App\Models\Access\AccessArea::CLUBE];
+    }
+
+    /** Os locais da regra para a tela: onde libera (inclusão) ou o que bloqueia (exclusão). */
+    public function accessAreasLabel(): string
+    {
+        $areas = app(\App\Services\Access\AccessAreas::class);
+
+        return $this->type === 'exclude'
+            ? $areas->names($this->excludedAccessAreaCodes())
+            : $areas->label($this->grantedAccessAreaCodes());
+    }
 
     protected $table = 'company_access_rules';
 

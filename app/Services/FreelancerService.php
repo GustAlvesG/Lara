@@ -123,11 +123,18 @@ class FreelancerService
 
     public function createService($data)
     {
+        // Locais de acesso da portaria (24/12/2026): nada marcado = Clube.
+        $areas = $data['access_areas'] ?? [];
+        unset($data['access_areas']);
+
         $data = $this->withSchedule($this->withoutEmptyStatus($data));
         $data['created_by'] = $this->actorId($data);
         $data['updated_by'] = $data['created_by'];
 
-        return FreelancerServiceModel::create($data);
+        $service = FreelancerServiceModel::create($data);
+        $service->syncAccessAreas($areas);
+
+        return $service;
     }
 
     /**
@@ -138,10 +145,17 @@ class FreelancerService
     {
         $this->assertUpdatable($service);
 
+        $areas = array_key_exists('access_areas', $data) ? ($data['access_areas'] ?? []) : null;
+        unset($data['access_areas']);
+
         $data = $this->withSchedule($this->withoutEmptyStatus($data), $service);
         $data['updated_by'] = $this->actorId($data, 'updated_by');
 
         $service->update($data);
+
+        if ($areas !== null) {
+            $service->syncAccessAreas($areas);
+        }
 
         return $service;
     }
@@ -186,6 +200,8 @@ class FreelancerService
                 'pricing_mode' => $base->pricingMode(),
                 'fixed_price' => $base->isFixedPrice() ? $base->price : null,
                 'created_by' => $actorId,
+                // O aditivo de horário vale nos mesmos locais do contrato base.
+                'access_areas' => $base->ownAccessAreaCodes(),
             ]);
 
             $base->forceFill([

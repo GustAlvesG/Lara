@@ -21,6 +21,11 @@
                         <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase {{ $rule->type === 'include' ? 'bg-grena-tint text-grena-ink' : 'bg-danger-soft text-danger' }}">
                             {{ $rule->type === 'include' ? 'Inclusão' : 'Exclusão' }}
                         </span>
+                        @if(count(app(\App\Services\Access\AccessAreas::class)->options()) > 1)
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-subtle text-ink-2" title="Locais de acesso desta regra">
+                                {{ $rule->accessAreasLabel() }}
+                            </span>
+                        @endif
                         @if($showWorker && $rule->company_worker_id && $rule->worker)
                             <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-grena-tint text-grena-ink">
                                 Exclusiva: {{ $rule->worker->name }}

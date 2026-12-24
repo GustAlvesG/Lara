@@ -18,7 +18,7 @@
                 </div>
 
                 <div class="bg-warn-soft border border-warn/40 rounded-2xl px-5 py-4 text-sm text-warn">
-                    <p class="font-bold">Vale para <u>uma entrada</u>, somente hoje ({{ today()->format('d/m/Y') }}).</p>
+                    <p class="font-bold">Vale <u>o dia todo</u>, somente hoje ({{ today()->format('d/m/Y') }}): entra e sai, nos locais marcados.</p>
                     <p class="mt-1">Não vincula a pessoa a nenhuma empresa. Na portaria, basta digitar o CPF no Monitor de Acesso.
                         Se ela for voltar outras vezes, faça o cadastro formal de terceirizado.</p>
                 </div>
@@ -54,6 +54,11 @@
                               class="w-full px-4 py-3 border border-line rounded-xl focus:ring-2 focus:ring-grena-tint focus:border-grena outline-none transition shadow-card bg-surface text-ink placeholder-ink-3">{{ old('reason') }}</textarea>
                     @error('reason')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
                     <p class="mt-1 text-xs text-ink-3">Aparece para a portaria e fica no histórico.</p>
+                </div>
+
+                {{-- Locais de acesso (24/12/2026). --}}
+                <div>
+                    <x-access-areas-field label="Onde pode entrar" />
                 </div>
 
             </x-slot>

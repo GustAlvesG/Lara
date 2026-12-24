@@ -298,6 +298,10 @@
                         A linha nova repete função, local, data e horários da anterior — freelancer e descrição ficam em branco, e o valor volta a ser por horas.
                         Máximo de {{ $maxRows }} linhas por envio.
                     </span>
+
+                    {{-- Locais de acesso (24/12/2026): valem para todas as linhas do lote. --}}
+                    <x-access-areas-field class="mt-5" label="Acesso na portaria (todas as linhas)"
+                        hint="Onde estes contratos liberam a entrada. Quem é liberado para o Parque Aquático também entra no Clube." />
                 </div>
             </div>
 

@@ -55,6 +55,9 @@
                     <x-text-input type="number" min="1" max="50" id="max_per_order" name="max_per_order" class="mt-1" :value="old('max_per_order', $item->max_per_order ?? 10)" required />
                     <p class="mt-1 text-xs text-ink-3">O sócio compra para as pessoas do título dele (titular e dependentes), um ingresso para cada.</p>
                 </div>
+                {{-- Locais de acesso (24/12/2026): onde os ingressos do evento entram; o tipo pode ter outros. --}}
+                <x-access-areas-field class="sm:col-span-2" :selected="$item?->ownAccessAreaCodes() ?? []" label="Locais de acesso dos ingressos"
+                    hint="No Clube o ingresso entra uma vez por dia; no Parque Aquático entra e sai. Quem é do Parque também entra no Clube. Cada tipo de ingresso pode ter os seus." />
             </section>
 
             <section class="grid grid-cols-1 gap-4 rounded-card bg-surface p-5 shadow-card sm:grid-cols-2">

@@ -1,4 +1,5 @@
 <x-app-layout>
+    @php($monitorAreas = $accessAreas ?? app(\App\Services\Access\AccessAreas::class)->options())
 
     <style>
         @keyframes pulse-ring { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(79,70,229,.4); } 70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(79,70,229,0); } 100% { transform: scale(0.95); } }
@@ -19,7 +20,7 @@
                 </a>
                 <div>
                     <h1 class="text-2xl font-extrabold text-ink">Monitor de Acesso</h1>
-                    <p class="text-sm text-ink-2">Consulte ou registre acessos de Externos terceirizados e freelancers.</p>
+                    <p class="text-sm text-ink-2">Consulte ou registre acessos de Externos terceirizados e freelancers, no local escolhido.</p>
                 </div>
             </div>
             {{-- O monitor é de todo mundo logado; os atalhos, não — cada um
@@ -43,6 +44,24 @@
                     Ver Histórico
                 </a>
                 @endcan
+            </div>
+        </div>
+
+        <!-- Local de acesso (24/12/2026): o operador escolhe onde está. Fica
+             gravado neste navegador e vai em toda consulta e registro. -->
+        <div class="bg-surface rounded-2xl shadow-card border border-line p-4 mb-4" id="area-card">
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="text-xs font-bold text-ink-3 uppercase tracking-wider">Local desta portaria</span>
+                <div class="flex flex-wrap gap-2" role="group" aria-label="Local de acesso">
+                    @foreach($monitorAreas as $area)
+                        <button type="button" data-area="{{ $area['code'] }}" aria-pressed="false"
+                                onclick="setArea('{{ $area['code'] }}')"
+                                class="px-4 py-2 rounded-xl border border-line text-sm font-bold text-ink-2 bg-surface hover:bg-subtle transition aria-pressed:bg-grena aria-pressed:text-white aria-pressed:border-grena">
+                            {{ $area['name'] }}
+                        </button>
+                    @endforeach
+                </div>
+                <span class="text-[11px] text-ink-3 ml-auto" id="area-hint"></span>
             </div>
         </div>
 
@@ -72,10 +91,13 @@
                 O CPF também consulta o contrato do freelancer: ele entra a partir de 30 min antes do início do serviço, até o término.
             </p>
             <p class="mt-1 text-[11px] text-ink-3">
-                E a <span class="font-semibold">liberação pontual</span> do dia: vale para uma única entrada, gasta ao registrar.
+                E a <span class="font-semibold">liberação pontual</span> do dia: vale o dia todo, entra e sai.
             </p>
             <p class="mt-1 text-[11px] text-ink-3">
-                E o <span class="font-semibold">ingresso de evento</span>: pelo CPF do titular ou pelo código <span class="font-mono">CT-48291</span> (leitor de QR, ou digitado com ou sem as letras; o antigo <span class="font-mono">ING-…</span> também vale). Uma entrada por ingresso, de algumas horas antes do evento até o fim.
+                E o <span class="font-semibold">ingresso de evento</span>: pelo CPF do titular ou pelo código <span class="font-mono">CT-48291</span> (leitor de QR, ou digitado com ou sem as letras; o antigo <span class="font-mono">ING-…</span> também vale). No Clube, uma entrada por ingresso; no Parque Aquático, entra e sai. De algumas horas antes do evento até o fim.
+            </p>
+            <p class="mt-1 text-[11px] text-ink-3">
+                Cada liberação vale nos locais dela: quem é do Parque Aquático também entra no Clube; quem é só do Clube aparece <span class="font-semibold">negado</span> no Parque.
             </p>
         </div>
 
@@ -98,6 +120,31 @@
     <script>
         const sessionLog = [];
 
+        // Local de acesso: gravado no navegador; o padrão é o primeiro (Clube).
+        const ACCESS_AREAS = {{ \Illuminate\Support\Js::from($monitorAreas) }};
+        const AREA_KEY = 'lara.accessMonitor.area';
+        let currentArea = (() => {
+            const saved = localStorage.getItem(AREA_KEY);
+            return ACCESS_AREAS.some(a => a.code === saved) ? saved : (ACCESS_AREAS[0]?.code ?? 'clube');
+        })();
+
+        function areaName(code) {
+            return ACCESS_AREAS.find(a => a.code === code)?.name ?? code;
+        }
+
+        function setArea(code) {
+            currentArea = code;
+            localStorage.setItem(AREA_KEY, code);
+            document.querySelectorAll('[data-area]').forEach(b => b.setAttribute('aria-pressed', b.dataset.area === code ? 'true' : 'false'));
+            const single = ACCESS_AREAS.find(a => a.code === code)?.single_entry;
+            document.getElementById('area-hint').textContent = single
+                ? 'Ingresso: uma entrada por dia neste local.'
+                : 'Ingresso: entra e sai neste local.';
+            document.getElementById('result-area').innerHTML = '';
+        }
+
+        setArea(currentArea);
+
         // Linhas do último resultado renderizado. Os botões "Registrar" mandam
         // o índice daqui, e não só o id: terceirizado e freelancer são tabelas
         // diferentes e cada um tem o seu endpoint de registro.
@@ -119,7 +166,7 @@
             return fetch(endpoint.url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({ [endpoint.key]: entry.id })
+                body: JSON.stringify({ [endpoint.key]: entry.id, access_area: currentArea })
             });
         }
 
@@ -144,7 +191,7 @@
                 const res  = await fetch('/api/company-access/validate-access', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({ target })
+                    body: JSON.stringify({ target, access_area: currentArea })
                 });
                 const data = await res.json();
 
@@ -263,9 +310,9 @@
 
             let status;
             if (w.allowed) {
-                status = 'Uma entrada, válida só hoje.';
-            } else if (w.reason === 'one_off_access_used') {
-                status = o.used_at ? `Já utilizada às ${escHtml(o.used_at)}.` : 'Já utilizada.';
+                status = o.used_at ? `Vale o dia todo. Primeira entrada às ${escHtml(o.used_at)}.` : 'Vale o dia todo.';
+            } else if (w.reason === 'area_not_allowed') {
+                status = 'Vale hoje, mas não neste local.';
             } else {
                 status = 'Não está mais disponível.';
             }
@@ -294,6 +341,18 @@
                     </div>
                     ${what ? `<p class="text-xs text-ink-2 mt-1">${what}</p>` : ''}
                     <p class="text-xs text-ink-3 mt-0.5 font-mono">${escHtml(t.code ?? '')}${t.window ? ` &nbsp;·&nbsp; entrada ${escHtml(t.window)}` : ''}</p>`;
+        }
+
+        /**
+         * Os locais da liberação. Negado pelo local ganha o aviso em destaque:
+         * a pessoa tem liberação, mas não para esta portaria.
+         */
+        function areaDetail(w) {
+            if (w.reason === 'area_not_allowed' || w.reason === 'ticket_area_not_allowed') {
+                return `<p class="text-xs font-bold text-danger mt-1">Não liberado para ${escHtml(areaName(currentArea))}. Vale só: ${escHtml(w.areas_label ?? 'Clube')}.</p>`;
+            }
+
+            return w.areas_label ? `<p class="text-[11px] text-ink-3 mt-1">Locais: ${escHtml(w.areas_label)}</p>` : '';
         }
 
         /** Atalho do "não encontrado" para a liberação pontual, já com o CPF. */
@@ -362,6 +421,7 @@
                         <div class="flex-grow">
                             <p class="font-bold text-ink">${escHtml(w.name)}</p>
                             ${entryDetail(w)}
+                            ${areaDetail(w)}
                         </div>
                         ${statusBadge}
                         ${registerBtn}
@@ -380,7 +440,7 @@
                     <div class="px-6 py-4 border-b border-line flex items-center justify-between">
                         <div>
                             <p class="font-black text-ink text-lg">${escHtml(data.company)}</p>
-                            <p class="text-xs text-ink-3 mt-0.5">${new Date().toLocaleTimeString('pt-BR')} &nbsp;·&nbsp; ${data.workers.length} resultado(s)</p>
+                            <p class="text-xs text-ink-3 mt-0.5">${new Date().toLocaleTimeString('pt-BR')} &nbsp;·&nbsp; ${data.workers.length} resultado(s) &nbsp;·&nbsp; <span class="font-bold text-ink-2">${escHtml(data.access_area?.name ?? areaName(currentArea))}</span></p>
                         </div>
                         <div class="flex items-center gap-3">
                             ${!anyAllowed && !data.workers.some(w => w.type === 'one_off') ? oneOffShortcut(target) : ''}
@@ -409,6 +469,7 @@
                     <div class="flex items-center gap-3 bg-surface border border-line rounded-xl px-4 py-3 shadow-card">
                         <span class="w-7 h-7 rounded-full ${bg} flex items-center justify-center text-xs font-black shrink-0">${label}</span>
                         <span class="font-mono text-sm text-ink flex-1">${escHtml(entry.target)}</span>
+                        <span class="text-[11px] text-ink-3">${escHtml(entry.data.access_area?.name ?? '')}</span>
                         <span class="text-sm text-ink-2">${escHtml(company)}</span>
                         <span class="text-xs text-ink-3 ml-auto shrink-0">${time}</span>
                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${entry.register ? 'bg-grena-tint text-grena-ink' : 'bg-subtle text-ink-3'}">${entry.register ? 'reg' : 'cons'}</span>

@@ -123,6 +123,7 @@ Na tela **Freelancers › Serviços / Contratos**, clique em **Novo Serviço**.
 1. **Freelancer** — quem está com cadastro incompleto aparece desabilitado na lista.
 2. **Função**.
 3. **Evento / Local** — só o evento ou local. Esclarecimentos vão em **Descrição / Justificativa** (opcional, não aparece no contrato).
+   **Acesso na portaria** — onde o contrato libera a entrada: **Clube** e/ou **Parque Aquático** (desde 24/12/2026; marcar o Parque marca o Clube). Nada marcado = só o Clube. Não aparece no contrato e não muda depois de assinado.
 4. **Data** (dia em que o turno começa), **Início** e **Término**. Se o término for menor que o início, o turno vira a meia-noite ("Termina no dia seguinte").
 5. **Valor do contrato** — **Por horas (padrão)** ou **Valor fixo** (veja abaixo).
 6. Confira **Duração**, **Horas pagas** e **Valor** no quadro e clique em **Registrar**.
@@ -147,9 +148,10 @@ Na tela **Freelancers › Serviços / Contratos** há dois caminhos para lançar
 1. Cada linha tem Freelancer, Função, Evento / Local, Descrição / Justificativa, Data, Início, Término e Valor.
 2. **+ Adicionar linha** repete função, local, data e horários da linha de cima e deixa só o freelancer em branco — ideal para várias pessoas no mesmo evento. O valor fixo não é repetido.
 3. O **×** remove a linha. São no máximo 100 linhas por envio.
-4. Clique em **Registrar N contrato(s)**.
+4. Em **Acesso na portaria (todas as linhas)**, marque onde esses contratos liberam a entrada (Clube e/ou Parque Aquático).
+5. Clique em **Registrar N contrato(s)**.
 
-**Por planilha:** na tela **Novo Serviço**, abra **Importar por planilha**, clique em **Baixar modelo**, preencha e envie em **Importar**. O freelancer é encontrado pelo **CPF** (precisa já estar cadastrado) e a função pelo **nome** igual ao da tela Funções. A coluna **Valor fixo (R$)** é opcional: em branco, o contrato é por horas.
+**Por planilha:** na tela **Novo Serviço**, abra **Importar por planilha**, clique em **Baixar modelo**, preencha e envie em **Importar**. O freelancer é encontrado pelo **CPF** (precisa já estar cadastrado) e a função pelo **nome** igual ao da tela Funções. A coluna **Valor fixo (R$)** é opcional: em branco, o contrato é por horas. Os contratos da planilha liberam só o **Clube**; para o Parque Aquático, edite o contrato antes de assinar.
 
 Nos dois caminhos vale o **tudo ou nada**: com qualquer erro, nada é gravado e a tela lista os problemas por linha. No registro em massa, as linhas do mesmo envio contam juntas no limite semanal; se alguma passar do limite, o envio todo pede a liberação do coordenador do Comercial (um PIN ou um código por e-mail serve para o lote inteiro). Na planilha, o limite só gera um aviso no fim.
 

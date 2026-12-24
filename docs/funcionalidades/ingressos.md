@@ -471,6 +471,15 @@ passar para alguém de fora do título é aviso; CPF de sócio num pedido de nã
 
 ### Check-in (`TicketCheckinService`)
 
+- **Locais de acesso (24/12/2026)** — ver [locais-de-acesso.md](locais-de-acesso.md). O
+  ingresso vale nos locais do **tipo**, senão nos do **evento** (nenhum = só o Clube). No
+  **Clube** vale tudo o que está abaixo (uma entrada por dia, `ticket_checkins`, status
+  `usado`). No **Parque Aquático** o ingresso válido entra, sai e volta dentro da janela: cada
+  entrada é uma linha de `ticket_area_entries`, o status não muda e ter entrado (ou não) no
+  Clube não conta. Ingresso que não vale no local: `ticket_area_not_allowed`. A tela de
+  check-in tem o seletor **Local**; o Monitor manda o local da portaria. O site recebe `areas`
+  nos tipos e nos ingressos.
+
 - **Uma entrada por ingresso por dia**: cada entrada é uma linha de `ticket_checkins`
   (`day_key` = id do dia, 0 no evento sem dias) com índice único (ingresso, dia) — dois
   registros ao mesmo tempo não passam os dois. O ingresso vira `used` na primeira entrada;
@@ -551,6 +560,7 @@ bloqueio do lugar), idempotentes, FKs com nome curto; models em `app/Models/Tick
 | `ticket_orders` | Evento, `buyer_kind` (`member`/`guest`), `member_id`, cópia de CPF/nome/e-mail/telefone/matrícula de quem compra, `total`, `ticket_coupon_id`/`coupon_code`/`discount_total`, `status`, `hold_until`, `access_token` (cifrado, só não sócio), `origin` (`site`/`secretaria`), `courtesy`, `created_by`, carimbos de pago/expirado/desistência/cancelamento. |
 | `ticket_payments` | Um por pedido: eRede (tid em `payment_integration_id`) ou baixa manual (`is_manual`, `recorded_by`, `manual_notes`, fora do fillable), estorno. |
 | `tickets` | Pedido, evento, tipo, lote, `price_kind`, `list_price`, `discount_amount`, `amount`, `holder_name`, `holder_cpf` (só dígitos), `code` (único; `YY-NNNNN` desde 23/11/2026, antes `ING-XXXXXXXX`), `status`, check-in (`checked_in_at`, `checked_in_by`, `checkin_source`), `refunded_amount`, cancelamento. |
+| `ticket_area_entries` | Cada entrada no Parque Aquático (entrada múltipla, desde 24/12/2026): ingresso, `access_area_id`, dia (`day_key`), `entered_at`, `entered_by`, `source`. |
 | `ticket_checkins` | Cada entrada: ingresso, `ticket_event_day_id`, `day_key` (dia ou 0; único com o ingresso), `checked_in_at`, `checked_in_by`, `source`. |
 | `ticket_guest_access_codes` | Código de "meus ingressos" do não sócio: `cpf`, `email` (minúsculo), `code_hash` (HMAC), `attempts`, `expires_at`, `used_at`, `ip`. |
 | `ticket_maps` | Mapa de lugares do evento: `name`, `background` (`ImageSource`), `width`/`height` (unidades da área de desenho), `areas` (JSON: `label`, `shape` rect/ellipse, `x`, `y`, `w`, `h`, `color`), `sort_order`. |

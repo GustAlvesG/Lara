@@ -274,6 +274,9 @@ class ServiceController extends Controller
     public function bulkStore(StoreFreelancerServicesBulkRequest $request)
     {
         $rows = array_values($request->validated()['services']);
+        // Locais de acesso (24/12/2026): um campo para o lote todo.
+        $areas = $request->validated()['access_areas'] ?? [];
+        $rows = array_map(fn (array $row) => $row + ['access_areas' => $areas], $rows);
         $exceeding = FreelancerService::rowsExceedingWeeklyLimit($rows);
 
         $authorization = [];

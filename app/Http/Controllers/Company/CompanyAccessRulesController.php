@@ -13,6 +13,8 @@ use App\Http\Requests\UpdateCompanyAccessRulesRequest;
 use App\Services\CompanyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Services\Access\AccessAreas;
+use Illuminate\Validation\Rule;
 
 class CompanyAccessRulesController extends Controller
 {
@@ -67,7 +69,7 @@ class CompanyAccessRulesController extends Controller
             'start_time' => ['nullable', 'date_format:H:i', 'required_with:end_time'],
             'end_time' => ['nullable', 'date_format:H:i', 'required_with:start_time', 'after:start_time'],
             'description' => ['nullable', 'string', 'max:500'],
-        ], [
+        ] + app(AccessAreas::class)->validationRules(), [
             'period.*' => 'Escolha quando liberar.',
             'start_date.required' => 'Informe o primeiro dia.',
             'start_date.after_or_equal' => 'O primeiro dia não pode ser antes de hoje.',
@@ -93,13 +95,17 @@ class CompanyAccessRulesController extends Controller
             'start_time' => $data['start_time'] ?? null,
             'end_time' => $data['end_time'] ?? null,
             'description' => $data['description'] ?? null,
+            'access_areas' => $data['access_areas'] ?? [],
         ]);
 
         $when = $start === $end
             ? \Illuminate\Support\Carbon::parse($start)->format('d/m')
             : \Illuminate\Support\Carbon::parse($start)->format('d/m') . ' a ' . \Illuminate\Support\Carbon::parse($end)->format('d/m');
         $hours = ! empty($data['start_time']) ? ", das {$data['start_time']} às {$data['end_time']}" : '';
-        $message = "Liberação criada para {$worker->name}: {$when}{$hours}.";
+        // O local só aparece quando não é o de sempre (só o Clube).
+        $codes = $result['rule']->grantedAccessAreaCodes();
+        $where = $codes === [\App\Models\Access\AccessArea::CLUBE] ? '' : ' (' . app(AccessAreas::class)->label($codes) . ')';
+        $message = "Liberação criada para {$worker->name}: {$when}{$hours}{$where}.";
 
         $startsToday = $start === now()->toDateString();
         if ($startsToday && ! $result['allowed'] && empty($data['start_time'])) {
@@ -158,14 +164,20 @@ class CompanyAccessRulesController extends Controller
 
     public function monitor()
     {
-        return view('companies.access-monitor');
+        return view('companies.access-monitor', ['accessAreas' => app(AccessAreas::class)->options()]);
     }
 
     public function accessLogs(Request $request)
     {
         $type = $request->input('type') === 'app' ? 'app' : 'all';
 
-        $query = CompanyAccessLog::with('company', 'worker', 'appDriver', 'uberRequest', 'freelancer', 'freelancerService', 'oneOffAccess.creator')->latest();
+        $areas = app(AccessAreas::class);
+        $relations = ['company', 'worker', 'appDriver', 'uberRequest', 'freelancer', 'freelancerService', 'oneOffAccess.creator'];
+        if ($areas->available()) {
+            $relations[] = 'accessArea';
+        }
+
+        $query = CompanyAccessLog::with($relations)->latest();
 
         // Aba separada: apenas acessos de carros de aplicativo (Uber e motoristas de app).
         if ($type === 'app') {
@@ -181,6 +193,11 @@ class CompanyAccessRulesController extends Controller
             $query->where('allowed', (bool) $request->status);
         }
 
+        // Local (24/12/2026). Registro sem local é de antes: conta como Clube.
+        if ($type !== 'app' && ($area = $areas->find($request->input('access_area')))) {
+            $query->atArea($area->code);
+        }
+
         if ($request->filled('date_from')) {
             $query->whereDate('created_at', '>=', $request->date_from);
         }
@@ -192,6 +209,7 @@ class CompanyAccessRulesController extends Controller
         $query->search($request->input('q'));
 
         $logs = $query->paginate(25)->withQueryString();
+        $accessAreas = $areas->options();
         $companies = Company::orderBy('name')->get();
 
         // Estatísticas do dia respeitam a aba selecionada.
@@ -204,7 +222,7 @@ class CompanyAccessRulesController extends Controller
             'denied'  => $statsBase()->where('allowed', false)->count(),
         ];
 
-        return view('companies.access-logs', compact('logs', 'companies', 'stats', 'type'));
+        return view('companies.access-logs', compact('logs', 'companies', 'stats', 'type', 'accessAreas'));
     }
 
     /**
@@ -418,35 +436,61 @@ class CompanyAccessRulesController extends Controller
         return view('companies.uber.accesses', compact('logs', 'stats'));
     }
 
+    /**
+     * Locais de acesso (24/12/2026): toda chamada da portaria pode mandar
+     * `access_area` (o local escolhido pelo operador). Vazio = Clube, para o
+     * app da guarita antigo seguir funcionando; código que não existe ou
+     * inativo = 422. A resposta devolve o local em `access_area`.
+     */
+    private function atArea(Request $request): CompanyService
+    {
+        $request->validate([
+            'access_area' => ['nullable', 'string', Rule::in(array_column(app(AccessAreas::class)->options(), 'code'))],
+        ], ['access_area.in' => 'Local de acesso desconhecido.']);
+
+        return $this->companyService->atArea($request->input('access_area'));
+    }
+
+    private function portariaJson(array $result, int $status)
+    {
+        $code = $this->companyService->area();
+
+        return response()->json($result + [
+            'access_area' => ['code' => $code, 'name' => app(AccessAreas::class)->name($code)],
+        ], $status);
+    }
+
+    /** Os locais ativos, para o seletor do Monitor e do app da guarita. */
+    public function accessAreas()
+    {
+        return response()->json(['areas' => app(AccessAreas::class)->options()]);
+    }
+
     public function validateCompanyAccess(Request $request)
     {
         $request->validate(['target' => 'required|string']);
 
-        $result = $this->companyService->validateTryToAccess($request->all());
+        $result = $this->atArea($request)->validateTryToAccess($request->all());
 
-        $status = $result['found'] ? 200 : 404;
-
-        return response()->json($result, $status);
+        return $this->portariaJson($result, $result['found'] ? 200 : 404);
     }
 
     public function registerAccess(Request $request)
     {
         $request->validate(['target' => 'required|string']);
 
-        $result = $this->companyService->registerAccess($request->all());
+        $result = $this->atArea($request)->registerAccess($request->all());
 
-        $status = $result['found'] ? 200 : 404;
-
-        return response()->json($result, $status);
+        return $this->portariaJson($result, $result['found'] ? 200 : 404);
     }
 
     public function registerWorkerAccess(Request $request)
     {
         $request->validate(['worker_id' => 'required|integer|exists:company_workers,id']);
 
-        $result = $this->companyService->registerWorkerAccess($request->integer('worker_id'));
+        $result = $this->atArea($request)->registerWorkerAccess($request->integer('worker_id'));
 
-        return response()->json($result, $result['found'] ? 200 : 404);
+        return $this->portariaJson($result, $result['found'] ? 200 : 404);
     }
 
     /**
@@ -457,19 +501,19 @@ class CompanyAccessRulesController extends Controller
     {
         $request->validate(['freelancer_id' => 'required|integer|exists:freelancers,id']);
 
-        $result = $this->companyService->registerFreelancerAccess($request->integer('freelancer_id'));
+        $result = $this->atArea($request)->registerFreelancerAccess($request->integer('freelancer_id'));
 
-        return response()->json($result, $result['found'] ? 200 : 404);
+        return $this->portariaJson($result, $result['found'] ? 200 : 404);
     }
 
-    /** O mesmo, para a linha de liberação pontual: registrar queima a entrada. */
+    /** O mesmo, para a linha de liberação pontual (vale o dia todo desde 24/12/2026). */
     public function registerOneOffAccess(Request $request)
     {
         $request->validate(['one_off_access_id' => 'required|integer|exists:one_off_accesses,id']);
 
-        $result = $this->companyService->registerOneOffAccess($request->integer('one_off_access_id'));
+        $result = $this->atArea($request)->registerOneOffAccess($request->integer('one_off_access_id'));
 
-        return response()->json($result, $result['found'] ? 200 : 404);
+        return $this->portariaJson($result, $result['found'] ? 200 : 404);
     }
 
     /**
@@ -480,9 +524,9 @@ class CompanyAccessRulesController extends Controller
     {
         $request->validate(['ticket_id' => 'required|integer']);
 
-        $result = $this->companyService->registerTicketAccess($request->integer('ticket_id'));
+        $result = $this->atArea($request)->registerTicketAccess($request->integer('ticket_id'));
 
-        return response()->json($result, $result['found'] ? 200 : 404);
+        return $this->portariaJson($result, $result['found'] ? 200 : 404);
     }
 
     /**

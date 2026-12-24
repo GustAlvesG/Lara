@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Ticket;
 use App\Exceptions\TicketException;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket\Ticket;
+use App\Models\Access\AccessArea;
+use App\Services\Access\AccessAreas;
 use App\Models\Ticket\TicketEvent;
 use App\Services\Ticket\TicketCheckinService;
 use Illuminate\Http\RedirectResponse;
@@ -31,11 +33,17 @@ class TicketCheckinController extends Controller
             ? TicketEvent::whereIn('status', [TicketEvent::STATUS_PUBLISHED, TicketEvent::STATUS_FINISHED])->find($request->integer('event'))
             : $events->first();
 
+        $day = $event ? $this->checkin->dayForCounts($event) : null;
+
         return view('tickets.checkin', [
             'events' => $events,
             'event' => $event,
             // No evento de vários dias, o contador é do dia (aberto agora, ou o próximo).
-            'counts' => $event ? $this->checkin->counts($event, $this->checkin->dayForCounts($event)) : null,
+            'counts' => $event ? $this->checkin->counts($event, $day) : null,
+            // Locais de acesso (24/12/2026): entradas no Parque (entra e sai) e o local escolhido.
+            'areaCounts' => $event ? $this->checkin->areaCounts($event, $day) : [],
+            'accessAreas' => app(AccessAreas::class)->options(),
+            'area' => $this->area($request),
             'upcoming' => TicketEvent::where('status', TicketEvent::STATUS_PUBLISHED)->where('ends_at', '>=', now())->orderBy('starts_at')->limit(20)->get(),
         ]);
     }
@@ -44,12 +52,13 @@ class TicketCheckinController extends Controller
     {
         $data = $request->validate(['target' => 'required|string|max:40']);
         $onlyCheck = $request->boolean('only_check');
-        $back = redirect()->route('tickets.checkin.index', ['event' => $event->id]);
+        $area = $this->area($request);
+        $back = redirect()->route('tickets.checkin.index', ['event' => $event->id, 'local' => $area]);
 
         // O código inteiro acha o ingresso de qualquer evento (para avisar "é de
         // outro evento"); só os 5 números e o CPF procuram no evento escolhido.
         $wholeCode = TicketCheckinService::looksLikeCode($data['target']) && ! Ticket::isCodeNumber($data['target']);
-        $tickets = $this->checkin->find($data['target'], $wholeCode ? null : $event);
+        $tickets = $this->checkin->find($data['target'], $wholeCode ? null : $event, $area);
 
         if ($tickets->isEmpty()) {
             return $back->with('checkin', ['allowed' => false, 'title' => 'Ingresso não encontrado', 'message' => 'Nenhum ingresso pago com este código ou CPF neste evento.', 'target' => $data['target']]);
@@ -61,18 +70,26 @@ class TicketCheckinController extends Controller
         }
 
         if ($onlyCheck) {
-            $state = $this->checkin->evaluate($ticket);
+            $state = $this->checkin->evaluate($ticket, null, $area);
 
             return $back->with('checkin', $this->result($ticket, $state['allowed'], $state['message'], consult: true));
         }
 
         try {
-            $ticket = $this->checkin->checkIn($ticket, $request->user(), Ticket::CHECKIN_LARA, $request->boolean('force'));
+            $ticket = $this->checkin->checkIn($ticket, $request->user(), Ticket::CHECKIN_LARA, $request->boolean('force'), $area);
         } catch (TicketException $e) {
             return $back->with('checkin', $this->result($ticket->fresh(['event', 'type', 'lot', 'checker']), false, $e->getMessage()));
         }
 
-        return $back->with('checkin', $this->result($ticket, true, 'Entrada registrada às ' . $ticket->checked_in_at->format('H:i') . '.'));
+        $where = $area === AccessArea::CLUBE ? '' : ' no ' . app(AccessAreas::class)->name($area);
+
+        return $back->with('checkin', $this->result($ticket, true, 'Entrada registrada' . $where . ' às ' . now()->format('H:i') . '.'));
+    }
+
+    /** O local da tela (`local`): o escolhido, se existir e estiver ativo; senão o Clube. */
+    private function area(Request $request): string
+    {
+        return app(AccessAreas::class)->resolve($request->input('local'))?->code ?? AccessArea::CLUBE;
     }
 
     private function result(Ticket $ticket, bool $allowed, string $message, bool $consult = false): array

@@ -41,7 +41,7 @@ class StoreFreelancerServicesBulkRequest extends FormRequest
             'services.*.start_date' => ['required', 'date'],
             'services.*.start_time' => ['required', 'date_format:H:i,H:i:s'],
             'services.*.end_time' => ['required', 'date_format:H:i,H:i:s'],
-        ];
+        ] + app(\App\Services\Access\AccessAreas::class)->validationRules();
     }
 
     public function attributes(): array

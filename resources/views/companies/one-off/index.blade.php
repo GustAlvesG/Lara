@@ -35,7 +35,7 @@
             </div>
             <div class="bg-surface rounded-2xl shadow-card border border-line p-5">
                 <p class="text-2xl font-black text-ok">{{ $stats['used'] }}</p>
-                <p class="text-xs text-ink-2 font-medium">Utilizadas</p>
+                <p class="text-xs text-ink-2 font-medium">Já entraram</p>
             </div>
         </div>
 
@@ -108,6 +108,7 @@
                                         <div>
                                             <p class="font-semibold text-ink">{{ $access->name }}</p>
                                             <p class="font-mono text-xs text-ink-3">{{ $access->formattedCpf() }}</p>
+                                            <p class="text-[11px] text-ink-3">{{ app(\App\Services\Access\AccessAreas::class)->label($access->grantedAccessAreaCodes()) }}</p>
                                         </div>
                                     </div>
                                 </td>
@@ -116,7 +117,7 @@
                                 <td class="px-5 py-3.5 text-center">
                                     <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-black uppercase {{ $badge }}">{{ $access->statusLabel() }}</span>
                                     @if($access->used_at)
-                                        <p class="text-xs text-ink-3 mt-1">entrou às {{ $access->used_at->format('H:i') }}</p>
+                                        <p class="text-xs text-ink-3 mt-1">primeira entrada às {{ $access->used_at->format('H:i') }}</p>
                                     @elseif($access->canceled_at)
                                         <p class="text-xs text-ink-3 mt-1">às {{ $access->canceled_at->format('H:i') }}{{ $access->canceler ? ' por ' . $access->canceler->name : '' }}</p>
                                     @endif

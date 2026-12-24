@@ -69,7 +69,10 @@ class TicketEventController extends Controller
         $data['created_by'] = $request->user()->id;
         $data['status'] = TicketEvent::STATUS_DRAFT;
 
+        $areas = $data['access_areas'] ?? [];
+        unset($data['access_areas']);
         $event = TicketEvent::create($data);
+        $event->syncAccessAreas($areas);
 
         return redirect()->route('tickets.show', $event)->with('success', 'Evento criado em rascunho. Cadastre os tipos de ingresso e os lotes e publique.');
     }
@@ -107,7 +110,10 @@ class TicketEventController extends Controller
             throw ValidationException::withMessages(['starts_at' => "O dia {$outside->label()} ficaria fora do período do evento: ajuste ou apague o dia antes."]);
         }
 
+        $areas = $data['access_areas'] ?? [];
+        unset($data['access_areas']);
         $event->update($data);
+        $event->syncAccessAreas($areas);
 
         return redirect()->route('tickets.show', $event)->with('success', 'Evento atualizado.');
     }
@@ -135,7 +141,7 @@ class TicketEventController extends Controller
             'capacity' => 'nullable|integer|min:1|max:1000000',
             'max_per_order' => 'required|integer|min:1|max:50',
             'image' => 'nullable|image|max:4096',
-        ], [
+        ] + app(\App\Services\Access\AccessAreas::class)->validationRules(), [
             'ends_at.after' => 'O fim do evento precisa ser depois do início.',
             'sales_ends_at.after' => 'O fim das vendas precisa ser depois do início.',
         ], [

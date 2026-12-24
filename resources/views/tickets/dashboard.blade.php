@@ -97,6 +97,12 @@
                 </div>
             @endforeach
             <p class="text-xs text-ink-3">Entrou = teve check-in pelo Lara ou pelo Monitor de Acesso. Ingresso válido sem entrada depois do evento costuma ser gente que entrou sem registro.</p>
+            {{-- Locais de entrada múltipla (24/12/2026): o Parque Aquático conta pessoas e entradas. --}}
+            @foreach ($data['area_entries'] ?? [] as $areaRow)
+                @foreach ($areaRow['areas'] as $areaCount)
+                    <p class="text-sm text-ink-2">{{ $areaCount['name'] }}{{ count($data['area_entries']) > 1 || $event->hasDays() ? ' · ' . $areaRow['label'] : '' }}: <span class="font-mono text-ink">{{ $int($areaCount['tickets']) }}</span> pessoa(s), <span class="font-mono text-ink">{{ $int($areaCount['entries']) }}</span> entrada(s) (entra e sai)</p>
+                @endforeach
+            @endforeach
         </section>
 
         {{-- Por dia e sessão. --}}

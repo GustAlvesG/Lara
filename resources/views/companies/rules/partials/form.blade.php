@@ -130,6 +130,12 @@
         </div>
     </div>
 
+    <!-- Locais de acesso (24/12/2026): na inclusão, onde a regra libera; na
+         exclusão, onde bloqueia (bloquear o Clube bloqueia o Parque junto). -->
+    <x-access-areas-field :selected="$editing ? $rule->ownAccessAreaCodes() : []" :linked="false"
+        label="Locais"
+        hint="Inclusão: onde a regra libera. Exclusão: onde bloqueia — bloquear o Clube bloqueia o Parque Aquático junto. Quem é liberado para o Parque também entra no Clube." />
+
     <!-- Observações -->
     <div>
         <label for="description" class="block text-sm font-bold text-ink mb-2">Observações / Motivo</label>

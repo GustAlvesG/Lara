@@ -231,6 +231,12 @@ antes de rodar.
   `/maps/{mapId}/member`, `seat_captive`): prompt v8; texto "mesa reservada": prompt v13
   (`docs/prompts/NextJS/ingressos-mesa-reservada-prompt.md`); ordem M1, M2… M10 do `seats`:
   prompt v14 (`docs/prompts/NextJS/ingressos-ordem-mesas-prompt.md`).
+- **Locais de acesso** (24/12/2026, [locais-de-acesso.md](../funcionalidades/locais-de-acesso.md)):
+  o ingresso entra **uma vez** no Clube (o check-in de sempre, `ticket_checkins`) e **várias** no
+  Parque Aquático (`ticket_area_entries`, sem mexer no status), se o tipo (ou, sem local no tipo,
+  o evento) liberar o Parque. `TicketCheckinService::areasFor/evaluate/checkIn` recebem o local
+  (nulo = Clube). O site recebe `areas` nos tipos e ingressos (prompt do site v15). Teste:
+  `tests/Feature/Tickets/TicketAccessAreasTest.php`.
 - O check-in mexe no **Monitor de Acesso** (`CompanyService`, API usada pelo app Python da
   guarita): mudou a resposta, gere o prompt para o agente da guarita em
   `docs/prompts/LaraExternos/` (o `docs/ingressos-prompt-portaria.md` antigo não existe mais).

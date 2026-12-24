@@ -30,6 +30,6 @@ class UpdateCompanyAccessRulesRequest extends FormRequest
             'days'        => 'nullable|array',
             'days.*'      => 'integer|exists:weekdays,id',
             'description' => 'nullable|string|max:500',
-        ];
+        ] + app(\App\Services\Access\AccessAreas::class)->validationRules();
     }
 }

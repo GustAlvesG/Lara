@@ -14,8 +14,9 @@ use Tests\Concerns\CreatesFreelancerPixSchema;
 use Tests\TestCase;
 
 /**
- * Liberação pontual: uma entrada, no dia da criação, sem empresa. A portaria
- * a encontra pelo CPF, no mesmo resultado de terceirizado e freelancer.
+ * Liberação pontual: vale o dia da criação (entra e sai desde 24/12/2026),
+ * sem empresa, nos locais escolhidos. A portaria a encontra pelo CPF, no
+ * mesmo resultado de terceirizado e freelancer.
  *
  * Sem RefreshDatabase pelo mesmo motivo de UberAccessValidationTest: só as
  * migrations desta feature, no SQLite :memory: do phpunit.xml. Sem autor nas
@@ -58,6 +59,8 @@ class OneOffAccessTest extends TestCase
             (require base_path('database/migrations/2026_08_03_130000_add_freelancer_to_company_access_logs.php'))->up();
             (require base_path('database/migrations/2026_09_11_140000_create_one_off_accesses_table.php'))->up();
             (require base_path('database/migrations/2026_09_11_140100_add_one_off_access_to_company_access_logs.php'))->up();
+            // Locais de acesso (24/12/2026): catálogo e coluna no histórico.
+            (require base_path('database/migrations/2026_12_24_100000_create_access_areas_tables.php'))->up();
         });
 
         $this->publico = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'lpr-one-off-' . uniqid();
@@ -123,7 +126,11 @@ class OneOffAccessTest extends TestCase
         $this->assertSame(0, CompanyAccessLog::count());
     }
 
-    public function test_registrar_gasta_a_liberacao_e_a_segunda_entrada_e_negada(): void
+    /**
+     * Desde 24/12/2026 a liberação pontual segue o terceirizado: vale o dia
+     * todo, entra e sai. `used_at` guarda só a hora da primeira entrada.
+     */
+    public function test_registrar_nao_gasta_a_liberacao_e_a_pessoa_entra_de_novo(): void
     {
         $access = $this->grant();
 
@@ -131,7 +138,8 @@ class OneOffAccessTest extends TestCase
 
         $this->assertTrue($first['workers'][0]['allowed']);
         $this->assertNotNull($first['workers'][0]['one_off']['used_at']);
-        $this->assertNotNull($access->fresh()->used_at);
+        $firstEntry = $access->fresh()->used_at;
+        $this->assertNotNull($firstEntry);
         $this->assertDatabaseHas('company_access_logs', [
             'one_off_access_id' => $access->id,
             'company_id'        => null,
@@ -140,21 +148,16 @@ class OneOffAccessTest extends TestCase
             'reason'            => 'one_off_access_granted',
         ]);
 
-        // A pessoa volta: a portaria ainda a encontra, mas negada e sabendo por quê.
-        $again = $this->companyService()->validateTryToAccess(['target' => self::CPF]);
-        $this->assertTrue($again['found']);
-        $this->assertFalse($again['workers'][0]['allowed']);
-        $this->assertSame('one_off_access_used', $again['workers'][0]['reason']);
-
-        $this->companyService()->registerAccess(['target' => self::CPF]);
-        $this->assertDatabaseHas('company_access_logs', [
-            'one_off_access_id' => $access->id,
-            'allowed'           => false,
-            'reason'            => 'one_off_access_used',
-        ]);
+        // A pessoa sai e volta: continua liberada, e a primeira entrada não muda.
+        $this->travel(2)->hours();
+        $again = $this->companyService()->registerAccess(['target' => self::CPF]);
+        $this->assertTrue($again['workers'][0]['allowed']);
+        $this->assertSame(OneOffAccess::STATUS_AVAILABLE, $access->fresh()->status());
+        $this->assertEquals($firstEntry, $access->fresh()->used_at);
+        $this->assertSame(2, CompanyAccessLog::where('one_off_access_id', $access->id)->where('allowed', true)->count());
     }
 
-    public function test_botao_do_monitor_registra_uma_vez_so(): void
+    public function test_botao_do_monitor_registra_quantas_vezes_precisar(): void
     {
         $access = $this->grant();
 
@@ -162,21 +165,21 @@ class OneOffAccessTest extends TestCase
         $second = $this->companyService()->registerOneOffAccess($access->id);
 
         $this->assertTrue($first['workers'][0]['allowed']);
-        $this->assertFalse($second['workers'][0]['allowed']);
-        $this->assertSame('one_off_access_used', $second['workers'][0]['reason']);
-        $this->assertSame(1, CompanyAccessLog::where('allowed', true)->count());
+        $this->assertTrue($second['workers'][0]['allowed']);
+        $this->assertSame(2, CompanyAccessLog::where('allowed', true)->count());
     }
 
     /**
-     * Validar e registrar são dois momentos. Se outro registro gastou a
-     * liberação no meio, o segundo grava — e devolve — negado.
+     * Validar e registrar são dois momentos. Se a liberação foi cancelada no
+     * meio, o registro grava — e devolve — negado.
      */
-    public function test_liberacao_gasta_entre_a_consulta_e_o_registro_vira_negada(): void
+    public function test_liberacao_cancelada_entre_a_consulta_e_o_registro_vira_negada(): void
     {
         $access = $this->grant();
 
         $this->assertTrue($this->oneOffService()->consume($access));
-        $this->assertFalse($this->oneOffService()->consume($access));
+        $this->oneOffService()->cancel($access->fresh());
+        $this->assertFalse($this->oneOffService()->consume($access->fresh()));
 
         $result = $this->companyService()->registerOneOffAccess($access->id);
 
@@ -207,14 +210,16 @@ class OneOffAccessTest extends TestCase
         $this->assertSame(OneOffAccess::STATUS_CANCELED, $access->fresh()->status());
     }
 
-    public function test_liberacao_usada_nao_pode_ser_cancelada(): void
+    /** Já ter entrado não impede cancelar: daí em diante ela não libera mais. */
+    public function test_liberacao_ja_usada_pode_ser_cancelada(): void
     {
         $access = $this->grant();
         $this->companyService()->registerOneOffAccess($access->id);
 
-        $this->expectException(ValidationException::class);
-
         $this->oneOffService()->cancel($access->fresh());
+
+        $this->assertSame(OneOffAccess::STATUS_CANCELED, $access->fresh()->status());
+        $this->assertFalse($this->companyService()->validateTryToAccess(['target' => self::CPF])['found']);
     }
 
     public function test_nao_cria_duas_liberacoes_abertas_para_o_mesmo_cpf_no_dia(): void
@@ -231,17 +236,51 @@ class OneOffAccessTest extends TestCase
         $this->assertSame(1, OneOffAccess::count());
     }
 
-    /** Depois de usada, a nova entrada é outra autorização — e pode ser criada. */
-    public function test_depois_de_usada_uma_nova_liberacao_pode_ser_criada(): void
+    /** Já entrou: continua sendo a mesma liberação do dia — não se cria outra por cima. */
+    public function test_depois_de_entrar_nao_se_cria_outra_no_mesmo_dia(): void
     {
         $first = $this->grant();
         $this->companyService()->registerOneOffAccess($first->id);
 
-        $second = $this->grant(['reason' => 'Voltou para buscar a ferramenta']);
+        $this->expectException(ValidationException::class);
+
+        $this->grant(['reason' => 'Voltou para buscar a ferramenta']);
+    }
+
+    /** Cancelada, uma nova pode ser criada (ex.: para trocar o local). */
+    public function test_depois_de_cancelada_uma_nova_liberacao_pode_ser_criada(): void
+    {
+        $first = $this->grant();
+        $this->oneOffService()->cancel($first);
+
+        $second = $this->grant(['reason' => 'Agora também no parque', 'access_areas' => ['parque_aquatico']]);
 
         $entry = $this->companyService()->validateTryToAccess(['target' => self::CPF])['workers'][0];
         $this->assertSame($second->id, $entry['id']);
         $this->assertTrue($entry['allowed']);
+        $this->assertSame(['clube', 'parque_aquatico'], $entry['areas']);
+    }
+
+    /** Locais (24/12/2026): só Clube é negada no Parque; com Parque, entra nos dois. */
+    public function test_liberacao_so_do_clube_e_negada_no_parque(): void
+    {
+        $access = $this->grant();
+
+        $clube = $this->companyService()->atArea('clube')->registerOneOffAccess($access->id);
+        $parque = app(CompanyService::class)->atArea('parque_aquatico')->registerOneOffAccess($access->id);
+
+        $this->assertTrue($clube['workers'][0]['allowed']);
+        $this->assertFalse($parque['workers'][0]['allowed']);
+        $this->assertSame(CompanyService::REASON_AREA_NOT_ALLOWED, $parque['workers'][0]['reason']);
+        $this->assertSame('Clube', $parque['workers'][0]['areas_label']);
+
+        $parqueId = \App\Models\Access\AccessArea::where('code', 'parque_aquatico')->value('id');
+        $this->assertDatabaseHas('company_access_logs', [
+            'one_off_access_id' => $access->id,
+            'access_area_id'    => $parqueId,
+            'allowed'           => false,
+            'reason'            => 'area_not_allowed',
+        ]);
     }
 
     /** Terceirizado negado pelas regras e liberação pontual: as duas linhas aparecem. */

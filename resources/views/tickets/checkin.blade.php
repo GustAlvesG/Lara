@@ -33,6 +33,17 @@
                     @endif
                 </select>
             </div>
+            {{-- Local de acesso (24/12/2026): Clube = uma entrada por dia; Parque = entra e sai. --}}
+            @if (count($accessAreas) > 1)
+            <div>
+                <x-input-label for="local" value="Local" />
+                <select id="local" name="local" class="{{ $select }} mt-1 w-full sm:w-56" onchange="this.form.submit()">
+                    @foreach ($accessAreas as $option)
+                        <option value="{{ $option['code'] }}" @selected($area === $option['code'])>{{ $option['name'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+            @endif
             @if ($event && $counts)
                 @if ($counts['day'])
                     {{-- Evento de vários dias: o contador é do dia (diárias dele + passaportes). --}}
@@ -42,12 +53,19 @@
                     <p class="text-sm text-ink-2"><span class="font-mono text-2xl font-bold text-ink">{{ $counts['used'] }}</span> de {{ $counts['sold'] }} entraram</p>
                     <p class="text-xs text-ink-3">Entrada de {{ $event->checkinOpensAt()->format('d/m H:i') }} a {{ $event->ends_at->format('d/m H:i') }}{{ $event->checkinOpen() ? '' : ' (fechada agora)' }}</p>
                 @endif
+                @foreach ($areaCounts as $areaCount)
+                    <p class="text-sm text-ink-2">{{ $areaCount['name'] }}: <span class="font-mono font-bold text-ink">{{ $areaCount['tickets'] }}</span> pessoa(s), {{ $areaCount['entries'] }} entrada(s)</p>
+                @endforeach
             @endif
         </form>
 
         @if ($event)
             <form method="POST" action="{{ route('tickets.checkin.store', $event) }}" class="flex flex-col gap-3 rounded-card bg-surface p-5 shadow-card" id="checkin-form">
                 @csrf
+                <input type="hidden" name="local" value="{{ $area }}">
+                @if (count($accessAreas) > 1)
+                    <p class="text-xs font-bold text-grena-ink">Registrando no: {{ collect($accessAreas)->firstWhere('code', $area)['name'] ?? $area }}</p>
+                @endif
                 <x-input-label for="target" value="Código do ingresso ou CPF" />
                 <div class="flex flex-wrap gap-2">
                     <x-text-input id="target" name="target" class="flex-1 font-mono text-lg uppercase" autofocus autocomplete="off" required placeholder="CT-48291, 48291 ou 000.000.000-00" />

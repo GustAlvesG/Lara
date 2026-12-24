@@ -13,6 +13,9 @@
     $quickUrl = route('company.worker.rules.quick', ['company' => '__C__', 'worker' => '__W__']);
     $fieldCls = 'block w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-ink transition focus:border-grena focus:ring-4 focus:ring-grena-tint';
     $opt = 'flex cursor-pointer items-center justify-center rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition';
+    // Locais de acesso (24/12/2026): um botão por local; o servidor fecha
+    // pela inclusão (Parque → Clube) e a mensagem diz onde ficou liberado.
+    $quickAreas = app(\App\Services\Access\AccessAreas::class)->options();
 @endphp
 
 <script>
@@ -21,7 +24,7 @@
         return {
             open: false, saving: false, errors: {}, toast: '', toastOk: true,
             worker: {}, period: 'today', start_date: '', end_date: '',
-            withHours: false, start_time: '', end_time: '', description: '',
+            withHours: false, start_time: '', end_time: '', description: '', area: 'clube',
             get today() { return iso(new Date(Date.now() - new Date().getTimezoneOffset() * 60000)); },
 
             show(detail) {
@@ -29,7 +32,7 @@
                 this.period = 'today';
                 this.start_date = this.today; this.end_date = this.today;
                 this.withHours = false; this.start_time = ''; this.end_time = '';
-                this.description = ''; this.errors = {}; this.saving = false;
+                this.description = ''; this.errors = {}; this.saving = false; this.area = 'clube';
                 this.open = true;
                 this.$nextTick(() => this.$refs.first?.focus());
             },
@@ -45,6 +48,7 @@
                     start_time: this.withHours ? this.start_time : null,
                     end_time: this.withHours ? this.end_time : null,
                     description: this.description || null,
+                    access_areas: [this.area],
                 };
                 try {
                     const r = await fetch(url, {
@@ -127,6 +131,21 @@
                     <p class="mt-1 text-xs font-medium text-danger" x-show="error('end_date')" x-text="error('end_date')"></p>
                 </div>
             </div>
+
+            @if(count($quickAreas) > 1)
+            <fieldset class="mt-4">
+                <legend class="mb-2 text-sm font-semibold text-ink">Onde</legend>
+                <div class="grid grid-cols-2 gap-2">
+                    @foreach($quickAreas as $qa)
+                        <button type="button" x-on:click="area = @js($qa['code'])" :aria-pressed="area === @js($qa['code']) ? 'true' : 'false'"
+                                class="{{ $opt }} border-line text-ink-2 hover:border-line-strong aria-pressed:border-grena aria-pressed:bg-grena-tint aria-pressed:text-grena">
+                            {{ $qa['includes'] === [] ? $qa['name'] : collect($quickAreas)->whereIn('code', $qa['includes'])->pluck('name')->push($qa['name'])->implode(' + ') }}
+                        </button>
+                    @endforeach
+                </div>
+                <p class="mt-1 text-xs font-medium text-danger" x-show="error('access_areas') || error('access_areas.0')" x-text="error('access_areas') || error('access_areas.0')"></p>
+            </fieldset>
+            @endif
 
             <label class="mt-4 flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
                 <input type="checkbox" x-model="withHours" class="rounded border-line-strong text-grena focus:ring-grena-tint">

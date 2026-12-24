@@ -15,6 +15,7 @@ class CompanyAccessLog extends Model
         'freelancer_service_id',
         'one_off_access_id',
         'ticket_id',
+        'access_area_id',
         'target',
         'obs',
         'screenshot_url',
@@ -68,6 +69,31 @@ class CompanyAccessLog extends Model
     public function ticket()
     {
         return $this->belongsTo(\App\Models\Ticket\Ticket::class, 'ticket_id');
+    }
+
+    /** Onde a entrada foi registrada (Clube, Parque Aquático) — nulo antes de 24/12/2026 = Clube. */
+    public function accessArea()
+    {
+        return $this->belongsTo(\App\Models\Access\AccessArea::class, 'access_area_id');
+    }
+
+    /**
+     * Só os registros feitos num local (24/12/2026). Registro sem local é de
+     * antes dos locais e conta como Clube. Sem a coluna (testes com banco
+     * parcial), não filtra.
+     */
+    public function scopeAtArea($query, string $code)
+    {
+        $areas = app(\App\Services\Access\AccessAreas::class);
+
+        if (!$areas->available() || !\Illuminate\Support\Facades\Schema::hasColumn('company_access_logs', 'access_area_id')) {
+            return $query;
+        }
+
+        $id = $areas->find($code)?->id;
+
+        return $query->where(fn ($q) => $q->where('access_area_id', $id)
+            ->when($code === \App\Models\Access\AccessArea::CLUBE, fn ($q) => $q->orWhereNull('access_area_id')));
     }
 
     /**

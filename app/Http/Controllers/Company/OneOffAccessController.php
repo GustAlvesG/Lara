@@ -32,7 +32,8 @@ class OneOffAccessController extends Controller
 
         $stats = [
             'total'     => $accesses->count(),
-            'available' => $accesses->filter(fn (OneOffAccess $a) => $a->isAvailable())->count(),
+            // Ainda não entrou (desde 24/12/2026 a que já entrou continua valendo o dia).
+            'available' => $accesses->filter(fn (OneOffAccess $a) => $a->isAvailable() && $a->used_at === null)->count(),
             'used'      => $accesses->whereNotNull('used_at')->count(),
         ];
 
@@ -52,7 +53,8 @@ class OneOffAccessController extends Controller
         $access = $this->service->create($request->validated(), auth()->id());
 
         return redirect()->route('company.one-off.index')
-            ->with('success', "Liberação pontual criada para {$access->name}: uma entrada, válida só hoje.");
+            ->with('success', "Liberação pontual criada para {$access->name}: vale o dia todo, só hoje ("
+                . app(\App\Services\Access\AccessAreas::class)->label($access->grantedAccessAreaCodes()) . ').');
     }
 
     public function cancel(OneOffAccess $oneOffAccess)

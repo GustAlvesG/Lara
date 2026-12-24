@@ -8,15 +8,23 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * Liberação pontual de acesso: uma entrada, no dia em que foi criada, para
- * quem não tem vínculo com empresa parceira, Uber ou contrato de freelancer.
+ * Liberação pontual de acesso: vale o dia em que foi criada, para quem não
+ * tem vínculo com empresa parceira, Uber ou contrato de freelancer.
  *
- * Não há estado gravado além dos carimbos: disponível é "de hoje, sem uso e
- * sem cancelamento". O dia virou, ela vence sozinha — sem job de expiração.
+ * Desde 24/12/2026 (locais de acesso) ela segue o terceirizado: entra, sai e
+ * volta quantas vezes quiser no dia, nos locais que liberar (Clube, ou Clube
+ * + Parque Aquático). `used_at` passou a ser só a hora da PRIMEIRA entrada —
+ * não gasta mais nada. Ver docs/funcionalidades/locais-de-acesso.md.
+ *
+ * Não há estado gravado além dos carimbos: disponível é "de hoje e sem
+ * cancelamento". O dia virou, ela vence sozinha — sem job de expiração.
  */
 class OneOffAccess extends Model
 {
+    use \App\Models\Concerns\GrantsAccessAreas;
+
     public const STATUS_AVAILABLE = 'available';
+    /** Não sai mais de `status()` desde 24/12/2026 (a liberação vale o dia todo); fica pelo rótulo. */
     public const STATUS_USED = 'used';
     public const STATUS_CANCELED = 'canceled';
     public const STATUS_EXPIRED = 'expired';
@@ -72,10 +80,10 @@ class OneOffAccess extends Model
         return $query->whereDate('access_date', Carbon::parse($date)->toDateString());
     }
 
-    /** Ainda pode liberar uma entrada — desde que seja do dia. */
+    /** Ainda libera — desde que seja do dia. Já ter entrado não fecha (24/12/2026). */
     public function scopeOpen(Builder $query): Builder
     {
-        return $query->whereNull('used_at')->whereNull('canceled_at');
+        return $query->whereNull('canceled_at');
     }
 
     public function status(?Carbon $now = null): string
@@ -84,7 +92,6 @@ class OneOffAccess extends Model
 
         return match (true) {
             $this->canceled_at !== null => self::STATUS_CANCELED,
-            $this->used_at !== null => self::STATUS_USED,
             !$this->access_date->isSameDay($now) => self::STATUS_EXPIRED,
             default => self::STATUS_AVAILABLE,
         };

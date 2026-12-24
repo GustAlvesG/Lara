@@ -33,6 +33,8 @@ use Illuminate\Support\Collection;
  */
 class TicketType extends Model
 {
+    use \App\Models\Concerns\GrantsAccessAreas;
+
     public const VALIDITY_EVENT = 'event';
     public const VALIDITY_DAY = 'day';
     public const VALIDITY_PASSPORT = 'passport';

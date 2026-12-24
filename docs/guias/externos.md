@@ -78,9 +78,10 @@ As regras dizem **quando** os funcionários de uma empresa podem entrar. Em **Ex
 2. **Período de Vigência**: **Data de Início** (obrigatória) e **Data de Término (Opcional)** — vazia, a regra vale por tempo indeterminado.
 3. **Dias da Semana**: marque os dias (vêm todos marcados).
 4. **Horário de Acesso**: **Horário de Início** e **Horário de Término**. Vazios, a regra vale o dia todo.
-5. **Observações / Motivo**: texto livre para explicar a regra.
+5. **Locais**: **Clube** e/ou **Parque Aquático** (desde 24/12/2026). Na **Inclusão**, é onde a regra libera — quem é liberado para o Parque também entra no Clube, então marcar só o Parque já vale para os dois. Na **Exclusão**, é o que a regra bloqueia: marcar só o Parque bloqueia só o Parque; marcar o Clube bloqueia os dois (não se chega ao Parque sem passar pelo Clube). Nada marcado = só o Clube, como as regras antigas.
+6. **Observações / Motivo**: texto livre para explicar a regra.
 
-Ao salvar aparece "Regra de acesso criada com sucesso.".
+Ao salvar aparece "Regra de acesso criada com sucesso.". O cartão da regra mostra os locais ao lado de Inclusão/Exclusão.
 
 ### Como o Lara decide se a pessoa entra
 
@@ -88,9 +89,11 @@ No momento da consulta, para cada funcionário:
 
 1. Precisa existir pelo menos **uma regra de Inclusão** valendo agora (data, dia da semana e horário). Se não houver, o acesso é **negado**.
 2. Se houver **alguma regra de Exclusão** valendo agora, o acesso é **negado**, mesmo com inclusão.
-3. Passou nos dois, o acesso é **permitido**.
+3. Passou nos dois, o acesso é **permitido** — **nos locais** das regras que valem agora. Na portaria do Parque Aquático, quem só tem regra do Clube aparece **✗ Negado** com "Não liberado para Parque Aquático. Vale só: Clube.".
 
 Exemplo: inclusão de segunda a sexta, das 7h às 18h, e uma exclusão para o feriado do dia 15 — no dia 15 a empresa fica bloqueada.
+
+O terceirizado entra e sai quantas vezes precisar, nos dois locais, enquanto as regras liberarem.
 
 ### Regras vigentes, expiradas e exclusão em lote
 
@@ -105,8 +108,9 @@ Para deixar um funcionário entrar hoje, amanhã ou em alguns dias, sem montar u
 2. Clique em **Liberar** ao lado do nome. O botão também está na aba **Funcionários** do perfil da empresa e, como **Liberação rápida**, no perfil do funcionário.
 3. Em **Quando**, escolha **Hoje**, **Amanhã** ou **Período** (informe **De** e **Até**; não dá para começar antes de hoje).
 4. Se a entrada for só num horário, marque **Só em um horário** e informe o início e o fim. Sem isso, vale o dia inteiro.
-5. Se quiser, escreva uma **Observação** (ex.: "conserto do portão"). Em branco, a regra fica com o nome "Liberação rápida".
-6. Clique em **Liberar**.
+5. Em **Onde**, escolha **Clube** ou **Clube + Parque Aquático** (vem marcado Clube).
+6. Se quiser, escreva uma **Observação** (ex.: "conserto do portão"). Em branco, a regra fica com o nome "Liberação rápida".
+7. Clique em **Liberar**.
 
 A página não recarrega: aparece a mensagem "Liberação criada para …" e o selo do funcionário muda para **Acesso** na hora. Por trás, o Lara cria uma **regra individual de inclusão** com todos os dias da semana no período escolhido; ela aparece no perfil do funcionário e na aba Regras de Acesso da empresa.
 
@@ -126,7 +130,11 @@ Na aba Regras de Acesso da empresa, a regra individual aparece com a etiqueta **
 ## Consultar ou registrar uma entrada no Monitor de Acesso
 <!-- telas: company.access.monitor -->
 
-A tela **Externos › Monitor de Acesso** é onde se confere se alguém pode entrar e se registra a entrada. No campo "CPF do funcionário/freelancer, código do ingresso ou nome da empresa", digite:
+A tela **Externos › Monitor de Acesso** é onde se confere se alguém pode entrar e se registra a entrada.
+
+**Primeiro, o local.** No alto, em **Local desta portaria**, clique em **Clube** ou **Parque Aquático** — o local da portaria onde você está (desde 24/12/2026). O Lara guarda a escolha neste computador; confira sempre que trocar de posto. O resultado mostra o local ao lado da hora, e cada pessoa mostra os locais em que pode entrar ("Locais: Clube + Parque Aquático"). Quem tem liberação, mas não para este local, aparece **✗ Negado** com "Não liberado para Parque Aquático. Vale só: Clube.".
+
+No campo "CPF do funcionário/freelancer, código do ingresso ou nome da empresa", digite:
 
 - um **CPF** (com ou sem pontos) — o Lara procura ao mesmo tempo entre terceirizados, freelancers, liberações pontuais de hoje e ingressos de evento;
 - o **código do ingresso** (duas letras e cinco números, como CT-48291; o leitor de QR digita sozinho). Digitando, pode ser sem o hífen, em minúsculas ou **só os 5 números**. Os ingressos antigos, que começam com ING-, continuam valendo;
@@ -142,8 +150,8 @@ Cada pessoa encontrada aparece com **✓ Permitido** ou **✗ Negado** e o motiv
 Regras de cada tipo, em resumo:
 
 - **Freelancer**: não tem regra; entra a partir de **30 minutos antes** do início do serviço contratado até o término. Sem serviço no horário: "Sem serviço registrado para este horário."
-- **Liberação pontual**: vale **uma entrada, só hoje**. Consultar não gasta; registrar gasta.
-- **Ingresso**: uma entrada por ingresso, de algumas horas antes do evento até o fim.
+- **Liberação pontual**: vale **o dia todo, só hoje** — entra e sai, nos locais marcados.
+- **Ingresso**: no **Clube**, uma entrada por ingresso (por dia, no passaporte); no **Parque Aquático**, entra e sai quantas vezes quiser — se o ingresso valer para o Parque. De algumas horas antes do evento até o fim.
 
 No pé da tela, **Consultas desta sessão** lista as últimas 10 buscas, marcadas "cons" (consulta) ou "reg" (registro). Os botões **Aguardando Motorista**, **Liberação Pontual** e **Ver Histórico** no alto só aparecem para quem tem a permissão de cada tela.
 
@@ -156,20 +164,21 @@ Para o caso extraordinário: uma pessoa precisa entrar agora e não dá tempo de
 2. **Nome Completo** (obrigatório).
 3. **CPF** (obrigatório e conferido) — é por ele que a portaria encontra a liberação.
 4. **Motivo** (obrigatório) — aparece para a portaria e fica no histórico. Ex.: "Técnico da empresa de elevadores — autorizado por telefone pela Gerência."
-5. Salve. Aparece "Liberação pontual criada para Fulano: uma entrada, válida só hoje.".
+5. **Onde pode entrar**: **Clube** e/ou **Parque Aquático** (marcar o Parque marca o Clube junto). Nada marcado = só o Clube.
+6. Salve. Aparece "Liberação pontual criada para Fulano: vale o dia todo, só hoje (Clube)." (ou "(Clube + Parque Aquático)").
 
 Regras importantes:
 
-- Vale para **uma entrada** e **só no dia em que foi criada**. Virou o dia, vence sozinha.
+- Vale **o dia todo** (entra, sai e volta, desde 24/12/2026) e **só no dia em que foi criada**. Virou o dia, vence sozinha.
 - Não liga a pessoa a nenhuma empresa. Se ela vai voltar outras vezes, faça o cadastro formal de terceirizado.
-- Só pode haver **uma liberação disponível por CPF** no dia. Depois de usada, dá para criar outra.
+- Só pode haver **uma liberação por CPF** no dia. Para mudar o local ou o motivo, cancele a de hoje e crie outra.
 - Na portaria nada muda: basta digitar o CPF no Monitor de Acesso. Quem criou aparece como "autorizada por".
 
 Atalho: quando o Monitor de Acesso responde "Não Encontrado" para um CPF, ou todas as linhas vêm negadas, aparece o botão **Criar liberação pontual**, já com o CPF preenchido.
 
 ### Acompanhar e cancelar
 
-A tela lista as liberações do dia (mude o **Dia** e clique em **Filtrar** para ver outro dia; **Hoje** volta). Os contadores mostram **Liberações no dia**, **Aguardando entrada** e **Utilizadas**. Cada linha tem a situação: Disponível, Utilizada (com "entrou às HH:MM"), Cancelada ou Vencida. Só a liberação **ainda não usada** tem o botão **Cancelar**; depois de cancelada, a portaria deixa de encontrá-la.
+A tela lista as liberações do dia (mude o **Dia** e clique em **Filtrar** para ver outro dia; **Hoje** volta). Os contadores mostram **Liberações no dia**, **Aguardando entrada** (ainda não entraram) e **Já entraram**. Cada linha mostra os locais e a situação: Disponível (com "primeira entrada às HH:MM" quando a pessoa já entrou), Cancelada ou Vencida (Utilizada só aparece nas liberações de antes de 24/12/2026). A liberação do dia tem o botão **Cancelar**, mesmo depois da primeira entrada; depois de cancelada, a portaria deixa de encontrá-la.
 
 ## Ver o histórico de entradas da portaria
 <!-- telas: company.access.logs -->
@@ -181,14 +190,14 @@ Há duas abas: **Todos os Acessos** e **Carros de Aplicativo** (só as entradas 
 Filtros:
 
 - **Buscar nos acessos**: placa, documento, nome, empresa ou motivo.
-- **Empresa** e **Status** (Permitido / Negado) — só na aba Todos os Acessos.
+- **Empresa**, **Status** (Permitido / Negado) e **Local** (Clube / Parque Aquático) — só na aba Todos os Acessos. As entradas de antes de 24/12/2026 contam como Clube.
 - **De** e **Até**: período.
 
 Clique em **Filtrar**; o **✕** limpa tudo.
 
-Colunas: **Data / Hora**, **Alvo** (o que foi digitado), **Empresa**, **Funcionário**, **Status** e **Motivo**. Quando não é terceirizado, a coluna Empresa mostra uma etiqueta: **Freelancer** (com o horário e o local do serviço), **Liberação Pontual** (com o motivo e quem autorizou), **Ingresso** (com código e evento), **Carro de Aplicativo** ou **Motorista de App**.
+Colunas: **Data / Hora** (com o local embaixo, quando não é o Clube), **Alvo** (o que foi digitado), **Empresa**, **Funcionário**, **Status** e **Motivo**. Quando não é terceirizado, a coluna Empresa mostra uma etiqueta: **Freelancer** (com o horário e o local do serviço), **Liberação Pontual** (com o motivo e quem autorizou), **Ingresso** (com código e evento), **Carro de Aplicativo** ou **Motorista de App**.
 
-Motivos mais comuns: "Acesso liberado pelas regras", "Bloqueado pelas regras", "Funcionário não encontrado", "Empresa não encontrada", "Liberado pelo contrato de freelancer", "Freelancer sem serviço no horário", "Liberação pontual já utilizada", "Liberado na fila da portaria" e "Liberado na fila, fora do prazo".
+Motivos mais comuns: "Acesso liberado pelas regras", "Bloqueado pelas regras", "Liberado, mas não para este local", "Ingresso não vale neste local", "Funcionário não encontrado", "Empresa não encontrada", "Liberado pelo contrato de freelancer", "Freelancer sem serviço no horário", "Liberação pontual já utilizada", "Liberado na fila da portaria" e "Liberado na fila, fora do prazo".
 
 ## Acompanhar os pedidos de carro de aplicativo (Uber e similares)
 <!-- telas: company.uber.requests -->
@@ -245,17 +254,22 @@ O freelancer entra pelo **contrato de serviço**, não por regra: a entrada abre
 ### A liberação pontual aparece como "Já utilizada"
 <!-- telas: company.one-off.index -->
 
-A liberação pontual vale uma única entrada: o primeiro **Registrar Acesso** a gasta (só **Consultar** não gasta). Se a pessoa precisa entrar de novo, crie uma nova liberação em **Externos › Liberação Pontual** — depois de usada, o mesmo CPF pode receber outra no mesmo dia.
+Só acontece com liberações de antes de 24/12/2026, quando valiam uma entrada. Desde então a liberação pontual vale o dia todo: a pessoa entra e sai sem gastar nada.
+
+### Alguém aparece "Não liberado para Parque Aquático"
+<!-- telas: company.access.monitor -->
+
+A pessoa tem liberação, mas só para o Clube. Confira se o **Local desta portaria** no alto do Monitor está certo. Se ela deve entrar no Parque: no terceirizado, marque **Parque Aquático** na regra (ou faça uma **Liberação rápida** com **Clube + Parque Aquático**); na liberação pontual, cancele e crie outra marcando o Parque; no freelancer, marque o Parque em **Acesso na portaria** do contrato; no ingresso, o tipo (ou o evento) precisa ter o Parque nos locais.
 
 ### Aparece "Já existe uma liberação pontual disponível para este CPF hoje"
 <!-- telas: company.one-off.index -->
 
-Só pode haver uma liberação disponível por CPF no dia. Procure a pessoa na lista de **Externos › Liberação Pontual**: se a liberação existente estiver errada, clique em **Cancelar** e crie outra.
+Só pode haver uma liberação por CPF no dia (ela já vale o dia todo). Procure a pessoa na lista de **Externos › Liberação Pontual**: se a liberação existente estiver errada (ou faltar o Parque Aquático), clique em **Cancelar** e crie outra.
 
 ### Não consigo cancelar a liberação pontual
 <!-- telas: company.one-off.index -->
 
-O botão **Cancelar** só aparece para liberações **Disponíveis**. A que já foi usada é o registro de uma entrada que aconteceu ("Esta liberação já foi utilizada e não pode ser cancelada."); a vencida perdeu a validade sozinha na virada do dia.
+O botão **Cancelar** só aparece para liberações **Disponíveis** (as do dia; desde 24/12/2026, mesmo depois da primeira entrada). A vencida perdeu a validade sozinha na virada do dia, e a cancelada já não libera.
 
 ### O CPF do funcionário dá "CPF incompleto" ou "CPF inválido"
 <!-- telas: company.index -->

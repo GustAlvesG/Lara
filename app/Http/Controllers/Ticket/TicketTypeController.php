@@ -22,14 +22,24 @@ class TicketTypeController extends Controller
 
     public function store(Request $request, TicketEvent $event): RedirectResponse
     {
-        $type = $this->setup->saveType($event, $this->validated($request) + ['active' => true]);
+        $data = $this->validated($request);
+        $areas = $data['access_areas'] ?? [];
+        unset($data['access_areas']);
+        $type = $this->setup->saveType($event, $data + ['active' => true]);
+        // Tipo sem local marcado usa os do evento.
+        $type->syncAccessAreas($areas, emptyInherits: true);
 
         return redirect()->route('tickets.show', $event)->with('success', "Tipo {$type->name} criado. Cadastre os lotes dele.");
     }
 
     public function update(Request $request, TicketEvent $event, TicketType $type): RedirectResponse
     {
-        $this->setup->saveType($event, $this->validated($request) + ['active' => $request->boolean('active')], $type);
+        $data = $this->validated($request);
+        $areas = $data['access_areas'] ?? [];
+        unset($data['access_areas']);
+        $this->setup->saveType($event, $data + ['active' => $request->boolean('active')], $type);
+        // Tipo sem local marcado usa os do evento.
+        $type->syncAccessAreas($areas, emptyInherits: true);
 
         return redirect()->route('tickets.show', $event)->with('success', "Tipo {$type->name} atualizado.");
     }
@@ -52,7 +62,7 @@ class TicketTypeController extends Controller
             // Lugar marcado: o mapa (vazio = ingresso de entrada) e, se só parte dos lugares, a categoria.
             'ticket_map_id' => 'nullable|integer',
             'seat_category' => 'nullable|string|max:60',
-        ], [], ['name' => 'nome', 'description' => 'descrição', 'sort_order' => 'ordem', 'ticket_event_day_id' => 'dia', 'ticket_map_id' => 'mapa', 'seat_category' => 'categoria']);
+        ] + app(\App\Services\Access\AccessAreas::class)->validationRules(), [], ['name' => 'nome', 'description' => 'descrição', 'sort_order' => 'ordem', 'ticket_event_day_id' => 'dia', 'ticket_map_id' => 'mapa', 'seat_category' => 'categoria']);
 
         $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
 

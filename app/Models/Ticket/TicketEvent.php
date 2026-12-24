@@ -29,7 +29,7 @@ use Illuminate\Support\Carbon;
  */
 class TicketEvent extends Model
 {
-    use SoftDeletes;
+    use SoftDeletes, \App\Models\Concerns\GrantsAccessAreas;
 
     public const STATUS_DRAFT = 'draft';
     public const STATUS_PUBLISHED = 'published';

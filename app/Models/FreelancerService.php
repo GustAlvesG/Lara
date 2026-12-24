@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 class FreelancerService extends Model
 {
     /** @use HasFactory<\Database\Factories\FreelancerServiceFactory> */
-    use HasFactory;
+    use HasFactory, \App\Models\Concerns\GrantsAccessAreas;
 
     /** Limite recomendado de serviços por freelancer, por semana de calendário. */
     const WEEKLY_LIMIT = 2;

@@ -43,8 +43,9 @@ Na tela **Ingressos › Eventos**, clique em **Novo evento**.
 2. **Datas**: **Início do evento**, **Fim do evento**, **Vendas abrem** e **Vendas fecham**. O site para de vender no fim do evento, mesmo que o fechamento das vendas esteja marcado para depois.
 3. **Lotação do evento** (opcional): o máximo de pessoas somando todos os tipos. Vazio = só as quantidades dos lotes limitam.
 4. **Ingressos por pedido (não sócio)**: quantos o não sócio compra de uma vez. O sócio não tem esse limite — compra um ingresso para cada pessoa do título dele (titular e dependentes).
-5. **Imagem**: envie um **Arquivo** ou cole o **Ou link da imagem**. O tamanho ideal é **1600 × 900 pixels** (proporção 16:9, deitada): assim o site mostra a arte inteira, no cartão e na página do evento. Ao escolher o arquivo, o Lara mede a imagem e avisa se a proporção está errada (o site corta as bordas) ou se ela é pequena demais (fica borrada). Deixe textos e rostos longe das bordas.
-6. Salve.
+5. **Locais de acesso dos ingressos** (desde 24/12/2026): **Clube** e/ou **Parque Aquático**. Marcar o Parque marca o Clube junto. Nada marcado = só o Clube. Cada tipo de ingresso pode ter os seus (veja abaixo).
+6. **Imagem**: envie um **Arquivo** ou cole o **Ou link da imagem**. O tamanho ideal é **1600 × 900 pixels** (proporção 16:9, deitada): assim o site mostra a arte inteira, no cartão e na página do evento. Ao escolher o arquivo, o Lara mede a imagem e avisa se a proporção está errada (o site corta as bordas) ou se ela é pequena demais (fica borrada). Deixe textos e rostos longe das bordas.
+7. Salve.
 
 O evento nasce em **rascunho** e não aparece no site. Depois, na tela do evento, cadastre os tipos de ingresso e os lotes e, por fim, clique em **Publicar no site**.
 
@@ -64,6 +65,8 @@ Com dias cadastrados, cada tipo de ingresso tem o campo **Vale para**: a **diár
 Na tela do evento (**Ingressos › Eventos**, clique no evento), em **Tipos de ingresso e lotes**:
 
 **Tipo de ingresso** — em **Novo tipo de ingresso**, dê o nome (Pista, Mesa, Infantil…), a ordem na vitrine (ordem em que aparece no site) e clique em **Criar tipo**. Desmarque **Ativo (à venda)** para tirar o tipo do site. Tipo que já vendeu não pode ser apagado: desative.
+
+Em **Locais de acesso deste tipo** você marca onde o ingresso desse tipo entra (por exemplo, um "Passaporte com Parque" com **Parque Aquático**, e a "Pista" só no **Clube**). Vazio = os locais do evento. O tipo com local próprio ganha um selo com os locais.
 
 **Lote** — em **Novo lote em …**, preencha:
 
@@ -331,21 +334,22 @@ Nada de CPF ou nome inteiro aparece. O sistema não vende a mesma mesa duas veze
 
 Na tela **Ingressos › Check-in**:
 
-1. Escolha o **Evento**. Aparecem os que estão com a entrada aberta e, em "Próximos (entrada ainda fechada)", os que vêm a seguir.
+1. Escolha o **Evento**. Aparecem os que estão com a entrada aberta e, em "Próximos (entrada ainda fechada)", os que vêm a seguir. Escolha também o **Local** (Clube ou Parque Aquático); a tela mostra "Registrando no: …".
 2. Com o cursor no campo **Código do ingresso ou CPF**, leia o QR com o leitor (ele digita o código e dá Enter) ou digite o código (CT-48291 — pode ser sem o hífen, em minúsculas ou **só os 5 números**) ou o CPF de quem está entrando. No celular, o botão **Ler QR** usa a câmera, quando o navegador permite.
 3. **Registrar entrada** (ou Enter) grava a entrada. **Só consultar** mostra a situação sem gravar.
 4. O quadro fica **verde** ("Entrada liberada") ou **vermelho** ("Não entra"), com o nome, o tipo e o motivo. **Confira o documento com foto**: o ingresso é pessoal.
 
 **Regras da entrada:**
 
-- Cada ingresso entra **uma vez**.
+- No **Clube**, cada ingresso entra **uma vez** (por dia, no passaporte).
+- No **Parque Aquático** (se o ingresso valer para o Parque), entra, sai e volta quantas vezes quiser dentro do horário de entrada. Já ter entrado no Clube não atrapalha. Ingresso que não vale no local aparece em vermelho: "Este ingresso vale só para: Clube".
 - A entrada abre **3 horas antes** do início e fecha no fim do evento. Fora disso, o Lara pede confirmação para registrar mesmo assim.
 - No evento de vários dias, o **passaporte** entra uma vez em cada dia e a **diária** só no dia dela.
 - Ingresso de **mesa, bistrô ou camarote** não é entrada: aparece em vermelho com o lugar e o responsável. Cada pessoa entra com o ingresso de entrada dela.
 
-O contador no topo mostra quantos já entraram (no evento de vários dias, do dia aberto).
+O contador no topo mostra quantos já entraram no Clube (no evento de vários dias, do dia aberto) e, no Parque Aquático, quantas pessoas e quantas entradas.
 
-**Na portaria do clube** (Externos › Monitor de Acesso), o porteiro digita o CPF como sempre, ou o código do ingresso (com ou sem as letras): quem tem ingresso de evento com a entrada aberta aparece na linha **Ingresso**. Registrar ali também conta como a entrada no evento.
+**Na portaria do clube** (Externos › Monitor de Acesso), o porteiro digita o CPF como sempre, ou o código do ingresso (com ou sem as letras): quem tem ingresso de evento com a entrada aberta aparece na linha **Ingresso**. Registrar ali também conta como a entrada no evento, no local escolhido no alto do Monitor.
 
 **Registre todas as entradas.** Ingresso que fica "Válido" depois do evento aparece no dashboard como "não entrou": não deixe ninguém passar sem registrar, mesmo com fila. Se o código não for encontrado, confira as letras e os números com a pessoa ou use o CPF; as tentativas sem sucesso ficam no Histórico da portaria ("Código de ingresso não encontrado").
 
@@ -370,7 +374,7 @@ Na tela do evento (**Ingressos › Eventos**, clique no evento), clique em **Das
 
 - **Ingressos pagos**: quantos, valor líquido, recebido, ticket médio, e a divisão entre sócio e não sócio e entre site e secretaria;
 - **Cortesias**: quantas, quanto valeriam pelo preço do lote (o que deixou de ser cobrado), a parte delas no total emitido e quantas saíram sem CPF;
-- **Entradas (check-in)**: quantos pagos e quantas cortesias já entraram;
+- **Entradas (check-in)**: quantos pagos e quantas cortesias já entraram (no Clube) e, se houver, as entradas no **Parque Aquático** (pessoas e entradas, por dia);
 - **Por dia e sessão**: pagos, cortesias, entradas, valor e vagas de cada dia ou sessão;
 - **Ingressos por dia de venda**: o gráfico com pagos e cortesias de cada dia (passe o mouse numa coluna para ver os números, ou abra **Ver em tabela**);
 - **Por tipo e lote** e **Recebido por forma**.

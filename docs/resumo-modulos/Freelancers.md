@@ -67,6 +67,15 @@ excesso de serviços, cadastro incompleto — contados da própria lista); Servi
 cabeçalho antigo por título + botões do padrão e a faixa (serviços na lista/busca e, nesta página,
 acima do limite semanal — `excessFlags` só cobre a página quando não há filtro de problema).
 
+## Acesso na portaria por local (24/12/2026)
+
+O contrato diz onde o freelancer entra: Clube, ou Clube + Parque Aquático (campo "Acesso na
+portaria" no formulário; no lote, um campo para todas as linhas; o aditivo de horário herda os
+do base). Gravado pelo trait `GrantsAccessAreas` no `FreelancerService` (model), via
+`App\Services\FreelancerService::createService/updateService` (`access_areas`). Sem local =
+só o Clube. Entra e sai quantas vezes quiser na janela do contrato. Ver
+[locais-de-acesso.md](../funcionalidades/locais-de-acesso.md).
+
 ## Em uma frase
 
 Cadastro de **freelancers**, das **funções** (preço por bloco de 15 min) e dos **contratos** de um dia

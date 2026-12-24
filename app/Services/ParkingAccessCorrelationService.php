@@ -84,6 +84,9 @@ class ParkingAccessCorrelationService
         $query = CompanyAccessLog::query()
             ->with(['worker' => fn ($q) => $q->withTrashed(), 'company', 'freelancer', 'oneOffAccess'])
             ->whereBetween('created_at', [$from, $to])
+            // Só a portaria do Clube: a entrada no Parque Aquático (24/12/2026)
+            // é de quem já está dentro, a pé — não diz quem estava no carro.
+            ->atArea(\App\Models\Access\AccessArea::CLUBE)
             ->orderBy('created_at');
 
         if ($kind === self::KIND_WORKER) {

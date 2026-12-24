@@ -148,7 +148,7 @@
                 <article class="flex flex-col gap-4 rounded-card bg-surface p-5 shadow-card">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h3 class="text-base font-bold text-ink">{{ $type->name }} @if ($type->validityLabel())<x-pill kind="info">{{ $type->ticket_event_day_id ? 'Diária · ' : '' }}{{ $type->validityLabel() }}</x-pill>@endif @if ($type->isSeated())<x-pill kind="info">Lugar marcado · {{ $type->map?->name }}{{ $type->seat_category ? ' · ' . $type->seat_category : '' }}</x-pill>@endif @unless ($type->active)<x-pill kind="off">inativo</x-pill>@endunless</h3>
+                            <h3 class="text-base font-bold text-ink">{{ $type->name }} @if ($type->validityLabel())<x-pill kind="info">{{ $type->ticket_event_day_id ? 'Diária · ' : '' }}{{ $type->validityLabel() }}</x-pill>@endif @if ($type->isSeated())<x-pill kind="info">Lugar marcado · {{ $type->map?->name }}{{ $type->seat_category ? ' · ' . $type->seat_category : '' }}</x-pill>@endif @unless ($type->active)<x-pill kind="off">inativo</x-pill>@endunless @if ($type->ownAccessAreaCodes() !== [])<x-pill kind="info">{{ app(\App\Services\Access\AccessAreas::class)->label($type->ownAccessAreaCodes()) }}</x-pill>@endif</h3>
                             @if ($type->description)<p class="text-sm text-ink-2">{{ $type->description }}</p>@endif
                             @if ($type->isSeated())
                                 <p class="mt-1 text-xs text-ink-3">
@@ -256,6 +256,8 @@
                             @include('tickets.partials.type-day-select', ['id' => 'type-' . $type->id . '-day', 'selected' => $type->ticket_event_day_id])
                             @include('tickets.partials.type-map-select', ['id' => 'type-' . $type->id, 'type' => $type])
                             <div class="sm:col-span-4"><x-input-label for="type-{{ $type->id }}-description" value="Descrição" /><x-text-input id="type-{{ $type->id }}-description" name="description" class="mt-1" :value="$type->description" maxlength="1000" /></div>
+                            <x-access-areas-field class="sm:col-span-4" :selected="$type->ownAccessAreaCodes()" label="Locais de acesso deste tipo" inherit="Vazio = os locais do evento."
+                                hint="No Clube o ingresso entra uma vez por dia; no Parque Aquático entra e sai. Quem é do Parque também entra no Clube." />
                             <div class="sm:col-span-4 sm:text-right"><x-primary-button>Salvar tipo</x-primary-button></div>
                         </form>
                     </details>
@@ -274,6 +276,8 @@
                     <div><x-input-label for="new-type-sort" value="Ordem na vitrine" /><x-text-input type="number" min="0" id="new-type-sort" name="sort_order" class="mt-1" :value="$event->types->count() + 1" /></div>
                     @include('tickets.partials.type-day-select', ['id' => 'new-type-day', 'selected' => null])
                     @include('tickets.partials.type-map-select', ['id' => 'new-type', 'type' => null])
+                    <x-access-areas-field class="sm:col-span-4" label="Locais de acesso deste tipo" inherit="Vazio = os locais do evento."
+                        hint="No Clube o ingresso entra uma vez por dia; no Parque Aquático entra e sai. Quem é do Parque também entra no Clube." />
                     @if ($event->maps->isNotEmpty())
                         <p class="text-xs text-ink-3 sm:col-span-4">Lugar marcado: o tipo vende os lugares do mapa (todos, ou só os da categoria) e quem compra escolhe no mapa. No evento de vários dias, escolha o dia: o lugar é por dia. Os preços continuam nos lotes do tipo.</p>
                     @endif

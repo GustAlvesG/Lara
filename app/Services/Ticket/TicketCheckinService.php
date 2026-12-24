@@ -4,7 +4,10 @@ namespace App\Services\Ticket;
 
 use App\Exceptions\ConfirmationRequired;
 use App\Exceptions\TicketException;
+use App\Models\Access\AccessArea;
 use App\Models\Ticket\Ticket;
+use App\Models\Ticket\TicketAreaEntry;
+use App\Services\Access\AccessAreas;
 use App\Models\Ticket\TicketCheckin;
 use App\Models\Ticket\TicketEvent;
 use App\Models\Ticket\TicketEventDay;
@@ -35,6 +38,14 @@ use Illuminate\Support\Facades\DB;
  * Ingresso de lugar marcado (mesa, bistrô, camarote) não é entrada: lido pelo
  * código, aparece negado (`ticket_seat_only`) com o lugar, sem como forçar;
  * na busca por CPF ele nem aparece.
+ *
+ * Locais de acesso (24/12/2026, docs/funcionalidades/locais-de-acesso.md):
+ * o ingresso vale nos locais do tipo, senão nos do evento (nenhum = só o
+ * Clube). No local de entrada única (Clube) vale tudo o que está acima, em
+ * `ticket_checkins`. No de entrada múltipla (Parque Aquático) o ingresso
+ * válido entra, sai e volta dentro da janela: cada entrada é uma linha de
+ * `ticket_area_entries`, o status não muda, e ter (ou não) entrado no Clube
+ * não conta. `$area` nulo = Clube.
  */
 class TicketCheckinService
 {
@@ -45,6 +56,8 @@ class TicketCheckinService
     public const REASON_SEAT = 'ticket_seat_only';
     /** Código digitado na portaria que não acha ingresso (gravado no histórico desde 23/11/2026). */
     public const REASON_NOT_FOUND = 'ticket_not_found';
+    /** O ingresso não vale no local da consulta (ex.: só Clube, na guarita do Parque). */
+    public const REASON_AREA = 'ticket_area_not_allowed';
 
     /** O texto de cada motivo, para a portaria e o histórico. */
     public const REASON_LABELS = [
@@ -54,6 +67,7 @@ class TicketCheckinService
         self::REASON_OUTSIDE_WINDOW => 'Ingresso fora do horário de entrada do evento',
         self::REASON_SEAT => 'Ingresso de mesa/lugar: não é entrada',
         self::REASON_NOT_FOUND => 'Código de ingresso não encontrado',
+        self::REASON_AREA => 'Ingresso não vale neste local',
     ];
 
     private const RELATIONS = ['event.days', 'type.day', 'lot', 'seat', 'checker', 'checkins'];
@@ -82,7 +96,7 @@ class TicketCheckinService
      *
      * @return Collection<int, Ticket>
      */
-    public function find(string $target, ?TicketEvent $event = null): Collection
+    public function find(string $target, ?TicketEvent $event = null, ?string $area = null): Collection
     {
         $query = Ticket::with(self::RELATIONS)->whereIn('status', [...Ticket::SOLD, Ticket::STATUS_CANCELLED, Ticket::STATUS_PENDING, Ticket::STATUS_EXPIRED]);
 
@@ -111,7 +125,7 @@ class TicketCheckinService
             ->orderByDesc('id')
             ->get();
 
-        return $this->relevantFirst($tickets);
+        return $this->relevantFirst($tickets, $area);
     }
 
     /**
@@ -119,9 +133,11 @@ class TicketCheckinService
      *
      * @return array{allowed: bool, reason: string, message: string}
      */
-    public function evaluate(Ticket $ticket, ?Carbon $at = null): array
+    public function evaluate(Ticket $ticket, ?Carbon $at = null, ?string $area = null): array
     {
         $ticket->loadMissing(self::RELATIONS);
+        $area ??= AccessArea::CLUBE;
+        $areas = app(AccessAreas::class);
 
         if ($ticket->isSeat()) {
             return [
@@ -132,6 +148,31 @@ class TicketCheckinService
         }
 
         [$day, $open] = $this->slot($ticket, $at);
+
+        if (! in_array($ticket->status, Ticket::SOLD, true)) {
+            // O "não está válido" vem antes do local: é o motivo de verdade.
+        } elseif (! in_array($area, $this->areasFor($ticket), true)) {
+            return [
+                'allowed' => false,
+                'reason' => self::REASON_AREA,
+                'message' => 'Este ingresso vale só para: ' . $areas->label($this->areasFor($ticket)) . '.',
+            ];
+        } elseif (! $areas->singleEntry($area)) {
+            // Entrada múltipla (Parque): válido e na janela, entra — de novo também.
+            if (! $open) {
+                return ['allowed' => false, 'reason' => self::REASON_OUTSIDE_WINDOW, 'message' => $this->windowMessage($ticket)];
+            }
+
+            $last = $this->lastAreaEntry($ticket, $area, $day);
+
+            return [
+                'allowed' => true,
+                'reason' => self::REASON_GRANTED,
+                'message' => 'Pode entrar no ' . $areas->name($area) . ' (entra e sai)'
+                    . ($last ? '; última entrada às ' . $last->entered_at->format('H:i') : '') . '.',
+            ];
+        }
+
         $passport = $ticket->type->validity() === TicketType::VALIDITY_PASSPORT;
         $entry = $passport && $day ? $ticket->checkins->firstWhere('day_key', $day->id) : null;
 
@@ -159,9 +200,14 @@ class TicketCheckinService
      * Registra a entrada. `$force` (só o Lara) deixa entrar fora da janela,
      * depois de confirmar; o monitor nunca passa `$force`.
      */
-    public function checkIn(Ticket $ticket, ?User $user, string $source, bool $force = false): Ticket
+    public function checkIn(Ticket $ticket, ?User $user, string $source, bool $force = false, ?string $area = null): Ticket
     {
-        $state = $this->evaluate($ticket);
+        $area ??= AccessArea::CLUBE;
+        $state = $this->evaluate($ticket, null, $area);
+
+        if ($state['reason'] === self::REASON_AREA) {
+            throw new TicketException(TicketException::TICKET_NOT_VALID, $state['message'], 409);
+        }
 
         if ($state['reason'] === self::REASON_SEAT) {
             throw new TicketException(TicketException::SEAT_NOT_ENTRY, $state['message'], 409);
@@ -183,6 +229,21 @@ class TicketCheckinService
         [$day] = $this->slot($ticket);
         $day ??= $this->nearestDay($ticket);
         $now = Carbon::now();
+
+        if (! app(AccessAreas::class)->singleEntry($area)) {
+            // Entrada múltipla: só registra a entrada; o ingresso não muda.
+            TicketAreaEntry::create([
+                'ticket_id' => $ticket->id,
+                'access_area_id' => app(AccessAreas::class)->find($area)?->id,
+                'ticket_event_day_id' => $day?->id,
+                'day_key' => $day?->id ?? 0,
+                'entered_at' => $now,
+                'entered_by' => $user?->id,
+                'source' => $source,
+            ]);
+
+            return $ticket->fresh(self::RELATIONS);
+        }
 
         try {
             DB::transaction(function () use ($ticket, $user, $source, $day, $now) {
@@ -215,6 +276,62 @@ class TicketCheckinService
         }
 
         return $ticket->fresh(self::RELATIONS);
+    }
+
+    /**
+     * Os locais em que o ingresso vale: os do tipo, senão os do evento;
+     * nenhum gravado = só o Clube.
+     *
+     * @return list<string>
+     */
+    public function areasFor(Ticket $ticket): array
+    {
+        $ticket->loadMissing(['event', 'type']);
+
+        return app(AccessAreas::class)->firstGranted($ticket->type, $ticket->event);
+    }
+
+    /**
+     * Entradas nos locais de entrada múltipla (Parque) no dia (ou no evento
+     * sem dias): quantas entradas e quantos ingressos diferentes.
+     *
+     * @return array<string, array{name: string, entries: int, tickets: int}>
+     */
+    public function areaCounts(TicketEvent $event, ?TicketEventDay $day = null): array
+    {
+        $areas = app(AccessAreas::class);
+
+        if (! $areas->available() || ! \Illuminate\Support\Facades\Schema::hasTable('ticket_area_entries')) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($areas->active()->reject(fn (AccessArea $a) => $a->single_entry) as $area) {
+            $base = fn () => TicketAreaEntry::where('access_area_id', $area->id)
+                ->where('day_key', $day?->id ?? 0)
+                ->whereHas('ticket', fn ($q) => $q->where('ticket_event_id', $event->id));
+
+            $out[$area->code] = [
+                'name' => $area->name,
+                'entries' => $base()->count(),
+                'tickets' => $base()->distinct()->count('ticket_id'),
+            ];
+        }
+
+        return $out;
+    }
+
+    private function lastAreaEntry(Ticket $ticket, string $area, ?TicketEventDay $day): ?TicketAreaEntry
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('ticket_area_entries')) {
+            return null;
+        }
+
+        return TicketAreaEntry::where('ticket_id', $ticket->id)
+            ->where('access_area_id', app(AccessAreas::class)->find($area)?->id)
+            ->where('day_key', $day?->id ?? 0)
+            ->latest('entered_at')
+            ->first();
     }
 
     /**
@@ -311,10 +428,10 @@ class TicketCheckinService
      * @param  Collection<int, Ticket>  $tickets
      * @return Collection<int, Ticket>
      */
-    private function relevantFirst(Collection $tickets): Collection
+    private function relevantFirst(Collection $tickets, ?string $area = null): Collection
     {
-        $ranked = $tickets->map(function (Ticket $ticket) {
-            $reason = $this->evaluate($ticket)['reason'];
+        $ranked = $tickets->map(function (Ticket $ticket) use ($area) {
+            $reason = $this->evaluate($ticket, null, $area)['reason'];
 
             return [$ticket, match ($reason) {
                 self::REASON_GRANTED => 0,

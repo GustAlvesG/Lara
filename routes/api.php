@@ -214,6 +214,8 @@ Route::prefix('whatsapp')->group(function () {
 | barrar quando API_TOKEN_PORTARIA_ENFORCED=true — ver ObserveApiToken.
 */
 Route::prefix('company-access')->middleware('api_token_portaria:' . ApiScopes::PORTARIA)->group(function () {
+    // Locais de acesso (24/12/2026): o seletor do Monitor e do app da guarita.
+    Route::get('/areas', [CompanyAccessRulesController::class, 'accessAreas'])->name('company_access.areas');
     Route::post('/validate-access', [CompanyAccessRulesController::class, 'validateCompanyAccess'])->name('company_access.validate');
     Route::post('/register-access', [CompanyAccessRulesController::class, 'registerAccess'])->name('company_access.register');
     Route::post('/register-worker-access', [CompanyAccessRulesController::class, 'registerWorkerAccess'])->name('company_access.register_worker');

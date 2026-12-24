@@ -85,7 +85,7 @@
               class="bg-surface rounded-2xl shadow-card border border-line p-5 mb-6">
             <input type="hidden" name="type" value="{{ $type }}">
             @include('companies.partials.log-search')
-            <div class="grid grid-cols-2 {{ $type === 'app' ? 'md:grid-cols-3' : 'md:grid-cols-4' }} gap-4 items-end">
+            <div class="grid grid-cols-2 {{ $type === 'app' ? 'md:grid-cols-3' : 'md:grid-cols-5' }} gap-4 items-end">
 
                 {{-- Empresa não se aplica a carros de aplicativo: só a busca por data. --}}
                 @if($type !== 'app')
@@ -111,6 +111,19 @@
                     </select>
                 </div>
 
+                {{-- Local de acesso (24/12/2026): onde a entrada foi registrada. --}}
+                @if($type !== 'app')
+                <div>
+                    <label class="block text-xs font-bold text-ink-3 uppercase tracking-wider mb-1.5">Local</label>
+                    <select name="access_area" class="w-full px-3 py-2.5 border border-line rounded-xl text-sm outline-none focus:ring-2 focus:ring-grena-tint bg-surface text-ink">
+                        <option value="">Todos</option>
+                        @foreach(($accessAreas ?? app(\App\Services\Access\AccessAreas::class)->options()) as $area)
+                            <option value="{{ $area['code'] }}" {{ request('access_area') === $area['code'] ? 'selected' : '' }}>{{ $area['name'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
+
                 <div>
                     <label class="block text-xs font-bold text-ink-3 uppercase tracking-wider mb-1.5">De</label>
                     <input type="date" name="date_from" value="{{ request('date_from') }}"
@@ -125,7 +138,7 @@
                         <button type="submit" class="px-4 py-2.5 bg-grena text-white rounded-xl font-bold text-sm hover:bg-grena-hover transition shadow-card shrink-0">
                             Filtrar
                         </button>
-                        @if(request()->hasAny(['q','company_id','status','date_from','date_to']))
+                        @if(request()->hasAny(['q','company_id','status','access_area','date_from','date_to']))
                             <a href="{{ route('company.access.logs', ['type' => $type]) }}" class="px-3 py-2.5 bg-surface border border-line text-ink-2 rounded-xl font-bold text-sm hover:bg-subtle transition shrink-0">
                                 ✕
                             </a>
@@ -171,6 +184,9 @@
                                 <td class="px-5 py-3.5 whitespace-nowrap">
                                     <p class="font-semibold text-ink">{{ $log->created_at->format('d/m/Y') }}</p>
                                     <p class="text-xs text-ink-3">{{ $log->created_at->format('H:i:s') }}</p>
+                                    @if($log->accessArea && $log->accessArea->code !== \App\Models\Access\AccessArea::CLUBE)
+                                        <p class="text-[11px] font-bold text-grena-ink mt-0.5">{{ $log->accessArea->name }}</p>
+                                    @endif
                                 </td>
 
                                 <td class="px-5 py-3.5">
@@ -346,7 +362,8 @@
                                             'freelancer_access_granted' => 'Liberado pelo contrato de freelancer',
                                             'freelancer_no_service'     => 'Freelancer sem serviço no horário',
                                             'one_off_access_granted'    => 'Liberação pontual',
-                                            'one_off_access_used'       => 'Liberação pontual já utilizada',
+                                            'one_off_access_used'       => 'Liberação pontual já utilizada (antes de 24/12/2026)',
+                                            'area_not_allowed'          => 'Liberado, mas não para este local',
                                             'one_off_access_canceled'   => 'Liberação pontual cancelada',
                                             'one_off_access_expired'    => 'Liberação pontual vencida',
                                         ] + \App\Services\Ticket\TicketCheckinService::REASON_LABELS;

@@ -11,14 +11,16 @@ use Illuminate\Validation\ValidationException;
  * cadastro — nem terceirizado, nem Uber, nem freelancer — e não há tempo de
  * fazer o registro formal.
  *
- * Por ser exceção, é estreita: sem empresa, uma entrada só, no dia em que foi
- * criada. Quem precisa voltar amanhã precisa de outra liberação — ou, de
- * preferência, do cadastro formal.
+ * Por ser exceção, é estreita: sem empresa, só no dia em que foi criada.
+ * Desde 24/12/2026 vale o dia todo (entra, sai e volta, como o terceirizado),
+ * nos locais escolhidos (Clube, ou Clube + Parque Aquático). Quem precisa
+ * voltar amanhã precisa de outra liberação — ou, de preferência, do cadastro
+ * formal.
  */
 class OneOffAccessService
 {
     /**
-     * @param  array{cpf: string, name: string, reason: string, image?: ?string}  $data
+     * @param  array{cpf: string, name: string, reason: string, image?: ?string, access_areas?: list<string>}  $data
      *
      * @throws ValidationException
      */
@@ -26,19 +28,18 @@ class OneOffAccessService
     {
         $cpf = preg_replace('/\D/', '', (string) $data['cpf']);
 
-        // Duas liberações abertas para o mesmo CPF no mesmo dia seriam duas
-        // entradas — e a regra é uma. Depois de usada, uma nova pode ser
-        // criada: é outra autorização, com o próprio motivo.
+        // Uma liberação aberta por CPF por dia: ela já vale o dia todo. Para
+        // trocar o local ou o motivo, cancele a de hoje e crie outra.
         $open = OneOffAccess::forCpf($cpf)->onDate(today())->open()->first();
 
         if ($open) {
             throw ValidationException::withMessages([
-                'cpf' => 'Já existe uma liberação pontual disponível para este CPF hoje (criada às '
-                    . $open->created_at->format('H:i') . ').',
+                'cpf' => 'Já existe uma liberação pontual para este CPF hoje (criada às '
+                    . $open->created_at->format('H:i') . '). Para mudar o local, cancele a de hoje e crie outra.',
             ]);
         }
 
-        return OneOffAccess::create([
+        $access = OneOffAccess::create([
             'cpf' => $cpf,
             'name' => trim($data['name']),
             'reason' => trim($data['reason']),
@@ -46,22 +47,21 @@ class OneOffAccessService
             'access_date' => today(),
             'created_by_user' => $userId,
         ]);
+
+        $access->syncAccessAreas($data['access_areas'] ?? []);
+
+        return $access;
     }
 
     /**
-     * Cancela uma liberação que ainda não foi usada. A usada fica como está:
-     * é o registro de uma entrada que aconteceu.
+     * Cancela a liberação: daqui em diante ela não libera mais. Desde
+     * 24/12/2026 pode cancelar depois da primeira entrada (ela valia o dia
+     * todo); as entradas já feitas ficam no histórico.
      *
      * @throws ValidationException
      */
     public function cancel(OneOffAccess $access, ?int $userId = null): OneOffAccess
     {
-        if ($access->used_at !== null) {
-            throw ValidationException::withMessages([
-                'one_off_access' => 'Esta liberação já foi utilizada e não pode ser cancelada.',
-            ]);
-        }
-
         if ($access->canceled_at === null) {
             $access->forceFill([
                 'canceled_at' => now(),
@@ -73,22 +73,23 @@ class OneOffAccessService
     }
 
     /**
-     * Queima a entrada. O UPDATE condicional é a trava: dois registros
-     * simultâneos (dois porteiros, ou o botão clicado duas vezes) não passam
-     * os dois — só um altera a linha.
+     * Registra uma entrada. Não gasta nada desde 24/12/2026: só confere que a
+     * liberação ainda vale (do dia, sem cancelamento — o cancelamento pode ter
+     * vindo entre a consulta e o registro) e marca a hora da primeira entrada.
      */
     public function consume(OneOffAccess $access): bool
     {
-        $consumed = OneOffAccess::whereKey($access->id)
+        $valid = OneOffAccess::whereKey($access->id)
             ->whereDate('access_date', today()->toDateString())
             ->open()
-            ->update(['used_at' => now()]) === 1;
+            ->exists();
 
-        if ($consumed) {
+        if ($valid) {
+            OneOffAccess::whereKey($access->id)->whereNull('used_at')->update(['used_at' => now()]);
             $access->refresh();
         }
 
-        return $consumed;
+        return $valid;
     }
 
     /**

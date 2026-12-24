@@ -22,6 +22,8 @@ use App\Models\Ticket\Ticket;
 use App\Services\Ticket\TicketCheckinService;
 use Illuminate\Support\Facades\Schema;
 use App\Support\Cpf;
+use App\Models\Access\AccessArea;
+use App\Services\Access\AccessAreas;
 
 
 class CompanyService
@@ -45,6 +47,72 @@ class CompanyService
     public function __construct(?OneOffAccessService $oneOffAccessService = null)
     {
         $this->oneOffAccessService = $oneOffAccessService ?? new OneOffAccessService();
+    }
+
+    /* ---------------------------------------------------------------------
+     | Local de acesso (24/12/2026)
+     |
+     | A consulta e o registro respondem "entra AQUI?": cada linha volta com
+     | `areas` (os locais que a pessoa tem agora) e `allowed` para o local da
+     | consulta. Sem local, Clube — o app da guarita antigo não manda local.
+     | Ver docs/funcionalidades/locais-de-acesso.md.
+     |---------------------------------------------------------------------*/
+
+    /** Motivo de quem tem liberação agora, mas não para o local da consulta. */
+    public const REASON_AREA_NOT_ALLOWED = 'area_not_allowed';
+
+    private string $area = AccessArea::CLUBE;
+
+    private ?bool $logHasArea = null;
+
+    /** O local da consulta (código já validado pelo chamador; vazio = Clube). */
+    public function atArea(?string $code): static
+    {
+        $this->area = filled($code) ? (string) $code : AccessArea::CLUBE;
+
+        return $this;
+    }
+
+    public function area(): string
+    {
+        return $this->area;
+    }
+
+    private function areas(): AccessAreas
+    {
+        return app(AccessAreas::class);
+    }
+
+    /**
+     * Acrescenta os locais à linha e decide para o local da consulta. Quem
+     * tem liberação, mas não aqui, sai negado com `area_not_allowed`.
+     *
+     * @param  list<string>  $areas  os locais que a liberação dá agora (vazio = nenhum)
+     */
+    private function applyArea(array $entry, array $areas): array
+    {
+        $entry['areas'] = $areas;
+        $entry['areas_label'] = $areas === [] ? null : $this->areas()->label($areas);
+
+        if ($entry['allowed'] && !in_array($this->area, $areas, true)) {
+            $entry['allowed'] = false;
+            $entry['reason'] = self::REASON_AREA_NOT_ALLOWED;
+            $entry['area_message'] = 'Liberado só para: ' . $entry['areas_label'] . '.';
+        }
+
+        return $entry;
+    }
+
+    /** Toda linha do histórico passa por aqui: grava o local da consulta. */
+    private function log(array $attributes): CompanyAccessLog
+    {
+        $this->logHasArea ??= Schema::hasColumn('company_access_logs', 'access_area_id');
+
+        if ($this->logHasArea && !array_key_exists('access_area_id', $attributes)) {
+            $attributes['access_area_id'] = $this->areas()->find($this->area)?->id;
+        }
+
+        return CompanyAccessLog::create($attributes);
     }
 
     public function getAllCompanies()
@@ -71,7 +139,8 @@ class CompanyService
                 'id'      => $worker->id,
                 'name'    => $worker->name,
                 'position'=> $worker->position,
-                'allowed' => $this->validateRulesForAccess($company, $worker),
+                'allowed' => ($areas = $this->workerAreasNow($company, $worker)) !== [],
+                'areas_label' => $areas === [] ? null : $this->areas()->label($areas),
                 'url'     => route('company.worker.show', [$company->id, $worker->id]),
             ];
         })->values();
@@ -87,6 +156,7 @@ class CompanyService
                 'start_time'  => $rule->start_time ? date('H:i', strtotime($rule->start_time)) : null,
                 'end_time'    => $rule->end_time ? date('H:i', strtotime($rule->end_time)) : null,
                 'weekdays'    => $rule->weekdays->pluck('short_name_pt')->values(),
+                'areas_label' => $rule->accessAreasLabel(),
             ];
         })->values();
 
@@ -202,6 +272,9 @@ class CompanyService
             $rule->load('weekdays');
         }
 
+        // Locais (24/12/2026): nada marcado = Clube. A exclusão grava como veio.
+        $rule->syncAccessAreas($data['access_areas'] ?? [], close: $rule->type !== 'exclude');
+
         return $rule;
     }
 
@@ -211,7 +284,7 @@ class CompanyService
      * individual de inclusão, todos os dias da semana, no período escolhido.
      * Devolve a regra e se o funcionário entra agora.
      *
-     * @param  array{start_date: string, end_date: string, start_time?: ?string, end_time?: ?string, description?: ?string}  $data
+     * @param  array{start_date: string, end_date: string, start_time?: ?string, end_time?: ?string, description?: ?string, access_areas?: list<string>}  $data
      * @return array{rule: CompanyAccessRule, allowed: bool}
      */
     public function quickRelease(Company $company, CompanyWorker $worker, array $data): array
@@ -226,6 +299,7 @@ class CompanyService
             'end_time' => $data['end_time'] ?? null,
             'description' => filled($data['description'] ?? null) ? $data['description'] : 'Liberação rápida',
             'days' => [1, 2, 3, 4, 5, 6, 7],
+            'access_areas' => $data['access_areas'] ?? [],
         ]);
 
         return ['rule' => $rule, 'allowed' => $this->validateRulesForAccess($company, $worker)];
@@ -248,6 +322,8 @@ class CompanyService
         } else {
             $rule->weekdays()->sync([]);
         }
+
+        $rule->syncAccessAreas($data['access_areas'] ?? [], close: $rule->type !== 'exclude');
 
         return $rule;
     }
@@ -277,7 +353,7 @@ class CompanyService
                 // O código digitado que não acha nada fica no histórico: no
                 // primeiro evento não havia como contar as tentativas perdidas.
                 if ($logTicketMiss && $this->ticketsAvailable()) {
-                    CompanyAccessLog::create([
+                    $this->log([
                         'target'  => mb_substr(trim($target), 0, 40),
                         'allowed' => false,
                         'reason'  => TicketCheckinService::REASON_NOT_FOUND,
@@ -320,17 +396,7 @@ class CompanyService
 
             $response = [];
             foreach ($matchedWorkers as $worker) {
-                $workerCompany = $worker->company;
-                $allowed = $this->validateRulesForAccess($workerCompany, $worker);
-                $response[] = [
-                    'id'         => $worker->id,
-                    'type'       => 'worker',
-                    'name'       => $worker->name,
-                    'allowed'    => $allowed,
-                    'image'      => $worker->image ? asset('images/' . $worker->image) : null,
-                    'company_id' => $workerCompany->id,
-                    'company'    => $workerCompany->name,
-                ];
+                $response[] = $this->workerEntry($worker->company, $worker);
             }
 
             $first = $matchedWorkers->first();
@@ -353,15 +419,7 @@ class CompanyService
 
         $response = [];
         foreach ($company->workers()->get() as $worker) {
-            $allowed = $this->validateRulesForAccess($company, $worker);
-            $response[] = [
-                'id'         => $worker->id,
-                'name'       => $worker->name,
-                'allowed'    => $allowed,
-                'image'      => $worker->image ? asset('images/' . $worker->image) : null,
-                'company_id' => $company->id,
-                'company'    => $company->name,
-            ];
+            $response[] = $this->workerEntry($company, $worker);
         }
 
         return [
@@ -394,7 +452,7 @@ class CompanyService
         $result = $this->validateTryToAccess($data, logTicketMiss: false);
 
         if (!$result['found']) {
-            CompanyAccessLog::create([
+            $this->log([
                 'company_id'        => null,
                 'company_worker_id' => null,
                 'target'            => $data['target'],
@@ -426,12 +484,12 @@ class CompanyService
                 continue;
             }
 
-            CompanyAccessLog::create([
+            $this->log([
                 'company_id'        => $worker['company_id'] ?? $result['company_id'],
                 'company_worker_id' => $worker['id'],
                 'target'            => $data['target'],
                 'allowed'           => $worker['allowed'],
-                'reason'            => $worker['allowed'] ? 'access_granted' : 'access_denied',
+                'reason'            => $worker['reason'] ?? ($worker['allowed'] ? 'access_granted' : 'access_denied'),
             ]);
         }
 
@@ -460,7 +518,7 @@ class CompanyService
             ['name' => $name]
         );
 
-        CompanyAccessLog::create([
+        $this->log([
             'company_id'        => null,
             'company_worker_id' => null,
             'app_driver_id'     => $driver->id,
@@ -581,7 +639,7 @@ class CompanyService
             }
         }
 
-        CompanyAccessLog::create([
+        $this->log([
             'company_id'             => null,
             'company_worker_id'      => null,
             'uber_access_request_id' => $result['found'] ? $result['uber']['id'] : null,
@@ -746,7 +804,7 @@ class CompanyService
 
         $result = $this->uberAccessPayload($request);
 
-        CompanyAccessLog::create([
+        $this->log([
             'company_id'             => null,
             'company_worker_id'      => null,
             'uber_access_request_id' => $request->id,
@@ -906,15 +964,21 @@ class CompanyService
     {
         $now = now();
 
-        $service = $freelancer->freelancerServices()
+        $services = $freelancer->freelancerServices()
             ->with('functionFreelancer')
             ->aroundAccessWindow($now)
             ->orderBy('start_date')
             ->orderBy('start_time')
             ->get()
-            ->first(fn(FreelancerService $service) => $service->allowsAccessAt($now));
+            ->filter(fn(FreelancerService $service) => $service->allowsAccessAt($now));
 
-        return [
+        // Dois contratos na janela: vale o que libera o local da consulta
+        // (24/12/2026); nenhum libera, fica o primeiro (negado pelo local).
+        $service = $services->first(fn(FreelancerService $s) => in_array($this->area, $s->grantedAccessAreaCodes(), true))
+            ?? $services->first();
+        $areas = $service ? $this->areas()->closure($services->flatMap(fn(FreelancerService $s) => $s->grantedAccessAreaCodes())->all()) : [];
+
+        return $this->applyArea([
             'id'         => $freelancer->id,
             'type'       => 'freelancer',
             'name'       => $freelancer->name,
@@ -930,7 +994,7 @@ class CompanyService
                 'period'   => $service->formattedPeriod(),
                 'window'   => $service->formattedAccessWindow(),
             ] : null,
-        ];
+        ], $areas);
     }
 
     /**
@@ -966,12 +1030,12 @@ class CompanyService
      */
     private function logFreelancerAccess(array $entry, string $target): void
     {
-        CompanyAccessLog::create([
+        $this->log([
             'company_id'            => null,
             'company_worker_id'     => null,
             'freelancer_id'         => $entry['id'],
             // Só há contrato a vincular quando foi ele que liberou a entrada.
-            'freelancer_service_id' => $entry['service']['id'] ?? null,
+            'freelancer_service_id' => $entry['allowed'] ? ($entry['service']['id'] ?? null) : null,
             'target'                => $target,
             'allowed'               => $entry['allowed'],
             'reason'                => $entry['reason'],
@@ -987,19 +1051,15 @@ class CompanyService
      |---------------------------------------------------------------------*/
 
     /**
-     * No máximo uma linha: a liberação disponível hoje ou, se não houver, a
-     * última já usada hoje — negada, para a portaria saber que a pessoa já
-     * entrou com ela e por que não entra de novo. Liberação cancelada ou de
-     * outro dia não aparece: para a portaria, ela não existe.
+     * No máximo uma linha: a liberação de hoje (vale o dia todo desde
+     * 24/12/2026, entra e sai). Liberação cancelada ou de outro dia não
+     * aparece: para a portaria, ela não existe.
      *
      * @return array<int, array>
      */
     private function oneOffAccessEntries(string $cpf): array
     {
-        $today = OneOffAccess::forCpf($cpf)->onDate(today())->whereNull('canceled_at');
-
-        $access = (clone $today)->whereNull('used_at')->latest('id')->first()
-            ?? (clone $today)->whereNotNull('used_at')->latest('used_at')->first();
+        $access = OneOffAccess::forCpf($cpf)->onDate(today())->whereNull('canceled_at')->latest('id')->first();
 
         return $access ? [$this->oneOffAccessEntry($access)] : [];
     }
@@ -1007,8 +1067,9 @@ class CompanyService
     private function oneOffAccessEntry(OneOffAccess $access): array
     {
         $status = $access->status();
+        $available = $status === OneOffAccess::STATUS_AVAILABLE;
 
-        return [
+        return $this->applyArea([
             'id'         => $access->id,
             'type'       => 'one_off',
             'name'       => $access->name,
@@ -1026,9 +1087,10 @@ class CompanyService
                 // consulta a tabela de usuários.
                 'authorized_by' => $access->creator?->name,
                 'created_at'    => $access->created_at?->format('H:i'),
+                // Hora da primeira entrada (não gasta mais nada desde 24/12/2026).
                 'used_at'       => $access->used_at?->format('H:i'),
             ],
-        ];
+        ], $available ? $access->grantedAccessAreaCodes() : []);
     }
 
     /**
@@ -1055,10 +1117,10 @@ class CompanyService
     }
 
     /**
-     * Queima a liberação e grava no histórico. Quem valida e quem registra
-     * são dois momentos: se entre eles outro registro já usou a liberação (ou
-     * ela foi cancelada, ou o dia virou), o consumo falha e a linha é gravada
-     * — e devolvida — com o estado real, negada.
+     * Grava a entrada no histórico (e a hora da primeira, na liberação). Quem
+     * valida e quem registra são dois momentos: se entre eles a liberação foi
+     * cancelada, ou o dia virou, a linha é gravada — e devolvida — com o
+     * estado real, negada. Não gasta nada desde 24/12/2026.
      */
     private function logOneOffAccess(array $entry, string $target): array
     {
@@ -1074,7 +1136,7 @@ class CompanyService
             }
         }
 
-        CompanyAccessLog::create([
+        $this->log([
             'company_id'        => null,
             'company_worker_id' => null,
             'one_off_access_id' => $entry['id'],
@@ -1107,7 +1169,8 @@ class CompanyService
 
     private function ticketAccessEntry(Ticket $ticket): array
     {
-        $state = app(TicketCheckinService::class)->evaluate($ticket);
+        $checkins = app(TicketCheckinService::class);
+        $state = $checkins->evaluate($ticket, null, $this->area);
 
         return [
             'id'         => $ticket->id,
@@ -1125,9 +1188,13 @@ class CompanyService
                 // Ingresso de mesa/lugar (nunca entra): o lugar; null nos de entrada.
                 'seat'      => $ticket->seat?->label,
                 'message'   => $state['message'],
-                'window'    => app(TicketCheckinService::class)->windowLabel($ticket),
+                'window'    => $checkins->windowLabel($ticket),
                 'used_at'   => $ticket->checked_in_at?->format('H:i'),
             ],
+            // Locais do ingresso (tipo, senão evento; nenhum = Clube). A
+            // decisão do local já vem do evaluate (ticket_area_not_allowed).
+            'areas'       => $areas = $checkins->areasFor($ticket),
+            'areas_label' => $this->areas()->label($areas),
         ];
     }
 
@@ -1162,18 +1229,19 @@ class CompanyService
             $ticket = Ticket::find($entry['id']);
 
             try {
-                $ticket = app(TicketCheckinService::class)->checkIn($ticket, null, Ticket::CHECKIN_MONITOR);
+                $ticket = app(TicketCheckinService::class)->checkIn($ticket, null, Ticket::CHECKIN_MONITOR, false, $this->area);
                 $entry = $this->ticketAccessEntry($ticket);
                 // Acabou de entrar: na portaria, a linha é a da entrada liberada.
                 $entry['allowed'] = true;
                 $entry['reason'] = TicketCheckinService::REASON_GRANTED;
-                $entry['ticket']['message'] = 'Entrada registrada às ' . $ticket->checked_in_at->format('H:i') . '.';
+                $entry['ticket']['message'] = 'Entrada registrada às ' . now()->format('H:i')
+                    . ($this->area === AccessArea::CLUBE ? '' : ' (' . $this->areas()->name($this->area) . ')') . '.';
             } catch (TicketException) {
                 $entry = $this->ticketAccessEntry($ticket->fresh(['event.days', 'type.day', 'checkins']));
             }
         }
 
-        CompanyAccessLog::create([
+        $this->log([
             'company_id'        => null,
             'company_worker_id' => null,
             'ticket_id'         => $entry['id'],
@@ -1205,31 +1273,57 @@ class CompanyService
         }
 
         $company = $worker->company;
-        $allowed = $this->validateRulesForAccess($company, $worker);
+        $entry = $this->workerEntry($company, $worker);
 
-        CompanyAccessLog::create([
+        $this->log([
             'company_id'        => $company->id,
             'company_worker_id' => $worker->id,
             'target'            => $worker->document ?? $worker->name,
-            'allowed'           => $allowed,
-            'reason'            => $allowed ? 'access_granted' : 'access_denied',
+            'allowed'           => $entry['allowed'],
+            'reason'            => $entry['reason'],
         ]);
 
         return [
             'found'      => true,
             'company_id' => $company->id,
             'company'    => $company->name,
-            'workers'    => [[
-                'id'      => $worker->id,
-                'type'    => 'worker',
-                'name'    => $worker->name,
-                'allowed' => $allowed,
-                'image'   => $worker->image ? asset('images/' . $worker->image) : null,
-            ]],
+            'workers'    => [$entry],
         ];
     }
 
+    /**
+     * A linha do terceirizado na portaria: os locais que as regras dão agora
+     * e a decisão para o local da consulta.
+     */
+    private function workerEntry(Company $company, CompanyWorker $worker): array
+    {
+        $areas = $this->workerAreasNow($company, $worker);
+
+        return $this->applyArea([
+            'id'         => $worker->id,
+            'type'       => 'worker',
+            'name'       => $worker->name,
+            'allowed'    => $areas !== [],
+            'reason'     => $areas !== [] ? 'access_granted' : 'access_denied',
+            'image'      => $worker->image ? asset('images/' . $worker->image) : null,
+            'company_id' => $company->id,
+            'company'    => $company->name,
+        ], $areas);
+    }
+
+    /** Entra agora em algum local? (o selo das listas e dos perfis) */
     private function validateRulesForAccess(Company $company, ?CompanyWorker $worker = null): bool
+    {
+        return $this->workerAreasNow($company, $worker) !== [];
+    }
+
+    /**
+     * Os locais que as regras liberam agora (vazio = nenhum): as regras
+     * individuais vigentes, se houver, senão as da empresa.
+     *
+     * @return list<string>
+     */
+    public function workerAreasNow(Company $company, ?CompanyWorker $worker = null): array
     {
         $ctx = [
             'current_date' => now()->toDateString(),
@@ -1237,7 +1331,7 @@ class CompanyService
         ];
         $rv = new RuleValidatorService();
 
-        $companyRules = $company->rules()->with('weekdays')->whereNull('company_worker_id')->get();
+        $companyRules = $company->rules()->with($this->ruleRelations())->whereNull('company_worker_id')->get();
         $baseline = $this->applyRuleSet($companyRules, $rv, $ctx);
 
         if (!$worker) {
@@ -1248,7 +1342,7 @@ class CompanyService
         // (23/12/2026). Antes, uma regra individual vencida — como a de uma
         // liberação rápida de um dia — deixava o funcionário bloqueado para
         // sempre, em vez de ele voltar às regras gerais, como dizem o perfil e o guia.
-        $workerRules = $company->rules()->with('weekdays')->where('company_worker_id', $worker->id)->get()
+        $workerRules = $company->rules()->with($this->ruleRelations())->where('company_worker_id', $worker->id)->get()
             ->filter(fn (CompanyAccessRule $rule) => $rule->isWithinValidityPeriod($ctx['current_date']));
 
         if ($workerRules->isEmpty()) {
@@ -1258,27 +1352,43 @@ class CompanyService
         return $this->applyRuleSet($workerRules, $rv, $ctx);
     }
 
-    private function applyRuleSet($rules, RuleValidatorService $rv, array $ctx): bool
+    /**
+     * Locais que um conjunto de regras libera agora: a união dos locais das
+     * inclusões que batem, menos os das exclusões que batem (excluir o Clube
+     * derruba o Parque — `AccessAreas::subtract`). Regra sem local = Clube,
+     * então a exclusão antiga continua barrando tudo.
+     *
+     * @return list<string>
+     */
+    private function applyRuleSet($rules, RuleValidatorService $rv, array $ctx): array
     {
-        $allowed = false;
+        $areas = [];
 
         foreach ($rules->where('type', 'include') as $rule) {
             if ($rv->validate($rule, $ctx)) {
-                $allowed = true;
-                break;
+                $areas = array_merge($areas, $rule->grantedAccessAreaCodes());
             }
         }
 
-        if ($allowed) {
-            foreach ($rules->where('type', 'exclude') as $rule) {
-                if ($rv->validate($rule, $ctx)) {
-                    $allowed = false;
-                    break;
-                }
+        if ($areas === []) {
+            return [];
+        }
+
+        $areas = $this->areas()->closure($areas);
+
+        foreach ($rules->where('type', 'exclude') as $rule) {
+            if ($rv->validate($rule, $ctx)) {
+                $areas = $this->areas()->subtract($areas, $rule->excludedAccessAreaCodes());
             }
         }
 
-        return $allowed;
+        return $areas;
+    }
+
+    /** Os locais das regras vêm junto quando a tabela existe (testes sobem banco parcial). */
+    private function ruleRelations(): array
+    {
+        return $this->areas()->available() ? ['weekdays', 'accessAreas'] : ['weekdays'];
     }
 
     private function saveBase64Image(string $base64): string

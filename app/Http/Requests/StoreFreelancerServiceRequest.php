@@ -37,7 +37,7 @@ class StoreFreelancerServiceRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:2000'],
             'status_id' => ['nullable', 'integer', 'exists:status,id'],
             'created_by' => ['nullable', 'integer', 'exists:users,id'],
-        ]);
+        ], app(\App\Services\Access\AccessAreas::class)->validationRules());
     }
 
     public function attributes(): array

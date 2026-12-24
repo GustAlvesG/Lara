@@ -15,6 +15,7 @@ Sistema para validar e registrar acessos de funcionários de empresas terceiriza
   - [Monitor de Acesso](#monitor-de-acesso)
   - [Liberação Pontual](#liberação-pontual)
   - [Histórico de Acessos](#histórico-de-acessos)
+- [Locais de acesso](#locais-de-acesso)
 ---
 
 ## Visão Geral
@@ -29,7 +30,7 @@ A validação sempre verifica as **regras de acesso** cadastradas para a empresa
 
 A consulta por CPF atende também os **freelancers**, que não têm regra de acesso: quem os autoriza é o contrato de serviço. Ver [Freelancer](#freelancer).
 
-E a **liberação pontual**: uma entrada, no dia, para quem não tem vínculo nenhum — nem empresa, nem Uber, nem contrato. Ver [Liberação Pontual](#liberação-pontual).
+E a **liberação pontual**: vale o dia (entra e sai, desde 24/12/2026), para quem não tem vínculo nenhum — nem empresa, nem Uber, nem contrato. Ver [Liberação Pontual](#liberação-pontual).
 
 ---
 
@@ -332,9 +333,9 @@ Para o caso extraordinário: alguém precisa entrar agora e não há tempo de fa
 
 | Regra | Como funciona |
 |---|---|
-| Uma entrada | O primeiro **registro** no Monitor gasta a liberação. *Consultar* não gasta. |
+| O dia todo | Desde 24/12/2026 segue o terceirizado: entra, sai e volta no dia, nos locais marcados (Clube, ou Clube + Parque Aquático). O primeiro registro guarda a hora da **primeira entrada** (`used_at`); nada se gasta. Antes de 24/12/2026 era uma entrada só. |
 | Só no dia | Vale no dia em que foi criada. Virou o dia, ela vence sozinha (sem job). |
-| Uma aberta por CPF | Não se cria outra para o mesmo CPF enquanto houver uma disponível hoje. Depois de usada, uma nova pode ser criada — é outra autorização, com o próprio motivo. |
+| Uma por CPF no dia | Não se cria outra para o mesmo CPF enquanto houver uma (não cancelada) hoje. Para trocar o local ou o motivo, cancele a de hoje e crie outra. Pode cancelar mesmo depois da primeira entrada. |
 | Quem cria | Quem pode cadastrar terceirizado — hoje, qualquer usuário logado. Quem criou fica gravado como "autorizada por". |
 
 #### Criar
@@ -358,7 +359,7 @@ Nada muda: digita-se o CPF. A liberação entra na mesma soma de terceirizado e 
 | Já usada hoje | ✗ Negado — "Já utilizada às HH:MM." |
 | Cancelada, ou de outro dia | Não aparece |
 
-O consumo é atômico (`UPDATE … WHERE used_at IS NULL`): dois registros simultâneos não passam os dois. Se a liberação foi gasta entre a consulta e o registro, o segundo é gravado — e mostrado — como negado.
+Desde 24/12/2026 o registro não gasta nada: confere que a liberação ainda vale (do dia, sem cancelamento) e marca a hora da primeira entrada (`UPDATE … WHERE used_at IS NULL`). Se ela foi cancelada entre a consulta e o registro, o registro é gravado — e mostrado — como negado.
 
 #### Ingresso de evento (desde 27/10/2026)
 
@@ -384,7 +385,7 @@ atômico): se ele foi usado entre a consulta e o registro, a linha volta negada.
 
 #### Listagem e cancelamento
 
-A tela lista as liberações do dia (com filtro por data): status (*Disponível*, *Utilizada*, *Cancelada*, *Vencida*), motivo, quem autorizou e a hora da entrada. Só a liberação **ainda não usada** pode ser cancelada; a usada é o registro de uma entrada que aconteceu.
+A tela lista as liberações do dia (com filtro por data): status (*Disponível*, *Cancelada*, *Vencida*; *Utilizada* só nas de antes de 24/12/2026), locais, motivo, quem autorizou e a hora da primeira entrada. A liberação do dia pode ser cancelada a qualquer momento, mesmo depois da primeira entrada; as entradas feitas ficam no histórico.
 
 #### Armazenamento
 
@@ -456,17 +457,41 @@ Acessos de **motorista de aplicativo** aparecem nesta mesma tabela: a coluna *Em
 
 ---
 
+## Locais de acesso
+
+Desde 24/12/2026 o Monitor tem **local**: **Clube** e **Parque Aquático** (o Parque inclui o
+Clube). O operador escolhe o local da portaria (tela web: botões no topo, gravado no navegador;
+app da guarita: `access_area` em toda chamada) e cada liberação diz onde vale:
+
+| Liberação | Onde se marca o local | Entrada |
+|---|---|---|
+| Regra de terceirizado (empresa ou individual) e liberação rápida | No formulário da regra / botão "Onde" da liberação rápida | Várias, enquanto as regras liberarem |
+| Contrato de freelancer | "Acesso na portaria" no contrato (no lote, um campo para todas as linhas; o aditivo herda) | Várias, na janela do contrato |
+| Liberação pontual | "Onde pode entrar" | Várias, no dia |
+| Ingresso | Evento, com exceção no tipo | Clube: **uma** por dia; Parque: várias |
+
+Liberação sem local marcado vale **só no Clube** (tudo o que existia antes continua igual). Quem
+tem liberação, mas não para o local da consulta, sai **negado** com o motivo
+`area_not_allowed` (ingresso: `ticket_area_not_allowed`). Regra de exclusão bloqueia os locais
+marcados; bloquear o Clube bloqueia o Parque junto. Detalhes e fases em
+[funcionalidades/locais-de-acesso.md](funcionalidades/locais-de-acesso.md).
+
 ## Registro de Acesso via API (endpoint único)
 
 Endpoint único usado por integrações (câmera/LPR, totem etc.) para registrar acessos. O **tipo de registro é decidido pelo conteúdo do `target`** enviado no corpo — não há rotas separadas por tipo.
 
 **Rota:** `POST /api/company-access/register-access`
 
+**Local (desde 24/12/2026):** toda chamada da portaria aceita `access_area` (`clube`,
+`parque_aquatico`; vazio = `clube`; outro valor = 422). A resposta traz `access_area`
+(`code`, `name`) e cada linha traz `areas` (os locais que a pessoa tem agora) e `areas_label`.
+Os locais ativos saem em `GET /api/company-access/areas`.
+
 #### Detecção pelo corpo (`target`)
 
 | Formato do `target` | Detecção | Tipo de registro |
 |---|---|---|
-| CPF (ex: `123.456.789-09`) | regex de CPF (11 dígitos) | **Terceirizado** — funcionário da empresa parceira — **e/ou Freelancer**, pelo contrato, **e/ou Liberação Pontual** do dia (o registro a gasta) **e/ou Ingresso** de evento com a entrada aberta (o registro faz o check-in) |
+| CPF (ex: `123.456.789-09`) | regex de CPF (11 dígitos) | **Terceirizado** — funcionário da empresa parceira — **e/ou Freelancer**, pelo contrato, **e/ou Liberação Pontual** do dia (vale o dia todo desde 24/12/2026) **e/ou Ingresso** de evento com a entrada aberta (o registro faz o check-in) |
 | Código de ingresso (ex: `CT-48291`, `ct48291`, `48291`; antigo `ING-7KQ2MZ9H`) | 2 letras + 5 números, só 5 números, ou `ING` + 8 letras/números | **Ingresso** daquele código (o registro faz o check-in); sem ingresso, grava `ticket_not_found` no histórico |
 | `PLACA.Nome.Obs` (ex: `ABC1D23.João Silva.Entrega`) | 1º segmento é placa válida (Mercosul `ABC1D23` ou antiga `ABC1234`) + há nome | **Motorista de aplicativo** |
 | Texto livre (ex: `Acme Serviços`) | qualquer outro caso | **Empresa** — todos os funcionários da empresa |
