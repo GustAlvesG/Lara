@@ -91,11 +91,14 @@
                                     </td>
                                     <td class="{{ $td }} whitespace-nowrap text-right">
                                         @if ($schedule)
-                                            @if ($latest = $schedule->versions->first())
-                                                <x-secondary-button-a size="sm" href="{{ route('work-schedules.versions.show', [$schedule, $latest]) }}" target="_blank" rel="noopener"
-                                                                      title="Abre a versão publicada {{ $latest->version }} numa nova guia (de lá sai o PDF)"><x-icon name="eye" /> Visualizar</x-secondary-button-a>
-                                            @endif
-                                            <x-secondary-button-a size="sm" href="{{ route('work-schedules.show', $schedule) }}">Abrir</x-secondary-button-a>
+                                            {{-- Num flex: lado a lado, o botão com ícone alinhava pela linha de base e subia. --}}
+                                            <div class="inline-flex items-center gap-2">
+                                                @if ($latest = $schedule->versions->first())
+                                                    <x-secondary-button-a size="sm" href="{{ route('work-schedules.versions.show', [$schedule, $latest]) }}" target="_blank" rel="noopener"
+                                                                          title="Abre a versão publicada {{ $latest->version }} numa nova guia (de lá sai o PDF)"><x-icon name="eye" /> Visualizar</x-secondary-button-a>
+                                                @endif
+                                                <x-secondary-button-a size="sm" href="{{ route('work-schedules.show', $schedule) }}">Abrir</x-secondary-button-a>
+                                            </div>
                                         @elseif ($canEdit)
                                             <form method="POST" action="{{ route('work-schedules.open') }}" class="inline">
                                                 @csrf
