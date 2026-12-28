@@ -247,6 +247,16 @@ final class Permissions
     // que os setores já tinham continua valendo.
     public const FINANCEIRO_RECEBIMENTOS = 'financeiro.recebimentos';
 
+    // Plataforma HAL (28/12/2026; não confundir com o HAL (IA), o chat do
+    // Lara): permissões que o Lara não confere em tela nenhuma — só repassa
+    // à Plataforma (Django) pelo login integrado (SsoBroker), e
+    // ela decide o nível do atendente: vale a mais alta (admin > editor >
+    // atendimento). Nascem sem setor; o acesso total também as alcança (decisão
+    // de 28/12/2026). Ver docs/funcionalidades/sso-plataforma.md.
+    public const HAL_ATENDIMENTO = 'hal.atendimento';
+    public const HAL_EDITOR = 'hal.editor';
+    public const HAL_ADMIN = 'hal.admin';
+
     /**
      * nome => [grupo, rótulo]. A ordem é a da tela: grupos na ordem do menu.
      *
@@ -372,6 +382,10 @@ final class Permissions
         self::SETORES_GERENCIAR => ['Administração', 'Gerenciar setores e permissões'],
         self::INTEGRACOES_VISUALIZAR => ['Administração', 'Integrações: ver os sistemas externos, os tokens e o último uso de cada um'],
         self::INTEGRACOES_GERENCIAR => ['Administração', 'Integrações: cadastrar sistemas externos e gerar, rotacionar e revogar tokens da API'],
+
+        self::HAL_ATENDIMENTO => ['HAL', 'Entrar na Plataforma HAL e atender (nível Atendente; cria o usuário lá no primeiro acesso)'],
+        self::HAL_EDITOR => ['HAL', 'Nível Editor na Plataforma HAL: atende e publica avisos'],
+        self::HAL_ADMIN => ['HAL', 'Nível Admin na Plataforma HAL: configurações, usuários, fluxos, créditos e relatórios'],
     ];
 
     /**

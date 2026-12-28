@@ -1,4 +1,6 @@
-# Plataforma — resumo para quem vai mexer
+# HAL (Plataforma) — resumo para quem vai mexer
+
+A Plataforma HAL (Django) — não confundir com o HAL (IA), o chat do Lara, resumido em `HAL (IA).md`.
 
 Documentação completa: [sso-plataforma.md](../funcionalidades/sso-plataforma.md). Guia do usuário:
 [docs/guias/plataforma.md](../guias/plataforma.md).
@@ -6,7 +8,7 @@ Documentação completa: [sso-plataforma.md](../funcionalidades/sso-plataforma.m
 ## Em uma frase
 
 A Plataforma (Django, sistema da casa) usa o login do Lara (SSO, desde 28/12/2026). O item
-"Plataforma" do menu leva ao `/sso/entrar`, que entrega um código de uso único à Plataforma. O
+"HAL" do menu (nome do `SSO_APP_NAME`) leva ao `/sso/entrar`, que entrega um código de uso único à Plataforma. O
 servidor dela troca o código pelo `sid` e pela pessoa (setores e permissões) e confere o `sid` a
 cada minuto. Sair de um sai do outro.
 
@@ -34,3 +36,8 @@ prompt `docs/prompts/Django/sso-plataforma-prompt.md`.
 
 Mudou a API, o formato de `user`, o `state` ou a saída: atualize `sso-plataforma.md`, gere ou
 atualize o prompt em `docs/prompts/Django/` e, se o funcionário perceber, o guia.
+
+## Permissões
+
+`hal.atendimento`, `hal.editor`, `hal.admin` (grupo HAL): o Lara só repassa; a Plataforma tira o nível
+(admin > editor > atendimento). O acesso total também as alcança, por decisão de 28/12/2026.

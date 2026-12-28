@@ -2,7 +2,7 @@
 
 /*
 |--------------------------------------------------------------------------
-| Login integrado (SSO) com a Plataforma (Django) — desde 28/12/2026
+| Login integrado (SSO) com a Plataforma HAL (Django) — desde 28/12/2026
 |--------------------------------------------------------------------------
 |
 | O Lara é quem confere a senha; a Plataforma nunca vê senha nenhuma. Quem
@@ -17,7 +17,7 @@
 
 return [
     // Nome do sistema no menu e nas telas do Lara.
-    'name' => env('SSO_APP_NAME', 'Plataforma'),
+    'name' => env('SSO_APP_NAME', 'HAL'),
 
     // Para onde o Lara manda o navegador com o código (rota da Plataforma).
     'callback_url' => env('SSO_CALLBACK_URL'),

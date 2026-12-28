@@ -1,4 +1,4 @@
-# Prompt — Plataforma (Django): login com as credenciais do Lara
+# Prompt — Plataforma HAL (Django): login com as credenciais do Lara
 
 > Sistema externo: **Plataforma (Python/Django)**. Gerado em 28/12/2026 a partir do Lara.
 > Contrato completo do lado do Lara: `docs/funcionalidades/sso-plataforma.md` (no repositório do Lara).
@@ -12,8 +12,8 @@ Django.
 
 ## O que o Lara oferece
 
-Base: `LARA_URL` (ex.: `https://lara.clube…`). Token: `LARA_SSO_TOKEN`, gerado no Lara em
-Administração › Integrações com o escopo "Plataforma (login integrado)". É **segredo**: só no
+Base: `LARA_URL` (`https://lara.clubedosfuncionarios.com.br`). Token: `LARA_SSO_TOKEN`, gerado no Lara em
+Administração › Integrações com o escopo "Plataforma HAL (login integrado)". É **segredo**: só no
 servidor, em variável de ambiente, nunca em log, nunca no navegador, nunca no repositório.
 
 1. **Entrar** (navegador): `GET {LARA_URL}/sso/entrar?state=<state>`
@@ -54,6 +54,14 @@ Formato de `user`:
   matrícula, que podem mudar.
 - `permissions` já vem pronta: as negadas saem, e quem tem `full_access` recebe todas.
 - `role`: `coordinator` ou `collaborator`.
+
+## Permissões do HAL (atualizado em 28/12/2026)
+
+Os nomes finais das permissões são `hal.atendimento`, `hal.editor` e `hal.admin`, e não `clubix.*`.
+Vale a mais alta: `hal.admin` > `hal.editor` > `hal.atendimento`. Sem nenhuma delas e sem cadastro
+prévio, a pessoa não entra. **Decisão:** quem tem `full_access` recebe todas e entra como Admin,
+e o contrato não muda. Para dar nível menor a alguém de acesso total, o Lara nega `hal.admin` a essa
+pessoa, e ela some de `permissions`.
 
 ## O que implementar no Django
 

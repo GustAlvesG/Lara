@@ -1,6 +1,7 @@
-# Login integrado com a Plataforma (SSO)
+# Login integrado com a Plataforma HAL (SSO)
 
-Desde 28/12/2026. A Plataforma é um sistema em Python/Django feito pela casa. Quem usa O Lara entra
+Desde 28/12/2026. A Plataforma **HAL** é um sistema em Python/Django feito pela casa (não confundir
+com o HAL (IA), o chat do Lara). Neste documento, "Plataforma" é ela. Quem usa O Lara entra
 nela **com o login do Lara**, sem digitar senha na Plataforma, e pelo menu do Lara abre a Plataforma
 já logado. Sair de um sai do outro.
 
@@ -52,7 +53,8 @@ Navegador          O Lara                                   Plataforma (Django)
 ## API (escopo `sso`, servidor a servidor)
 
 Header `Authorization: Bearer <token>`, com um token gerado em Administração › Integrações
-(sistema "Plataforma", escopo "Plataforma (login integrado)"). Limite: 120 chamadas por minuto.
+(sistema "Plataforma HAL", escopo "Plataforma HAL (login integrado)"). Limite: 600 chamadas por minuto
+somando os dois endpoints, contadas por IP de origem (o servidor da Plataforma inteiro conta como um).
 O token nunca vai para o navegador.
 
 ### `POST /api/sso/exchange`
@@ -111,6 +113,31 @@ Com `active: false`, a Plataforma encerra a sessão Django. O `sid` morto não v
 continuar, a Plataforma manda de novo para `/sso/entrar`: se a pessoa ainda estiver logada no
 Lara, volta direto, sem tela de login.
 
+## Permissões do HAL (28/12/2026)
+
+A Plataforma HAL decide o nível do atendente pelas permissões que recebe. Vale a mais
+alta: `hal.admin` > `hal.editor` > `hal.atendimento`. Sem nenhuma delas e sem cadastro
+prévio na Plataforma, a pessoa não entra lá, mesmo logada no Lara.
+
+| Permissão | Na Plataforma |
+|---|---|
+| `hal.atendimento` | Entra e atende (Atendente); cria o usuário lá no primeiro acesso |
+| `hal.editor` | Atendente que também publica avisos |
+| `hal.admin` | Configurações, usuários, fluxos, créditos e relatórios |
+
+Elas estão no catálogo (grupo **HAL**) e nascem sem setor. O Lara não as confere em tela
+nenhuma: só as repassa no `user.permissions`. Quem libera é o administrador do Lara, por setor
+(tela Setores, para todos do setor ou só para os coordenadores) ou por pessoa (tela Usuários,
+permissão individual; a negação individual vence tudo).
+
+**Acesso total entra como Admin (decisão de 28/12/2026):** quem está num setor de acesso total
+(Diretoria, Gerência, TI) recebe o catálogo inteiro, e portanto também `hal.admin`. Para alguém
+desses setores entrar com nível menor, negue `hal.admin` (e `hal.editor`) individualmente na tela
+Usuários.
+
+O setor vem pelo `name`, que pode ser renomeado na tela Setores. O `id` não muda, então para casar
+setor com departamento use o `id`.
+
 ## Saída conjunta
 
 - **Saiu do Lara** (botão Sair): o listener do evento `Logout` (`SsoBroker::handleLogout`) revoga
@@ -119,6 +146,12 @@ Lara, volta direto, sem tela de login.
   por si só**: a Plataforma confere o `sid` no `GET /api/sso/sessions/{sid}` antes de derrubar,
   então um aviso forjado não derruba ninguém. Se o aviso falhar, a Plataforma descobre na próxima
   conferência.
+- O aviso é `POST` com `Content-Type: application/json` e corpo `{"sid": "<48 caracteres>"}`, sem
+  autenticação. Sai do servidor do Lara. Só é enviado na saída pelo botão: sessão vencida e usuário
+  desativado aparecem só na conferência.
+- **A conferência não renova a sessão do Lara.** As rotas `/api/*` não abrem sessão, então só o uso
+  do próprio Lara mantém a sessão viva. Quem passar `SESSION_LIFETIME` (120 min) só na Plataforma,
+  sem abrir o Lara, cai na próxima conferência e precisa entrar de novo.
 - **Sessão do Lara venceu**: com `SESSION_DRIVER=database` (o padrão), a conferência olha a
   tabela `sessions`: a linha precisa existir, ser do mesmo usuário e ter uso dentro de
   `SESSION_LIFETIME`. Com outro driver, só a saída pelo botão derruba a Plataforma.
@@ -133,7 +166,7 @@ Lara, volta direto, sem tela de login.
 
 | Chave do .env | Padrão | Para quê |
 |---|---|---|
-| `SSO_APP_NAME` | `Plataforma` | Nome no menu do Lara |
+| `SSO_APP_NAME` | `HAL` | Nome no menu do Lara |
 | `SSO_CALLBACK_URL` | — | Rota da Plataforma que recebe `?code=&state=`. Vazia = SSO desligado: o item some do menu e `/sso/entrar` responde 404 |
 | `SSO_BACKCHANNEL_LOGOUT_URL` | — | Onde o Lara avisa a saída. Vazia = sem aviso |
 | `SSO_POST_LOGOUT_URL` | — | Para onde vai depois de `/sso/sair`. Vazia = login do Lara |
@@ -144,11 +177,23 @@ Depois de mudar: `php artisan config:cache`.
 ## Para ligar
 
 1. Em Administração › Integrações, cadastre a integração "Plataforma" (sistema "Plataforma"), gere
-   um token com o escopo **Plataforma (login integrado)** e entregue o token a quem cuida do
+   um token com o escopo **Plataforma HAL (login integrado)** e entregue o token a quem cuida do
    servidor da Plataforma.
 2. No `.env` do Lara, preencha `SSO_CALLBACK_URL` (e, se houver, `SSO_BACKCHANNEL_LOGOUT_URL` e
    `SSO_POST_LOGOUT_URL`), depois rode `php artisan config:cache`.
-3. Do lado da Plataforma, siga o prompt `docs/prompts/Django/sso-plataforma-prompt.md`.
+3. Do lado da Plataforma, siga o prompt `docs/prompts/Django/sso-plataforma-prompt.md`. As respostas
+   ao primeiro retorno da Plataforma (setores, contrato, contas de teste) estão em
+   `docs/prompts/Django/sso-plataforma-retorno-prompt.md`.
+
+**Ambientes (28/12/2026):**
+- Lara: `LARA_URL=https://lara.clubedosfuncionarios.com.br`, servidor `192.168.10.10`. É desse IP que
+  sai o aviso de saída.
+- Plataforma HAL em homologação: `http://192.168.10.18`. A TI libera `192.168.10.10` → `192.168.10.18:80`.
+  O endereço de produção da Plataforma ainda não foi informado.
+- `.env` do Lara para a homologação da Plataforma:
+  `SSO_CALLBACK_URL=http://192.168.10.18/sso/callback/`,
+  `SSO_BACKCHANNEL_LOGOUT_URL=http://192.168.10.18/sso/backchannel-logout/`,
+  `SSO_POST_LOGOUT_URL=http://192.168.10.18/`, `SSO_APP_NAME=HAL`.
 
 ## Banco
 

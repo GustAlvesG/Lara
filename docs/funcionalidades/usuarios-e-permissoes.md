@@ -85,6 +85,7 @@ Setores. "Secretaria" é o setor **Atendimento**; "Financeiro" é a
 | Locais e regras de reserva (Quadras e Espaços Sociais), Sócios/Acessos | `reservas.configurar`, `socios.consulta` | TI (acesso total) |
 | Usuários, Setores | `usuarios.gerenciar`, `setores.gerenciar` | acesso total |
 | Integrações (tokens da API, desde 17/11/2026) | `integracoes.visualizar`, `integracoes.gerenciar` | acesso total ([gestao-tokens.md](gestao-tokens.md)) |
+| Plataforma HAL (desde 28/12/2026; não é o HAL (IA)): só repassadas pelo login integrado, o Lara não as confere | `hal.atendimento`, `hal.editor`, `hal.admin` | nascem sem setor; o acesso total também as alcança ([sso-plataforma.md](sso-plataforma.md)) |
 
 O Smart Panel saiu do sistema.
 

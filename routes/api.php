@@ -506,7 +506,7 @@ Route::prefix('webhooks')->middleware('api_token:' . ApiScopes::WEBHOOK_WHATSAPP
 | de tempos em tempos se a sessão ainda vale. Ver
 | docs/funcionalidades/sso-plataforma.md.
 */
-Route::prefix('sso')->middleware(['api_token:' . ApiScopes::SSO, 'throttle:120,1'])->group(function () {
+Route::prefix('sso')->middleware(['api_token:' . ApiScopes::SSO, 'throttle:600,1'])->group(function () {
     Route::post('/exchange', [SsoApiController::class, 'exchange'])->name('api.sso.exchange');
     Route::get('/sessions/{sid}', [SsoApiController::class, 'session'])->name('api.sso.session');
 });

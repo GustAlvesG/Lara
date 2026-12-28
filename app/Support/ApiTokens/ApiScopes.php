@@ -50,7 +50,7 @@ final class ApiScopes
         self::WEBHOOK_WHATSAPP => ['Webhook WhatsApp (Poli)', 'Mensagens recebidas pela Poli: bot do WhatsApp e pedidos de acesso do Uber'],
         self::ASSINATURA_REMOTA => ['Assinatura remota (site)', 'Tela de quem assina pelo link do e-mail no site (/api/assinatura/remota/*). Use um token só com este escopo, separado do token do site'],
         self::TERMO_MENORES => ['Termo de Menores (site)', 'Link fixo do Termo de Menores do evento (sócio com login e formulário declarado) e a conferência na entrada do evento (/api/termo-menores/*)'],
-        self::SSO => ['Plataforma (login integrado)', 'Login da Plataforma com as credenciais do Lara: troca do código de uso único e conferência da sessão (/api/sso/*)'],
+        self::SSO => ['Plataforma HAL (login integrado)', 'Login da Plataforma com as credenciais do Lara: troca do código de uso único e conferência da sessão (/api/sso/*)'],
     ];
 
     /** @return list<string> */

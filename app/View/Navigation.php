@@ -284,7 +284,7 @@ final class Navigation
             // ao /sso/entrar, que abre a Plataforma já logado. Todo mundo
             // logado vê; some enquanto o SSO_CALLBACK_URL estiver vazio
             // (`config`). O nome vem do SSO_APP_NAME.
-            ['route' => 'sso.enter', 'label' => (string) config('sso.name', 'Plataforma'), 'area' => 'inicio', 'glyph' => 'globe',
+            ['route' => 'sso.enter', 'label' => (string) config('sso.name', 'HAL'), 'area' => 'inicio', 'glyph' => 'globe',
                 'icon' => 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0 0c2.5-2.4 3.75-5.4 3.75-9S14.5 5.4 12 3m0 18c-2.5-2.4-3.75-5.4-3.75-9S9.5 5.4 12 3M3.6 9h16.8M3.6 15h16.8',
                 'config' => 'sso.callback_url',
             ],
