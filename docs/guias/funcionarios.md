@@ -146,17 +146,26 @@ Na lista dá para mudar nome, sigla, horários e **Ativo**, e clicar em **Salvar
 ## Montar a escala do mês
 <!-- telas: work-schedules.index -->
 
-Na tela **Escalas**, escolha o **Mês** e clique em **Ver**. A lista mostra os seus setores e a situação da escala: **Ainda não montada**, **Rascunho**, **Aguardando o RH**, **Publicada** ou **Alterada, não publicada** (com o selo **Devolvida pelo RH** quando o RH devolveu; passe o mouse para ler o motivo). Clique em **Montar** (ou **Abrir**).
+Na tela **Escalas**, escolha o **Mês** e clique em **Ver**. A lista mostra os seus setores e a situação da escala: **Ainda não montada**, **Rascunho**, **Aguardando o RH**, **Publicada** ou **Alterada, não publicada** (com o selo **Devolvida pelo RH** quando o RH devolveu; passe o mouse para ler o motivo). Clique em **Montar** (ou **Abrir**). Se a escala já tem versão publicada, ao lado de **Abrir** aparece **Visualizar**: ele abre a versão publicada mais recente numa nova guia, de onde sai o **PDF**.
 
 A grade tem um funcionário por linha e um dia por coluna. Cada turno tem uma cor, e cada dia de trabalho mostra, em letra pequena, a **entrada em cima e a saída embaixo** (passe o mouse para ver o nome e a sigla do turno). O dia de folga aparece escrito **folga**, com contorno tracejado. Fim de semana fica com fundo cinza, feriado com fundo amarelo claro e um ponto amarelo no número do dia, e hoje aparece destacado. Dia antes da admissão ou depois da rescisão fica listrado e não se marca. Depois de cada domingo, a coluna **Sem.** mostra o **total de horas da semana, de segunda a domingo**, já contando os dias do mês vizinho quando a semana vira o mês; no 5x2 o número fica vermelho se passar do limite da semana (42 horas). A coluna **Mês** soma as horas de trabalho e os dias, e a linha **Trabalhando no dia**, no rodapé, conta quantos trabalham em cada dia.
 
-**Filtrar a grade por função e modalidade**
+A grade não tem rolagem própria para cima e para baixo: a roda do mouse rola a página, mesmo com o mouse em cima da grade. Ao descer, a linha dos dias acompanha logo abaixo da barra do Lara, e **Trabalhando no dia** fica presa no pé da tela. Para os lados, use a barra de rolagem da grade (ou Shift + roda do mouse); o nome e o total do mês ficam sempre à vista.
+
+Para a grade ocupar menos espaço na largura, clique em **Siglas** (na barra de **Filtrar**): cada dia mostra só a sigla do turno (✎ no dia digitado), e o horário aparece ao passar o mouse. **Horários** volta a mostrar a entrada e a saída. O Lara lembra a escolha neste navegador.
+
+Para tirar uma semana inteira da frente, clique no cabeçalho **Sem.** dela: os sete dias somem e fica só a coluna com o total da semana, em grená. Clique de novo para abrir. **Abrir todas as semanas**, na barra de **Filtrar**, mostra tudo de volta. Recolher não muda a escala: só esconde os dias. As setas do teclado e o Shift+clique pulam os dias recolhidos, e clicar num item da conferência que cai numa semana recolhida abre a semana. O Lara lembra as semanas recolhidas de cada escala neste navegador.
+
+Os domingos aparecem numerados no mês (**1º Dom**, **2º Dom**...), para conferir de olho os 2 domingos de folga das funcionárias. A numeração também está na tela da versão e no PDF.
+
+**Filtrar a grade por nome, matrícula, função e modalidade**
 
 Acima da grade, em **Filtrar**:
 
+- No campo **Nome ou matrícula…**, digite parte do nome ou da matrícula: a grade vai mostrando só quem combina enquanto você digita. Não precisa de acento nem de maiúscula, e dá para juntar as duas coisas (por exemplo, `maria 0123`). **Esc** apaga a busca. A busca não fica guardada: ao abrir a escala de novo, o campo vem vazio.
 - **Todas as funções** abre a lista das funções (o cargo do cadastro) com quantos funcionários há em cada uma. Marque **uma ou mais**: a grade mostra só quem tem alguma das funções marcadas. **Marcar todas** e **Limpar** ficam no fim da lista; com muitas funções aparece a busca **Buscar função…**. **Sem função** reúne quem não tem cargo no cadastro.
 - **Todas as modalidades**, **5x2** e **12x36** mostram só quem trabalha naquele modelo.
-- As duas coisas se somam: por exemplo, só os **Porteiros** e **Vigias** do **12x36**. Ao lado aparece **Mostrando N de M**, e **Limpar filtros** volta a mostrar todos.
+- Os filtros se somam: por exemplo, só os **Porteiros** e **Vigias** do **12x36**, ou só quem se chama **Silva** entre os **Porteiros**. Ao lado aparece **Mostrando N de M**, e **Limpar filtros** volta a mostrar todos.
 
 O filtro só esconde linhas: a escala continua a mesma e a conferência vale para todos. Com filtro, a linha **Trabalhando no dia** conta só quem está aparecendo, o que mostra quantos de cada função trabalham em cada dia. A caixa do título, **todos os visíveis** e o **Preencher com padrão** alcançam só quem está aparecendo, e quem o filtro esconde é desmarcado. Clicar num item da conferência de alguém escondido limpa o filtro. O Lara lembra o último filtro de cada setor neste navegador.
 
@@ -242,7 +251,9 @@ O setor não publica a escala sozinho: ele **envia ao RH**, e a escala só é **
 
 Por enquanto, o Lara não manda notificação ao RH nem aos funcionários: avise o RH de que enviou, e depois a equipe, e use o PDF para o mural.
 
-Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, cada uma diz quem enviou e quem aprovou. Em **Versões publicadas**, **Ver** abre a escala daquela versão (cada dia mostra a entrada em cima e a saída embaixo; passe o mouse para ver o turno), e **PDF** baixa a escala para o mural.
+Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, cada uma diz quem enviou e quem aprovou. Em **Versões publicadas**, **Ver** abre a escala daquela versão, e **PDF** baixa a escala para o mural. Na tela da escala, o botão **Visualizar** (no alto, ao lado de **Turnos do setor**, e de novo no fim da tela) abre a versão publicada mais recente numa nova guia.
+
+A tela da versão mostra a escala **Por semana**: uma tabela para cada semana, de segunda a domingo, com o horário de cada um no dia (**07:00 a 16:24**) ou **folga** e o total da semana. Para ver todos os dias do mês lado a lado, clique em **Mês inteiro** (cada dia mostra a entrada em cima e a saída embaixo). Passe o mouse num dia para ver o turno. O Lara lembra a sua escolha neste navegador.
 
 **O PDF**: folha A4 em pé, uma tabela por semana, de **segunda a domingo** (a mesma semana das 42h e das 2 folgas), com o horário de cada um no dia (**07:00 a 16:24**) ou **Folga**. O dia de compensação mostra o ajuste. No fim, o total de dias e horas do mês. Clique em **PDF** e escolha:
 

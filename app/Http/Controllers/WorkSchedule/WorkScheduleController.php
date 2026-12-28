@@ -52,6 +52,8 @@ class WorkScheduleController extends Controller
 
         $schedules = WorkSchedule::forSectors($sectorIds)
             ->whereDate('month', $month->toDateString())
+            // A versão publicada mais recente abre no botão "Visualizar" (nova guia).
+            ->with(['versions' => fn ($q) => $q->select('id', 'work_schedule_id', 'version')])
             ->get()
             ->keyBy('sector_id');
 
@@ -300,7 +302,8 @@ class WorkScheduleController extends Controller
     {
         $this->authorizeVersion($request, $schedule, $version);
 
-        return view('work-schedules.version', $this->versionData($schedule, $version));
+        // Por semana (segunda a domingo, como o PDF) é o padrão da tela desde 28/12/2026.
+        return view('work-schedules.version', $this->versionData($schedule, $version) + ['weeks' => $this->weeks($schedule)]);
     }
 
     /**

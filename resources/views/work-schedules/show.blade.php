@@ -17,6 +17,17 @@
     nada muda na escala. O rodapé conta só quem está visível, "marcar todos" e
     o padrão em lote alcançam só os visíveis, e o filtro fica guardado no
     navegador por setor (localStorage).
+    Busca por nome ou matrícula (28/12/2026): campo digitado (#ws-f-text), sem
+    acento e sem caixa, cada palavra no nome ou na matrícula (data-search da
+    linha); soma com os outros filtros e não fica guardada.
+
+    Visualizar, largura e rolagem (28/12/2026): "Visualizar" (no alto e no fim
+    da tela, data-ws-view) abre a versão publicada mais recente numa nova
+    guia. A célula ficou mais estreita e há o modo "Siglas" (#ws-density,
+    .ws-compact, .ws-k; guardado em localStorage 'ws-density'). A grade não
+    rola mais na vertical (a roda do mouse rola a página): o cabeçalho desce
+    junto abaixo da barra do Lara (--ws-head-y, lido de --split-top) e o rodapé
+    fica preso embaixo da tela (--ws-foot-y), pelo JS de rolagem.
 
     Compensação (21/12/2026): o pincel "Compensação" marca o dia de trabalho
     com um ajuste da saída (+6 min, −24 min...) sem cadastrar turno especial.
@@ -74,6 +85,12 @@
 
     $weekdays = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     $weekdayNames = [1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb', 7 => 'Dom'];
+    // Semana recolhível (28/12/2026): toda célula de dia leva data-wk = a segunda da semana dela.
+    $wkOf = fn (CarbonImmutable $day) => $day->subDays($day->dayOfWeekIso - 1)->toDateString();
+    // Domingo do mês com a ordem ("1º Dom", "2º Dom"...): a regra dos 2 domingos de folga conta assim.
+    $dayLabel = fn (CarbonImmutable $day) => $day->dayOfWeekIso === 7
+        ? '<span class="ws-nth">' . (intdiv($day->day - 1, 7) + 1) . 'º</span> Dom'
+        : e($weekdays[$day->dayOfWeekIso]);
     $statusKind = WorkSchedule::STATUS_KINDS;
     $flags = $result->cellFlags();
     $names = $employees->mapWithKeys(fn ($e) => [$e->id => $e->name])->all();
@@ -140,8 +157,9 @@
 
     // Entrada em cima, saída embaixo, em letra miúda: a cor do turno continua
     // dizendo qual é; a sigla fica no title (22/12/2026).
-    $timesHtml = fn (?string $start, ?string $end) => $start && $end
-        ? '<span class="ws-t"><span>' . e($start) . '</span><span>' . e($end) . '</span></span>'
+    // .ws-k é a sigla do modo "Siglas" (✎ no digitado, • no mês vizinho).
+    $timesHtml = fn (?string $start, ?string $end, string $code = '•') => $start && $end
+        ? '<span class="ws-t"><span>' . e($start) . '</span><span>' . e($end) . '</span></span><span class="ws-k">' . e($code) . '</span>'
         : '';
 
     // Dias do mês vizinho que fecham a 1ª e a última semana (segunda a domingo):
@@ -150,20 +168,25 @@
         $monday = $day->startOfWeek(\Carbon\CarbonInterface::MONDAY);
         return $monday->format('d/m') . ' a ' . $monday->addDays(6)->format('d/m');
     };
-    $edgeTh = function (CarbonImmutable $day) use ($weekdays, $weekdayNames, $edgeWeek) {
-        return '<th class="ws-edge" title="' . e($day->format('d/m') . ' · ' . $weekdayNames[$day->dayOfWeekIso] . ' · escala de ' . $day->locale('pt_BR')->translatedFormat('F') . ' (só leitura): conta na semana de ' . $edgeWeek($day)) . '">'
+    $edgeTh = function (CarbonImmutable $day) use ($weekdays, $weekdayNames, $edgeWeek, $wkOf) {
+        return '<th class="ws-edge" data-wk="' . $wkOf($day) . '" title="' . e($day->format('d/m') . ' · ' . $weekdayNames[$day->dayOfWeekIso] . ' · escala de ' . $day->locale('pt_BR')->translatedFormat('F') . ' (só leitura): conta na semana de ' . $edgeWeek($day)) . '">'
             . '<span class="ws-day"><b>' . $day->format('d') . '</b>' . e($weekdays[$day->dayOfWeekIso]) . '</span></th>';
     };
-    $edgeTd = function (int $employeeId, CarbonImmutable $day) use ($edgeEntries, $edgeWeek, $timesHtml) {
+    $edgeTd = function (int $employeeId, CarbonImmutable $day) use ($edgeEntries, $edgeWeek, $timesHtml, $wkOf) {
         $date = $day->toDateString();
         $entry = $edgeEntries[$employeeId][$date] ?? null;
         $month = $day->locale('pt_BR')->translatedFormat('F');
         $title = $entry
             ? $day->format('d/m') . ' · ' . $entry['time'] . ' (' . Fmt::hours($entry['minutes']) . ') · escala de ' . $month . ($entry['sector'] !== '' ? ' · ' . $entry['sector'] : '') . ' · conta na semana de ' . $edgeWeek($day)
             : $day->format('d/m') . ' · nada na escala de ' . $month;
-        return '<td class="ws-edge"><div class="ws-c is-edge' . ($entry ? ' is-edge-work' : '') . '" title="' . e($title) . '">' . ($entry ? $timesHtml(...explode(' a ', $entry['time'])) : '') . '</div></td>';
+        return '<td class="ws-edge" data-wk="' . $wkOf($day) . '"><div class="ws-c is-edge' . ($entry ? ' is-edge-work' : '') . '" title="' . e($title) . '">' . ($entry ? $timesHtml(...explode(' a ', $entry['time'])) : '') . '</div></td>';
     };
     $edgeCount = count($edgeBefore) + count($edgeAfter);
+
+    // "Visualizar" (28/12/2026): a versão publicada mais recente, numa nova guia.
+    $latestVersion = $versions->first();
+    $viewUrl = $latestVersion ? route('work-schedules.versions.show', [$schedule, $latestVersion]) : null;
+    $viewTitle = $latestVersion ? 'Abre a versão publicada ' . $latestVersion->version . ' numa nova guia (de lá sai o PDF)' : null;
 
     // Total da semana (segunda a domingo), numa coluna depois de cada domingo.
     // Soma o mês vizinho na 1ª e na última semana; o JS refaz a cada mudança.
@@ -176,9 +199,15 @@
         $entry = $entries[$employeeId][$date] ?? null;
         return $entry ? WorkTime::workMinutes(WorkTime::spanMinutes($entry->start_time, $entry->end_time), $limits->breakMinutes) : 0;
     };
+    // O cabeçalho "Sem." recolhe/abre os 7 dias da semana (o total continua à vista).
     $weekTh = function (CarbonImmutable $sunday) {
-        return '<th class="ws-wk" title="' . e('Total da semana de ' . $sunday->subDays(6)->format('d/m') . ' a ' . $sunday->format('d/m') . ' (segunda a domingo)') . '">'
-            . '<span class="ws-day"><b>Sem.</b>' . $sunday->subDays(6)->format('d') . '–' . $sunday->format('d') . '</span></th>';
+        $monday = $sunday->subDays(6);
+        $range = $monday->format('d/m') . ' a ' . $sunday->format('d/m');
+        return '<th class="ws-wk" data-wk-head="' . $monday->toDateString() . '">'
+            . '<button type="button" class="ws-wk-toggle" data-wk-toggle="' . $monday->toDateString() . '" aria-expanded="true"'
+            . ' title="' . e('Total da semana de ' . $range . ' (segunda a domingo). Clique para recolher ou abrir os dias dela.') . '"'
+            . ' aria-label="' . e('Recolher ou abrir a semana de ' . $range) . '">'
+            . '<span class="ws-day"><b>Sem. <span class="ws-wk-arrow" aria-hidden="true">‹</span></b>' . $monday->format('d') . '–' . $sunday->format('d') . '</span></button></th>';
     };
     $weekTd = function ($employee, CarbonImmutable $sunday) use ($dayMinutes, $limits) {
         $monday = $sunday->subDays(6);
@@ -224,38 +253,58 @@
 
 <x-app-layout :bootstrap-grid="false">
     <style>
-        .ws-wrap { max-height: calc(100vh - 11rem); overflow: auto; overscroll-behavior: contain; }
+        /* Rolagem (28/12/2026): a grade não rola na vertical (a roda do mouse rola a página);
+           só na horizontal. O cabeçalho e o rodapé acompanham a página pelo JS (--ws-head-y, --ws-foot-y). */
+        .ws-wrap { overflow-x: auto; overflow-y: hidden; }
         .ws-grid { border-collapse: separate; border-spacing: 0; font-size: 13px; }
-        .ws-grid th, .ws-grid td { white-space: nowrap; padding: 3px 2px; background: rgb(var(--surface)); }
-        .ws-grid thead th { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid rgb(var(--line)); padding-top: 8px; padding-bottom: 6px; }
-        .ws-grid tfoot td { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid rgb(var(--line)); padding-top: 6px; padding-bottom: 6px; }
-        .ws-grid .ws-name { position: sticky; left: 0; z-index: 1; min-width: 13rem; max-width: 16rem; padding: 4px 10px 4px 14px; border-right: 1px solid rgb(var(--line)); }
-        .ws-grid .ws-total { position: sticky; right: 0; z-index: 1; padding: 4px 14px; border-left: 1px solid rgb(var(--line)); text-align: right; }
+        .ws-grid th, .ws-grid td { white-space: nowrap; padding: 2px 1px; background: rgb(var(--surface)); }
+        .ws-grid thead th { position: relative; z-index: 2; transform: translateY(var(--ws-head-y, 0px)); border-bottom: 1px solid rgb(var(--line)); padding-top: 8px; padding-bottom: 6px; }
+        .ws-grid tfoot td { position: relative; z-index: 2; transform: translateY(var(--ws-foot-y, 0px)); border-top: 1px solid rgb(var(--line)); padding-top: 6px; padding-bottom: 6px; }
+        .ws-wrap.is-head-moved thead th { box-shadow: 0 3px 6px -3px rgb(0 0 0 / .18); }
+        .ws-grid .ws-name { position: sticky; left: 0; z-index: 1; min-width: 11rem; max-width: 14rem; padding: 4px 8px 4px 12px; border-right: 1px solid rgb(var(--line)); }
+        .ws-grid .ws-total { position: sticky; right: 0; z-index: 1; padding: 4px 10px; border-left: 1px solid rgb(var(--line)); text-align: right; }
         .ws-grid thead .ws-name, .ws-grid thead .ws-total, .ws-grid tfoot .ws-name, .ws-grid tfoot .ws-total { z-index: 3; }
         .ws-grid tbody tr:hover > td { background: rgb(var(--subtle)); }
         .ws-grid .ws-weekend { background: rgb(var(--subtle)); }
         .ws-grid .ws-holiday { background: rgb(var(--warn-soft)); }
-        .ws-grid .ws-week { padding-left: 10px; }
+        .ws-grid .ws-week { padding-left: 4px; }
         .ws-grid .ws-edge { opacity: .6; }
-        .ws-grid th.ws-edge + th:not(.ws-edge), .ws-grid td.ws-edge + td:not(.ws-edge) { padding-left: 10px; }
+        .ws-grid th.ws-edge + th:not(.ws-edge), .ws-grid td.ws-edge + td:not(.ws-edge) { padding-left: 6px; }
         .ws-c.is-edge { cursor: default !important; transform: none !important; }
         .ws-off { font-size: 9px; font-weight: 600; letter-spacing: .01em; color: rgb(var(--ink-3)); text-transform: lowercase; }
-        .ws-t { display: grid; font-size: 10px; line-height: 1.1; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+        .ws-t { display: grid; font-size: 9.5px; line-height: 1.1; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+        /* Modo "Siglas" (28/12/2026): a célula mostra só a sigla do turno e fica estreita. */
+        .ws-k { display: none; }
+        .ws-compact .ws-t, .ws-compact .ws-off { display: none; }
+        .ws-compact .ws-k { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0; }
+        .ws-compact .ws-c { width: 1.55rem; }
+        .ws-compact .ws-c.is-manual::before { display: none; }
+        .ws-compact .ws-c.is-manual .ws-k { font-size: 12px; }
         .ws-c.is-manual::before { content: '✎'; position: absolute; top: -1px; left: 2px; font-size: 8px; line-height: 1; color: rgb(var(--ink-3)); }
-        .ws-grid .ws-wk { padding: 3px 6px; text-align: center; font-size: 11px; font-weight: 700; color: rgb(var(--ink-3)); font-variant-numeric: tabular-nums;
+        .ws-grid .ws-wk { padding: 2px 4px; text-align: center; font-size: 10.5px; font-weight: 700; color: rgb(var(--ink-3)); font-variant-numeric: tabular-nums;
                           background: rgb(var(--subtle)); border-left: 1px solid rgb(var(--line)); border-right: 1px solid rgb(var(--line)); }
         .ws-grid tbody tr:hover > td.ws-wk { background: rgb(var(--line)); }
         .ws-grid td.ws-wk.is-over { color: rgb(var(--danger)); }
         .ws-grid th.ws-wk .ws-day b { font-size: 11px; color: rgb(var(--ink-2)); }
+        /* Semana recolhível (28/12/2026): o "Sem." é o botão; recolhida, a coluna fica grená e os 7 dias somem. */
+        .ws-wk-toggle { display: block; width: 100%; border-radius: .5rem; padding: 2px 2px; cursor: pointer; }
+        .ws-wk-toggle:hover { background: rgb(var(--line)); }
+        .ws-wk-toggle:focus-visible { outline: 3px solid rgb(var(--grena)); outline-offset: 1px; }
+        .ws-wk-arrow { display: inline-block; font-weight: 800; transition: transform .12s; }
+        .ws-grid th.ws-wk.is-collapsed { background: rgb(var(--grena-tint)); }
+        .ws-grid th.ws-wk.is-collapsed .ws-day, .ws-grid th.ws-wk.is-collapsed .ws-day b { color: rgb(var(--grena-ink)); }
+        .ws-grid th.ws-wk.is-collapsed .ws-wk-arrow { transform: rotate(180deg); }
+        .ws-grid td.ws-wk.is-collapsed { box-shadow: inset 3px 0 0 rgb(var(--grena)); }
+        .ws-nth { color: rgb(var(--grena-ink)); }
         .ws-c.is-edge-work { border: 1px solid rgb(var(--line-strong)); background: rgb(var(--subtle)); color: rgb(var(--ink-2)); }
         .ws-day { display: grid; line-height: 1.15; text-align: center; font-size: 11px; color: rgb(var(--ink-3)); font-weight: 700; }
         .ws-day b { font-size: 13px; color: rgb(var(--ink)); justify-self: center; }
         .ws-day.is-today b { color: #fff; background: rgb(var(--grena)); border-radius: 9999px; padding: 0 5px; }
         .ws-day .ws-hol { width: 6px; height: 6px; border-radius: 9999px; background: rgb(var(--warn)); margin: 2px auto 0; }
 
-        .ws-c { width: 2.35rem; height: 2.1rem; display: grid; place-items: center; border-radius: .5rem; font-size: 12px; font-weight: 800;
+        .ws-c { width: 2.05rem; height: 2rem; display: grid; place-items: center; border-radius: .5rem; font-size: 12px; font-weight: 800;
                 letter-spacing: .02em; border: 1px dashed rgb(var(--line-strong)); color: rgb(var(--ink-3)); user-select: none; transition: background .08s, transform .08s; }
-        .ws-c { position: relative; }
+        .ws-c { position: relative; scroll-margin: 9rem 5rem 4rem 12rem; } /* setas: a célula não some sob a barra, o cabeçalho, o nome ou o rodapé */
         .ws-c[data-comp]::after { content: attr(data-comp); position: absolute; top: -7px; right: -7px; z-index: 1; padding: 1px 3px; border-radius: 9999px;
                 font-size: 9px; line-height: 1.1; font-weight: 800; letter-spacing: 0; background: rgb(var(--grena)); color: #fff; box-shadow: 0 0 0 2px rgb(var(--surface)); }
         .ws-editable .ws-c { cursor: pointer; touch-action: manipulation; }
@@ -361,9 +410,14 @@
             @if ($schedule->current_version > 0)
                 <span class="text-sm text-ink-3">· versão publicada: {{ $schedule->current_version }}</span>
             @endif
-            @if ($canEdit)
+            @if ($canEdit || $latestVersion)
                 <x-slot:actions>
-                    <x-secondary-button-a href="{{ route('work-schedules.shifts.index', ['sector_id' => $schedule->sector_id, 'voltar' => route('work-schedules.show', $schedule, false)]) }}"><x-icon name="clock" /> Turnos do setor</x-secondary-button-a>
+                    @if ($latestVersion)
+                        <x-secondary-button-a :href="$viewUrl" target="_blank" rel="noopener" :title="$viewTitle" data-ws-view="top"><x-icon name="eye" /> Visualizar</x-secondary-button-a>
+                    @endif
+                    @if ($canEdit)
+                        <x-secondary-button-a href="{{ route('work-schedules.shifts.index', ['sector_id' => $schedule->sector_id, 'voltar' => route('work-schedules.show', $schedule, false)]) }}"><x-icon name="clock" /> Turnos do setor</x-secondary-button-a>
+                    @endif
                 </x-slot:actions>
             @endif
         </x-page-title>
@@ -511,9 +565,12 @@
                     @endif
                 </div>
 
-                {{-- Filtros: função (várias) e modalidade. Só escondem linhas. --}}
+                {{-- Filtros: nome/matrícula (digitado), função (várias) e modalidade. Só escondem linhas. --}}
                 <div class="flex flex-wrap items-center gap-2 border-b border-line bg-subtle px-4 py-2.5 sm:px-5" id="ws-filters">
                     <span class="mr-1 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-3"><x-icon name="filter" class="h-3.5 w-3.5" /> Filtrar</span>
+
+                    <input type="search" id="ws-f-text" placeholder="Nome ou matrícula…" aria-label="Buscar por nome ou matrícula" autocomplete="off"
+                           class="h-9 w-56 rounded-full border border-line-strong bg-surface px-3 text-sm text-ink">
 
                     <details class="ws-dd" id="ws-f-position">
                         <summary class="ws-chip !py-1.5 !pl-3"><span data-f-label>Todas as funções</span> <x-icon name="chevron-down" class="h-3.5 w-3.5" /></summary>
@@ -548,6 +605,13 @@
                         @endif
                     </div>
 
+                    <div class="ws-seg" id="ws-density" role="group" aria-label="O que a célula mostra" title="Siglas deixa a grade estreita: a célula mostra só a sigla do turno (o horário fica ao passar o mouse)">
+                        <button type="button" data-density="times" aria-pressed="true">Horários</button>
+                        <button type="button" data-density="codes" aria-pressed="false">Siglas</button>
+                    </div>
+
+                    <button type="button" id="ws-wk-open-all" class="text-sm font-bold text-grena-ink hover:underline" hidden title="Mostra de novo os dias das semanas recolhidas">Abrir todas as semanas</button>
+
                     <span id="ws-f-tags" class="flex flex-wrap gap-1.5"></span>
                     <span class="ml-auto text-sm text-ink-3" id="ws-f-count" aria-live="polite">{{ $employees->count() }} funcionário(s)</span>
                     <button type="button" id="ws-f-clear" class="text-sm font-bold text-grena-ink hover:underline" hidden>Limpar filtros</button>
@@ -567,10 +631,10 @@
                                 @foreach ($edgeBefore as $day){!! $edgeTh($day) !!}@endforeach
                                 @foreach ($days as $day)
                                     @php $date = $day->toDateString(); @endphp
-                                    <th class="{{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-weekend' : '') }} {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}"
-                                        title="{{ $day->format('d/m') }} · {{ $weekdayNames[$day->dayOfWeekIso] }}{{ isset($holidays[$date]) ? ' · ' . $holidays[$date] : '' }}">
+                                    <th class="{{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-weekend' : '') }} {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}" data-wk="{{ $wkOf($day) }}"
+                                        title="{{ $day->format('d/m') }} · {{ $day->dayOfWeekIso === 7 ? (intdiv($day->day - 1, 7) + 1) . 'º domingo do mês' : $weekdayNames[$day->dayOfWeekIso] }}{{ isset($holidays[$date]) ? ' · ' . $holidays[$date] : '' }}">
                                         <span class="ws-day {{ $date === $today ? 'is-today' : '' }}">
-                                            <b>{{ $day->format('d') }}</b>{{ $weekdays[$day->dayOfWeekIso] }}
+                                            <b>{{ $day->format('d') }}</b><span>{!! $dayLabel($day) !!}</span>
                                             @isset($holidays[$date])<span class="ws-hol"></span>@endisset
                                         </span>
                                     </th>
@@ -582,7 +646,8 @@
                         </thead>
                         <tbody>
                             @foreach ($employees as $employee)
-                                <tr data-row="{{ $employee->id }}" data-position="{{ $positionOf($employee) }}" data-model="{{ $employee->work_model ?: 'none' }}">
+                                <tr data-row="{{ $employee->id }}" data-position="{{ $positionOf($employee) }}" data-model="{{ $employee->work_model ?: 'none' }}"
+                                    data-search="{{ $employee->name }} {{ $employee->employee_code }}">
                                     <td class="ws-name">
                                         <div class="flex items-center gap-2">
                                             @if ($editable)
@@ -629,11 +694,11 @@
                                             if (isset($absent[$employee->id][$date])) { $classes[] = 'is-absent'; }
                                             if ($flag = $flags[$employee->id][$date] ?? null) { $classes[] = 'is-' . $flag; }
                                         @endphp
-                                        <td class="{{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-weekend' : '') }} {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}">
+                                        <td class="{{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-weekend' : '') }} {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}" data-wk="{{ $wkOf($day) }}">
                                             <div class="{{ implode(' ', $classes) }}" data-e="{{ $employee->id }}" data-d="{{ $date }}" @if ($editable) tabindex="-1" @endif
                                                  @if ($shift) style="--h: {{ $shift['hue'] }}" @endif
                                                  @if ($shift && $comp) data-comp="{{ $compLabel($comp) }}" @endif
-                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : ($manual ? 'Digitado ' . $entry->start_time . ' a ' . $entry->end_time : 'Folga') }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{!! $entry ? $timesHtml($entry->start_time, $entry->end_time) : (isset($outside[$employee->id][$date]) ? '' : '<span class="ws-off">folga</span>') !!}</div>
+                                                 title="{{ $employee->name }} · {{ $day->format('d/m') }} · {{ $shift ? $shift['name'] . ' ' . $entry?->start_time . ' a ' . $entry?->end_time . ($comp ? ' (compensação ' . $compLabel($comp) . ' min)' : '') : ($manual ? 'Digitado ' . $entry->start_time . ' a ' . $entry->end_time : 'Folga') }}{{ isset($absent[$employee->id][$date]) ? ' · ' . $absent[$employee->id][$date] . ' (RH)' : '' }}{{ isset($outside[$employee->id][$date]) ? ' · ' . $outside[$employee->id][$date] : '' }}">{!! $entry ? $timesHtml($entry->start_time, $entry->end_time, $shift ? $shift['code'] : '✎') : (isset($outside[$employee->id][$date]) ? '' : '<span class="ws-off">folga</span>') !!}</div>
                                         </td>
                                         @if ($day->dayOfWeekIso === 7){!! $weekTd($employee, $day) !!}@endif
                                     @endforeach
@@ -646,20 +711,20 @@
                             @endforeach
                             <tr id="ws-f-empty" hidden>
                                 <td class="ws-name text-sm text-ink-3" colspan="{{ count($days) + $edgeCount + $weekCount + 2 }}" style="position: static">
-                                    Ninguém com esta função e modalidade. <button type="button" class="font-bold text-grena-ink hover:underline" data-f-clear>Limpar filtros</button>
+                                    Ninguém com esses filtros. <button type="button" class="font-bold text-grena-ink hover:underline" data-f-clear>Limpar filtros</button>
                                 </td>
                             </tr>
                         </tbody>
                         <tfoot>
                             <tr>
                                 <td class="ws-name text-xs font-bold text-ink-3">Trabalhando no dia <span id="ws-cover-note" class="font-normal" hidden>(só os filtrados)</span></td>
-                                @foreach ($edgeBefore as $day)<td class="ws-edge"></td>@endforeach
+                                @foreach ($edgeBefore as $day)<td class="ws-edge" data-wk="{{ $wkOf($day) }}"></td>@endforeach
                                 @foreach ($days as $day)
                                     @php $date = $day->toDateString(); @endphp
-                                    <td class="text-center text-xs font-bold text-ink-2 {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}" data-cover="{{ $date }}">{{ collect($grid)->filter(fn ($row) => $row[$date] !== '')->count() }}</td>
+                                    <td class="text-center text-xs font-bold text-ink-2 {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}" data-wk="{{ $wkOf($day) }}" data-cover="{{ $date }}">{{ collect($grid)->filter(fn ($row) => $row[$date] !== '')->count() }}</td>
                                     @if ($day->dayOfWeekIso === 7)<td class="ws-wk"></td>@endif
                                 @endforeach
-                                @foreach ($edgeAfter as $day)<td class="ws-edge"></td>@if ($day->dayOfWeekIso === 7)<td class="ws-wk"></td>@endif @endforeach
+                                @foreach ($edgeAfter as $day)<td class="ws-edge" data-wk="{{ $wkOf($day) }}"></td>@if ($day->dayOfWeekIso === 7)<td class="ws-wk"></td>@endif @endforeach
                                 <td class="ws-total"></td>
                             </tr>
                         </tfoot>
@@ -825,6 +890,13 @@
                 @endif
             </div>
         </div>
+
+        @if ($latestVersion)
+            {{-- O mesmo "Visualizar" do alto, para quem chegou ao fim da tela. --}}
+            <div class="flex justify-end">
+                <x-secondary-button-a :href="$viewUrl" target="_blank" rel="noopener" :title="$viewTitle" data-ws-view="bottom"><x-icon name="eye" /> Visualizar</x-secondary-button-a>
+            </div>
+        @endif
     </x-page>
 
     @if ($employees->isNotEmpty())
@@ -841,9 +913,15 @@
             const modelButtons = $$('#ws-f-model [data-f-model]');
             const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
             const posLabel = (p) => p === '' ? 'Sem função' : p;
+            // Busca digitada: sem acento e sem caixa; cada palavra precisa aparecer
+            // no nome ou na matrícula ("maria 0123" acha a Maria de matrícula 00123).
+            const norm = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            const textBox = $('#ws-f-text');
+            rows.forEach((r) => { r._search = norm(r.dataset.search || ''); });
 
             let positions = new Set();
             let model = '';
+            let words = [];
             try {
                 const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
                 const known = new Set(posChecks.map((c) => c.value));
@@ -863,7 +941,8 @@
             function apply(save = true) {
                 let shown = 0;
                 rows.forEach((r) => {
-                    const ok = (!positions.size || positions.has(r.dataset.position)) && (!model || r.dataset.model === model);
+                    const ok = (!positions.size || positions.has(r.dataset.position)) && (!model || r.dataset.model === model)
+                        && words.every((w) => r._search.includes(w));
                     r.hidden = !ok;
                     if (ok) shown++;
                 });
@@ -877,7 +956,7 @@
                 $('#ws-f-tags').innerHTML = list.length > 2 ? list.map((p) =>
                     `<span class="ws-tag">${esc(posLabel(p))}<button type="button" data-f-untag="${esc(p)}" aria-label="Tirar ${esc(posLabel(p))} do filtro">×</button></span>`).join('') : '';
 
-                const filtered = list.length > 0 || model !== '';
+                const filtered = list.length > 0 || model !== '' || words.length > 0;
                 $('#ws-f-count').textContent = filtered ? `Mostrando ${shown} de ${rows.length}` : `${rows.length} funcionário(s)`;
                 $('#ws-f-clear').hidden = !filtered;
                 $('#ws-f-empty').hidden = shown > 0;
@@ -888,7 +967,17 @@
                 document.dispatchEvent(new CustomEvent('ws:filtered'));
             }
 
-            window.wsClearFilters = () => { positions.clear(); model = ''; apply(); };
+            window.wsClearFilters = () => { positions.clear(); model = ''; words = []; textBox.value = ''; apply(); };
+
+            // A busca digitada não fica guardada: vale só enquanto a tela está aberta.
+            let typing;
+            textBox.addEventListener('input', () => {
+                clearTimeout(typing);
+                typing = setTimeout(() => { words = norm(textBox.value).split(/\s+/).filter(Boolean); apply(); }, 120);
+            });
+            textBox.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Escape' && textBox.value !== '') { ev.stopPropagation(); textBox.value = ''; words = []; apply(); }
+            });
 
             posChecks.forEach((c) => c.addEventListener('change', () => {
                 if (c.checked) positions.add(c.value); else positions.delete(c.value);
@@ -913,6 +1002,107 @@
             document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && posBox.open) { posBox.open = false; $('summary', posBox).focus(); } });
 
             apply(false);
+        })();
+
+        // Horários × Siglas (28/12/2026): só muda o desenho; guardado neste navegador.
+        (function () {
+            const wrap = document.getElementById('ws-wrap');
+            const buttons = Array.from(document.querySelectorAll('#ws-density [data-density]'));
+            const set = (mode, save = true) => {
+                wrap.classList.toggle('ws-compact', mode === 'codes');
+                buttons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.density === mode ? 'true' : 'false'));
+                if (save) { try { localStorage.setItem('ws-density', mode); } catch (e) { /* segue sem guardar */ } }
+                window.dispatchEvent(new Event('ws:layout'));
+            };
+            buttons.forEach((b) => b.addEventListener('click', () => set(b.dataset.density)));
+            let saved = 'times';
+            try { saved = localStorage.getItem('ws-density') === 'codes' ? 'codes' : 'times'; } catch (e) { /* sem acesso */ }
+            set(saved, false);
+        })();
+
+        // Semana recolhível (28/12/2026): o "Sem." esconde os 7 dias da semana (por
+        // uma regra CSS em [data-wk]); o total da semana continua à vista. Só muda o
+        // desenho; fica guardado neste navegador por escala.
+        (function () {
+            const KEY = 'ws-collapsed-{{ $schedule->id }}';
+            const style = document.createElement('style');
+            document.head.appendChild(style);
+            const heads = Array.from(document.querySelectorAll('#ws-grid th[data-wk-head]'));
+            const known = new Set(heads.map((th) => th.dataset.wkHead));
+            const allBtn = document.getElementById('ws-wk-open-all');
+            let closed = new Set();
+            try { closed = new Set((JSON.parse(localStorage.getItem(KEY) || '[]')).filter((w) => known.has(w))); } catch (e) { /* começa aberto */ }
+
+            const pad = (n) => String(n).padStart(2, '0');
+            // Segunda-feira da semana de uma data "AAAA-MM-DD".
+            const mondayOf = (d) => {
+                const [y, m, dd] = d.split('-').map(Number);
+                const dt = new Date(y, m - 1, dd);
+                dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+                return dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate());
+            };
+
+            function draw(save = true) {
+                style.textContent = [...closed].map((w) => `#ws-grid [data-wk="${w}"] { display: none; }`).join('\n');
+                heads.forEach((th) => {
+                    const off = closed.has(th.dataset.wkHead);
+                    th.classList.toggle('is-collapsed', off);
+                    th.querySelector('[data-wk-toggle]').setAttribute('aria-expanded', off ? 'false' : 'true');
+                });
+                document.querySelectorAll('#ws-grid td.ws-wk[data-week]').forEach((td) => {
+                    td.classList.toggle('is-collapsed', closed.has(td.dataset.week.split('|')[1]));
+                });
+                if (allBtn) allBtn.hidden = closed.size === 0;
+                if (save) { try { localStorage.setItem(KEY, JSON.stringify([...closed])); } catch (e) { /* segue sem guardar */ } }
+                window.dispatchEvent(new Event('ws:layout'));
+            }
+
+            window.wsWeekHidden = (d) => closed.has(mondayOf(d));
+            // Abre as semanas destas datas (ex.: clicar num item da conferência num dia recolhido).
+            window.wsOpenWeeksOf = (dates) => {
+                const before = closed.size;
+                dates.forEach((d) => closed.delete(mondayOf(d)));
+                if (closed.size !== before) draw();
+            };
+
+            document.getElementById('ws-grid').addEventListener('click', (ev) => {
+                const b = ev.target.closest('[data-wk-toggle]');
+                if (!b) return;
+                const w = b.dataset.wkToggle;
+                if (closed.has(w)) closed.delete(w); else closed.add(w);
+                draw();
+            });
+            if (allBtn) allBtn.addEventListener('click', () => { closed.clear(); draw(); });
+            draw(false);
+        })();
+
+        // Rolagem (28/12/2026): a grade não tem rolagem vertical própria, para a roda
+        // do mouse rolar a página. O cabeçalho (dias) desce junto, logo abaixo da barra
+        // do Lara (--split-top), e o rodapé "Trabalhando no dia" fica preso embaixo da
+        // tela enquanto a grade estiver à vista.
+        (function () {
+            const wrap = document.getElementById('ws-wrap');
+            const table = document.getElementById('ws-grid');
+            const head = table.tHead, foot = table.tFoot;
+            let ticking = false;
+            function place() {
+                ticking = false;
+                const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--split-top')) || 0;
+                const r = table.getBoundingClientRect();
+                const hh = head.offsetHeight, fh = foot ? foot.offsetHeight : 0;
+                const room = Math.max(0, r.height - hh - fh); // quanto o cabeçalho/rodapé pode andar
+                const headY = Math.min(Math.max(0, top - r.top), room);
+                const footY = Math.max(Math.min(0, window.innerHeight - r.bottom), -room);
+                table.style.setProperty('--ws-head-y', headY + 'px');
+                table.style.setProperty('--ws-foot-y', footY + 'px');
+                wrap.classList.toggle('is-head-moved', headY > 0);
+            }
+            const ask = () => { if (!ticking) { ticking = true; requestAnimationFrame(place); } };
+            window.addEventListener('scroll', ask, { passive: true });
+            window.addEventListener('resize', ask, { passive: true });
+            window.addEventListener('ws:layout', ask);
+            document.addEventListener('ws:filtered', ask);
+            place();
         })();
         </script>
     @endif
@@ -1030,7 +1220,7 @@
                 const s = v !== '' && !manual ? shifts[sid(v)] : null;
                 const adj = s ? adjOf(v) : 0;
                 const [ta, tb] = manual ? v.split('-') : (s ? [s.start, addMin(s.end, adj)] : ['', '']);
-                el.innerHTML = ta ? `<span class="ws-t"><span>${ta}</span><span>${tb}</span></span>` : (isOutside(e, d) ? '' : '<span class="ws-off">folga</span>');
+                el.innerHTML = ta ? `<span class="ws-t"><span>${ta}</span><span>${tb}</span></span><span class="ws-k">${manual ? '✎' : esc(s.code)}</span>` : (isOutside(e, d) ? '' : '<span class="ws-off">folga</span>');
                 el.classList.toggle('is-work', !!s || manual);
                 el.classList.toggle('is-manual', manual);
                 if (s) el.style.setProperty('--h', s.hue); else el.style.removeProperty('--h');
@@ -1168,7 +1358,8 @@
                 if (ev.shiftKey && last && last.e === e) {
                     const a = days.indexOf(last.d), b = days.indexOf(d);
                     const p = brush === 'comp' ? { comp: true, amount } : brush;
-                    days.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => set(e, x, target(e, x, p)));
+                    // Semana recolhida fica de fora do trecho: só se pinta o que se vê.
+                    days.slice(Math.min(a, b), Math.max(a, b) + 1).filter((x) => !window.wsWeekHidden?.(x)).forEach((x) => set(e, x, target(e, x, p)));
                     commit();
                 } else {
                     // Clicar no que o pincel já pôs desfaz: turno igual volta à folga; compensação igual sai.
@@ -1192,6 +1383,7 @@
 
             // ---------- teclado ----------
             let focus = null;
+            const shownDays = () => days.filter((d) => !(window.wsWeekHidden && window.wsWeekHidden(d)));
             function focusCell(e, d, scroll = true) {
                 if (focus) cell[focus.e][focus.d].tabIndex = -1;
                 focus = { e, d };
@@ -1201,23 +1393,26 @@
                 if (scroll) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }
             function resetTabStop() {
-                if (focus && !isShown(focus.e)) { cell[focus.e][focus.d].tabIndex = -1; focus = null; }
+                if (focus && (!isShown(focus.e) || window.wsWeekHidden?.(focus.d))) { cell[focus.e][focus.d].tabIndex = -1; focus = null; }
                 if (focus) return;
                 empIds.forEach((e) => days.forEach((d) => { cell[e][d].tabIndex = -1; }));
                 const firstShown = shownIds()[0];
-                if (firstShown) cell[firstShown][days[0]].tabIndex = 0;
+                const firstDay = shownDays()[0];
+                if (firstShown && firstDay) cell[firstShown][firstDay].tabIndex = 0;
             }
             resetTabStop();
+            window.addEventListener('ws:layout', resetTabStop); // semana recolhida/aberta
 
             $('#ws-grid').addEventListener('keydown', (ev) => {
                 const el = ev.target.closest('[data-e]');
                 if (!el || ev.ctrlKey || ev.metaKey || ev.altKey) return;
                 const e = el.dataset.e, d = el.dataset.d;
                 const ids = shownIds(); // setas pulam quem o filtro escondeu
-                const ei = ids.indexOf(e), di = days.indexOf(d);
+                const vdays = shownDays(); // e os dias das semanas recolhidas
+                const ei = ids.indexOf(e), di = Math.max(vdays.indexOf(d), 0);
                 const move = (de, dd) => focusCell(
                     ids[Math.min(Math.max(ei + de, 0), ids.length - 1)],
-                    days[Math.min(Math.max(di + dd, 0), days.length - 1)],
+                    vdays[Math.min(Math.max(di + dd, 0), vdays.length - 1)] || d,
                 );
                 const put = (v) => { begin(); set(e, d, v); commit(); last = { e, d }; move(0, 1); };
 
@@ -1225,8 +1420,8 @@
                 else if (ev.key === 'ArrowLeft') move(0, -1);
                 else if (ev.key === 'ArrowDown') move(1, 0);
                 else if (ev.key === 'ArrowUp') move(-1, 0);
-                else if (ev.key === 'Home') move(0, -days.length);
-                else if (ev.key === 'End') move(0, days.length);
+                else if (ev.key === 'Home') move(0, -vdays.length);
+                else if (ev.key === 'End') move(0, vdays.length);
                 else if ((ev.key === ' ' || ev.key === 'Enter') && brush === 'comp') { const a = compAmount(); if (a !== null) put(compValue(e, d, adjOf(grid[e][d]) !== a, a)); }
                 else if (ev.key === ' ' || ev.key === 'Enter') put(sid(grid[e][d]) === brush ? '' : brush);
                 else if (ev.key === 'c' || ev.key === 'C') { setBrush('comp'); const a = compAmount(); if (a !== null) put(compValue(e, d, adjOf(grid[e][d]) !== a, a)); }
@@ -1723,6 +1918,7 @@
                 const row = cell[li.dataset.issueE];
                 const els = (li.dataset.issueD ? li.dataset.issueD.split(',') : []).map((d) => row[d]).filter(Boolean);
                 if (!els.length) els.push(row[days[0]]);
+                window.wsOpenWeeksOf?.(els.map((el) => el.dataset.d)); // o dia estava numa semana recolhida
                 els.forEach((el) => { el.classList.remove('is-pulse'); void el.offsetWidth; el.classList.add('is-pulse'); });
                 els[0].scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
             });

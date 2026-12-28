@@ -1541,6 +1541,9 @@ entra, sai e volta** quantas vezes quiser dentro do horário de entrada.
    "Vale para: Clube + Parque Aquático" quando houver mais de um local, e a regra em uma linha:
    "No Parque Aquático você pode entrar e sair quantas vezes quiser."
 4. Não use `areas` para decidir venda, preço ou disponibilidade: é só informação.
+5. Não fixe nomes de local no site: o Lara cadastra locais novos pela tela (desde 24/12/2026).
+   Monte o selo e o "Vale para" com os `name` que vierem (ex.: "Inclui Parque Aquático" = os
+   locais além do Clube). A linha "entra e sai" vale para cada local com `single_entry: false`.
 
 Teste: um evento com o tipo "Passaporte com Parque" (Parque Aquático marcado no tipo, no Lara) e
 o tipo "Pista" (sem local): o primeiro mostra o selo e "Vale para: Clube + Parque Aquático"; o

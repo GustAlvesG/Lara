@@ -183,7 +183,12 @@ class WorkScheduleModuleTest extends TestCase
         $shift = $this->shift();
 
         $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))
-            ->assertOk()->assertSee('Maria da Silva')->assertSee('Conferência');
+            ->assertOk()->assertSee('Maria da Silva')->assertSee('Conferência')
+            // Busca digitada por nome ou matrícula (só no navegador, pelo data-search da linha).
+            ->assertSee('id="ws-f-text"', false)
+            // Sem versão publicada ainda: nada de "Visualizar".
+            ->assertDontSee('data-ws-view', false)
+            ->assertSee('data-search="Maria da Silva ' . $this->maria->employee_code . '"', false);
 
         // Conferência enquanto monta: sábado a mais estoura a semana.
         $cells = $this->weekdays($shift);
@@ -230,7 +235,24 @@ class WorkScheduleModuleTest extends TestCase
 
         $this->actingAs($this->coordinator)->get(route('work-schedules.versions.show', [$schedule, $version]))->assertOk()->assertSee('versão 2')
             // Entrada e saída no dia, não a sigla do turno.
-            ->assertSee('07:00<br>16:24', false)->assertSee('07:00 a 16:24 (turno M)');
+            ->assertSee('07:00<br>16:24', false)->assertSee('07:00 a 16:24 (turno M)')
+            // Por semana (padrão desde 28/12/2026): segunda a domingo, como o PDF.
+            ->assertSee('data-ro-view="weeks"', false)->assertSee('Semana 04/01 a 10/01');
+
+        // "Visualizar" (28/12/2026): a versão mais recente, numa nova guia — na lista e no alto e no fim da tela.
+        $viewUrl = route('work-schedules.versions.show', [$schedule, $version]);
+        $this->actingAs($this->coordinator)->get(route('work-schedules.index', ['mes' => '2027-01']))->assertOk()
+            ->assertSee('href="' . $viewUrl . '" target="_blank"', false);
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('data-ws-view="top"', false)->assertSee('data-ws-view="bottom"', false)
+            ->assertSee('id="ws-density"', false)
+            // Semana recolhível pelo "Sem." e domingo numerado (28/12/2026). Jan/2027: 1º domingo = 03/01.
+            ->assertSee('data-wk-toggle="2027-01-04"', false)
+            ->assertSee('data-wk="2027-01-04"', false)
+            ->assertSee('<span class="ws-nth">1º</span> Dom', false)
+            ->assertSee('<span class="ws-nth">5º</span> Dom', false);
+        $this->actingAs($this->coordinator)->get(route('work-schedules.versions.show', [$schedule, $version]))
+            ->assertSee('2º Dom');
         $this->actingAs($this->coordinator)->get(route('work-schedules.versions.pdf', [$schedule, $version]))
             ->assertOk()->assertHeader('content-type', 'application/pdf');
     }

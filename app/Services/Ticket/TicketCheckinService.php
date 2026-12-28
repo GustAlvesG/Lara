@@ -45,7 +45,9 @@ use Illuminate\Support\Facades\DB;
  * `ticket_checkins`. No de entrada múltipla (Parque Aquático) o ingresso
  * válido entra, sai e volta dentro da janela: cada entrada é uma linha de
  * `ticket_area_entries`, o status não muda, e ter (ou não) entrado no Clube
- * não conta. `$area` nulo = Clube.
+ * não conta. `$area` nulo = Clube. Local de entrada única cadastrado depois
+ * (tela Locais de acesso, que não é o Clube) também grava em
+ * `ticket_area_entries`, uma entrada por dia, sem mudar o status.
  */
 class TicketCheckinService
 {
@@ -157,13 +159,24 @@ class TicketCheckinService
                 'reason' => self::REASON_AREA,
                 'message' => 'Este ingresso vale só para: ' . $areas->label($this->areasFor($ticket)) . '.',
             ];
-        } elseif (! $areas->singleEntry($area)) {
-            // Entrada múltipla (Parque): válido e na janela, entra — de novo também.
+        } elseif ($area !== AccessArea::CLUBE) {
+            // Local que não é o Clube: as entradas ficam em ticket_area_entries
+            // e o ingresso não muda. Entrada múltipla (Parque): válido e na
+            // janela, entra — de novo também. Entrada única (local cadastrado
+            // na tela Locais de acesso): uma por dia (ou uma só, sem dias).
             if (! $open) {
                 return ['allowed' => false, 'reason' => self::REASON_OUTSIDE_WINDOW, 'message' => $this->windowMessage($ticket)];
             }
 
             $last = $this->lastAreaEntry($ticket, $area, $day);
+
+            if ($areas->singleEntry($area)) {
+                return $last
+                    ? ['allowed' => false, 'reason' => self::REASON_USED,
+                        'message' => 'Já entrou no ' . $areas->name($area) . ' às ' . $last->entered_at->format('H:i') . ' de ' . $last->entered_at->format('d/m') . '.']
+                    : ['allowed' => true, 'reason' => self::REASON_GRANTED,
+                        'message' => 'Pode entrar no ' . $areas->name($area) . ' (uma entrada).'];
+            }
 
             return [
                 'allowed' => true,
@@ -230,17 +243,34 @@ class TicketCheckinService
         $day ??= $this->nearestDay($ticket);
         $now = Carbon::now();
 
-        if (! app(AccessAreas::class)->singleEntry($area)) {
-            // Entrada múltipla: só registra a entrada; o ingresso não muda.
-            TicketAreaEntry::create([
-                'ticket_id' => $ticket->id,
-                'access_area_id' => app(AccessAreas::class)->find($area)?->id,
-                'ticket_event_day_id' => $day?->id,
-                'day_key' => $day?->id ?? 0,
-                'entered_at' => $now,
-                'entered_by' => $user?->id,
-                'source' => $source,
-            ]);
+        if ($area !== AccessArea::CLUBE) {
+            // Fora do Clube: só registra a entrada; o ingresso não muda.
+            $single = app(AccessAreas::class)->singleEntry($area);
+
+            DB::transaction(function () use ($ticket, $user, $source, $day, $now, $area, $single) {
+                if ($single) {
+                    // Entrada única fora do Clube: trava o ingresso e confere de novo,
+                    // para dois registros simultâneos não passarem juntos.
+                    Ticket::whereKey($ticket->id)->lockForUpdate()->first();
+                    if ($last = $this->lastAreaEntry($ticket, $area, $day)) {
+                        throw new TicketException(
+                            TicketException::ALREADY_USED,
+                            'Já entrou no ' . app(AccessAreas::class)->name($area) . ' às ' . $last->entered_at->format('H:i') . '.',
+                            409,
+                        );
+                    }
+                }
+
+                TicketAreaEntry::create([
+                    'ticket_id' => $ticket->id,
+                    'access_area_id' => app(AccessAreas::class)->find($area)?->id,
+                    'ticket_event_day_id' => $day?->id,
+                    'day_key' => $day?->id ?? 0,
+                    'entered_at' => $now,
+                    'entered_by' => $user?->id,
+                    'source' => $source,
+                ]);
+            });
 
             return $ticket->fresh(self::RELATIONS);
         }
@@ -292,7 +322,7 @@ class TicketCheckinService
     }
 
     /**
-     * Entradas nos locais de entrada múltipla (Parque) no dia (ou no evento
+     * Entradas nos locais fora do Clube (Parque e os cadastrados) no dia (ou no evento
      * sem dias): quantas entradas e quantos ingressos diferentes.
      *
      * @return array<string, array{name: string, entries: int, tickets: int}>
@@ -306,7 +336,7 @@ class TicketCheckinService
         }
 
         $out = [];
-        foreach ($areas->active()->reject(fn (AccessArea $a) => $a->single_entry) as $area) {
+        foreach ($areas->active()->reject(fn (AccessArea $a) => $a->code === AccessArea::CLUBE) as $area) {
             $base = fn () => TicketAreaEntry::where('access_area_id', $area->id)
                 ->where('day_key', $day?->id ?? 0)
                 ->whereHas('ticket', fn ($q) => $q->where('ticket_event_id', $event->id));

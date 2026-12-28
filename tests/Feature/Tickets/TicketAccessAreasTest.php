@@ -148,6 +148,31 @@ class TicketAccessAreasTest extends TestCase
         $this->assertSame(TicketCheckinService::REASON_OUTSIDE_WINDOW, $this->checkin->evaluate($ticket->fresh(), null, 'parque_aquatico')['reason']);
     }
 
+    public function test_local_novo_de_entrada_unica_nao_queima_o_clube(): void
+    {
+        // Local cadastrado na tela Locais de Acesso, entrada única, incluindo o Clube.
+        $teatro = app(\App\Services\Access\AccessAreaWriter::class)
+            ->create(['name' => 'Teatro', 'single_entry' => true, 'includes' => ['clube']]);
+        $this->app->forgetScopedInstances();
+        $this->event->syncAccessAreas([$teatro->code]);
+        $ticket = $this->paidTicket();
+
+        $this->checkin->checkIn($ticket, null, Ticket::CHECKIN_MONITOR, false, $teatro->code);
+        $this->assertSame(Ticket::STATUS_VALID, $ticket->fresh()->status);
+        $this->assertSame(TicketCheckinService::REASON_USED, $this->checkin->evaluate($ticket->fresh(), null, $teatro->code)['reason']);
+
+        try {
+            $this->checkin->checkIn($ticket->fresh(), null, Ticket::CHECKIN_MONITOR, false, $teatro->code);
+            $this->fail('A segunda entrada no Teatro deveria ser negada.');
+        } catch (TicketException $e) {
+            $this->assertSame(TicketException::ALREADY_USED, $e->reason);
+        }
+
+        // O Clube continua com a entrada dele.
+        $this->assertTrue($this->checkin->evaluate($ticket->fresh())['allowed']);
+        $this->assertSame(1, $this->checkin->areaCounts($this->event)['teatro']['entries']);
+    }
+
     public function test_monitor_no_parque_registra_varias_e_grava_o_local(): void
     {
         $this->event->syncAccessAreas(['parque_aquatico']);

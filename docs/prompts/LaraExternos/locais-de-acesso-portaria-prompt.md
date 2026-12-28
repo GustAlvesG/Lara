@@ -79,7 +79,12 @@ o operador**: o local não fica preso ao token.
    no Parque, entra e sai".
 5. Se o app tiver alguma lógica local de "já usou" para liberação pontual ou ingresso (cache,
    modo offline), tire a da liberação pontual e, no ingresso, aplique só no `clube`.
-6. Trate o 422 de `access_area` (local desconhecido): recarregue `/areas` e peça ao operador para
+6. **Não fixe a lista de locais no app**: desde 24/12/2026 o Lara cadastra locais pela tela
+   Externos › Locais de Acesso, então `GET /areas` pode trazer outros além de Clube e Parque.
+   Recarregue a lista ao abrir o app e ao abrir o item "Portaria" do menu de contexto. Um local
+   novo de ingresso com `single_entry: true` (que não é o Clube) aceita uma entrada por dia; a
+   segunda vem negada com `ticket_already_used`, como no Clube.
+7. Trate o 422 de `access_area` (local desconhecido): recarregue `/areas` e peça ao operador para
    escolher de novo pelo item "Portaria" do menu de contexto.
 
 ## Como testar (homologação do Lara)

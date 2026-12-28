@@ -2,7 +2,8 @@
 
 > Desde 24/12/2026. Módulos afetados: **Externos** (Monitor de Acesso, regras de terceirizados,
 > liberação rápida, liberação pontual), **Freelancers** (contrato) e **Ingressos** (check-in).
-> Situação: **F0–F5 feitas em 24/12/2026** (tabela no fim).
+> Situação: **F0–F5 feitas em 24/12/2026** (tabela no fim). Desde 24/12/2026 os locais se
+> cadastram pela tela **Externos › Locais de Acesso** (seção "Cadastro de locais").
 
 ## O que é
 
@@ -51,8 +52,39 @@ Migration `2026_12_24_100000_create_access_areas_tables.php` (idempotente; os do
 | `access_area_grants` | Os locais de cada liberação (polimórfico: `grantable_type`, `grantable_id`, `access_area_id`). **Liberação sem linha = só o Clube** (o comportamento de antes; nada precisa ser migrado). |
 | `company_access_logs.access_area_id` | Onde a entrada foi registrada. Nulo nos registros antigos = Clube. |
 
-O modelo é genérico: um terceiro local que também inclua o Clube (sem incluir o Parque) é só uma
-linha nova no catálogo e uma em `access_area_includes`.
+O modelo é genérico: um terceiro local é cadastrado pela tela **Locais de Acesso** (abaixo), sem
+migration e sem código.
+
+## Cadastro de locais (Externos › Locais de Acesso)
+
+Rotas `company.access-areas.*` (`/companies/access-areas`), permissão `externos.locais`
+(nasce sem setor, pelo `PermissionCatalogSeeder`), controller
+`App\Http\Controllers\Company\AccessAreaController`. Gravar **só** pelo
+`App\Services\Access\AccessAreaWriter`:
+
+- **Código** nasce do nome (`Academia Nova` → `academia_nova`, sufixo `_2` se repetir) e **nunca
+  muda**: vai na API da guarita e está gravado nas liberações.
+- **Nome** único (sem diferenciar maiúsculas).
+- **Inclui**: os locais em que quem é liberado para este também entra (o Parque inclui o Clube).
+  Vale o fecho (A inclui B, que inclui C). Ciclo (A inclui B, que inclui A) e incluir a si mesmo
+  são recusados. O formulário já vem com o Clube marcado no local novo.
+- **Ingresso neste local**: "Entra e sai" (como o Parque) ou "Uma entrada por dia". Terceirizado,
+  freelancer e liberação pontual sempre entram e saem.
+- **Ativo**: desativado some do Monitor, da guarita (`GET /areas`), dos campos "Onde pode
+  entrar" e a API recusa o código (422). As liberações gravadas continuam apontando para ele;
+  ao editar uma liberação que o marcava, ele sai dela (o campo só mostra os ativos).
+- **O Clube é a base**: sempre ativo, entrada única e não inclui nada; nele só mudam o nome e a
+  ordem.
+- **Não se apaga local**: desativa.
+
+A lista mostra o código, o que cada local inclui (fechado), a regra do ingresso, quantas
+liberações marcaram o local (`access_area_grants`) e o status. O texto de ajuda do campo de
+locais (`x-access-areas-field`) sai do catálogo ("Parque Aquático inclui Clube.").
+
+Local novo de **entrada única** para ingresso (que não seja o Clube) grava em
+`ticket_area_entries`, como o Parque, mas aceita uma entrada por dia (ou uma só, em evento sem
+dias): a segunda dá `ticket_already_used`, e o check-in trava a linha do ingresso para dois
+registros simultâneos não passarem juntos. Não mexe no status do ingresso nem no Clube.
 
 ## Como a portaria decide
 
@@ -77,8 +109,9 @@ linha nova no catálogo e uma em `access_area_includes`.
   entrada única (Clube) = a regra de sempre em `ticket_checkins`. Local de entrada múltipla
   (Parque) = válido e na janela entra; cada entrada é uma linha de `ticket_area_entries`
   (sem trava), o status não muda e o Clube não conta. `areaCounts()` conta pessoas e entradas
-  (tela de check-in e dashboard do evento). **`ticket_checkins` é o Clube**: um segundo local
-  de entrada única pediria o local no índice único.
+  (tela de check-in e dashboard do evento) em todo local que não é o Clube.
+  **`ticket_checkins` é o Clube**; outro local de entrada única vai para
+  `ticket_area_entries`, uma por dia (ver "Cadastro de locais").
 - **Carro de aplicativo**: sem mudança (só grava o local no histórico).
 - **SIV**: a correlação com o estacionamento só usa registros do Clube
   (`CompanyAccessLog::atArea('clube')`); o do Parque é de quem já está dentro.
@@ -98,6 +131,7 @@ linha nova no catálogo e uma em `access_area_includes`.
 | Evento e tipo de ingresso | **Locais de acesso dos ingressos** no evento; no tipo, vazio = os do evento; selo no tipo com local próprio. |
 | Check-in dos ingressos | Seletor **Local**; "Registrando no: …"; contagem do Parque (pessoas e entradas). |
 | Dashboard do evento | Linha do Parque por dia: pessoas e entradas. |
+| **Locais de Acesso** (Externos) | Lista e cadastro dos locais: nome, ordem, o que inclui, ingresso (entra e sai × uma entrada por dia), ativo. |
 
 O campo de locais é o componente `x-access-areas-field` (marcar o Parque marca o Clube;
 `:linked="false"` nas regras; `inherit` no tipo de ingresso). Validação:
@@ -123,13 +157,15 @@ O campo de locais é o componente `x-access-areas-field` (marcar o Parque marca 
 
 | `database/migrations/2026_12_24_100100_create_ticket_area_entries_table.php`, `app/Models/Ticket/TicketAreaEntry.php` | Entradas do ingresso no Parque (entrada múltipla). |
 | `resources/views/components/access-areas-field.blade.php` | O campo de locais dos formulários. |
+| `app/Services/Access/AccessAreaWriter.php`, `app/Http/Controllers/Company/AccessAreaController.php`, `resources/views/companies/access-areas/` | Cadastro de locais (tela Locais de Acesso). |
 
 Testes: `tests/Unit/AccessAreasTest.php` (fecho, ciclo, local independente),
 `tests/Feature/AccessAreasCatalogTest.php` (migration, fecho, local inativo, trait, sem tabela),
 `tests/Feature/AccessAreasPortariaTest.php` (regras, exclusão, API, histórico),
 `tests/Feature/OneOffAccessTest.php` (o dia todo, local) e
 `tests/Feature/Tickets/TicketAccessAreasTest.php` (Clube uma vez, Parque várias, tipo × evento,
-monitor).
+monitor, local novo de entrada única) e `tests/Feature/AccessAreaRegistryTest.php` (cadastro:
+código, nome único, ciclo, Clube travado, desativar, telas).
 
 ## Plano das fases
 

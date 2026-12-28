@@ -109,6 +109,29 @@ domingo que fecha a semana.
    dia" conta só as linhas visíveis (`window.wsCover`), marcar todos/padrão em lote alcançam só as
    visíveis (o evento `ws:filtered` desmarca as escondidas) e as setas pulam as escondidas. O filtro
    fica no `localStorage` (`ws-filter-<sector_id>`). Vale também para quem só visualiza.
+   **Busca por nome ou matrícula** (28/12/2026): campo digitado `#ws-f-text` na barra de filtros.
+   Compara com `data-search` da linha (nome + `employee_code`), sem acento e sem caixa; cada palavra
+   digitada precisa aparecer ("maria 0123"). Soma com função e modalidade, entra em "Limpar filtros"
+   (Esc também limpa) e **não** vai para o `localStorage`: vale só enquanto a tela está aberta.
+   **Visualizar, largura e rolagem** (28/12/2026): o botão **Visualizar** abre a versão publicada
+   mais recente (`work-schedules.versions.show`) numa nova guia — na lista de Escalas, ao lado de
+   "Abrir" (o `index` carrega `versions` só com `id`/`version`), e na tela da escala no alto e no fim
+   (`data-ws-view`). Só aparece se houver versão publicada. A célula da grade ficou mais estreita e há o
+   modo **Siglas** (`#ws-density`, classe `.ws-compact` no `#ws-wrap`, a sigla em `.ws-k`, guardado em
+   `localStorage['ws-density']`). A grade não tem mais rolagem vertical própria (`.ws-wrap` só rola na
+   horizontal), para a roda do mouse rolar a página; o cabeçalho desce junto abaixo da barra do Lara
+   (`--ws-head-y`, a partir de `--split-top`) e o rodapé fica preso embaixo da tela (`--ws-foot-y`).
+   A tela da versão (`partials/readonly-grid`) mostra **Por semana** (as mesmas semanas segunda a
+   domingo do PDF, `weeks()`, com total da semana) e **Mês inteiro** num botão
+   (`localStorage['ws-version-mode']`).
+   **Semana recolhível e domingo numerado** (28/12/2026): toda célula de dia da grade (cabeçalho,
+   linhas, rodapé e mês vizinho) leva `data-wk` = a segunda da semana; o cabeçalho "Sem."
+   (`th[data-wk-head]`, botão `data-wk-toggle`) recolhe/abre a semana por uma regra CSS gerada
+   (`#ws-grid [data-wk="…"] { display: none }`), deixando o total da semana. Só desenho, guardado em
+   `localStorage['ws-collapsed-<schedule_id>']`. O editor usa `window.wsWeekHidden(d)` para as setas,
+   o Shift+clique (não pinta dia recolhido) e o tab stop, e `window.wsOpenWeeksOf(datas)` ao clicar
+   num item da conferência. Os domingos mostram a ordem no mês (`intdiv(dia - 1, 7) + 1` → "1º Dom")
+   na grade, na tela da versão e no PDF.
    **Compensação marcada na grade** (21/12/2026): o pincel **Compensação** (tecla C) não troca o
    turno; põe no dia de trabalho um ajuste da saída em minutos ("mais tarde" ou "mais cedo" + `HH:MM`,
    ex.: +6 em 4 dias e −24 em 1). Na grade o valor do dia vira `"<shift_id>@<ajuste>"` (`"12@6"`,

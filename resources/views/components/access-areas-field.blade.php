@@ -26,6 +26,11 @@
     $selected = old($name, $selected) ?? [];
     $selected = $selected === [] ? ($inherit ? [] : $areaService->closure([])) : ($linked ? $areaService->closure($selected) : $selected);
     $fieldId = 'aa-' . \Illuminate\Support\Str::random(6);
+    // A ajuda sai do catálogo (locais cadastrados na tela Locais de Acesso).
+    $defaultHint = collect($options)->filter(fn ($o) => $o['includes'] !== [])
+        ->map(fn ($o) => $o['name'] . ' inclui ' . $areaService->names($o['includes']) . '.')
+        ->implode(' ');
+    $defaultHint = $defaultHint === '' ? '' : $defaultHint . ' Quem é liberado para um local também entra nos que ele inclui.';
 @endphp
 
 @if(count($options) > 1)
@@ -42,7 +47,7 @@
         @endforeach
     </div>
     <p class="mt-1.5 text-[11px] text-ink-3">
-        {{ $hint ?? 'Quem é liberado para o Parque Aquático também entra no Clube.' }}
+        {{ $hint ?? $defaultHint }}
         @if($inherit) {{ $inherit }} @endif
     </p>
     @error($name)<p class="mt-1 text-xs text-danger font-semibold">{{ $message }}</p>@enderror

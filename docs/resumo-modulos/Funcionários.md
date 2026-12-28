@@ -47,7 +47,10 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   lista confere a grade no salvamento automático (`PUT` em JSON devolve a conferência; `POST …/validar`
   confere sem gravar) e na publicação. A grade é um quadro de pintar com estado no navegador; o
   padrão em lote é `POST …/padrao` em JSON com `employee_ids[]`, que só devolve os dias
-  (`previewPattern`, não grava). Filtros de função (`position`, várias) e modalidade só escondem
+  (`previewPattern`, não grava). "Visualizar" abre a última versão publicada em nova guia; a
+  grade rola só na horizontal (cabeçalho/rodapé acompanham a página por JS), tem modo Siglas, semana
+  recolhível pelo "Sem." (`data-wk`, só desenho) e domingos numerados ("1º Dom"); a tela
+  da versão é por semana (mês inteiro num botão). Filtros de nome/matrícula (digitado), função (`position`, várias) e modalidade só escondem
   linhas no navegador; o que for "em lote" na tela alcança só as visíveis. O motor é
   **puro** (teste Unit sem banco); `ScheduleContextBuilder` é quem lê o banco, inclusive os dias de
   outras escalas do funcionário (borda do mês, outro setor).

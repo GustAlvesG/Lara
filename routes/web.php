@@ -14,6 +14,7 @@ use App\Http\Controllers\Waitlist\WaitlistPersonController;
 use App\Http\Controllers\Company\CompanyController;
 use App\Http\Controllers\Company\CompanyWorkerController as WorkerController;
 use App\Http\Controllers\Company\CompanyAccessRulesController as CompanyRulesController;
+use App\Http\Controllers\Company\AccessAreaController;
 use App\Http\Controllers\Company\OneOffAccessController;
 use App\Http\Controllers\Ticket\TicketCaptiveController;
 use App\Http\Controllers\Ticket\TicketSeatHoldController;
@@ -547,6 +548,15 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::get('/one-off-accesses/create', [OneOffAccessController::class, 'create'])->name('company.one-off.create');
             Route::post('/one-off-accesses', [OneOffAccessController::class, 'store'])->name('company.one-off.store');
             Route::patch('/one-off-accesses/{oneOffAccess}/cancel', [OneOffAccessController::class, 'cancel'])->name('company.one-off.cancel');
+        });
+
+        // Locais de acesso do Monitor (24/12/2026) — também acima do `/{company}`.
+        Route::middleware('can:' . P::EXTERNOS_LOCAIS)->group(function () {
+            Route::get('/access-areas', [AccessAreaController::class, 'index'])->name('company.access-areas.index');
+            Route::get('/access-areas/create', [AccessAreaController::class, 'create'])->name('company.access-areas.create');
+            Route::post('/access-areas', [AccessAreaController::class, 'store'])->name('company.access-areas.store');
+            Route::get('/access-areas/{accessArea}/edit', [AccessAreaController::class, 'edit'])->name('company.access-areas.edit');
+            Route::put('/access-areas/{accessArea}', [AccessAreaController::class, 'update'])->name('company.access-areas.update');
         });
 
         Route::get('/workers/search', [WorkerController::class, 'search'])->name('company.worker.search');

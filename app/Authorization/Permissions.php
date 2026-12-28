@@ -76,6 +76,8 @@ final class Permissions
     public const EXTERNOS_LIBERACAO_PONTUAL = 'externos.liberacao-pontual';
     public const EXTERNOS_HISTORICO = 'externos.historico';
     public const EXTERNOS_CARROS_APLICATIVO = 'externos.carros-aplicativo';
+    /** Locais de acesso do Monitor (Clube, Parque Aquático…): cadastrar e editar (24/12/2026). */
+    public const EXTERNOS_LOCAIS = 'externos.locais';
 
     public const LARA = 'lara';
     public const BOT_WHATSAPP = 'bot-whatsapp';
@@ -281,6 +283,7 @@ final class Permissions
         self::EXTERNOS_LIBERACAO_PONTUAL => ['Externos', 'Liberação pontual'],
         self::EXTERNOS_HISTORICO => ['Externos', 'Histórico de acessos'],
         self::EXTERNOS_CARROS_APLICATIVO => ['Externos', 'Carros de aplicativo e fila da portaria'],
+        self::EXTERNOS_LOCAIS => ['Externos', 'Locais de acesso: cadastrar e editar os locais da portaria (Clube, Parque Aquático…)'],
 
         self::LARA => ['HAL (IA)', 'Chat com o HAL'],
         self::BOT_WHATSAPP => ['Bot WhatsApp', 'Editar os fluxos do bot'],

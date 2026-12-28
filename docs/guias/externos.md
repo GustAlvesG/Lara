@@ -26,6 +26,7 @@ Em **Externos › Empresas**, a faixa escura do alto (com o crachá) mostra quan
 | Criar e cancelar liberações pontuais (**Externos › Liberação Pontual**) | Externos › Liberação pontual |
 | Ver o histórico de entradas (**Externos › Histórico**) | Externos › Histórico de acessos |
 | Ver os pedidos de carro de aplicativo e liberar a fila da portaria (**Externos › Carros de Aplicativo**) | Externos › Carros de aplicativo e fila da portaria |
+| Cadastrar e editar os locais da portaria (**Externos › Locais de Acesso**) | Externos › Locais de acesso |
 
 Quem libera é a TI ou a Gerência, na tela **Setores** (ou só para uma pessoa, na tela **Usuários**); o coordenador do setor pede a liberação e coloca a equipe no setor pela tela **Meu setor**. Se um item do menu ou um botão (como "Liberação Pontual", "Ver Histórico" ou "Aguardando Motorista" no Monitor) não aparece para você, é porque o seu setor não tem a permissão correspondente.
 
@@ -179,6 +180,21 @@ Atalho: quando o Monitor de Acesso responde "Não Encontrado" para um CPF, ou to
 ### Acompanhar e cancelar
 
 A tela lista as liberações do dia (mude o **Dia** e clique em **Filtrar** para ver outro dia; **Hoje** volta). Os contadores mostram **Liberações no dia**, **Aguardando entrada** (ainda não entraram) e **Já entraram**. Cada linha mostra os locais e a situação: Disponível (com "primeira entrada às HH:MM" quando a pessoa já entrou), Cancelada ou Vencida (Utilizada só aparece nas liberações de antes de 24/12/2026). A liberação do dia tem o botão **Cancelar**, mesmo depois da primeira entrada; depois de cancelada, a portaria deixa de encontrá-la.
+
+## Cadastrar um local de acesso (Clube, Parque Aquático e outros)
+<!-- telas: company.access-areas.index -->
+
+Os locais são onde a portaria registra entradas: hoje **Clube** e **Parque Aquático**. Em **Externos › Locais de Acesso** fica a lista, com o que cada local inclui, a regra do ingresso, quantas liberações marcaram o local e se ele está ativo. Para criar um, clique em **Novo Local**:
+
+1. **Nome** (ex.: "Academia"). Não pode repetir o de outro local.
+2. **Ordem**: a posição nas listas. Em branco, vai para o fim.
+3. **Quem é liberado para este local também entra em**: marque os locais que ele inclui. O Clube já vem marcado: quem chega lá passou pela portaria do Clube, como no Parque Aquático.
+4. **Ingresso de evento neste local**: **Entra e sai** (quantas vezes quiser, dentro do horário de entrada, como o Parque) ou **Uma entrada por dia**. Terceirizado, freelancer e liberação pontual sempre entram e saem.
+5. Salve. O local aparece na hora no **Monitor de Acesso**, no aplicativo da guarita e nos campos "Onde pode entrar" das regras, liberações, contratos de freelancer e eventos.
+
+Para mudar, clique em **Editar**. O código que aparece embaixo do nome (ex.: `parque_aquatico`) não muda nunca: é o que vai para o aplicativo da guarita. Desmarque **Ativo** para tirar um local de uso: ele some do Monitor, da guarita e dos formulários (não se apaga local). No **Clube** só mudam o nome e a ordem: ele é a base de todos, sempre ativo, com uma entrada de ingresso por dia.
+
+Se aparecer "Sauna já inclui Parque Aquático: os dois não podem incluir um ao outro.", você tentou fazer dois locais incluírem um ao outro; desmarque um deles.
 
 ## Ver o histórico de entradas da portaria
 <!-- telas: company.access.logs -->

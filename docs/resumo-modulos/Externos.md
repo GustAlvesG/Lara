@@ -50,6 +50,10 @@ vale — regras, telas e API em
   (no Clube).
 - A API da portaria aceita `access_area` (vazio = Clube) e tem `GET /api/company-access/areas`.
   Mudou isso, gere o prompt em `docs/prompts/LaraExternos/`.
+- Os locais se cadastram na tela **Externos › Locais de Acesso** (`company.access-areas.*`,
+  permissão `externos.locais`), gravados só pelo `App\Services\Access\AccessAreaWriter`:
+  código do nome e imutável, Clube travado (ativo, entrada única, não inclui nada), sem ciclo de
+  inclusão, desativa em vez de apagar. Nunca escreva local novo no código.
 
 ## Em uma frase
 

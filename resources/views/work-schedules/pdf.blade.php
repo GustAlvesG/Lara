@@ -61,7 +61,8 @@
                     @foreach ($week as $i => $day)
                         @php $date = $day?->toDateString(); @endphp
                         <th class="{{ $day === null ? '' : (isset($holidays[$date]) ? 'holiday' : ($day->isWeekend() ? 'weekend' : '')) }}">
-                            {{ $dayNames[$i] }}@if ($day) {{ $day->format('d/m') }}@endif
+                            {{-- Domingo com a ordem no mês ("1º Dom"), desde 28/12/2026. --}}
+                            @if ($day && $i === 6){{ intdiv($day->day - 1, 7) + 1 }}º @endif{{ $dayNames[$i] }}@if ($day) {{ $day->format('d/m') }}@endif
                         </th>
                     @endforeach
                 </tr>

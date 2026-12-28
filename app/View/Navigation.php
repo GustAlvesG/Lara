@@ -106,6 +106,7 @@ final class Navigation
                     ['route' => 'company.one-off.index', 'label' => 'Liberação Pontual', 'permission' => P::EXTERNOS_LIBERACAO_PONTUAL],
                     ['route' => 'company.access.logs', 'label' => 'Histórico', 'permission' => P::EXTERNOS_HISTORICO],
                     ['route' => 'company.uber.requests', 'label' => 'Carros de Aplicativo', 'permission' => P::EXTERNOS_CARROS_APLICATIVO, 'active' => 'company.uber.*'],
+                    ['route' => 'company.access-areas.index', 'label' => 'Locais de Acesso', 'permission' => P::EXTERNOS_LOCAIS, 'active' => 'company.access-areas.*'],
                 ],
             ],
             // Fora do painel de Módulos desde 11/11/2026 (`panel` false): o HAL

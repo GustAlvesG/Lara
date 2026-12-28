@@ -12,7 +12,7 @@
                 </a>
                 <div>
                     <h1 class="text-2xl font-extrabold text-ink">Liberação Pontual</h1>
-                    <p class="text-sm text-ink-2">Uma entrada, no dia, sem vínculo com empresa. Para o caso extraordinário.</p>
+                    <p class="text-sm text-ink-2">Vale o dia todo (entra e sai), sem vínculo com empresa. Para o caso extraordinário.</p>
                 </div>
             </div>
             <a href="{{ route('company.one-off.create') }}"
