@@ -57,6 +57,7 @@ use App\Http\Controllers\Replay\Api\PortalController as ReplayPortalController;
 use App\Support\Replay\ReplayAbilities;
 use App\Http\Controllers\DocSearchController;
 use App\Support\ApiTokens\ApiScopes;
+use App\Http\Controllers\Api\SsoApiController;
 
 
 Route::get('/user', function (Request $request) {
@@ -497,6 +498,17 @@ Route::prefix('schedule/home-assistant')->group(function () {
 Route::prefix('webhooks')->middleware('api_token:' . ApiScopes::WEBHOOK_WHATSAPP)->group(function () {
     Route::post('/whatsapp', [UberAccessRequestWebhookController::class, 'handle'])
         ->name('api.webhooks.whatsapp');
+});
+
+/*
+| Login integrado da Plataforma (Django), desde 28/12/2026: o servidor da
+| Plataforma troca o código de uso único que o /sso/entrar entregou e confere
+| de tempos em tempos se a sessão ainda vale. Ver
+| docs/funcionalidades/sso-plataforma.md.
+*/
+Route::prefix('sso')->middleware(['api_token:' . ApiScopes::SSO, 'throttle:120,1'])->group(function () {
+    Route::post('/exchange', [SsoApiController::class, 'exchange'])->name('api.sso.exchange');
+    Route::get('/sessions/{sid}', [SsoApiController::class, 'session'])->name('api.sso.session');
 });
 
 /*

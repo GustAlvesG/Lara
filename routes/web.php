@@ -2154,4 +2154,15 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
 
 });
 
+/*
+| Login integrado com a Plataforma (Django), desde 28/12/2026. `entrar` exige
+| o login do Lara (quem não está logado passa pela tela de login e volta);
+| `sair` não, porque a Plataforma manda o navegador para cá ao sair — e só
+| desloga se o `sid` for desta sessão. Ver docs/funcionalidades/sso-plataforma.md.
+*/
+Route::get('/sso/entrar', [\App\Http\Controllers\Sso\SsoController::class, 'enter'])
+    ->middleware(['auth', 'throttle:30,1'])->name('sso.enter');
+Route::get('/sso/sair', [\App\Http\Controllers\Sso\SsoController::class, 'leave'])
+    ->middleware('throttle:30,1')->name('sso.leave');
+
 require __DIR__.'/auth.php';

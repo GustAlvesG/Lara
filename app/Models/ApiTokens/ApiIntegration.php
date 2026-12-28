@@ -22,6 +22,7 @@ class ApiIntegration extends Model
         'home-assistant' => 'Home Assistant',
         'telegram' => 'Bot do Telegram',
         'poli' => 'Poli (WhatsApp)',
+        'plataforma' => 'Plataforma (Django, login integrado)',
         'outro' => 'Outro',
     ];
 

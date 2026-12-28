@@ -280,6 +280,14 @@ final class Navigation
                     ['route' => 'club-docs.create', 'label' => 'Nova documentação', 'permission' => 'escrever-documentacoes'],
                 ],
             ],
+            // Plataforma (Django) com o login do Lara (28/12/2026): o item leva
+            // ao /sso/entrar, que abre a Plataforma já logado. Todo mundo
+            // logado vê; some enquanto o SSO_CALLBACK_URL estiver vazio
+            // (`config`). O nome vem do SSO_APP_NAME.
+            ['route' => 'sso.enter', 'label' => (string) config('sso.name', 'Plataforma'), 'area' => 'inicio', 'glyph' => 'globe',
+                'icon' => 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0 0c2.5-2.4 3.75-5.4 3.75-9S14.5 5.4 12 3m0 18c-2.5-2.4-3.75-5.4-3.75-9S9.5 5.4 12 3M3.6 9h16.8M3.6 15h16.8',
+                'config' => 'sso.callback_url',
+            ],
             // Banco de Horas: escondido do menu por decisão anterior. Para
             // voltar, é descomentar — a consulta é do Gate `view-comp-time`
             // (RH, coordenador ou quem tem matrícula) e o cadastro é da
@@ -376,6 +384,12 @@ final class Navigation
 
         foreach (self::links() as $link) {
             if (! $can($link['permission'] ?? null)) {
+                continue;
+            }
+
+            // Item que depende de configuração (ex.: o SSO da Plataforma):
+            // some enquanto a chave estiver vazia. Só config, nunca banco.
+            if (isset($link['config']) && blank(config($link['config']))) {
                 continue;
             }
 

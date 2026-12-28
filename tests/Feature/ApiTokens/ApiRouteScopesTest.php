@@ -35,6 +35,8 @@ class ApiRouteScopesTest extends TestCase
             'galeria do replay (site)' => ['api.replay.places', 'api_token:site'],
             'dashboards (site)' => ['api.dashboard.access', 'api_token:site'],
             'iluminação do sócio (site)' => ['api.lighting.activate', 'api_token:site'],
+            'troca do código do SSO (Plataforma)' => ['api.sso.exchange', 'api_token:sso'],
+            'conferência da sessão do SSO (Plataforma)' => ['api.sso.session', 'api_token:sso'],
         ];
     }
 

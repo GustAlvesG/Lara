@@ -39,6 +39,7 @@ class ApiIntegrationController extends Controller
         'home-assistant' => [ApiScopes::HOME_ASSISTANT],
         'telegram' => [ApiScopes::TELEGRAM],
         'poli' => [ApiScopes::WEBHOOK_WHATSAPP],
+        'plataforma' => [ApiScopes::SSO],
     ];
 
     public function __construct(private ApiTokenManager $tokens)

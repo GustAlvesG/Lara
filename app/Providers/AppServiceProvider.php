@@ -49,6 +49,13 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(\NotificationChannels\WebPush\Events\NotificationFailed::class, [\App\Services\Notifications\BrowserPush::class, 'handleFailed']);
 
         /**
+         * Login integrado com a Plataforma (28/12/2026): saiu do Lara, as
+         * entradas desta sessão na Plataforma morrem junto. Ver
+         * docs/funcionalidades/sso-plataforma.md.
+         */
+        Event::listen(\Illuminate\Auth\Events\Logout::class, [\App\Services\Sso\SsoBroker::class, 'handleLogout']);
+
+        /**
          * A API do Placar Clube tem contratos de payload explícitos (ex.:
          * GET /placar/jogos/{id} devolve `jogo`/`time_casa`/`time_fora` no
          * nível raiz) — o `data` que o JsonResource embrulha por padrão

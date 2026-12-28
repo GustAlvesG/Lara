@@ -27,6 +27,9 @@ Schedule::command('app:prune-uber-access-request-messages')->dailyAt('03:00');
 // serve os vídeos que os sócios estão assistindo.
 Schedule::command('replay:prune')->dailyAt('03:30')->withoutOverlapping();
 
+// Login integrado da Plataforma: saídas e códigos nunca trocados somem com 30 dias.
+Schedule::command('model:prune', ['--model' => [\App\Models\Sso\SsoSession::class]])->dailyAt('03:40');
+
 // Assinatura eletrônica: QR não lido, sessão de tablet parada e documento
 // congelado que ninguém assinou. A cada minuto porque o prazo do QR é de
 // minutos — de hora em hora, a tela do atendente ficaria com contagem
