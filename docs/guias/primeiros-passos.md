@@ -1,6 +1,6 @@
 ---
 modulo: Primeiros passos
-palavras: entrar, login, acesso, senha, menu, módulos, navegar, favorito, recentes, busca, procurar, notificação, sino, tema, escuro, claro, ajuda, assistente, documentação, sair, celular
+palavras: entrar, login, acesso, senha, menu, módulos, navegar, favorito, recentes, busca, procurar, notificação, sino, push, avisos no computador, pop-up, tema, escuro, claro, ajuda, assistente, documentação, sair, celular
 ---
 
 # Primeiros passos no Lara — guia de uso
@@ -116,6 +116,32 @@ tem — avisos publicados para você, lembretes, avisos que vencem em breve e al
 
 Com o Lara aberto, o navegador também pode mostrar a notificação na área de trabalho, se você
 tiver permitido notificações para o site.
+
+Alguns avisos importantes (por exemplo, a escala enviada ao RH e a resposta do RH) também abrem
+uma **janela no meio da tela** do Lara: **Abrir** leva à tela do aviso; **Depois** só fecha (o
+aviso continua no sino).
+
+### Receber avisos no computador, mesmo com o Lara fechado
+
+Esses avisos importantes também chegam como notificação do Windows, mesmo sem nenhuma janela do
+Lara aberta, no **Chrome** ou no **Edge**:
+
+1. Abra o sino e clique em **Receber avisos no computador**.
+2. Se o navegador perguntar, clique em **Permitir**.
+3. Em instantes chega o aviso de teste "Avisos do Lara ligados".
+
+Se você já tinha permitido as notificações do Lara, o computador é ligado sozinho. Vale para o
+computador e o navegador em que você fez isso: em outro computador, repita. Clique no aviso para
+abrir a tela dele.
+
+- O navegador precisa estar rodando, mesmo minimizado ou só com as janelas fechadas (o Chrome e o
+  Edge continuam em segundo plano por padrão). Com o computador desligado, o aviso chega quando o
+  navegador abrir de novo (até 3 dias depois).
+- **Desligar avisos neste computador**, no mesmo lugar do sino, desliga.
+- Ao **sair** do Lara, aquele navegador deixa de receber os seus avisos (computador
+  compartilhado). Na próxima entrada, ele volta a ligar sozinho.
+- Apareceu "O navegador bloqueou os avisos do Lara"? Clique no cadeado ao lado do endereço,
+  em **Notificações**, escolha **Permitir** e recarregue a página.
 
 ## Avisos de leitura obrigatória
 

@@ -10,6 +10,8 @@ folga. Enquanto o setor monta, o Lara confere as regras da jornada e marca o dia
 **Bloqueio** impede publicar. **Aviso** deixa publicar, desde que alguém escreva a justificativa.
 Desde 23/12/2026 o setor **não publica**: ele **envia ao RH**, e a escala só é publicada quando o RH
 **aprova** (ou volta ao setor, se o RH **devolver** com o motivo).
+Desde 28/12/2026 o envio **avisa o RH** e a resposta **volta a quem enviou**, no sino e num
+**pop-up** dentro do Lara (veja "Avisos da aprovação" no passo 5).
 Aprovar congela uma **versão** (com PDF para o mural). Desde 21/12/2026 a publicação **não avisa**
 os funcionários (desligado "por enquanto", `WorkScheduleService::NOTIFY_ON_PUBLISH = false`). Mudar a escala depois gera a versão seguinte, com motivo. As anteriores ficam como estavam.
 
@@ -194,6 +196,28 @@ domingo que fecha a semana.
    mostra a quem aprova a fila "Aguardando a aprovação do RH", de qualquer mês. O aviso no sino
    aos usuários de mesma matrícula (`WorkSchedulePublished`) está **desligado** desde 21/12/2026
    (`WorkScheduleService::NOTIFY_ON_PUBLISH`); o código continua pronto para religar.
+   **Avisos da aprovação** (28/12/2026, `App\Services\WorkSchedule\WorkScheduleNotifier`, chamado
+   pelo `WorkScheduleService`; notificação `App\Notifications\WorkScheduleReview`, canal `database`):
+   - `submit` avisa quem tem `funcionarios.escala.aprovar` por setor ou individualmente
+     (`AccessResolver::holderIds` — o acesso total não conta) **e** alcança o setor da escala
+     (`ScheduleAccess::reaches`). Título "Escala para aprovar", com quem enviou.
+   - `approve` e `returnToSector` avisam **quem enviou** (`submitted_by`, lido antes de limpar):
+     "Escala aprovada pelo RH" (com quem aprovou e a versão) ou "Escala devolvida pelo RH" (com
+     quem devolveu e o motivo).
+   - Respondida (por qualquer um do RH) ou retirada (`recall`), os avisos "para aprovar" daquela
+     escala ainda não lidos viram lidos: saem do sino e do pop-up.
+   - Quem fez a movimentação não é avisado dela. Falha no aviso só registra no log; a escala já
+     está gravada.
+   - O data leva `popup: true` e `popup_action` ("Abrir a escala"): o `notifications.unreadJson`
+     devolve em `popups` as não lidas com essa marca (não só as novas — quem estava fora vê ao
+     entrar), e o layout (`layouts/app.blade.php`) abre uma janela dentro do Lara, uma de cada
+     vez, mesmo sem a permissão de notificação do navegador. **Abrir** marca como lida
+     (`notifications.markRead`) e leva à escala; **Depois** (ou Esc) só fecha — o navegador
+     guarda o id em `localStorage` `lara-popups-dismissed` e não reabre; ela fica no sino. O
+     mecanismo é genérico: outra notificação que deva abrir a janela só precisa de `popup: true`.
+   - Com `popup: true`, o aviso também vai por **push no computador** (Chrome/Edge em segundo
+     plano, sem janela do Lara aberta) para quem ligou "Receber avisos no computador" no sino —
+     ver `docs/funcionalidades/notificacoes-push.md`.
 6. **Minha escala** (`/minha-escala`, sem permissão): o funcionário vê os próprios dias na última
    versão publicada, nunca o rascunho. Era aberta pela notificação; com ela desligada, só pelo
    endereço (não há item no menu).
@@ -260,8 +284,9 @@ Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 - Controllers: `App\Http\Controllers\WorkSchedule\{WorkScheduleController, WorkShiftController, WorkScheduleRuleController, MyWorkScheduleController}`
 - Telas: `resources/views/work-schedules/*` (o PDF usa `pdf.blade.php`, com CSS próprio para o dompdf)
 - Notificação: `App\Notifications\WorkSchedulePublished` (canal `database`, como os avisos) — desligada desde 21/12/2026 por `WorkScheduleService::NOTIFY_ON_PUBLISH`
+- Avisos da aprovação (28/12/2026): `App\Services\WorkSchedule\WorkScheduleNotifier` + `App\Notifications\WorkScheduleReview` (sino + pop-up do layout, `popups` em `NotificationController::unreadJson`)
 - Rotas: `work-schedules.*` em `/funcionarios/escalas`, registradas **antes** do grupo `employees.*` (lá `/{employee}` casaria "escalas"), e `work-schedules.mine` em `/minha-escala`
-- Testes: `tests/Unit/WorkSchedule/ScheduleRulesTest.php` (as travas) e `tests/Feature/Employees/WorkScheduleModuleTest.php` (telas, régua de setor, envio e aprovação do RH, PDF, Minha escala)
+- Testes: `tests/Unit/WorkSchedule/ScheduleRulesTest.php` (as travas) e `tests/Feature/Employees/WorkScheduleModuleTest.php` (telas, régua de setor, envio e aprovação do RH, avisos e pop-up da aprovação, PDF, Minha escala)
 
 **Regra nova:** classe em `Rules\`, linha em `ScheduleValidator::rules()`, teste em
 `ScheduleRulesTest`, linha na tabela "As travas" acima e no guia. **Número novo** (limite, prazo):

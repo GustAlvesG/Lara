@@ -324,6 +324,69 @@ class WorkScheduleModuleTest extends TestCase
             ->assertSee('enviada por Coordenação Portaria')->assertSee('aprovada pelo RH');
     }
 
+    /**
+     * Avisos da aprovação (28/12/2026): o RH recebe o pop-up a cada envio; quem
+     * enviou recebe a resposta (aprovada ou devolvida, com quem respondeu).
+     */
+    public function test_envio_avisa_o_rh_e_a_resposta_volta_para_quem_enviou(): void
+    {
+        $hr = $this->hr();
+        // Aprova, mas não alcança a Portaria (sem "todas"): não é avisado.
+        $this->grant('Comercial', [P::FUNCIONARIOS_ESCALA_APROVAR]);
+        $farHr = $this->makeUser('Aprovador do Comercial');
+        $this->joinSector($farHr, 'Comercial');
+
+        $schedule = $this->openJanuary();
+        $shift = $this->shift();
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => $this->weekdays($shift)]);
+
+        $unread = fn (User $u, string $type) => DB::table('notifications')
+            ->where('notifiable_id', $u->id)->whereNull('read_at')->where('data', 'like', '%"type":"' . $type . '"%')->get();
+
+        // Enviou: o RH recebe, com pop-up; o setor e quem não alcança, não.
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))->assertSessionHas('success');
+        $this->assertCount(1, $unread($hr, 'work_schedule_submitted'));
+        $this->assertCount(0, $unread($farHr, 'work_schedule_submitted'));
+        $this->assertSame(0, DB::table('notifications')->where('notifiable_id', $this->coordinator->id)->count());
+
+        $this->actingAs($hr)->getJson(route('notifications.unreadJson'))->assertOk()
+            ->assertJsonPath('popups.0.title', 'Escala para aprovar')
+            ->assertJsonPath('popups.0.action', 'Abrir a escala')
+            ->assertJsonPath('popups.0.message', fn ($m) => str_contains($m, 'Coordenação Portaria enviou a escala de Portaria'));
+
+        // Retirou: o aviso do RH sai do pop-up (fica lido).
+        $this->actingAs($this->coordinator)->post(route('work-schedules.recall', $schedule))->assertSessionHas('success');
+        $this->assertCount(0, $unread($hr, 'work_schedule_submitted'));
+        $this->actingAs($hr)->getJson(route('notifications.unreadJson'))->assertJsonCount(0, 'popups');
+
+        // Reenviou e o RH devolveu: quem enviou recebe o motivo e quem devolveu.
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))->assertSessionHas('success');
+        $this->assertCount(1, $unread($hr, 'work_schedule_submitted'));
+        $this->actingAs($hr)->post(route('work-schedules.return', $schedule), ['return_reason' => 'Falta a folga do dia 15.'])->assertSessionHas('success');
+        $this->assertCount(0, $unread($hr, 'work_schedule_submitted'));
+        $returned = $unread($this->coordinator, 'work_schedule_returned');
+        $this->assertCount(1, $returned);
+        $this->assertStringContainsString('Analista do RH devolveu a escala de Portaria', json_decode($returned[0]->data, true)['message']);
+        $this->assertStringContainsString('Falta a folga do dia 15.', json_decode($returned[0]->data, true)['message']);
+        $this->actingAs($this->coordinator)->getJson(route('notifications.unreadJson'))
+            ->assertJsonPath('popups.0.title', 'Escala devolvida pelo RH');
+
+        // Reenviou e o RH aprovou: o retorno positivo, com a versão.
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))->assertSessionHas('success');
+        $this->actingAs($hr)->post(route('work-schedules.approve', $schedule))->assertSessionHas('success');
+        $approved = $unread($this->coordinator, 'work_schedule_approved');
+        $this->assertCount(1, $approved);
+        $this->assertStringContainsString('Analista do RH aprovou a escala de Portaria', json_decode($approved[0]->data, true)['message']);
+        $this->assertStringContainsString('versão 1', json_decode($approved[0]->data, true)['message']);
+        $this->assertCount(0, $unread($hr, 'work_schedule_submitted'));
+
+        // Abrir pelo pop-up marca como lida e leva à escala.
+        $id = $approved[0]->id;
+        $this->actingAs($this->coordinator)->get(route('notifications.markRead', $id))
+            ->assertRedirect(route('work-schedules.show', $schedule, false));
+        $this->assertNotNull(DB::table('notifications')->where('id', $id)->value('read_at'));
+    }
+
     public function test_rh_nao_aprova_se_a_escala_passou_a_ter_bloqueio(): void
     {
         $schedule = $this->openJanuary();

@@ -495,6 +495,38 @@
         {{ $js ?? '' }}
 
         @auth
+        {{-- Pop-up das notificações com `popup` (28/12/2026). Estilo próprio,
+             pelas variáveis do tema: não depende de classe nova no build. --}}
+        <style>
+            #lara-popup[hidden] { display: none; }
+            #lara-popup { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; }
+            #lara-popup .lp-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / .45); }
+            #lara-popup .lp-card { position: relative; width: min(28rem, 100%); border-radius: 20px; border: 1px solid rgb(var(--line, 230 222 224));
+                background: rgb(var(--surface)); color: rgb(var(--ink)); box-shadow: 0 24px 60px rgb(0 0 0 / .3);
+                border-top: 6px solid rgb(var(--grena)); padding: 20px 22px 18px; }
+            #lara-popup[data-kind="work_schedule_approved"] .lp-card { border-top-color: #15803d; }
+            #lara-popup[data-kind="work_schedule_returned"] .lp-card { border-top-color: #d97706; }
+            #lara-popup .lp-title { font-size: 1.05rem; font-weight: 700; margin: 0 0 6px; }
+            #lara-popup .lp-message { font-size: .9rem; color: rgb(var(--ink-2)); margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+            #lara-popup .lp-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+            #lara-popup .lp-count { margin-right: auto; font-size: .75rem; color: rgb(var(--ink-3)); }
+            #lara-popup .lp-btn { border-radius: 999px; padding: 8px 16px; font-size: .85rem; font-weight: 700; text-decoration: none; cursor: pointer; border: 1px solid transparent; }
+            #lara-popup .lp-open { background: rgb(var(--grena)); color: #fff; }
+            #lara-popup .lp-open:hover { background: rgb(var(--grena-hover)); }
+            #lara-popup .lp-later { background: transparent; color: rgb(var(--ink-2)); border-color: rgb(var(--line, 230 222 224)); }
+        </style>
+        <div id="lara-popup" hidden role="dialog" aria-modal="true" aria-labelledby="lara-popup-title">
+            <div class="lp-backdrop" data-popup-backdrop></div>
+            <div class="lp-card">
+                <p class="lp-title" id="lara-popup-title" data-popup-title></p>
+                <p class="lp-message" data-popup-message></p>
+                <div class="lp-actions">
+                    <span class="lp-count" data-popup-count></span>
+                    <button type="button" class="lp-btn lp-later" data-popup-later>Depois</button>
+                    <a class="lp-btn lp-open" data-popup-open href="#">Abrir a escala</a>
+                </div>
+            </div>
+        </div>
         <script>
         (function () {
             const POLL_MS  = 30000;
@@ -507,15 +539,70 @@
                 }
             }
 
-            function showNotification(title, body, url) {
+            function showNotification(title, body, url, tag) {
                 if (!('Notification' in window) || Notification.permission !== 'granted') return;
-                const n = new Notification(title, { body: body, icon: ICON_URL });
+                const n = new Notification(title, { body: body, icon: ICON_URL, tag: tag || undefined });
                 n.onclick = function () {
                     window.focus();
                     if (url) window.location.href = url;
                     n.close();
                 };
             }
+
+            // Pop-up dentro do Lara (28/12/2026): para as notificações com
+            // `popup` (envio da escala ao RH e a resposta do RH). Aparece
+            // mesmo sem a permissão do navegador; uma de cada vez. "Abrir"
+            // marca como lida e leva à tela; "Depois" só fecha (o navegador
+            // lembra e não reabre — continua no sino).
+            const DISMISSED_KEY = 'lara-popups-dismissed';
+            const queue = [];
+            const queued = new Set();
+            let current = null;
+
+            function dismissed() {
+                try { return JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]'); } catch (_) { return []; }
+            }
+
+            function dismiss(id) {
+                const ids = dismissed().filter(function (x) { return x !== id; });
+                ids.push(id);
+                try { localStorage.setItem(DISMISSED_KEY, JSON.stringify(ids.slice(-100))); } catch (_) {}
+            }
+
+            function enqueue(popups) {
+                const skip = dismissed();
+                (popups || []).forEach(function (p) {
+                    if (queued.has(p.id) || skip.indexOf(p.id) !== -1) return;
+                    queued.add(p.id);
+                    queue.push(p);
+                });
+                if (!current) next();
+            }
+
+            function next() {
+                const box = document.getElementById('lara-popup');
+                current = queue.shift() || null;
+                if (!current) { box.hidden = true; return; }
+                box.dataset.kind = current.kind || '';
+                box.querySelector('[data-popup-title]').textContent = current.title;
+                box.querySelector('[data-popup-message]').textContent = current.message;
+                box.querySelector('[data-popup-open]').href = current.open;
+                box.querySelector('[data-popup-open]').textContent = current.action || 'Abrir';
+                box.querySelector('[data-popup-count]').textContent = queue.length ? '+' + queue.length + ' na fila' : '';
+                box.hidden = false;
+                box.querySelector('[data-popup-open]').focus();
+            }
+
+            document.addEventListener('click', function (e) {
+                if (!current) return;
+                if (e.target.closest('[data-popup-later]') || e.target.matches('[data-popup-backdrop]')) {
+                    dismiss(current.id);
+                    next();
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (current && e.key === 'Escape') { dismiss(current.id); next(); }
+            });
 
             async function poll() {
                 try {
@@ -526,15 +613,136 @@
                     const data = await res.json();
                     since = data.checked_at;
                     data.notifications.forEach(function (n) {
-                        showNotification(n.title, n.message, n.url);
+                        showNotification(n.title, n.message, n.url, n.id);
                     });
+                    enqueue(data.popups);
                 } catch (_) {}
             }
 
             requestPermission();
+            poll(); // já na entrada: quem estava fora vê o pop-up que chegou
             setInterval(poll, POLL_MS);
         })();
         </script>
+
+        {{-- Push no computador (28/12/2026, App\Services\Notifications\BrowserPush):
+             chega com o Chrome/Edge em segundo plano, sem janela do Lara aberta.
+             Quem já deu a permissão de notificação é inscrito sozinho (a não ser
+             que tenha desligado neste computador); o botão fica no sino. --}}
+        @php($pushKey = app(\App\Services\Notifications\BrowserPush::class)->publicKey())
+        @if ($pushKey)
+        <script>
+        (function () {
+            const KEY = {{ \Illuminate\Support\Js::from($pushKey) }};
+            const STORE = {{ \Illuminate\Support\Js::from(route('notifications.push.store', absolute: false)) }};
+            const OFF_KEY = 'lara-push-off';
+            // Sessão nova a cada login (e o logout apaga a inscrição): confirma de novo.
+            let synced = {{ session()->has(\App\Services\Notifications\BrowserPush::SESSION_KEY) ? 'true' : 'false' }};
+            const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const supported = window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+            function keyBytes(base64) {
+                const pad = '='.repeat((4 - base64.length % 4) % 4);
+                const raw = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+                return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+            }
+
+            function send(method, body) {
+                return fetch(STORE, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
+                    body: JSON.stringify(body),
+                }).then(function (r) {
+                    if (r.ok) return r.json();
+                    return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.message || 'Não deu certo. Tente de novo.'); });
+                });
+            }
+
+            function payload(sub, test) {
+                const json = sub.toJSON();
+                const enc = (PushManager.supportedContentEncodings || ['aesgcm'])[0];
+                return { endpoint: json.endpoint, keys: json.keys, contentEncoding: enc, test: !!test };
+            }
+
+            function paint(state, note) {
+                document.querySelectorAll('[data-push-box]').forEach(function (box) {
+                    box.hidden = state === 'unsupported';
+                    const btn = box.querySelector('[data-push-toggle]');
+                    const msg = box.querySelector('[data-push-note]');
+                    btn.dataset.state = state;
+                    btn.textContent = state === 'on' ? 'Desligar avisos neste computador' : 'Receber avisos no computador';
+                    btn.disabled = state === 'busy';
+                    msg.textContent = note || (state === 'on'
+                        ? 'Ligados: chegam mesmo com o navegador minimizado.'
+                        : state === 'blocked' ? 'O navegador bloqueou os avisos do Lara. Libere no cadeado ao lado do endereço.' : '');
+                });
+            }
+
+            if (!supported) { paint('unsupported'); return; }
+
+            let reg = null;
+
+            async function subscribe(test) {
+                const sub = await reg.pushManager.getSubscription()
+                    || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(KEY) });
+                await send('POST', payload(sub, test));
+                synced = true;
+                return sub;
+            }
+
+            async function turnOn() {
+                paint('busy');
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') { paint('blocked'); return; }
+                try {
+                    await subscribe(true);
+                    localStorage.removeItem(OFF_KEY);
+                    paint('on', 'Ligados. Em instantes chega um aviso de teste.');
+                } catch (e) { paint('off', e.message); }
+            }
+
+            async function turnOff() {
+                paint('busy');
+                try {
+                    const sub = await reg.pushManager.getSubscription();
+                    if (sub) {
+                        await send('DELETE', { endpoint: sub.endpoint }).catch(function () {});
+                        await sub.unsubscribe();
+                    }
+                    localStorage.setItem(OFF_KEY, '1');
+                    paint('off', 'Desligados neste computador. O sino e a janela do Lara continuam.');
+                } catch (e) { paint('on', e.message); }
+            }
+
+            document.addEventListener('click', function (e) {
+                const btn = e.target.closest('[data-push-toggle]');
+                if (!btn || !reg) return;
+                e.preventDefault();
+                btn.dataset.state === 'on' ? turnOff() : turnOn();
+            });
+
+            navigator.serviceWorker.register('/sw.js').then(async function (r) {
+                reg = r;
+                const sub = await reg.pushManager.getSubscription();
+                const off = localStorage.getItem(OFF_KEY) === '1';
+
+                if (Notification.permission === 'denied') { paint('blocked'); return; }
+
+                if (Notification.permission === 'granted' && !off) {
+                    // Já deu a permissão: inscreve (ou confirma, uma vez por sessão,
+                    // que este computador é de quem está logado agora).
+                    if (!sub || !synced) {
+                        try { await subscribe(false); } catch (_) { paint(sub ? 'on' : 'off'); return; }
+                    }
+                    paint('on');
+                    return;
+                }
+
+                paint(sub && !off ? 'on' : 'off');
+            }).catch(function () { paint('unsupported'); });
+        })();
+        </script>
+        @endif
         @endauth
     </body>
 </html>

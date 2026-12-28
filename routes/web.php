@@ -1620,6 +1620,9 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
     Route::get('/notifications/unread-json', [NotificationController::class, 'unreadJson'])->name('notifications.unreadJson');
     Route::get('/notifications/{id}/mark-read', [NotificationController::class, 'markRead'])->name('notifications.markRead');
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.markAllRead');
+    // Push no computador (28/12/2026): o navegador inscreve/desinscreve o próprio computador.
+    Route::post('/notifications/push', [\App\Http\Controllers\PushSubscriptionController::class, 'store'])->name('notifications.push.store');
+    Route::delete('/notifications/push', [\App\Http\Controllers\PushSubscriptionController::class, 'destroy'])->name('notifications.push.destroy');
 
     /*
     |----------------------------------------------------------------------

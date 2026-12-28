@@ -41,6 +41,8 @@ final class WorkScheduleService
     public function __construct(
         private readonly ScheduleContextBuilder $builder,
         private readonly ScheduleValidator $validator,
+        // Envio ao RH e resposta do RH no sino e no pop-up (28/12/2026).
+        private readonly WorkScheduleNotifier $notifier,
     ) {
     }
 
@@ -193,6 +195,8 @@ final class WorkScheduleService
             'return_reason' => null,
             'updated_by' => $user->id,
         ]);
+
+        $this->notifier->submitted($schedule, $user);
     }
 
     /** O setor retira o envio para voltar a mexer na grade. */
@@ -201,6 +205,8 @@ final class WorkScheduleService
         $this->assertPending($schedule);
 
         $schedule->update($this->unsubmitted($schedule) + ['updated_by' => $user->id]);
+
+        $this->notifier->recalled($schedule);
     }
 
     /**
@@ -227,6 +233,8 @@ final class WorkScheduleService
         if ($result->warnings() !== [] && blank($schedule->submit_justification)) {
             throw new WorkScheduleException('Desde o envio, a escala passou a ter avisos sem justificativa. Devolva ao setor para justificar.');
         }
+
+        $submitterId = $schedule->submitted_by ? (int) $schedule->submitted_by : null;
 
         $version = DB::transaction(function () use ($schedule, $user, $employees, $context, $result) {
             $number = $schedule->current_version + 1;
@@ -259,6 +267,9 @@ final class WorkScheduleService
             $this->notify($schedule, $version);
         }
 
+        // Retorno a quem enviou (não depende do NOTIFY_ON_PUBLISH, que é o aviso aos funcionários).
+        $this->notifier->approved($schedule, $version, $user, $submitterId);
+
         return $version;
     }
 
@@ -271,12 +282,16 @@ final class WorkScheduleService
             throw new WorkScheduleException('Escreva o motivo da devolução: é ele que o setor vai ler.');
         }
 
+        $submitterId = $schedule->submitted_by ? (int) $schedule->submitted_by : null;
+
         $schedule->update($this->unsubmitted($schedule) + [
             'returned_by' => $user->id,
             'returned_at' => now(),
             'return_reason' => trim($reason),
             'updated_by' => $user->id,
         ]);
+
+        $this->notifier->returned($schedule, $user, $submitterId, trim($reason));
     }
 
     private function assertPending(WorkSchedule $schedule): void

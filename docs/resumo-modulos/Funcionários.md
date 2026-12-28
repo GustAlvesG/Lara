@@ -74,6 +74,10 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
 - Aprovação do RH (23/12/2026): setor `submit` → status `pending` (grade travada; `saveGrid`/`applyPattern`
   recusam) → RH `approve` (cria a versão; confere de novo) ou `returnToSector` (motivo obrigatório,
   `return_reason`); o setor pode `recall`. Fila "Aguardando a aprovação do RH" no alto da lista.
+  Desde 28/12/2026 o `WorkScheduleNotifier` avisa (sino + pop-up do layout, `WorkScheduleReview`
+  com `popup: true`): envio → quem tem `.aprovar` e alcança o setor; aprovação/devolução → quem
+  enviou. Respondida ou retirada, o "para aprovar" pendente vira lido. Aviso nunca derruba o fluxo.
+  O `popup: true` também manda push no computador (docs/funcionalidades/notificacoes-push.md).
 - Gravar só pelo `WorkScheduleService`. Versão publicada (`work_schedule_versions`) é imutável;
   mudar gera a seguinte, com motivo. A notificação da publicação aos usuários de mesma matrícula
   está **desligada** desde 21/12/2026 (`WorkScheduleService::NOTIFY_ON_PUBLISH`); a "Minha escala"

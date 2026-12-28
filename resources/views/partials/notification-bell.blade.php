@@ -39,7 +39,11 @@
                     $data = $notification->data;
                     $glyph = match ($data['type'] ?? '') {
                         'aviso_expiring', 'contract_expiring' => 'clock',
-                        default => str_starts_with($data['type'] ?? '', 'contract_') ? 'doc' : 'bell',
+                        default => match (true) {
+                            str_starts_with($data['type'] ?? '', 'contract_') => 'doc',
+                            str_starts_with($data['type'] ?? '', 'work_schedule_') => 'calendar',
+                            default => 'bell',
+                        },
                     };
                 @endphp
                 <a href="{{ route('notifications.markRead', $notification->id) }}"
@@ -56,6 +60,12 @@
             @empty
                 <p class="px-4 py-8 text-center text-sm text-ink-3">Nenhuma notificação nova</p>
             @endforelse
+        </div>
+
+        {{-- Push no computador (28/12/2026): o script do layout mostra e liga/desliga. --}}
+        <div data-push-box hidden class="border-t border-line px-4 py-2.5 text-center">
+            <button type="button" data-push-toggle class="text-xs font-bold text-grena-ink hover:underline disabled:opacity-50">Receber avisos no computador</button>
+            <p data-push-note class="mt-0.5 text-xs text-ink-3"></p>
         </div>
 
         <div class="border-t border-line px-4 py-2.5 text-center">

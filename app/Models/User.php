@@ -24,6 +24,8 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
     use SoftDeletes;
+    // Computadores inscritos na notificação push (28/12/2026, App\Services\Notifications\BrowserPush).
+    use \NotificationChannels\WebPush\HasPushSubscriptions;
     /**
      * The attributes that are mass assignable.
      *
@@ -130,6 +132,20 @@ class User extends Authenticatable
             // Favoritos e ordem do menu (ver NavPreferencesController).
             'nav_preferences' => 'array',
         ];
+    }
+
+    /**
+     * Computadores que recebem o push (28/12/2026). O teste de "Receber avisos
+     * no computador" vai só para o computador que acabou de se inscrever
+     * (BrowserPushMessage::$onlyEndpoint); o resto vai para todos.
+     */
+    public function routeNotificationForWebPush($notification = null): \Illuminate\Database\Eloquent\Collection
+    {
+        $only = $notification instanceof \App\Notifications\BrowserPushMessage ? $notification->onlyEndpoint : null;
+
+        return $only === null
+            ? $this->pushSubscriptions
+            : $this->pushSubscriptions()->where('endpoint', $only)->get();
     }
 
     /** O usuário definiu um PIN de assinatura (Kiosk)? */

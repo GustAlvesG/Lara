@@ -249,7 +249,14 @@ O setor não publica a escala sozinho: ele **envia ao RH**, e a escala só é **
 - **Aprovar e publicar**: a escala vira a versão publicada ("Escala aprovada e publicada (versão N)."). O Lara confere as regras de novo; se desde o envio a escala passou a ter bloqueio (mudou uma regra, um cadastro ou a escala do mês vizinho), não aprova: devolva ao setor.
 - **Devolver ao setor**: escreva o que precisa ser corrigido (obrigatório) e clique em **Devolver ao setor**. A grade destrava para o setor, e o motivo aparece em vermelho no alto da escala ("Devolvida pelo RH") até o setor enviar de novo.
 
-Por enquanto, o Lara não manda notificação ao RH nem aos funcionários: avise o RH de que enviou, e depois a equipe, e use o PDF para o mural.
+**Avisos do envio e da resposta.** Quando o setor envia, quem aprova escalas no RH recebe um aviso no sino e uma **janela (pop-up)** no meio da tela do Lara: "Escala para aprovar", com o setor, o mês e quem enviou. Quem não estava no Lara vê a janela ao entrar. Quando o RH responde, quem enviou recebe o retorno do mesmo jeito: **Escala aprovada pelo RH** (com quem aprovou e a versão publicada) ou **Escala devolvida pelo RH** (com quem devolveu e o motivo). Na janela:
+
+- **Abrir a escala** leva direto à escala e marca o aviso como lido.
+- **Depois** (ou a tecla Esc) só fecha a janela: ela não abre de novo, mas o aviso continua no **sino** até ser lido.
+
+Para receber esses avisos como notificação do Windows mesmo com o Lara fechado, abra o sino e clique em **Receber avisos no computador** (veja "Receber avisos no computador" em Primeiros passos).
+
+Se o setor retirar o envio, ou outra pessoa do RH já tiver respondido, o aviso "Escala para aprovar" some sozinho. Os funcionários ainda não são avisados da escala publicada: avise a equipe e use o PDF para o mural.
 
 Cada publicação é uma **versão** que não muda mais. Em **Versões publicadas**, cada uma diz quem enviou e quem aprovou. Em **Versões publicadas**, **Ver** abre a escala daquela versão, e **PDF** baixa a escala para o mural. Na tela da escala, o botão **Visualizar** (no alto, ao lado de **Turnos do setor**, e de novo no fim da tela) abre a versão publicada mais recente numa nova guia.
 

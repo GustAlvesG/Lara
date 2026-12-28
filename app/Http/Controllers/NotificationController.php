@@ -24,6 +24,8 @@ class NotificationController extends Controller
             ->where('created_at', '>', $since)
             ->get()
             ->map(fn($n) => [
+                // Mesma tag do push (BrowserPushMessage): o Windows não mostra dois.
+                'id'      => $n->id,
                 'title'   => $n->data['title'] ?? 'Aviso',
                 'message' => $n->data['message'] ?? '',
                 'url'     => $this->relativeUrl($n->data['url'] ?? null),
@@ -32,7 +34,36 @@ class NotificationController extends Controller
         return response()->json([
             'checked_at'    => $checkedAt,
             'notifications' => $notifications,
+            'popups'        => $this->popups(),
         ]);
+    }
+
+    /**
+     * Notificações que pedem a janela dentro do Lara (`popup: true` no data,
+     * desde 28/12/2026 — envio e resposta da escala ao RH). Vão todas as não
+     * lidas, não só as novas: quem estava fora vê ao entrar. O navegador
+     * guarda as que a pessoa fechou com "Depois" e não as reabre; elas
+     * continuam no sino até serem lidas.
+     */
+    private function popups(): array
+    {
+        return auth()->user()
+            ->unreadNotifications()
+            ->latest()
+            ->limit(30)
+            ->get()
+            ->filter(fn($n) => ($n->data['popup'] ?? false) === true)
+            ->take(5)
+            ->map(fn($n) => [
+                'id'      => $n->id,
+                'title'   => $n->data['title'] ?? 'Aviso',
+                'message' => $n->data['message'] ?? '',
+                'kind'    => $n->data['type'] ?? '',
+                'action'  => $n->data['popup_action'] ?? 'Abrir',
+                'open'    => route('notifications.markRead', $n->id, false),
+            ])
+            ->values()
+            ->all();
     }
 
     public function markRead(string $id)

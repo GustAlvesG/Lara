@@ -205,6 +205,17 @@ php artisan docs:sync-repo
 # Imagens do Docs enviadas antes de 03/12/2026 saem do servidor do Lara para o
 # FTP. Sem nada para levar não faz nada; FTP fora só avisa (não derruba o deploy).
 php artisan docs:images-to-ftp
+
+# Push no computador (28/12/2026): as chaves VAPID se geram UMA vez por
+# servidor, só se faltarem no .env. Nunca troque depois (trocar desinscreve
+# todos os computadores) — por isso sem --force: com chave já configurada o
+# comando não sobrescreve. Ver docs/funcionalidades/notificacoes-push.md.
+if ! grep -Eq '^VAPID_PUBLIC_KEY=.+' .env 2>/dev/null; then
+    echo "🔔 Gerando as chaves do push no computador (VAPID), uma vez só..."
+    php artisan config:clear
+    php artisan webpush:vapid --no-interaction || echo "⚠️  Não consegui gerar as chaves VAPID: rode 'php artisan webpush:vapid' à mão e depois 'php artisan config:cache'."
+fi
+
 php artisan view:clear
 php artisan config:cache
 php artisan route:cache

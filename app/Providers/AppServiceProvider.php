@@ -39,6 +39,16 @@ class AppServiceProvider extends ServiceProvider
         );
 
         /**
+         * Notificação push no computador (28/12/2026): notificação do sino com
+         * `popup: true` vira push; saiu do Lara, o navegador sai da inscrição;
+         * recusa do serviço de push vai para o log. Ver
+         * docs/funcionalidades/notificacoes-push.md.
+         */
+        Event::listen(\Illuminate\Notifications\Events\NotificationSent::class, [\App\Services\Notifications\BrowserPush::class, 'handleSent']);
+        Event::listen(\Illuminate\Auth\Events\Logout::class, [\App\Services\Notifications\BrowserPush::class, 'handleLogout']);
+        Event::listen(\NotificationChannels\WebPush\Events\NotificationFailed::class, [\App\Services\Notifications\BrowserPush::class, 'handleFailed']);
+
+        /**
          * A API do Placar Clube tem contratos de payload explícitos (ex.:
          * GET /placar/jogos/{id} devolve `jogo`/`time_casa`/`time_fora` no
          * nível raiz) — o `data` que o JsonResource embrulha por padrão
