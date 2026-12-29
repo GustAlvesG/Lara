@@ -1,6 +1,6 @@
 ---
 modulo: Funcionários
-palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro, digitar horários, método manual, entrada e saída, horário manual, sem turno, intervalo por setor, intervalo de 1h30, almoço, refeição, horário de almoço, enviar ao RH, aprovar escala, aprovação do RH, devolver escala, escala devolvida, retirar o envio, aguardando o RH, escala travada
+palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro, digitar horários, método manual, entrada e saída, horário manual, sem turno, intervalo por setor, intervalo de 1h30, almoço, refeição, horário de almoço, enviar ao RH, aprovar escala, aprovação do RH, devolver escala, escala devolvida, retirar o envio, aguardando o RH, escala travada, cargo de confiança, horário livre, gerente fora da escala, rascunho, rascunhos, guardar rascunho, mais de uma opção de escala, prévia, prévia em pdf, ver antes de enviar, máximo de folgas, três folgas, folga a mais, limite de horas por setor, setor de 36 horas
 ---
 
 # Funcionários — guia de uso
@@ -53,7 +53,12 @@ Na tela **Funcionários**, clique em **Novo funcionário**. O formulário cadast
 5. **Modelo de trabalho** (obrigatório): **5x2** ou **12x36**. É ele que decide as regras da escala da pessoa.
 6. **Sexo** (obrigatório): **Masculino** ou **Feminino**. Na escala, funcionárias têm 2 domingos de folga no mês.
 7. **Cargo** e **Data de admissão** (opcionais).
+   Marque **Cargo de confiança** em quem tem horário livre: a pessoa fica de fora das escalas e o **Modelo de trabalho** deixa de ser obrigatório.
 8. Clique em **Cadastrar**. Aparece "Funcionário Fulano cadastrado.", com o aviso de quando um usuário entrou no setor.
+
+### Cargo de confiança
+
+Quem tem cargo de confiança tem horário livre e **não aparece nas escalas** do setor. Marque ou desmarque na ficha (**Abrir a ficha**, quadro **Cadastro**, caixa **Cargo de confiança**, **Salvar**) ou pela planilha. A lista mostra o selo **Cargo de confiança**, e o filtro de situação **Cargo de confiança** traz só essas pessoas. Marcar não apaga nada: as escalas já publicadas continuam como estavam, e os dias de um rascunho em andamento voltam se você desmarcar. Carro de aplicativo e frota não mudam.
 
 ### O setor do funcionário leva o usuário junto
 
@@ -77,7 +82,7 @@ A tela mostra até 100 funcionários por página: salve antes de trocar de pági
 Na tela **Funcionários**, clique em **Novo funcionário** e use o bloco **Importar por planilha**.
 
 1. Clique em **Baixar modelo** e preencha uma linha por funcionário (apague a linha de exemplo). Não altere nem remova as colunas do cabeçalho.
-2. Colunas: **Matrícula**, **Nome**, **CPF** e **Setor** (obrigatórias), **Cargo**, **Data de admissão** (dd/mm/aaaa), **Modelo de trabalho** (5x2 ou 12x36) e **Sexo** (M, F, Masculino ou Feminino), opcionais na planilha. Quem foi cadastrado antes das Escalas não tem modelo de trabalho e sexo: complete pela planilha ou pela ficha.
+2. Colunas: **Matrícula**, **Nome**, **CPF** e **Setor** (obrigatórias), **Cargo**, **Data de admissão** (dd/mm/aaaa), **Modelo de trabalho** (5x2 ou 12x36), **Sexo** (M, F, Masculino ou Feminino) e **Cargo de confiança** (Sim ou Não), opcionais na planilha. Quem foi cadastrado antes das Escalas não tem modelo de trabalho e sexo: complete pela planilha ou pela ficha.
 3. Em **Arquivo .xlsx**, escolha o arquivo e clique em **Importar**.
 
 Regras:
@@ -212,6 +217,23 @@ O **intervalo sai sozinho** (1 hora, ou o intervalo do setor, se o RH marcou out
 
 **Não há botão Salvar**: o Lara grava o rascunho sozinho logo depois de cada mudança. Ao lado de Desfazer aparece **Mudanças ainda não salvas…**, **Salvando…** ou **Tudo salvo às HH:MM**. Se a gravação falhar, aparece a mensagem em vermelho: clique nela para tentar de novo. O navegador avisa se você tentar sair antes de gravar. Os funcionários **só veem a escala publicada**.
 
+## Guardar vários rascunhos da escala
+<!-- telas: work-schedules.index -->
+
+A grade salva sozinha, mas dá para guardar cópias com nome e montar mais de uma opção da mesma escala. Na tela da escala, clique em **Rascunhos** (no alto):
+
+1. Digite um nome (ex.: "Opção com a Ana à noite") e clique em **Guardar**. A grade não muda; continue montando.
+2. Para voltar a um rascunho, clique em **Abrir na grade** e confirme. Ele troca a grade inteira, com os horários como estavam. Se a grade que você estava montando ainda não estava guardada, ela fica em **Grade anterior (cópia automática)**, na mesma lista. Essa cópia é uma só: a próxima troca a substitui.
+3. **Atualizar** troca o conteúdo do rascunho pela grade de agora. O que você muda na grade depois de abrir **não** vai para o rascunho sozinho.
+4. **Excluir** apaga o rascunho, sem mexer na grade.
+
+Os rascunhos são do setor: todos que montam a escala veem, com quem guardou e quando. Cada escala guarda até 20. Vai ao RH só o que está **na grade**. Enquanto a escala está com o RH, os rascunhos ficam bloqueados junto com ela.
+
+## Ver a escala em PDF antes de enviar ao RH
+<!-- telas: work-schedules.index -->
+
+Na tela da escala, clique em **Prévia em PDF** (no alto) ou em **Ver a prévia em PDF** (no quadro **Enviar ao RH**). A escala abre numa nova guia, igual ao PDF do mural, com a tarja **PRÉVIA — escala ainda não publicada** e quantos bloqueios e avisos ela tem. Abre mesmo com bloqueio e não envia nem publica nada. O RH também vê a prévia antes de aprovar. Depois de publicada, use o **PDF** da versão.
+
 ## O que a escala confere
 <!-- telas: work-schedules.index -->
 
@@ -219,7 +241,7 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 
 **Bloqueia:**
 
-- **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou menos de **2 folgas** na semana de segunda a domingo. No setor com **compensação semanal**, o dia vai até **10h24** (8h24 + 2h), e as 42 horas da semana continuam valendo.
+- **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou um número de folgas diferente de **2** na semana de segunda a domingo: nem menos, **nem mais**. Não contam como folga a mais os dias de férias, de afastamento, fora do contrato e o feriado sem trabalho. Quem está sem nenhum dia marcado no mês também bloqueia. No setor com **compensação semanal**, o dia vai até **10h24** (8h24 + 2h), e as 42 horas da semana continuam valendo.
 - **12x36**: plantão de mais de **12 horas** ou menos de **36 horas de descanso** depois dele. O 12x36 não passa pela conta das 42 horas da semana.
 - **Todos**: menos de **11 horas de descanso** entre um dia de trabalho e o outro, mais de **6 dias seguidos** de trabalho e turnos sobrepostos. Os dias seguidos contam mesmo virando a semana ou o mês: folgar segunda e terça numa semana e sábado e domingo na seguinte cumpre as 2 folgas de cada semana, mas dá 10 dias seguidos e bloqueia.
 - **Funcionárias**: menos de **2 domingos de folga no mês**.
@@ -230,7 +252,7 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 - Funcionário escalado em **férias** ou **afastamento** lançado pelo RH.
 - **5x2** trabalhando em **feriado**: pague em dobro ou dê folga compensatória. No 12x36, o feriado já é compensado.
 
-A semana que atravessa o mês soma os dias da escala do mês vizinho. Exemplo: janeiro/2027 começa numa sexta-feira, então a primeira semana vai de segunda 28/12 a domingo 03/01 e conta as horas e as folgas de 28 a 31/12 (da escala de dezembro, de qualquer setor) junto com 01 a 03/01. Para você enxergar isso, a grade mostra esses dias do mês vizinho em cinza, antes do dia 1 (e depois do último dia, quando o mês não acaba num domingo). Eles são **só para leitura**: passe o mouse para ver o horário e o setor; para mudar, abra a escala daquele mês. Se o mês vizinho ainda não foi montado, os dias dele contam como folga, e a semana é conferida de novo quando ele for montado. Os limites (42h, 8h24, 2 folgas) seguem a regra vigente em **Regras da Escala**: em 16/12/2027 a semana cai para 40 horas.
+A semana que atravessa o mês soma os dias da escala do mês vizinho. Exemplo: janeiro/2027 começa numa sexta-feira, então a primeira semana vai de segunda 28/12 a domingo 03/01 e conta as horas e as folgas de 28 a 31/12 (da escala de dezembro, de qualquer setor) junto com 01 a 03/01. Para você enxergar isso, a grade mostra esses dias do mês vizinho em cinza, antes do dia 1 (e depois do último dia, quando o mês não acaba num domingo). Eles são **só para leitura**: passe o mouse para ver o horário e o setor; para mudar, abra a escala daquele mês. Se o mês vizinho ainda não foi montado, os dias dele não contam como folga a mais, e a semana é conferida de novo quando ele for montado. Os limites (42h, 8h24, 2 folgas) seguem a regra vigente em **Regras da Escala**: em 16/12/2027 a semana cai para 40 horas.
 
 ## Enviar ao RH, aprovar e alterar a escala
 <!-- telas: work-schedules.index -->
@@ -284,6 +306,8 @@ Cada regra também tem o **Extra na compensação** (o Lara vem com 02:00): quan
 
 **Intervalo por setor**: em cada setor, digite o intervalo de refeição em horas e minutos (ex.: **1:30**) e clique em **Salvar intervalos**. Vazio = o da regra (1 hora). Vale de 1 hora a 2 horas, que é o que a lei permite; fora disso o Lara recusa e mostra a faixa. Os limites do dia e da semana continuam os mesmos, então com 1h30 o dia de 8h24 vai, por exemplo, de 07:00 a 16:54. A escala, os turnos e a folha **Digitar horários** passam a descontar esse intervalo sozinhos, e a escala do setor mostra o selo **Intervalo 1h30**. Só quem tem acesso a Regras da Escala marca. Vale na hora para as escalas em montagem; as versões já publicadas não mudam.
 
+**Limite de horas por setor**: em cada setor, digite o limite do **Dia** e o da **Semana** em horas e minutos (ex.: **7:00** e **36:00**) e clique em **Salvar limites**. Vazio = o da regra. O setor pode ter limite **menor** que o da regra, nunca maior: acima dela o Lara recusa. Se a lei baixar o limite depois, vale o menor dos dois. Vale para quem é 5x2. A escala do setor mostra o selo com o limite dele, e a conferência bloqueia o que passar. Vale na hora para as escalas em montagem; as versões já publicadas não mudam.
+
 **Compensação semanal**: marque os setores que têm acordo de compensação e clique em **Salvar setores**. Nesses setores, o dia do 5x2 pode passar do limite diário em até 2 horas (até 10h24), desde que a semana de segunda a domingo não passe das 42 horas. Exemplo: 4 dias de 8h30 e 1 dia de 8h00 fecham 42 horas. Só quem tem acesso a Regras da Escala marca, porque depende do acordo assinado: o setor não marca sozinho. Para tirar, desmarque e salve. Vale na hora para as escalas em montagem; as versões já publicadas não mudam. Na escala do setor marcado aparece o selo **Compensação semanal**.
 
 **Feriados**: informe a **Data** e o **Nome** e clique em **Cadastrar**. A escala avisa quem do 5x2 trabalha no feriado.
@@ -335,6 +359,16 @@ O vínculo é só pela **matrícula**: a matrícula do usuário (na tela Usuári
 
 Algum dia fere uma regra da jornada. Leia o quadro **Conferência** da escala: cada linha diz o funcionário, o dia e o motivo (ex.: "Semana de 05/01 a 11/01: 44h de trabalho; o limite é 42h."). Clique no item da Conferência para ver os dias na grade, troque o turno ou dê folga nos dias com contorno vermelho, espere aparecer **Tudo salvo** e envie ao RH.
 
+### "Semana de 11/01 a 17/01: 3 folgas; o máximo é 2."
+<!-- telas: work-schedules.index -->
+
+Quem é 5x2 tem exatamente 2 folgas por semana, de segunda a domingo. Marque trabalho num dos dias em vermelho. Se a pessoa está de férias ou afastada, peça ao RH para lançar na ficha; se o dia é feriado, peça para cadastrar em **Regras da Escala**: nos dois casos o dia deixa de contar.
+
+### "Nenhum dia de trabalho marcado no mês."
+<!-- telas: work-schedules.index -->
+
+A pessoa está na escala do setor, mas sem nenhum dia. Marque os dias dela. Se ela tem horário livre, peça ao RH para marcar **Cargo de confiança** na ficha: ela sai da escala.
+
 ### "A escala está com o RH para aprovação. Retire o envio para alterar."
 <!-- telas: work-schedules.index -->
 
@@ -361,7 +395,7 @@ O funcionário foi cadastrado antes das Escalas. O RH completa **Modelo de traba
 ### O funcionário não aparece na escala do setor
 <!-- telas: work-schedules.index -->
 
-A escala lista quem está no **setor** do cadastro de funcionários e está empregado em algum dia do mês (admitido até o fim do mês e sem rescisão antes do começo). Confira o setor e as datas na ficha. Quem trocou de setor aparece no setor novo.
+A escala lista quem está no **setor** do cadastro de funcionários e está empregado em algum dia do mês (admitido até o fim do mês e sem rescisão antes do começo). Confira o setor e as datas na ficha. Quem trocou de setor aparece no setor novo. Quem tem **Cargo de confiança** marcado na ficha não aparece.
 
 ### "A escala tem avisos: escreva a justificativa para enviar ao RH."
 <!-- telas: work-schedules.index -->

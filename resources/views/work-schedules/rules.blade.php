@@ -188,6 +188,45 @@
             @endif
         </section>
 
+        @if ($current && $sectors->isNotEmpty())
+            @php $hhmm = fn (?int $m) => $m ? sprintf('%d:%02d', intdiv($m, 60), $m % 60) : ''; @endphp
+            <section class="overflow-hidden rounded-card bg-surface shadow-card">
+                <div class="border-b border-line p-5 sm:px-6">
+                    <h3 class="font-display text-base font-semibold text-ink">Limite de horas por setor</h3>
+                    <p class="mt-1 text-sm text-ink-2">
+                        Quanto quem é 5x2 trabalha, no máximo, por dia e de segunda a domingo em cada setor. Vazio = o da regra
+                        ({{ R::formatMinutes($current->daily_minutes) }} por dia e {{ R::formatMinutes($current->weekly_minutes) }} na semana).
+                        O setor pode ter limite menor, nunca maior; se uma regra nova baixar o limite, vale o menor dos dois.
+                    </p>
+                </div>
+                <form method="POST" action="{{ route('work-schedules.rules.hours.update') }}" class="p-5 sm:px-6">
+                    @csrf
+                    @method('PUT')
+                    <div class="grid grid-cols-1 gap-x-8 gap-y-2 lg:grid-cols-2">
+                        @foreach ($sectors as $sector)
+                            <div>
+                                <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-subtle">
+                                    <span class="min-w-0 flex-1 truncate">{{ $sector->name }}</span>
+                                    @foreach (['daily' => ['Dia', $sector->work_schedule_daily_minutes, $current->daily_minutes], 'weekly' => ['Semana', $sector->work_schedule_weekly_minutes, $current->weekly_minutes]] as $field => [$fieldLabel, $own, $ruleValue])
+                                        @php $value = old("{$field}.{$sector->id}", $hhmm($own)); @endphp
+                                        <label class="flex items-center gap-2 text-xs text-ink-3">{{ $fieldLabel }}
+                                            <input type="text" name="{{ $field }}[{{ $sector->id }}]" value="{{ $value }}" inputmode="numeric" pattern="\d{1,2}:[0-5]\d"
+                                                   placeholder="{{ $hhmm($ruleValue) }}" aria-label="Limite por {{ mb_strtolower($fieldLabel) }} de {{ $sector->name }} (horas:minutos)"
+                                                   class="w-20 rounded-lg border-line-strong bg-surface px-2 py-1 text-right font-mono text-sm {{ filled($value) ? 'font-bold text-grena-ink' : '' }}">
+                                        </label>
+                                    @endforeach
+                                </div>
+                                <x-input-error :messages="array_merge($errors->get('daily.' . $sector->id), $errors->get('weekly.' . $sector->id))" class="px-2" />
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                        <x-primary-button><x-icon name="check" /> Salvar limites</x-primary-button>
+                    </div>
+                </form>
+            </section>
+        @endif
+
         <section class="overflow-hidden rounded-card bg-surface shadow-card">
             <div class="border-b border-line p-5 sm:px-6">
                 <h3 class="font-display text-base font-semibold text-ink">Feriados</h3>

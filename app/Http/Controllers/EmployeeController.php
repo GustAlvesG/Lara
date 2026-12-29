@@ -34,6 +34,7 @@ class EmployeeController extends Controller
         'eligible' => 'Aptos',
         'absent' => 'De férias ou afastados',
         'terminated' => 'Desligados',
+        'trust' => 'Cargo de confiança',
         'trashed' => 'Excluídos',
     ];
 
@@ -69,6 +70,7 @@ class EmployeeController extends Controller
             'eligible' => $query->eligible(),
             'absent' => $query->active()->whereHas('absences', fn (Builder $q) => $q->current()),
             'terminated' => $query->terminated(),
+            'trust' => $query->active()->where('trust_position', true),
             'trashed' => $query->onlyTrashed(),
             default => null,
         };

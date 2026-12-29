@@ -3,7 +3,9 @@
     tabela por semana de segunda a domingo (desde 23/12/2026; era domingo a
     sábado), "HH:MM a HH:MM" na linha de cada
     funcionário, e dá para tirar só de alguns (funcionarios[] na URL; o
-    controller já filtrou $employees). CSS próprio: o dompdf não lê o Tailwind.
+    controller já filtrou $employees).
+    Prévia (28/12/2026): $version nulo e $preview com os totais da conferência —
+    a grade ainda não publicada, com a tarja no alto. CSS próprio: o dompdf não lê o Tailwind.
 --}}
 @php
     use App\Services\WorkSchedule\Fmt;
@@ -40,13 +42,22 @@
         .totals { width: 60%; }
         .totals td.num { text-align: right; padding-right: 6px; }
         .legend { margin-top: 8px; }
+        .preview { border: 1px solid #7a1f2b; color: #7a1f2b; padding: 4px 6px; font-weight: bold; }
     </style>
 </head>
 <body>
-    <h1>Escala — {{ $version->snapshot['sector'] ?? $schedule->sector?->name }} · {{ $schedule->monthLabel() }}</h1>
+    <h1>Escala — {{ $version?->snapshot['sector'] ?? $schedule->sector?->name }} · {{ $schedule->monthLabel() }}</h1>
+    @if ($version === null)
+        <p class="preview">PRÉVIA — escala ainda não publicada. Gerada em {{ now()->format('d/m/Y H:i') }}.
+            @if ($preview['blocks'] || $preview['warnings'])
+                Na conferência: {{ $preview['blocks'] }} bloqueio(s) e {{ $preview['warnings'] }} aviso(s).
+            @endif
+        </p>
+    @else
     <p>Versão {{ $version->version }}, publicada em {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}.
         @if ($version->change_reason) Motivo da alteração: {{ $version->change_reason }} @endif
     </p>
+    @endif
     @if (count($employees) < $total)
         <p><strong>{{ count($employees) }} de {{ $total }} funcionário(s)</strong> desta escala.</p>
     @endif

@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\Sector;
 use App\Models\WorkSchedule\Holiday;
 use App\Models\WorkSchedule\WorkSchedule;
+use App\Models\WorkSchedule\WorkScheduleDraft;
 use App\Models\WorkSchedule\WorkScheduleEntry;
 use App\Models\WorkSchedule\WorkScheduleVersion;
 use App\Models\WorkSchedule\WorkShift;
@@ -46,7 +47,7 @@ class WorkScheduleController extends Controller
 
         $sectors = Sector::query()
             ->when($sectorIds !== null, fn ($q) => $q->whereIn('id', $sectorIds))
-            ->withCount(['employees' => fn ($q) => $q->where(fn ($w) => $w->whereNull('termination_date')->orWhereDate('termination_date', '>', $month->toDateString()))])
+            ->withCount(['employees' => fn ($q) => $q->onSchedules()->where(fn ($w) => $w->whereNull('termination_date')->orWhereDate('termination_date', '>', $month->toDateString()))])
             ->orderBy('name')
             ->get();
 
@@ -123,6 +124,7 @@ class WorkScheduleController extends Controller
                 ->whereDate('date', '<=', $schedule->monthEnd()->toDateString())->get()
                 ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])->all(),
             'limits' => $context->limitsOn($schedule->monthStart()),
+            'drafts' => $schedule->drafts()->with('updater:id,name')->get(),
             'versions' => $schedule->versions()->with(['publisher:id,name', 'submitter:id,name'])->get(),
             // Enquanto está com o RH, a grade fica só para leitura (para todos).
             'canEdit' => $request->user()->can(P::FUNCIONARIOS_ESCALA_EDITAR) && !$schedule->isPending(),
@@ -234,6 +236,66 @@ class WorkScheduleController extends Controller
             ->with('success', "Padrão {$data['pattern']} aplicado a {$employee->name}: {$count} dia(s) de trabalho. Dias de férias, afastamento e fora do contrato ficaram de folga.");
     }
 
+    /** Guarda a grade como rascunho novo (28/12/2026); a grade em uso não muda. */
+    public function storeDraft(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+
+        $data = $request->validate(['draft_name' => ['required', 'string', 'max:80']], [], ['draft_name' => 'nome do rascunho']);
+
+        return $this->draftAction($schedule, function () use ($schedule, $data, $request) {
+            $draft = $this->service->saveDraft($schedule, $data['draft_name'], $request->user());
+
+            return "Rascunho “{$draft->name}” guardado.";
+        });
+    }
+
+    public function updateDraft(Request $request, WorkSchedule $schedule, WorkScheduleDraft $draft)
+    {
+        $this->authorizeDraft($request, $schedule, $draft);
+
+        return $this->draftAction($schedule, function () use ($schedule, $draft, $request) {
+            $this->service->updateDraft($schedule, $draft, $request->user());
+
+            return "Rascunho “{$draft->name}” atualizado com a grade de agora.";
+        });
+    }
+
+    public function loadDraft(Request $request, WorkSchedule $schedule, WorkScheduleDraft $draft)
+    {
+        $this->authorizeDraft($request, $schedule, $draft);
+
+        return $this->draftAction($schedule, function () use ($schedule, $draft, $request) {
+            $skipped = $this->service->loadDraft($schedule, $draft, $request->user());
+
+            return "Rascunho “{$draft->name}” aberto na grade."
+                . ($skipped ? " {$skipped} dia(s) de quem não está mais nesta escala ficaram de fora." : '');
+        });
+    }
+
+    public function destroyDraft(Request $request, WorkSchedule $schedule, WorkScheduleDraft $draft)
+    {
+        $this->authorizeDraft($request, $schedule, $draft);
+
+        return $this->draftAction($schedule, function () use ($schedule, $draft) {
+            $this->service->deleteDraft($schedule, $draft);
+
+            return "Rascunho “{$draft->name}” excluído. A grade não mudou.";
+        });
+    }
+
+    /** @param  callable(): string  $action  devolve a mensagem de sucesso */
+    private function draftAction(WorkSchedule $schedule, callable $action)
+    {
+        try {
+            $message = $action();
+        } catch (WorkScheduleException $e) {
+            return redirect()->route('work-schedules.show', $schedule)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('work-schedules.show', $schedule)->with('success', $message);
+    }
+
     /** O setor envia ao RH (23/12/2026): só o RH publica. */
     public function submit(Request $request, WorkSchedule $schedule)
     {
@@ -315,7 +377,29 @@ class WorkScheduleController extends Controller
     {
         $this->authorizeVersion($request, $schedule, $version);
 
-        $data = $this->versionData($schedule, $version);
+        return $this->renderPdf($request, $schedule, $this->versionData($schedule, $version), 'v' . $version->version);
+    }
+
+    /**
+     * Prévia (28/12/2026): a grade gravada no mesmo PDF da versão publicada,
+     * antes do envio ao RH ou da aprovação. Abre no navegador, com a tarja de
+     * prévia; nada é gravado.
+     */
+    public function preview(Request $request, WorkSchedule $schedule)
+    {
+        $this->authorizeSector($request, $schedule);
+
+        $preview = $this->service->preview($schedule);
+
+        return $this->renderPdf(
+            $request, $schedule,
+            $this->snapshotData($schedule, $preview['snapshot']) + ['version' => null, 'preview' => $preview],
+            'previa', inline: true,
+        );
+    }
+
+    private function renderPdf(Request $request, WorkSchedule $schedule, array $data, string $suffix, bool $inline = false)
+    {
         $total = count($data['employees']);
         $only = collect((array) $request->query('funcionarios', []))
             ->filter(fn ($id) => is_scalar($id) && ctype_digit((string) $id))
@@ -327,20 +411,20 @@ class WorkScheduleController extends Controller
             $data['employees'] = array_values(array_filter($data['employees'], fn (array $e) => in_array((int) $e['id'], $only, true)));
 
             if ($data['employees'] === []) {
-                return back()->with('error', 'Nenhum dos funcionários escolhidos está nesta versão da escala.');
+                return back()->with('error', 'Nenhum dos funcionários escolhidos está nesta escala.');
             }
         }
 
         $data['total'] = $total;
         $data['weeks'] = $this->weeks($schedule);
 
-        $name = sprintf('escala-%s-%s-v%d%s.pdf',
-            str($schedule->sector?->name)->slug(), $schedule->monthStart()->format('Y-m'), $version->version,
+        $name = sprintf('escala-%s-%s-%s%s.pdf',
+            str($schedule->sector?->name)->slug(), $schedule->monthStart()->format('Y-m'), $suffix,
             count($data['employees']) < $total ? '-parcial' : '');
 
-        return Pdf::loadView('work-schedules.pdf', $data)
-            ->setPaper('a4', 'portrait')
-            ->download($name);
+        $pdf = Pdf::loadView('work-schedules.pdf', $data)->setPaper('a4', 'portrait');
+
+        return $inline ? $pdf->stream($name) : $pdf->download($name);
     }
 
     /**
@@ -370,18 +454,23 @@ class WorkScheduleController extends Controller
 
     private function versionData(WorkSchedule $schedule, WorkScheduleVersion $version): array
     {
-        $schedule->load('sector');
         $version->load(['publisher:id,name', 'submitter:id,name']);
 
+        return $this->snapshotData($schedule, $version->snapshot) + ['version' => $version];
+    }
+
+    private function snapshotData(WorkSchedule $schedule, array $snapshot): array
+    {
+        $schedule->load('sector');
+
         $entries = [];
-        foreach ($version->snapshot['entries'] ?? [] as $entry) {
+        foreach ($snapshot['entries'] ?? [] as $entry) {
             $entries[$entry['employee_id']][$entry['date']] = $entry;
         }
 
         return [
             'schedule' => $schedule,
-            'version' => $version,
-            'employees' => $version->snapshot['employees'] ?? [],
+            'employees' => $snapshot['employees'] ?? [],
             'entries' => $entries,
             'days' => $this->days($schedule),
             'holidays' => Holiday::whereDate('date', '>=', $schedule->monthStart()->toDateString())
@@ -501,6 +590,12 @@ class WorkScheduleController extends Controller
     private function authorizeSector(Request $request, WorkSchedule $schedule): void
     {
         abort_unless(ScheduleAccess::reaches($request->user(), (int) $schedule->sector_id), 403);
+    }
+
+    private function authorizeDraft(Request $request, WorkSchedule $schedule, WorkScheduleDraft $draft): void
+    {
+        $this->authorizeSector($request, $schedule);
+        abort_unless((int) $draft->work_schedule_id === (int) $schedule->id, 404);
     }
 
     private function authorizeVersion(Request $request, WorkSchedule $schedule, WorkScheduleVersion $version): void

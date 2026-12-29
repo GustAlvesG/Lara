@@ -41,6 +41,7 @@ class EmployeeModuleTest extends TestCase
             'database/migrations/2026_09_01_090300_create_employee_absences_table.php',
             'database/migrations/2026_10_20_100000_prepare_employees_for_registry.php',
             'database/migrations/2026_12_21_100000_add_work_model_and_sex_to_employees.php',
+            'database/migrations/2026_12_28_130000_add_trust_position_to_employees.php',
             // O layout consulta notificações e avisos em toda tela.
             'database/migrations/2026_06_10_000001_create_notifications_table.php',
             'database/migrations/2026_06_10_000002_create_avisos_table.php',
@@ -358,6 +359,40 @@ class EmployeeModuleTest extends TestCase
             ['88888', 'Dora', '12345678909', 'Portaria', '', '', '6x1', 'X'],
         ], $header)])->assertSessionHas('import_errors');
         $this->assertFalse(Employee::where('employee_code', '88888')->exists());
+    }
+
+    public function test_cargo_de_confianca_na_ficha_na_lista_e_na_planilha(): void
+    {
+        $maria = $this->employee(['sex' => 'F']);
+        $form = ['employee_code' => '12345', 'name' => 'Maria da Silva', 'cpf' => '529.982.247-25', 'sector_id' => $this->sectorId('Portaria'), 'sex' => 'F'];
+
+        // Sem a marca, o modelo de trabalho é obrigatório; com ela, não.
+        $this->actingAs($this->rh)->put("/funcionarios/{$maria->id}", $form + ['trust_position' => '0'])->assertSessionHasErrors('work_model');
+        $this->actingAs($this->rh)->get('/funcionarios')->assertSee('Completar em lote');
+        $this->actingAs($this->rh)->put("/funcionarios/{$maria->id}", $form + ['trust_position' => '1'])->assertSessionHasNoErrors();
+        $this->assertTrue($maria->fresh()->trust_position);
+        $this->actingAs($this->rh)->get("/funcionarios/{$maria->id}")->assertOk()->assertSee('Cargo de confiança');
+
+        // Não conta como cadastro incompleto e tem filtro próprio.
+        $this->assertSame(0, Employee::incompleteProfile()->count());
+        $this->employee(['employee_code' => '22222', 'name' => 'João Souza', 'cpf' => '11144477735', 'work_model' => '5x2', 'sex' => 'M']);
+        $this->actingAs($this->rh)->get('/funcionarios?situation=trust')->assertOk()->assertSee('Maria da Silva')->assertDontSee('João Souza');
+
+        // Planilha: em branco não apaga; texto desconhecido é erro.
+        $header = ['Matrícula *', 'Nome *', 'CPF *', 'Setor *', 'Cargo de confiança'];
+        $this->actingAs($this->rh)->post('/funcionarios/import', ['spreadsheet' => $this->planilha([
+            ['12345', 'Maria da Silva', '529.982.247-25', 'Portaria', ''],
+            ['22222', 'João Souza', '11144477735', 'Portaria', 'Sim'],
+            ['77777', 'Carlos Lima', '12345678909', 'Portaria', ''],
+        ], $header)])->assertRedirect('/funcionarios');
+        $this->assertTrue($maria->fresh()->trust_position);
+        $this->assertTrue(Employee::where('employee_code', '22222')->first()->trust_position);
+        $this->assertFalse(Employee::where('employee_code', '77777')->first()->trust_position);
+
+        $this->actingAs($this->rh)->post('/funcionarios/import', ['spreadsheet' => $this->planilha([
+            ['22222', 'João Souza', '11144477735', 'Portaria', 'talvez'],
+        ], $header)])->assertSessionHas('import_errors');
+        $this->assertTrue(Employee::where('employee_code', '22222')->first()->trust_position);
     }
 
     public function test_completar_modelo_e_sexo_em_lote(): void

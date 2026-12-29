@@ -24,7 +24,7 @@ class WorkScheduleRuleController extends Controller
             'rules' => WorkScheduleRule::orderByDesc('valid_from')->get(),
             'current' => WorkScheduleRule::effectiveOn(now()),
             'holidays' => Holiday::whereYear('date', '>=', now()->year - 1)->orderBy('date')->get(),
-            'sectors' => Sector::orderBy('name')->get(['id', 'name', 'work_schedule_compensation', 'work_schedule_break_minutes']),
+            'sectors' => Sector::orderBy('name')->get(['id', 'name', 'work_schedule_compensation', 'work_schedule_break_minutes', 'work_schedule_daily_minutes', 'work_schedule_weekly_minutes']),
             'breakMax' => Limits::BREAK_MAX,
         ]);
     }
@@ -151,6 +151,68 @@ class WorkScheduleRuleController extends Controller
         };
 
         return redirect()->route('work-schedules.rules.index')->with('success', $message . ' As escalas passam a contar assim a partir de agora; as versões já publicadas não mudam.');
+    }
+
+    /**
+     * O limite de horas de cada setor, por dia e por semana (28/12/2026). Vazio
+     * = o da regra vigente. O setor só reduz: acima da regra (a lei) é recusado,
+     * e se uma regra nova baixar o limite, vale o menor dos dois
+     * (Limits::withSectorHours). Quem marca é o RH. Vale na hora para os
+     * rascunhos; versão publicada não muda.
+     */
+    public function updateHours(Request $request)
+    {
+        $rule = WorkScheduleRule::effectiveOn(now());
+        abort_if($rule === null, 422, 'Cadastre primeiro uma regra de limites.');
+
+        $data = $request->validate([
+            'daily' => ['nullable', 'array'],
+            'daily.*' => ['nullable', 'regex:/^\d{1,2}:[0-5]\d$/'],
+            'weekly' => ['nullable', 'array'],
+            'weekly.*' => ['nullable', 'regex:/^\d{1,2}:[0-5]\d$/'],
+        ], ['daily.*.regex' => 'Use horas e minutos, como 7:00.', 'weekly.*.regex' => 'Use horas e minutos, como 36:00.']);
+
+        $fields = [
+            'daily' => ['work_schedule_daily_minutes', $rule->daily_minutes, 'do dia'],
+            'weekly' => ['work_schedule_weekly_minutes', $rule->weekly_minutes, 'da semana'],
+        ];
+        $sectorIds = Sector::pluck('id')->all();
+        $errors = [];
+        $changes = [];
+
+        foreach ($fields as $field => [$column, $max, $label]) {
+            foreach ($data[$field] ?? [] as $sectorId => $value) {
+                if (!in_array((int) $sectorId, $sectorIds, true)) {
+                    continue;
+                }
+
+                $minutes = blank($value) ? null : $this->minutes($value);
+
+                if ($minutes !== null && ($minutes < 60 || $minutes > $max)) {
+                    $errors["{$field}.{$sectorId}"] = sprintf('O limite %s vai de 1h a %s (o da regra).', $label, Fmt::hours($max));
+                    continue;
+                }
+
+                $changes[(int) $sectorId][$column] = $minutes === $max ? null : $minutes; // igual ao da regra = segue a regra
+            }
+        }
+
+        if ($errors !== []) {
+            return back()->withErrors($errors)->withInput();
+        }
+
+        foreach ($changes as $sectorId => $columns) {
+            Sector::whereKey($sectorId)->update($columns);
+        }
+
+        $custom = Sector::whereNotNull('work_schedule_daily_minutes')->orWhereNotNull('work_schedule_weekly_minutes')->count();
+        $message = match ($custom) {
+            0 => 'Todos os setores seguem os limites da regra.',
+            1 => '1 setor com limite de horas próprio.',
+            default => "{$custom} setores com limite de horas próprio.",
+        };
+
+        return redirect()->route('work-schedules.rules.index')->with('success', $message . ' As escalas passam a conferir assim a partir de agora; as versões já publicadas não mudam.');
     }
 
     public function storeHoliday(Request $request)

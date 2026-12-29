@@ -71,6 +71,14 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   (total seg–dom, com o mês vizinho) depois de cada domingo. PDF da versão: A4 em pé, semanas de segunda a
   domingo (desde 23/12/2026), `HH:MM a HH:MM`, e `?funcionarios[]=` para tirar só de alguns. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
   mensal. Todos: 11h entre turnos, 6 dias seguidos (`Limits::MAX_CONSECUTIVE_DAYS`, teto da CLT; foi 5 por algumas horas em 23/12/2026), funcionária com 2 domingos de folga no mês.
+- **Ajustes de 28/12/2026**: (1) `employees.trust_position` (cargo de confiança) fica fora de toda escala via
+  `Employee::scopeOnSchedules()` em `WorkSchedule::employees()` e dispensa o `work_model`; (2) o 5x2 tem
+  **exatamente** as folgas da regra: `WeeklyRestRule` (mínimo) e `WeeklyRestMaxRule` (máximo; ausência, feriado,
+  fora do contrato e mês vizinho sem nada marcado não contam) — em teste que publica, monte o mês inteiro;
+  (3) limite de horas por setor (`sectors.work_schedule_daily_minutes`/`_weekly_minutes`), sempre por
+  `limitsOn()`, nunca acima da regra; (4) rascunhos com nome (`work_schedule_drafts`, `saveDraft`/`loadDraft`…),
+  cópias da grade: a grade em uso continua em `work_schedule_entries`; (5) prévia do PDF sem publicar
+  (`work-schedules.preview`, `pdf.blade.php` com `$version` nulo).
 - Aprovação do RH (23/12/2026): setor `submit` → status `pending` (grade travada; `saveGrid`/`applyPattern`
   recusam) → RH `approve` (cria a versão; confere de novo) ou `returnToSector` (motivo obrigatório,
   `return_reason`); o setor pode `recall`. Fila "Aguardando a aprovação do RH" no alto da lista.
@@ -97,8 +105,8 @@ envio (por causa do `max_input_vars`); o `updateBulkProfile` ignora valor vazio,
 `EmployeeImport` (base `SpreadsheetImport`, tudo-ou-nada). Chave = matrícula: nova cria, existente
 atualiza; opcional em branco não apaga. Setor pelo nome, precisa existir. Colunas: Matrícula,
 Nome, CPF, Setor (obrigatórias), Cargo, Data de admissão, Modelo de trabalho (`5x2`/`12x36`,
-aceita "12 x 36") e Sexo (`M`/`F`/Masculino/Feminino) — os dois últimos opcionais na planilha e
-obrigatórios na tela. O bloco de tela é o
+aceita "12 x 36"), Sexo (`M`/`F`/Masculino/Feminino) e Cargo de confiança (Sim/Não) — os três últimos opcionais na planilha e
+os dois primeiros, obrigatórios na tela. O bloco de tela é o
 `freelancer/partials/import-card` reaproveitado.
 
 ## Integrações (mexeu aqui, olhe lá)

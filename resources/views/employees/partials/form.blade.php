@@ -47,9 +47,22 @@
         <x-input-error :messages="$errors->get('position')" class="mt-1" />
     </div>
 
+    <div class="sm:col-span-2">
+        {{-- O campo vazio antes da caixa: desmarcada, o old() volta falso em vez do valor gravado. --}}
+        <input type="hidden" name="trust_position" value="0">
+        <label class="flex cursor-pointer items-start gap-2.5 text-sm text-ink">
+            <input type="checkbox" name="trust_position" id="trust_position" value="1" @checked(old('trust_position', $employee->trust_position ?? false))
+                   onchange="document.getElementById('work_model').required = !this.checked; document.getElementById('work_model_mark').hidden = this.checked"
+                   class="mt-0.5 h-4 w-4 rounded border-line-strong text-grena-ink">
+            <span><strong>Cargo de confiança</strong>
+                <span class="block text-xs text-ink-3">Horário livre: a pessoa fica de fora das escalas do setor, e o modelo de trabalho deixa de ser obrigatório.</span></span>
+        </label>
+        <x-input-error :messages="$errors->get('trust_position')" class="mt-1" />
+    </div>
+
     <div>
-        <x-input-label for="work_model" class="mb-1.5">Modelo de trabalho <span class="text-danger">*</span></x-input-label>
-        <x-select-input name="work_model" id="work_model" required>
+        <x-input-label for="work_model" class="mb-1.5">Modelo de trabalho <span id="work_model_mark" class="text-danger" @if (old('trust_position', $employee->trust_position ?? false)) hidden @endif>*</span></x-input-label>
+        <x-select-input name="work_model" id="work_model" :required="! old('trust_position', $employee->trust_position ?? false)">
             <option value="">Escolha o modelo</option>
             @foreach (\App\Models\Employee::WORK_MODELS as $value => $modelLabel)
                 <option value="{{ $value }}" @selected(old('work_model', $employee->work_model ?? '') === $value)>{{ $modelLabel }}</option>

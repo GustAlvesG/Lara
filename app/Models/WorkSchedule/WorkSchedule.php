@@ -97,6 +97,12 @@ class WorkSchedule extends Model
         return $this->hasMany(WorkScheduleVersion::class)->orderByDesc('version');
     }
 
+    /** Rascunhos guardados: os com nome, do mais recente; a cópia automática por último. */
+    public function drafts()
+    {
+        return $this->hasMany(WorkScheduleDraft::class)->orderBy('is_backup')->orderByDesc('updated_at')->orderByDesc('id');
+    }
+
     public function latestVersion(): ?WorkScheduleVersion
     {
         return $this->versions()->first();
@@ -136,7 +142,9 @@ class WorkSchedule extends Model
     /**
      * Quem entra na grade: funcionários do setor que estão empregados em
      * algum dia do mês, mais quem já tem dia marcado nesta escala (trocou de
-     * setor depois, por exemplo).
+     * setor depois, por exemplo). Cargo de confiança fica de fora
+     * (28/12/2026), mesmo com dias já marcados: os dias ficam no banco e voltam
+     * se a marca sair. Num mês já encerrado, quem trabalhou nele continua.
      *
      * @return Collection<int, Employee>
      */
@@ -146,6 +154,7 @@ class WorkSchedule extends Model
         $end = $this->monthEnd()->toDateString();
 
         $inSector = Employee::with('absences')
+            ->onSchedules()
             ->where('sector_id', $this->sector_id)
             ->where(fn (Builder $q) => $q->whereNull('termination_date')->orWhereDate('termination_date', '>', $start))
             ->where(fn (Builder $q) => $q->whereNull('admission_date')->orWhereDate('admission_date', '<=', $end))
@@ -154,6 +163,7 @@ class WorkSchedule extends Model
         $scheduled = Employee::withTrashed()->with('absences')
             ->whereIn('id', $this->entries()->select('employee_id'))
             ->whereNotIn('id', $inSector->pluck('id'))
+            ->when($this->monthEnd()->gte(CarbonImmutable::today()), fn (Builder $q) => $q->onSchedules())
             ->get();
 
         return $inSector->concat($scheduled)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();

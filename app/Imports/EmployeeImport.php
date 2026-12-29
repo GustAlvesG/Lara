@@ -46,6 +46,7 @@ class EmployeeImport extends SpreadsheetImport
             'admission_date' => 'Data de admissão',
             'work_model' => 'Modelo de trabalho',
             'sex' => 'Sexo',
+            'trust_position' => 'Cargo de confiança',
         ];
     }
 
@@ -74,6 +75,9 @@ class EmployeeImport extends SpreadsheetImport
             'work_model' => 'work_model',
             'sexo' => 'sex',
             'sex' => 'sex',
+            'cargo_de_confianca' => 'trust_position',
+            'confianca' => 'trust_position',
+            'trust_position' => 'trust_position',
         ];
     }
 
@@ -88,6 +92,7 @@ class EmployeeImport extends SpreadsheetImport
             'admission_date' => '15/03/2024',
             'work_model' => '5x2',
             'sex' => 'Feminino',
+            'trust_position' => 'Não',
         ];
     }
 
@@ -98,7 +103,7 @@ class EmployeeImport extends SpreadsheetImport
 
     protected function optionalColumns(): array
     {
-        return ['position', 'admission_date', 'work_model', 'sex'];
+        return ['position', 'admission_date', 'work_model', 'sex', 'trust_position'];
     }
 
     protected function textColumns(): array
@@ -121,6 +126,7 @@ class EmployeeImport extends SpreadsheetImport
 
         // Opcionais na planilha: em branco não apaga o que já está gravado.
         $rules['work_model'] = ['nullable', Rule::in(array_keys(Employee::WORK_MODELS))];
+        $rules['trust_position'] = ['nullable', 'boolean'];
         $rules['sex'] = ['nullable', Rule::in(array_keys(Employee::SEXES))];
 
         return $rules;
@@ -179,6 +185,7 @@ class EmployeeImport extends SpreadsheetImport
             'admission_date' => $admission === '' ? null : $admission,
             'work_model' => $workModel,
             'sex' => $sex,
+            'trust_position' => self::yesNo((string) ($row['trust_position'] ?? '')),
         ];
     }
 
@@ -209,6 +216,17 @@ class EmployeeImport extends SpreadsheetImport
         };
     }
 
+    /** "Sim", "S", "X", "Não", "N"... Outro texto volta como veio, para a validação acusar. */
+    private static function yesNo(string $value): bool|string|null
+    {
+        return match (mb_strtoupper(trim($value))) {
+            '' => null,
+            'SIM', 'S', 'X', '1' => true,
+            'NÃO', 'NAO', 'N', '0' => false,
+            default => $value,
+        };
+    }
+
     protected function validateRow(array $data): array
     {
         $existing = Employee::withTrashed()->where('employee_code', $data['employee_code'])->first();
@@ -233,7 +251,8 @@ class EmployeeImport extends SpreadsheetImport
         $employee = Employee::where('employee_code', $data['employee_code'])->first();
 
         if (!$employee) {
-            return Employee::create($data + ['source' => Employee::SOURCE_SPREADSHEET]);
+            // Nulo sai: a coluna de cargo de confiança tem padrão no banco e não aceita nulo.
+            return Employee::create(array_filter($data, fn ($value) => $value !== null) + ['source' => Employee::SOURCE_SPREADSHEET]);
         }
 
         // Opcional em branco não apaga o que já está gravado.

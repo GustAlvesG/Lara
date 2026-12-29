@@ -74,9 +74,10 @@ final class ScheduleContextBuilder
             );
         }
 
+        // Com a folga dos dois lados: a semana que atravessa o mês também conta feriado.
         $holidays = Holiday::query()
-            ->whereDate('date', '>=', $monthStart->toDateString())
-            ->whereDate('date', '<=', $context->monthEnd()->toDateString())
+            ->whereDate('date', '>=', $monthStart->subDays(self::MARGIN_DAYS)->toDateString())
+            ->whereDate('date', '<=', $context->monthEnd()->addDays(self::MARGIN_DAYS)->toDateString())
             ->get()
             ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])
             ->all();
@@ -85,6 +86,8 @@ final class ScheduleContextBuilder
             $monthStart, $context->employees, $shifts, $limits, $holidays,
             (bool) $schedule->sector?->work_schedule_compensation,
             $sectorBreak,
+            $schedule->sector?->work_schedule_daily_minutes,
+            $schedule->sector?->work_schedule_weekly_minutes,
         );
     }
 

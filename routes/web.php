@@ -989,6 +989,7 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
                 Route::delete('/limites/{rule}', 'destroyRule')->name('destroy');
                 Route::put('/compensacao', 'updateCompensation')->name('compensation.update');
                 Route::put('/intervalo', 'updateBreaks')->name('breaks.update');
+                Route::put('/horas', 'updateHours')->name('hours.update');
                 Route::post('/feriados', 'storeHoliday')->name('holidays.store');
                 Route::delete('/feriados/{holiday}', 'destroyHoliday')->name('holidays.destroy');
             });
@@ -1008,6 +1009,15 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::put('/{schedule}', 'save')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)->whereNumber('schedule')->name('save');
             Route::post('/{schedule}/validar', 'validateGrid')->middleware(['can:' . P::FUNCIONARIOS_ESCALA_EDITAR, 'throttle:120,1'])->whereNumber('schedule')->name('validate');
             Route::post('/{schedule}/padrao', 'pattern')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)->whereNumber('schedule')->name('pattern');
+            // Prévia do PDF antes do envio e rascunhos guardados (28/12/2026).
+            Route::get('/{schedule}/previa', 'preview')->middleware('can:acessar-escalas')->whereNumber('schedule')->name('preview');
+            Route::prefix('/{schedule}/rascunhos')->name('drafts.')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)
+                ->whereNumber(['schedule', 'draft'])->group(function () {
+                    Route::post('/', 'storeDraft')->name('store');
+                    Route::put('/{draft}', 'updateDraft')->name('update');
+                    Route::post('/{draft}/abrir', 'loadDraft')->name('load');
+                    Route::delete('/{draft}', 'destroyDraft')->name('destroy');
+                });
             // Aprovação do RH (23/12/2026): o setor envia (e pode retirar); o RH aprova (publica) ou devolve.
             Route::post('/{schedule}/enviar', 'submit')->middleware('can:' . P::FUNCIONARIOS_ESCALA_PUBLICAR)->whereNumber('schedule')->name('submit');
             Route::post('/{schedule}/retirar', 'recall')->middleware('can:' . P::FUNCIONARIOS_ESCALA_PUBLICAR)->whereNumber('schedule')->name('recall');

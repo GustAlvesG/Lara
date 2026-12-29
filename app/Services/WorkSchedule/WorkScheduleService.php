@@ -5,6 +5,7 @@ namespace App\Services\WorkSchedule;
 use App\Models\Employee;
 use App\Models\User;
 use App\Models\WorkSchedule\WorkSchedule;
+use App\Models\WorkSchedule\WorkScheduleDraft;
 use App\Models\WorkSchedule\WorkScheduleEntry;
 use App\Models\WorkSchedule\WorkScheduleVersion;
 use App\Models\WorkSchedule\WorkShift;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Notification;
 
 /**
  * Único caminho de gravação da escala: abrir, salvar a grade, aplicar padrão,
+ * guardar e abrir rascunhos,
  * enviar ao RH, retirar o envio, aprovar (publicar) e devolver. Desde
  * 23/12/2026 só o RH publica: o setor envia (status pending, grade travada) e
  * o RH aprova ou devolve com motivo. A versão publicada é congelada
@@ -150,6 +152,142 @@ final class WorkScheduleService
         }
 
         return $result;
+    }
+
+    /**
+     * Guarda a grade gravada como um rascunho novo, com nome (28/12/2026). A
+     * grade em uso não muda.
+     */
+    public function saveDraft(WorkSchedule $schedule, string $name, User $user): WorkScheduleDraft
+    {
+        $this->assertEditable($schedule);
+
+        if ($schedule->drafts()->where('is_backup', false)->count() >= WorkScheduleDraft::MAX_PER_SCHEDULE) {
+            throw new WorkScheduleException(sprintf(
+                'A escala já tem %d rascunhos guardados. Exclua um para guardar outro.', WorkScheduleDraft::MAX_PER_SCHEDULE,
+            ));
+        }
+
+        return $schedule->drafts()->create([
+            'name' => trim($name),
+            'entries' => $this->draftEntries($schedule),
+            'created_by' => $user->id,
+            'updated_by' => $user->id,
+        ]);
+    }
+
+    /** Troca o conteúdo de um rascunho guardado pela grade em uso. */
+    public function updateDraft(WorkSchedule $schedule, WorkScheduleDraft $draft, User $user): void
+    {
+        $this->assertEditable($schedule);
+        $this->assertNamed($draft);
+
+        $draft->update(['entries' => $this->draftEntries($schedule), 'updated_by' => $user->id]);
+    }
+
+    public function deleteDraft(WorkSchedule $schedule, WorkScheduleDraft $draft): void
+    {
+        $this->assertEditable($schedule);
+        $draft->delete();
+    }
+
+    /**
+     * Põe um rascunho guardado na grade em uso. A grade que estava lá vira a
+     * cópia automática (a não ser que esteja vazia ou já guardada igual), para
+     * nada se perder. Quem saiu da escala desde então fica de fora; turno
+     * excluído vira horário digitado.
+     *
+     * @return int  dias do rascunho que ficaram de fora
+     */
+    public function loadDraft(WorkSchedule $schedule, WorkScheduleDraft $draft, User $user): int
+    {
+        $this->assertEditable($schedule);
+
+        $employeeIds = $schedule->employees()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $shiftIds = WorkShift::where('sector_id', $schedule->sector_id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $grid = [];
+        $skipped = 0;
+
+        foreach ($draft->entries as $entry) {
+            if (!in_array((int) $entry['employee_id'], $employeeIds, true)) {
+                $skipped++;
+                continue;
+            }
+
+            $hasShift = in_array((int) $entry['shift_id'], $shiftIds, true);
+            $grid[(int) $entry['employee_id']][$entry['date']] = [
+                'start' => $entry['start'],
+                'end' => $entry['end'],
+                'shift_id' => $hasShift ? (int) $entry['shift_id'] : null,
+                'compensation' => $hasShift ? (int) $entry['compensation'] : 0,
+            ];
+        }
+
+        DB::transaction(function () use ($schedule, $grid, $employeeIds, $user) {
+            $before = $this->signature($schedule);
+            $current = $this->draftEntries($schedule);
+
+            $schedule->entries()->whereIn('employee_id', $employeeIds)->delete();
+            $this->insert($schedule, $grid);
+            $this->touch($schedule, $user, $before);
+
+            // Compara em PHP: o MySQL reordena as chaves do JSON gravado.
+            $alreadyKept = $schedule->drafts()->where('is_backup', false)->get()
+                ->contains(fn (WorkScheduleDraft $d) => $d->entries == $current);
+
+            if ($current !== [] && !$alreadyKept) {
+                $schedule->drafts()->updateOrCreate(['is_backup' => true], [
+                    'name' => WorkScheduleDraft::BACKUP_NAME,
+                    'entries' => $current,
+                    'created_by' => $user->id,
+                    'updated_by' => $user->id,
+                ]);
+            }
+        });
+
+        return $skipped;
+    }
+
+    /** @return list<array{employee_id: int, date: string, shift_id: ?int, start: string, end: string, compensation: int}> */
+    private function draftEntries(WorkSchedule $schedule): array
+    {
+        return $schedule->entries()
+            ->whereIn('employee_id', $schedule->employees()->pluck('id'))
+            ->orderBy('employee_id')->orderBy('date')->get()
+            ->map(fn (WorkScheduleEntry $e) => [
+                'employee_id' => (int) $e->employee_id,
+                'date' => $e->date->toDateString(),
+                'shift_id' => $e->work_shift_id === null ? null : (int) $e->work_shift_id,
+                'start' => $e->start_time,
+                'end' => $e->end_time,
+                'compensation' => (int) $e->compensation_minutes,
+            ])->all();
+    }
+
+    private function assertNamed(WorkScheduleDraft $draft): void
+    {
+        if ($draft->is_backup) {
+            throw new WorkScheduleException('A cópia automática não se atualiza: guarde um rascunho com nome.');
+        }
+    }
+
+    /**
+     * A grade em uso no mesmo formato da versão publicada, sem gravar nada: é
+     * a prévia do PDF, antes do envio ou da aprovação (28/12/2026).
+     *
+     * @return array{snapshot: array, blocks: int, warnings: int}
+     */
+    public function preview(WorkSchedule $schedule): array
+    {
+        $employees = $schedule->employees();
+        $context = $this->builder->build($schedule, $employees);
+        $result = $this->validator->validate($context);
+
+        return [
+            'snapshot' => $this->snapshot($schedule, $employees, $context, $result),
+            'blocks' => count($result->blocks()),
+            'warnings' => count($result->warnings()),
+        ];
     }
 
     /**
@@ -504,7 +642,8 @@ final class WorkScheduleService
         $codes = WorkShift::where('sector_id', $schedule->sector_id)->pluck('code', 'id');
         $entries = [];
 
-        foreach ($schedule->entries()->orderBy('date')->get() as $entry) {
+        // Só de quem está na escala: cargo de confiança pode ter dias antigos no banco.
+        foreach ($schedule->entries()->whereIn('employee_id', $employees->pluck('id'))->orderBy('date')->get() as $entry) {
             $shift = ScheduleContextBuilder::shift(
                 $context, $entry->employee_id, $entry->date->toDateString(), $entry->start_time, $entry->end_time, true,
             );

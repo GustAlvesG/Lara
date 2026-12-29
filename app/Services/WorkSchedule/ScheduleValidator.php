@@ -19,6 +19,7 @@ final class ScheduleValidator
             new Rules\DailyLimitRule(),
             new Rules\WeeklyLimitRule(),
             new Rules\WeeklyRestRule(),
+            new Rules\WeeklyRestMaxRule(),
             new Rules\ShiftLengthRule(),
             new Rules\RestBetweenShiftsRule(),
             new Rules\ConsecutiveDaysRule(),

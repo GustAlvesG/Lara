@@ -91,6 +91,9 @@
                                         @if ($employee->position)
                                             <p class="text-xs text-ink-3">{{ $employee->position }}</p>
                                         @endif
+                                        @if ($employee->trust_position)
+                                            <x-pill kind="info" title="Horário livre: não entra nas escalas">Cargo de confiança</x-pill>
+                                        @endif
                                     </td>
                                     <td class="{{ $td }} font-mono text-ink">{{ $employee->employee_code }}</td>
                                     <td class="{{ $td }} whitespace-nowrap font-mono text-ink-2">{{ \App\Support\Cpf::format($employee->cpf) }}</td>

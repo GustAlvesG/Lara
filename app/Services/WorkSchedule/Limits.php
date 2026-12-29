@@ -43,6 +43,25 @@ final class Limits
         );
     }
 
+    /**
+     * Os mesmos limites com as horas do setor (`sectors.work_schedule_daily_minutes`
+     * e `work_schedule_weekly_minutes`). Nunca acima da regra: o setor só reduz,
+     * e uma regra nova mais baixa vale na hora.
+     */
+    public function withSectorHours(?int $daily, ?int $weekly): self
+    {
+        if ($daily === null && $weekly === null) {
+            return $this;
+        }
+
+        return new self(
+            $this->validFrom,
+            min($weekly ?? $this->weeklyMinutes, $this->weeklyMinutes),
+            min($daily ?? $this->dailyMinutes, $this->dailyMinutes),
+            $this->breakMinutes, $this->restDaysPerWeek, $this->compensationExtraMinutes,
+        );
+    }
+
     /** CLT art. 71: acima de 6h, o intervalo vai de 1h (o da regra) a 2h, no máximo. */
     public const BREAK_MAX = 2 * 60;
 

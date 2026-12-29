@@ -13,6 +13,9 @@
         <x-page-title :title="$employee->name" :back="route('employees.index')">
             Matrícula <span class="font-mono">{{ $employee->employee_code }}</span> · CPF <span class="font-mono">{{ \App\Support\Cpf::format($employee->cpf) }}</span>
             <x-slot:actions>
+                @if ($employee->trust_position)
+                    <x-pill kind="info" title="Horário livre: não entra nas escalas">Cargo de confiança</x-pill>
+                @endif
                 @include('employees.partials.situation')
             </x-slot:actions>
         </x-page-title>

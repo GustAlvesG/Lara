@@ -125,7 +125,7 @@ class ScheduleRulesTest extends TestCase
 
     public function test_dia_de_8h30_sem_compensacao_bloqueia_e_sugere_o_acordo(): void
     {
-        $result = $this->validate([$this->employee()], [1 => $this->compensatedWeek()]);
+        $result = $this->validate([$this->employee()], [1 => $this->compensatedWeek() + $this->weekdaysOfJanuary()]);
 
         $this->assertSame(['daily_limit'], array_values(array_unique($result->codes())));
         $this->assertCount(4, $result->blocks());
@@ -134,7 +134,7 @@ class ScheduleRulesTest extends TestCase
 
     public function test_setor_com_compensacao_aceita_8h30_quando_a_semana_fecha_42h(): void
     {
-        $result = $this->validate([$this->employee()], [1 => $this->compensatedWeek()], compensation: true);
+        $result = $this->validate([$this->employee()], [1 => $this->compensatedWeek() + $this->weekdaysOfJanuary()], compensation: true);
 
         $this->assertSame([], $result->codes());
         $this->assertTrue($result->canPublish());
@@ -235,7 +235,7 @@ class ScheduleRulesTest extends TestCase
     {
         $holidays = ['2027-01-01' => 'Confraternização Universal'];
 
-        $five = $this->validate([$this->employee()], [1 => ['2027-01-01' => true]], holidays: $holidays);
+        $five = $this->validate([$this->employee()], [1 => $this->weekdaysOfJanuary()], holidays: $holidays);
         $this->assertSame(['holiday'], $five->codes());
         $this->assertTrue($five->canPublish());
 
@@ -296,7 +296,8 @@ class ScheduleRulesTest extends TestCase
 
         $female = $this->validate([$this->employee(sex: 'F')], [1 => $days]);
         $this->assertContains('female_sundays', $female->codes());
-        $this->assertSame(['2027-01-03', '2027-01-10', '2027-01-17', '2027-01-24'], $female->blocks()[0]->dates);
+        $sundays = array_values(array_filter($female->blocks(), fn ($i) => $i->code === 'female_sundays'));
+        $this->assertSame(['2027-01-03', '2027-01-10', '2027-01-17', '2027-01-24'], $sundays[0]->dates);
 
         $this->assertNotContains('female_sundays', $this->validate([$this->employee(sex: 'M')], [1 => $days])->codes());
 
@@ -308,7 +309,8 @@ class ScheduleRulesTest extends TestCase
     {
         $absences = [['type' => 'vacation', 'label' => 'Férias', 'start' => '2027-01-04', 'end' => '2027-01-15']];
 
-        $result = $this->validate([$this->employee(extra: ['absences' => $absences])], [1 => ['2027-01-05' => true]]);
+        $days = array_filter($this->weekdaysOfJanuary(), fn ($d) => $d < '2027-01-04' || $d > '2027-01-15', ARRAY_FILTER_USE_KEY);
+        $result = $this->validate([$this->employee(extra: ['absences' => $absences])], [1 => $days + ['2027-01-05' => true]]);
 
         $this->assertSame(['absence'], $result->codes());
         $this->assertTrue($result->canPublish());
@@ -357,6 +359,79 @@ class ScheduleRulesTest extends TestCase
         $this->assertCount(15, $plantoes);
         $this->assertSame('2027-01-02', $plantoes[0]);
         $this->assertNotContains('2027-01-01', $plantoes);
+    }
+
+    // --- Máximo de folgas (28/12/2026) -------------------------------------------
+
+    private function restMax(ValidationResult $result): array
+    {
+        return array_values(array_filter($result->blocks(), fn ($i) => $i->code === 'weekly_rest_max'));
+    }
+
+    public function test_terceira_folga_na_semana_bloqueia(): void
+    {
+        $days = $this->weekdaysOfJanuary();
+        unset($days['2027-01-13']); // quarta: 3 folgas na semana de 11 a 17/01
+
+        $issues = $this->restMax($this->validate([$this->employee()], [1 => $days]));
+
+        $this->assertCount(1, $issues);
+        $this->assertSame('Semana de 11/01 a 17/01: 3 folgas; o máximo é 2.', $issues[0]->message);
+        $this->assertSame(['2027-01-13', '2027-01-16', '2027-01-17'], $issues[0]->dates);
+
+        // O 12x36 folga dia sim, dia não: a regra não é dele.
+        $this->assertSame([], $this->restMax($this->validate([$this->employee(model: '12x36')], [1 => $days])));
+    }
+
+    public function test_ausencia_feriado_e_fora_do_contrato_nao_sao_folga_a_mais(): void
+    {
+        $days = $this->weekdaysOfJanuary();
+        unset($days['2027-01-13']);
+
+        $away = [['type' => 'leave', 'label' => 'Afastamento', 'start' => '2027-01-13', 'end' => '2027-01-13']];
+        $this->assertSame([], $this->restMax($this->validate([$this->employee(extra: ['absences' => $away])], [1 => $days])));
+        $this->assertSame([], $this->restMax($this->validate([$this->employee()], [1 => $days], holidays: ['2027-01-13' => 'Aniversário da cidade'])));
+
+        // Admitido numa quinta: segunda a quarta não são folga.
+        $hired = array_filter($this->weekdaysOfJanuary(), fn ($d) => $d >= '2027-01-14', ARRAY_FILTER_USE_KEY);
+        $this->assertSame([], $this->restMax($this->validate([$this->employee(extra: ['admission' => '2027-01-14'])], [1 => $hired])));
+    }
+
+    public function test_maximo_de_folgas_na_semana_que_atravessa_o_mes(): void
+    {
+        // Dezembro sem nada marcado: 28 a 31/12 não contam; sáb e dom são as 2 folgas.
+        $days = $this->weekdaysOfJanuary();
+        $this->assertSame([], $this->restMax($this->validate([$this->employee()], [1 => $days])));
+
+        // Dezembro montado com a quinta 31/12 de folga: com sáb e dom são 3.
+        $december = ['2026-12-28' => true, '2026-12-29' => true, '2026-12-30' => true];
+        $issues = $this->restMax($this->validate([$this->employee()], [1 => $days], others: [1 => $december]));
+        $this->assertCount(1, $issues);
+        $this->assertSame(['2027-01-02', '2027-01-03'], $issues[0]->dates, 'Só os dias desta escala são destacados.');
+    }
+
+    public function test_mes_inteiro_sem_marcar_bloqueia_uma_vez_so(): void
+    {
+        $issues = $this->restMax($this->validate([$this->employee()], []));
+        $this->assertCount(1, $issues);
+        $this->assertSame([], $issues[0]->dates);
+
+        $away = [['type' => 'leave', 'label' => 'Afastamento', 'start' => '2026-12-01', 'end' => null]];
+        $this->assertSame([], $this->validate([$this->employee(extra: ['absences' => $away])], [])->codes());
+    }
+
+    // --- Limite de horas do setor (28/12/2026) -------------------------------------
+
+    public function test_limite_de_horas_do_setor_so_reduz_o_da_regra(): void
+    {
+        $limits = $this->limits()[0];
+        $this->assertSame([420, 2160], [$limits->withSectorHours(420, 2160)->dailyMinutes, $limits->withSectorHours(420, 2160)->weeklyMinutes]);
+        $this->assertSame([504, 2520], [$limits->withSectorHours(600, 3000)->dailyMinutes, $limits->withSectorHours(600, 3000)->weeklyMinutes]);
+
+        // Setor em 8h12: vale 8h12 na regra de 8h24 e 8h quando a lei baixar.
+        $context = new ScheduleContext(CarbonImmutable::parse('2027-12-01'), [], [], $this->limits(), sectorBreakMinutes: 90, sectorDailyMinutes: 492);
+        $this->assertSame([492, 90], [$context->limitsOn('2027-12-01')->dailyMinutes, $context->limitsOn('2027-12-01')->breakMinutes]);
+        $this->assertSame(480, $context->limitsOn('2027-12-20')->dailyMinutes);
     }
 
     // --- Intervalo do setor ------------------------------------------------------

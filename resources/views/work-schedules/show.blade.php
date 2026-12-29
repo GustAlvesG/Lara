@@ -72,6 +72,15 @@
     versão; devolver pede motivo). Quem enviou pode "Retirar o envio". A
     devolução aparece no alto (#ws-returned-note) até o próximo envio.
 
+    Rascunhos e prévia (28/12/2026): "Rascunhos" (partials/drafts) guarda
+    cópias da grade com nome (work-schedules.drafts.*); a grade em uso continua
+    sendo a do salvamento automático. "Prévia em PDF" (data-ws-preview) abre a
+    grade gravada no formato do PDF, sem publicar. Os dois esperam o salvamento
+    terminar (whenSaved).
+
+    Folgas (28/12/2026): no 5x2 são exatamente as da regra — a folha conta as
+    folgas a mais como a WeeklyRestMaxRule (prévia).
+
     Dias fora do contrato não se pintam; férias e afastamento se pintam (só
     avisam), mas os preenchimentos em lote os deixam de folga.
 --}}
@@ -186,6 +195,8 @@
     // "Visualizar" (28/12/2026): a versão publicada mais recente, numa nova guia.
     $latestVersion = $versions->first();
     $viewUrl = $latestVersion ? route('work-schedules.versions.show', [$schedule, $latestVersion]) : null;
+    // Publicada e sem mudança: a prévia seria igual à versão.
+    $canPreview = $employees->isNotEmpty() && $schedule->status !== WorkSchedule::STATUS_PUBLISHED;
     $viewTitle = $latestVersion ? 'Abre a versão publicada ' . $latestVersion->version . ' numa nova guia (de lá sai o PDF)' : null;
 
     // Total da semana (segunda a domingo), numa coluna depois de cada domingo.
@@ -240,7 +251,9 @@
             'dailyCap' => $limits->dailyCap((bool) $schedule->sector?->work_schedule_compensation),
             'shift12x36' => \App\Services\WorkSchedule\Limits::SHIFT_MAX_12X36,
             'weekly' => $limits->weeklyMinutes,
+            'rest' => $limits->restDaysPerWeek,
         ],
+        'holidays' => (object) $holidays,
         'edge' => (object) array_map(fn ($row) => (object) array_map(fn ($x) => $x['minutes'], $row), $edgeEntries),
         'weeks' => collect($edgeBefore)->concat($days)->concat($edgeAfter)
             ->map(fn ($d) => $d->toDateString())->chunk(7)->map(fn ($w) => $w->values())->values(),
@@ -404,16 +417,26 @@
             @if ($schedule->sector->work_schedule_compensation)
                 <x-pill kind="info" title="O dia pode passar do limite até {{ Fmt::hours($limits->dailyCap(true)) }}; a semana continua em {{ Fmt::hours($limits->weeklyMinutes) }}.">Compensação semanal</x-pill>
             @endif
+            @if ($schedule->sector->work_schedule_daily_minutes || $schedule->sector->work_schedule_weekly_minutes)
+                <x-pill kind="info" title="Este setor tem limite de horas próprio (Regras da Escala), menor que o da regra.">Limite {{ Fmt::hours($limits->dailyMinutes) }} por dia, {{ Fmt::hours($limits->weeklyMinutes) }} na semana</x-pill>
+            @endif
             @if ($schedule->sector->work_schedule_break_minutes)
                 <x-pill kind="info" title="Este setor tem intervalo próprio (Regras da Escala): a escala desconta {{ Fmt::hours($limits->breakMinutes) }} nos dias acima de 6 horas.">Intervalo {{ Fmt::hours($limits->breakMinutes) }}</x-pill>
             @endif
             @if ($schedule->current_version > 0)
                 <span class="text-sm text-ink-3">· versão publicada: {{ $schedule->current_version }}</span>
             @endif
-            @if ($canEdit || $latestVersion)
+            @if ($canEdit || $latestVersion || $canPreview)
                 <x-slot:actions>
+                    @if ($canPreview)
+                        <x-secondary-button-a :href="route('work-schedules.preview', $schedule)" target="_blank" rel="noopener" data-ws-preview
+                                              title="Abre a escala como está agora, no formato do PDF, sem publicar"><x-icon name="eye" /> Prévia em PDF</x-secondary-button-a>
+                    @endif
                     @if ($latestVersion)
                         <x-secondary-button-a :href="$viewUrl" target="_blank" rel="noopener" :title="$viewTitle" data-ws-view="top"><x-icon name="eye" /> Visualizar</x-secondary-button-a>
+                    @endif
+                    @if ($canEdit && $employees->isNotEmpty())
+                        @include('work-schedules.partials.drafts')
                     @endif
                     @if ($canEdit)
                         <x-secondary-button-a href="{{ route('work-schedules.shifts.index', ['sector_id' => $schedule->sector_id, 'voltar' => route('work-schedules.show', $schedule, false)]) }}"><x-icon name="clock" /> Turnos do setor</x-secondary-button-a>
@@ -826,6 +849,9 @@
                         @endif
 
                         <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
+                            @if ($canPreview)
+                                <a href="{{ route('work-schedules.preview', $schedule) }}" target="_blank" rel="noopener" data-ws-preview class="text-sm font-bold text-grena-ink hover:underline">Ver a prévia em PDF</a>
+                            @endif
                             <span class="text-sm text-ink-3" id="ws-publish-note">
                                 @if (!$result->canPublish())
                                     Corrija os bloqueios para enviar.
@@ -844,7 +870,7 @@
                     <summary class="cursor-pointer font-display text-base font-semibold text-ink">Regras que a escala confere</summary>
                     <p class="mt-3">
                         <strong class="text-ink">5x2:</strong> até {{ Fmt::hours($limits->dailyMinutes) }} de trabalho por dia (mais {{ Fmt::hours($limits->breakMinutes) }} de intervalo, descontado sozinho),
-                        até {{ Fmt::hours($limits->weeklyMinutes) }} de segunda a domingo e {{ $limits->restDaysPerWeek }} folgas dentro de cada semana (segunda a domingo).
+                        até {{ Fmt::hours($limits->weeklyMinutes) }} de segunda a domingo e exatamente {{ $limits->restDaysPerWeek }} folgas em cada semana (segunda a domingo), nem menos nem mais. Férias, afastamento e feriado sem trabalho não contam como folga a mais.
                     </p>
                     @if ($schedule->sector->work_schedule_compensation)
                         <p class="mt-2">
@@ -1696,20 +1722,23 @@
                     else if (v !== '' && is5x2 && min > B.limits.daily) { note.textContent = 'compensação: acima de ' + fmtHours(B.limits.daily); }
                 });
                 sheetWeeks().forEach((week, wi) => {
-                    let min = 0, off = 0, edge = 0;
+                    let min = 0, off = 0, edge = 0, extra = 0;
+                    const knowsEdge = Object.keys(B.edge[e] || {}).length > 0; // mês vizinho já montado
                     week.forEach((d) => {
                         let m;
                         if (days.includes(d)) m = minutesOf(grid[e][d]);
                         else { m = (B.edge[e] && B.edge[e][d]) || 0; edge += m; }
                         min += m; if (!m) off++;
+                        // Folga que conta no máximo (mesma régua da WeeklyRestMaxRule).
+                        if (!m && !isAbsent(e, d) && !isOutside(e, d) && !(d in B.holidays) && (days.includes(d) || knowsEdge)) extra++;
                     });
                     const cell = $(`tr[data-week="${wi}"] td`, sheetBody);
                     const over = is5x2 && min > B.limits.weekly;
-                    const fewOff = is5x2 && off < 2;
+                    const badOff = is5x2 && (off < B.limits.rest || extra > B.limits.rest);
                     const neighbor = edge ? ` (com ${fmtHours(edge)} de ${week[0] < days[0] ? B.monthNames.before : B.monthNames.after})` : '';
                     cell.innerHTML = `Semana ${dm(week[0])} a ${dm(week[6])}: <span class="${over ? 'is-bad' : (is5x2 ? 'is-ok' : '')}">${fmtHours(min)}</span>`
                         + (is5x2 ? ` de ${fmtHours(B.limits.weekly)}` : '') + esc(neighbor)
-                        + ` · <span class="${fewOff ? 'is-bad' : ''}">${off} folga(s)</span>`;
+                        + ` · <span class="${badOff ? 'is-bad' : ''}">${off} folga(s)</span>${is5x2 && extra > B.limits.rest ? ' · o máximo é ' + B.limits.rest : ''}`;
                 });
                 sheetIssues();
             }
@@ -1871,6 +1900,26 @@
                     if (again) save();
                 }
             }
+            // Prévia e rascunhos leem a grade gravada: esperam o salvamento terminar.
+            async function whenSaved() {
+                clearTimeout(timer);
+                if (dirty && !saving) save();
+                while (saving) await new Promise((r) => setTimeout(r, 100));
+                if (dirty) throw new Error('A grade não foi salva.');
+            }
+            $$('[data-ws-preview]').forEach((a) => a.addEventListener('click', async (ev) => {
+                if (!dirty && !saving) return; // tudo salvo: o link abre sozinho
+                ev.preventDefault();
+                const tab = window.open('', '_blank'); // já no clique, senão o navegador bloqueia
+                try { await whenSaved(); if (tab) tab.location = a.href; else window.location = a.href; }
+                catch (e) { if (tab) tab.close(); }
+            }));
+            $$('form[data-ws-draft]').forEach((form) => form.addEventListener('submit', async (ev) => {
+                ev.preventDefault();
+                if (form.dataset.confirm && !confirm(form.dataset.confirm)) return;
+                try { await whenSaved(); form.submit(); } catch (e) { alert('A última mudança da grade não foi salva. Tente de novo.'); }
+            }));
+
             saveEl.addEventListener('click', () => { if (saveEl.dataset.state === 'error') save(); });
 
             window.addEventListener('beforeunload', (ev) => {

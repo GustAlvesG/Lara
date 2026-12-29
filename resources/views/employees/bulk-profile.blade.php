@@ -95,6 +95,9 @@
                                             @if ($employee->position)
                                                 <p class="text-xs text-ink-3">{{ $employee->position }}</p>
                                             @endif
+                                            @if ($employee->trust_position)
+                                                <p class="text-xs text-ink-3">Cargo de confiança: fora das escalas</p>
+                                            @endif
                                         </td>
                                         <td class="{{ $td }} font-mono text-ink">{{ $employee->employee_code }}</td>
                                         <td class="{{ $td }} text-ink-2">{{ $employee->sector?->name ?? '—' }}</td>

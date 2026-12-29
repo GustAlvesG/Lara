@@ -62,6 +62,7 @@ class Employee extends Model
         'cpf',
         'admission_date',
         'position',
+        'trust_position',
         'work_model',
         'sex',
         'department',
@@ -74,6 +75,7 @@ class Employee extends Model
     protected $casts = [
         'admission_date'    => 'date',
         'termination_date'  => 'date',
+        'trust_position'    => 'boolean',
     ];
 
     /**
@@ -225,10 +227,22 @@ class Employee extends Model
         });
     }
 
-    /** Sem modelo de trabalho ou sem sexo: a escala dessas pessoas não publica. */
+    /**
+     * Quem entra nas escalas: todos menos os de cargo de confiança, que têm
+     * horário livre (28/12/2026).
+     */
+    public function scopeOnSchedules(Builder $query): Builder
+    {
+        return $query->where('trust_position', false);
+    }
+
+    /**
+     * Sem modelo de trabalho ou sem sexo: a escala dessas pessoas não publica.
+     * Cargo de confiança não entra em escala, então não está incompleto.
+     */
     public function scopeIncompleteProfile(Builder $query): Builder
     {
-        return $query->where(fn (Builder $q) => $q->whereNull('work_model')->orWhereNull('sex'));
+        return $query->onSchedules()->where(fn (Builder $q) => $q->whereNull('work_model')->orWhereNull('sex'));
     }
 
     /** Funcionários com rescisão já registrada e em vigor na data informada. */
