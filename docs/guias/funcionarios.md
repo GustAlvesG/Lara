@@ -1,6 +1,6 @@
 ---
 modulo: Funcionários
-palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro, digitar horários, método manual, entrada e saída, horário manual, sem turno, intervalo por setor, intervalo de 1h30, almoço, refeição, horário de almoço, enviar ao RH, aprovar escala, aprovação do RH, devolver escala, escala devolvida, retirar o envio, aguardando o RH, escala travada, cargo de confiança, horário livre, gerente fora da escala, rascunho, rascunhos, guardar rascunho, mais de uma opção de escala, prévia, prévia em pdf, ver antes de enviar, máximo de folgas, três folgas, folga a mais, limite de horas por setor, setor de 36 horas
+palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro, digitar horários, método manual, entrada e saída, horário manual, sem turno, intervalo por setor, intervalo de 1h30, almoço, refeição, horário de almoço, enviar ao RH, aprovar escala, aprovação do RH, devolver escala, escala devolvida, retirar o envio, aguardando o RH, escala travada, cargo de confiança, horário livre, gerente fora da escala, rascunho, rascunhos, guardar rascunho, mais de uma opção de escala, prévia, prévia em pdf, ver antes de enviar, máximo de folgas, três folgas, folga concedida, folga do clube, ponte, emenda de feriado, semana vazia, folga a mais, limite de horas por setor, setor de 36 horas
 ---
 
 # Funcionários — guia de uso
@@ -22,7 +22,7 @@ Funcionário não é o mesmo que usuário do Lara. Os dois só são tratados com
 | **Enviar ao RH** a escala do **próprio setor** (e retirar o envio) | Funcionários › Escala: enviar a escala do próprio setor ao RH para aprovação (e retirar o envio) |
 | **Aprovar** (publicar) ou **devolver** as escalas enviadas (o RH) | Funcionários › Escala: aprovar (publicar) ou devolver ao setor as escalas enviadas ao RH |
 | Ver as escalas de **todos** os setores (normalmente o RH) | Funcionários › Escala: ver as escalas de todos os setores (e montar, enviar ou aprovar, com as permissões acima) |
-| Cadastrar os limites da jornada e os feriados (**Regras da Escala**) | Funcionários › Escala: limites de jornada com vigência e feriados |
+| Cadastrar os limites da jornada, os feriados e as folgas concedidas pelo clube (**Regras da Escala**) | Funcionários › Escala: limites de jornada com vigência e feriados |
 
 Quem libera é a TI ou a Gerência, na tela **Setores** (ou só para uma pessoa, na tela **Usuários**); o coordenador do setor pede a liberação e coloca a equipe no setor pela tela **Meu setor** — normalmente ela fica com o RH. Toda a tela Funcionários depende da primeira permissão; sem ela, o item não aparece no menu. As Escalas são separadas: quem monta a escala do setor não precisa ver o cadastro de funcionários. Quem não tem a permissão continua sendo conferido pelo cadastro (no carro de aplicativo e na frota), só não vê nem altera os dados.
 
@@ -241,7 +241,7 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 
 **Bloqueia:**
 
-- **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou um número de folgas diferente de **2** na semana de segunda a domingo: nem menos, **nem mais**. Não contam como folga a mais os dias de férias, de afastamento, fora do contrato e o feriado sem trabalho. Quem está sem nenhum dia marcado no mês também bloqueia. No setor com **compensação semanal**, o dia vai até **10h24** (8h24 + 2h), e as 42 horas da semana continuam valendo.
+- **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou **menos de 2 folgas** na semana de segunda a domingo. No setor com **compensação semanal**, o dia vai até **10h24** (8h24 + 2h), e as 42 horas da semana continuam valendo.
 - **12x36**: plantão de mais de **12 horas** ou menos de **36 horas de descanso** depois dele. O 12x36 não passa pela conta das 42 horas da semana.
 - **Todos**: menos de **11 horas de descanso** entre um dia de trabalho e o outro, mais de **6 dias seguidos** de trabalho e turnos sobrepostos. Os dias seguidos contam mesmo virando a semana ou o mês: folgar segunda e terça numa semana e sábado e domingo na seguinte cumpre as 2 folgas de cada semana, mas dá 10 dias seguidos e bloqueia.
 - **Funcionárias**: menos de **2 domingos de folga no mês**.
@@ -251,6 +251,7 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 
 - Funcionário escalado em **férias** ou **afastamento** lançado pelo RH.
 - **5x2** trabalhando em **feriado**: pague em dobro ou dê folga compensatória. No 12x36, o feriado já é compensado.
+- **5x2** com **3 folgas ou mais** na semana de segunda a domingo. Só vale para a semana que tem pelo menos um dia de trabalho marcado: semana em branco não é conferida, então dá para preencher só a última semana de dezembro e montar janeiro. Não contam como folga a mais os dias de férias, de afastamento, fora do contrato, o feriado sem trabalho e a **folga concedida pelo clube** (cadastrada pelo RH em **Regras da Escala**; na grade, o dia tem um ponto verde).
 
 A semana que atravessa o mês soma os dias da escala do mês vizinho. Exemplo: janeiro/2027 começa numa sexta-feira, então a primeira semana vai de segunda 28/12 a domingo 03/01 e conta as horas e as folgas de 28 a 31/12 (da escala de dezembro, de qualquer setor) junto com 01 a 03/01. Para você enxergar isso, a grade mostra esses dias do mês vizinho em cinza, antes do dia 1 (e depois do último dia, quando o mês não acaba num domingo). Eles são **só para leitura**: passe o mouse para ver o horário e o setor; para mudar, abra a escala daquele mês. Se o mês vizinho ainda não foi montado, os dias dele não contam como folga a mais, e a semana é conferida de novo quando ele for montado. Os limites (42h, 8h24, 2 folgas) seguem a regra vigente em **Regras da Escala**: em 16/12/2027 a semana cai para 40 horas.
 
@@ -295,10 +296,10 @@ Para **alterar** uma escala publicada: mude a grade (ao gravar, a situação vir
 
 Quem tem usuário no Lara com a mesma matrícula do cadastro de funcionários vê a **Minha escala** (endereço /minha-escala; por enquanto não há notificação nem item no menu): cada dia do mês com o horário ou **Folga**. Os botões **Mês anterior** e **Próximo mês** trocam o mês. Só aparece a escala publicada, nunca o rascunho.
 
-## Regras da Escala: limites e feriados
+## Regras da Escala: limites, feriados e folgas concedidas
 <!-- telas: work-schedules.rules.index -->
 
-A tela **Regras da Escala** guarda os limites que a escala confere e os feriados.
+A tela **Regras da Escala** guarda os limites que a escala confere, os feriados e as folgas concedidas pelo clube.
 
 **Limites da jornada**: cada linha vale **a partir da data de vigência** até a próxima. O Lara já vem com duas regras: desde **16/12/2026**, 42 horas na semana, 8h24 por dia, 1h de intervalo e 2 folgas (Emenda Constitucional 141/2026 e decisão do STF); desde **16/12/2027**, 40 horas e 8 horas por dia. Se a lei, a convenção coletiva ou o STF mudarem, cadastre uma regra nova: **Vale a partir de**, **Semana (hh:mm)**, **Dia (hh:mm)**, **Intervalo (min)**, **Folgas na semana** e **Observação**, e clique em **Cadastrar**. Para corrigir uma regra, exclua-a e cadastre de novo. É preciso manter pelo menos uma.
 
@@ -311,6 +312,8 @@ Cada regra também tem o **Extra na compensação** (o Lara vem com 02:00): quan
 **Compensação semanal**: marque os setores que têm acordo de compensação e clique em **Salvar setores**. Nesses setores, o dia do 5x2 pode passar do limite diário em até 2 horas (até 10h24), desde que a semana de segunda a domingo não passe das 42 horas. Exemplo: 4 dias de 8h30 e 1 dia de 8h00 fecham 42 horas. Só quem tem acesso a Regras da Escala marca, porque depende do acordo assinado: o setor não marca sozinho. Para tirar, desmarque e salve. Vale na hora para as escalas em montagem; as versões já publicadas não mudam. Na escala do setor marcado aparece o selo **Compensação semanal**.
 
 **Feriados**: informe a **Data** e o **Nome** e clique em **Cadastrar**. A escala avisa quem do 5x2 trabalha no feriado.
+
+**Folgas concedidas pelo clube**: use quando o clube dá folga num dia específico (ex.: sexta 01/01/2027). Informe a **Data** e o **Motivo** e clique em **Cadastrar**. Quem estiver de folga nesse dia não o tem contado no máximo de folgas da semana: folga na sexta concedida, no sábado e no domingo não gera aviso. Vale para todos os setores, na hora, nas escalas em montagem. Quem trabalha nesse dia não recebe aviso; se o dia for feriado, cadastre também em **Feriados**. Para tirar, clique na lixeira.
 
 ## Dúvidas comuns
 
@@ -362,12 +365,12 @@ Algum dia fere uma regra da jornada. Leia o quadro **Conferência** da escala: c
 ### "Semana de 11/01 a 17/01: 3 folgas; o máximo é 2."
 <!-- telas: work-schedules.index -->
 
-Quem é 5x2 tem exatamente 2 folgas por semana, de segunda a domingo. Marque trabalho num dos dias em vermelho. Se a pessoa está de férias ou afastada, peça ao RH para lançar na ficha; se o dia é feriado, peça para cadastrar em **Regras da Escala**: nos dois casos o dia deixa de contar.
+É um aviso: não impede o envio. Quem é 5x2 tem 2 folgas por semana, de segunda a domingo. Se foi engano, marque trabalho num dos dias em amarelo. Se está certo, escreva o motivo em **Justificativa dos avisos** e envie ao RH. Se a pessoa está de férias ou afastada, peça ao RH para lançar na ficha; se o dia é feriado ou folga dada pelo clube, peça para cadastrar em **Regras da Escala** (**Feriados** ou **Folgas concedidas pelo clube**): nesses casos o dia deixa de contar.
 
-### "Nenhum dia de trabalho marcado no mês."
+### Um funcionário está na escala sem nenhum dia marcado
 <!-- telas: work-schedules.index -->
 
-A pessoa está na escala do setor, mas sem nenhum dia. Marque os dias dela. Se ela tem horário livre, peça ao RH para marcar **Cargo de confiança** na ficha: ela sai da escala.
+A escala não acusa nada para quem está com o mês em branco: confira a lista antes de enviar e marque os dias dessa pessoa. Se ela tem horário livre, peça ao RH para marcar **Cargo de confiança** na ficha: ela sai da escala.
 
 ### "A escala está com o RH para aprovação. Retire o envio para alterar."
 <!-- telas: work-schedules.index -->
@@ -400,7 +403,7 @@ A escala lista quem está no **setor** do cadastro de funcionários e está empr
 ### "A escala tem avisos: escreva a justificativa para enviar ao RH."
 <!-- telas: work-schedules.index -->
 
-Há férias, afastamento ou feriado trabalhado na escala. Se estiver certo (por exemplo, as férias foram remarcadas com o RH), escreva o motivo em **Justificativa dos avisos** e envie ao RH. O RH lê a justificativa antes de aprovar, e ela fica guardada na versão.
+Há férias, afastamento, feriado trabalhado ou uma semana com 3 folgas ou mais na escala. Se estiver certo (por exemplo, as férias foram remarcadas com o RH), escreva o motivo em **Justificativa dos avisos** e envie ao RH. O RH lê a justificativa antes de aprovar, e ela fica guardada na versão.
 
 ### A Minha escala diz que meu usuário não está ligado a um funcionário
 

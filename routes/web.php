@@ -992,6 +992,8 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
                 Route::put('/horas', 'updateHours')->name('hours.update');
                 Route::post('/feriados', 'storeHoliday')->name('holidays.store');
                 Route::delete('/feriados/{holiday}', 'destroyHoliday')->name('holidays.destroy');
+                Route::post('/folgas-concedidas', 'storeDayOff')->name('days-off.store');
+                Route::delete('/folgas-concedidas/{dayOff}', 'destroyDayOff')->name('days-off.destroy');
             });
 
         Route::prefix('turnos')->name('shifts.')->middleware('can:' . P::FUNCIONARIOS_ESCALA_EDITAR)

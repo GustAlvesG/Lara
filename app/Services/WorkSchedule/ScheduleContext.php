@@ -29,6 +29,7 @@ final class ScheduleContext
      * @param  int|null  $sectorBreakMinutes  intervalo do setor (nulo = o da regra); nunca abaixo do da regra
      * @param  int|null  $sectorDailyMinutes  limite do dia no setor (nulo = o da regra); nunca acima do da regra
      * @param  int|null  $sectorWeeklyMinutes  limite da semana no setor (nulo = o da regra); nunca acima do da regra
+     * @param  array<string, string>  $grantedDaysOff  folgas concedidas pelo clube: 'Y-m-d' => nome
      */
     public function __construct(
         public readonly CarbonImmutable $monthStart,
@@ -40,6 +41,7 @@ final class ScheduleContext
         public readonly ?int $sectorBreakMinutes = null,
         public readonly ?int $sectorDailyMinutes = null,
         public readonly ?int $sectorWeeklyMinutes = null,
+        public readonly array $grantedDaysOff = [],
     ) {
         if ($limits === []) {
             throw new InvalidArgumentException('Nenhuma regra de jornada cadastrada.');
@@ -65,6 +67,12 @@ final class ScheduleContext
     public function inMonth(string $date): bool
     {
         return $date >= $this->monthStart->toDateString() && $date <= $this->monthEnd()->toDateString();
+    }
+
+    /** Folgar neste dia não conta no máximo de folgas da semana: feriado ou folga concedida pelo clube. */
+    public function isRestFree(string $date): bool
+    {
+        return isset($this->holidays[$date]) || isset($this->grantedDaysOff[$date]);
     }
 
     /** A regra vigente no dia, com o intervalo e os limites de horas do setor desta escala. */

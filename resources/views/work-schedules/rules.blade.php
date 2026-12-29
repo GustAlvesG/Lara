@@ -1,6 +1,6 @@
 {{--
     Funcionários › Regras da Escala: os limites da jornada com data de
-    vigência (EC 141/2026) e os feriados. Mudou a lei, a convenção ou a decisão
+    vigência (EC 141/2026), os feriados e as folgas concedidas. Mudou a lei, a convenção ou a decisão
     do STF: cadastre uma regra nova a partir da data.
 --}}
 @php
@@ -12,7 +12,7 @@
 <x-app-layout :bootstrap-grid="false">
     <x-page>
         <x-page-title title="Regras da Escala">
-            Os limites que a escala confere e os feriados. Uma regra vale a partir da data de vigência até a próxima; nada disso fica no código.
+            Os limites que a escala confere, os feriados e as folgas concedidas pelo clube. Uma regra vale a partir da data de vigência até a próxima; nada disso fica no código.
         </x-page-title>
 
         @include('partials.alerts')
@@ -260,6 +260,50 @@
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" title="Excluir" aria-label="Excluir o feriado {{ $holiday->name }}"
+                                        class="inline-grid h-8 w-8 place-items-center rounded-full text-ink-3 transition hover:bg-danger-soft hover:text-danger">
+                                    <x-icon name="trash" />
+                                </button>
+                            </form>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+
+        {{-- Folgas concedidas (29/12/2026): não contam no máximo de folgas da semana. --}}
+        <section class="overflow-hidden rounded-card bg-surface shadow-card">
+            <div class="border-b border-line p-5 sm:px-6">
+                <h3 class="font-display text-base font-semibold text-ink">Folgas concedidas pelo clube</h3>
+                <p class="mt-1 text-sm text-ink-2">Dias específicos em que o clube dá folga. Quem estiver de folga nesse dia não o tem contado no máximo de folgas da semana, em todos os setores. Quem trabalha nele não recebe aviso.</p>
+            </div>
+
+            <form method="POST" action="{{ route('work-schedules.rules.days-off.store') }}" class="grid grid-cols-1 items-end gap-4 border-b border-line p-5 sm:grid-cols-4 sm:px-6">
+                @csrf
+                <div>
+                    <x-input-label for="day_off_date" value="Data" class="mb-1.5" />
+                    <x-text-input type="date" name="day_off_date" id="day_off_date" required value="{{ old('day_off_date') }}" />
+                </div>
+                <div class="sm:col-span-2">
+                    <x-input-label for="day_off_name" value="Motivo" class="mb-1.5" />
+                    <x-text-input name="day_off_name" id="day_off_name" required maxlength="120" value="{{ old('day_off_name') }}" placeholder="Folga de Ano-Novo, ponte do feriado…" />
+                </div>
+                <x-primary-button class="justify-center"><x-icon name="plus" /> Cadastrar</x-primary-button>
+                @foreach (['day_off_date', 'day_off_name'] as $field)
+                    <x-input-error :messages="$errors->get($field)" class="sm:col-span-4" />
+                @endforeach
+            </form>
+
+            @if ($grantedDaysOff->isEmpty())
+                <p class="p-5 text-sm text-ink-3 sm:px-6">Nenhuma folga concedida cadastrada.</p>
+            @else
+                <ul class="divide-y divide-line text-sm">
+                    @foreach ($grantedDaysOff as $dayOff)
+                        <li class="flex items-center justify-between gap-3 px-5 py-2 sm:px-6">
+                            <span><span class="font-mono text-ink">{{ $dayOff->date->format('d/m/Y') }}</span> <span class="text-ink-2">{{ $dayOff->name }}</span></span>
+                            <form method="POST" action="{{ route('work-schedules.rules.days-off.destroy', $dayOff) }}" onsubmit="return confirm('Excluir esta folga concedida? O dia volta a contar no máximo de folgas da semana.');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" title="Excluir" aria-label="Excluir a folga concedida {{ $dayOff->name }}"
                                         class="inline-grid h-8 w-8 place-items-center rounded-full text-ink-3 transition hover:bg-danger-soft hover:text-danger">
                                     <x-icon name="trash" />
                                 </button>

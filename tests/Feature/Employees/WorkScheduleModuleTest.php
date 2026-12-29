@@ -5,6 +5,7 @@ namespace Tests\Feature\Employees;
 use App\Authorization\Permissions as P;
 use App\Models\Employee;
 use App\Models\User;
+use App\Models\WorkSchedule\GrantedDayOff;
 use App\Models\WorkSchedule\Holiday;
 use App\Models\WorkSchedule\WorkSchedule;
 use App\Models\WorkSchedule\WorkScheduleRule;
@@ -50,6 +51,7 @@ class WorkScheduleModuleTest extends TestCase
             'database/migrations/2026_12_28_130000_add_trust_position_to_employees.php',
             'database/migrations/2026_12_28_130100_add_hour_limits_to_sectors.php',
             'database/migrations/2026_12_28_130200_create_work_schedule_drafts_table.php',
+            'database/migrations/2026_12_29_100000_create_granted_days_off_table.php',
             // O layout consulta notificações e avisos em toda tela.
             'database/migrations/2026_06_10_000001_create_notifications_table.php',
             'database/migrations/2026_06_10_000002_create_avisos_table.php',
@@ -422,6 +424,41 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertSame(WorkSchedule::STATUS_DRAFT, $schedule->fresh()->status);
 
         $this->assertSame(0, $schedule->versions()->count());
+    }
+
+    /** 29/12/2026: folga a mais avisa (não bloqueia), e a folga concedida pelo RH sai da conta. */
+    public function test_folga_a_mais_so_avisa_e_folga_concedida_sai_da_conta(): void
+    {
+        $schedule = $this->openJanuary();
+        $this->shift();
+        $cells = $this->weekdays('07:00-16:24', ['2027-01-15']); // sexta 15/01 de folga: 3 na semana
+        $save = fn () => $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $cells])->assertOk();
+
+        $save()->assertJsonPath('can_publish', true)->assertJsonPath('issues.0.code', 'weekly_rest_max')
+            ->assertJsonPath('cells.' . $this->maria->id . '.2027-01-15', 'warn');
+        $this->actingAs($this->coordinator)->post(route('work-schedules.submit', $schedule))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'justificativa'));
+
+        // Só quem tem as Regras da Escala cadastra.
+        $data = ['day_off_date' => '2027-01-15', 'day_off_name' => 'Folga do clube'];
+        $this->actingAs($this->coordinator)->post(route('work-schedules.rules.days-off.store'), $data)->assertForbidden();
+        $ti = $this->makeUser('TI');
+        $this->joinSector($ti, 'TI');
+        $this->actingAs($ti)->post(route('work-schedules.rules.days-off.store'), ['day_off_date' => ''])->assertSessionHasErrors(['day_off_date', 'day_off_name']);
+        $this->actingAs($ti)->post(route('work-schedules.rules.days-off.store'), $data)->assertSessionHas('success');
+        $this->actingAs($ti)->get(route('work-schedules.rules.index'))->assertOk()->assertSee('Folga do clube');
+
+        $save()->assertJsonPath('issues', []);
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()->assertSee('Folga concedida: Folga do clube');
+
+        // Excluída, o dia volta a contar.
+        $dayOff = GrantedDayOff::firstOrFail();
+        $this->actingAs($this->coordinator)->delete(route('work-schedules.rules.days-off.destroy', $dayOff))->assertForbidden();
+        $this->actingAs($ti)->delete(route('work-schedules.rules.days-off.destroy', $dayOff))->assertSessionHas('success');
+        $save()->assertJsonPath('issues.0.code', 'weekly_rest_max');
+
+        // Sem a folga concedida, vai ao RH com a justificativa.
+        $this->publishViaHr($schedule, ['justification' => 'Folga combinada com o setor.']);
     }
 
     public function test_aviso_de_ferias_publica_com_justificativa(): void
@@ -964,7 +1001,7 @@ class WorkScheduleModuleTest extends TestCase
     public function test_previa_em_pdf_antes_de_enviar_ao_rh(): void
     {
         $schedule = $this->openJanuary();
-        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $this->weekdays('07:00-16:24', ['2027-01-13'])])->assertOk();
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $this->weekdays('07:00-16:24', plus: ['2027-01-16'])])->assertOk(); // 6 dias na semana
 
         $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
             ->assertSee('Prévia em PDF')->assertSee(route('work-schedules.preview', $schedule), false);
@@ -981,7 +1018,7 @@ class WorkScheduleModuleTest extends TestCase
         $html = view('work-schedules.pdf', (fn () => $this->snapshotData($schedule, $preview['snapshot']) + ['weeks' => $this->weeks($schedule)])->call($controller)
             + ['version' => null, 'preview' => $preview, 'total' => 1])->render();
         $this->assertStringContainsString('PRÉVIA', $html);
-        $this->assertStringContainsString('1 bloqueio(s)', $html);
+        $this->assertStringContainsString('2 bloqueio(s)', $html);
         $this->assertStringContainsString('07:00 a 16:24', $html);
 
         $this->actingAs($this->makeUser('Sem Acesso'))->get(route('work-schedules.preview', $schedule))->assertForbidden();

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\WorkSchedule;
 
 use App\Http\Controllers\Controller;
 use App\Models\Sector;
+use App\Models\WorkSchedule\GrantedDayOff;
 use App\Models\WorkSchedule\Holiday;
 use App\Models\WorkSchedule\WorkScheduleRule;
 use App\Services\WorkSchedule\Fmt;
@@ -13,7 +14,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Funcionários › Regras da Escala (`funcionarios.escala.regras`): os limites
- * da lei com vigência e os feriados. Mudou a lei, a convenção ou a decisão do
+ * da lei com vigência, os feriados e as folgas concedidas pelo clube. Mudou a lei, a convenção ou a decisão do
  * STF: cadastra-se uma regra nova a partir da data — nada no código.
  */
 class WorkScheduleRuleController extends Controller
@@ -24,6 +25,7 @@ class WorkScheduleRuleController extends Controller
             'rules' => WorkScheduleRule::orderByDesc('valid_from')->get(),
             'current' => WorkScheduleRule::effectiveOn(now()),
             'holidays' => Holiday::whereYear('date', '>=', now()->year - 1)->orderBy('date')->get(),
+            'grantedDaysOff' => GrantedDayOff::whereYear('date', '>=', now()->year - 1)->orderBy('date')->get(),
             'sectors' => Sector::orderBy('name')->get(['id', 'name', 'work_schedule_compensation', 'work_schedule_break_minutes', 'work_schedule_daily_minutes', 'work_schedule_weekly_minutes']),
             'breakMax' => Limits::BREAK_MAX,
         ]);
@@ -232,6 +234,31 @@ class WorkScheduleRuleController extends Controller
         $holiday->delete();
 
         return redirect()->route('work-schedules.rules.index')->with('success', 'Feriado excluído.');
+    }
+
+    /**
+     * Folga concedida pelo clube (29/12/2026): quem está de folga nesse dia não
+     * o tem contado no máximo de folgas da semana. Vale para todos os setores,
+     * na hora para as escalas em montagem; versão publicada não muda.
+     */
+    public function storeDayOff(Request $request)
+    {
+        $data = $request->validate([
+            'day_off_date' => ['required', 'date', Rule::unique('granted_days_off', 'date')],
+            'day_off_name' => ['required', 'string', 'max:120'],
+        ], ['day_off_date.unique' => 'Já existe uma folga concedida nesta data.'], ['day_off_date' => 'data', 'day_off_name' => 'motivo']);
+
+        $dayOff = GrantedDayOff::create(['date' => $data['day_off_date'], 'name' => $data['day_off_name']]);
+
+        return redirect()->route('work-schedules.rules.index')
+            ->with('success', "Folga concedida em {$dayOff->date->format('d/m/Y')} cadastrada. Quem estiver de folga nesse dia não a tem contada no máximo da semana.");
+    }
+
+    public function destroyDayOff(GrantedDayOff $dayOff)
+    {
+        $dayOff->delete();
+
+        return redirect()->route('work-schedules.rules.index')->with('success', 'Folga concedida excluída.');
     }
 
     private function minutes(string $value): int

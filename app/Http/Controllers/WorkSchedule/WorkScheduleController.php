@@ -123,6 +123,9 @@ class WorkScheduleController extends Controller
             'holidays' => Holiday::whereDate('date', '>=', $schedule->monthStart()->toDateString())
                 ->whereDate('date', '<=', $schedule->monthEnd()->toDateString())->get()
                 ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])->all(),
+            'grantedDaysOff' => $context->grantedDaysOff,
+            // Dias em que folgar não conta no máximo da semana (inclui os do mês vizinho).
+            'restFree' => $context->holidays + $context->grantedDaysOff,
             'limits' => $context->limitsOn($schedule->monthStart()),
             'drafts' => $schedule->drafts()->with('updater:id,name')->get(),
             'versions' => $schedule->versions()->with(['publisher:id,name', 'submitter:id,name'])->get(),

@@ -78,8 +78,9 @@
     grade gravada no formato do PDF, sem publicar. Os dois esperam o salvamento
     terminar (whenSaved).
 
-    Folgas (28/12/2026): no 5x2 são exatamente as da regra — a folha conta as
-    folgas a mais como a WeeklyRestMaxRule (prévia).
+    Folgas: no 5x2, a menos bloqueia e a mais só avisa (29/12/2026) — a folha
+    conta as folgas a mais como a WeeklyRestMaxRule (prévia): semana sem nenhum
+    dia marcado não conta, nem feriado e folga concedida (B.restFree).
 
     Dias fora do contrato não se pintam; férias e afastamento se pintam (só
     avisam), mas os preenchimentos em lote os deixam de folga.
@@ -253,7 +254,7 @@
             'weekly' => $limits->weeklyMinutes,
             'rest' => $limits->restDaysPerWeek,
         ],
-        'holidays' => (object) $holidays,
+        'restFree' => (object) $restFree,
         'edge' => (object) array_map(fn ($row) => (object) array_map(fn ($x) => $x['minutes'], $row), $edgeEntries),
         'weeks' => collect($edgeBefore)->concat($days)->concat($edgeAfter)
             ->map(fn ($d) => $d->toDateString())->chunk(7)->map(fn ($w) => $w->values())->values(),
@@ -314,6 +315,7 @@
         .ws-day b { font-size: 13px; color: rgb(var(--ink)); justify-self: center; }
         .ws-day.is-today b { color: #fff; background: rgb(var(--grena)); border-radius: 9999px; padding: 0 5px; }
         .ws-day .ws-hol { width: 6px; height: 6px; border-radius: 9999px; background: rgb(var(--warn)); margin: 2px auto 0; }
+        .ws-day .ws-hol.is-granted { background: rgb(var(--ok)); }
 
         .ws-c { width: 2.05rem; height: 2rem; display: grid; place-items: center; border-radius: .5rem; font-size: 12px; font-weight: 800;
                 letter-spacing: .02em; border: 1px dashed rgb(var(--line-strong)); color: rgb(var(--ink-3)); user-select: none; transition: background .08s, transform .08s; }
@@ -364,6 +366,7 @@
         .ws-sheet input[type="time"]:disabled { opacity: .45; }
         .ws-sheet input[type="time"].is-suggested { color: rgb(var(--ink-3)); font-style: italic; border-style: dashed; }
         .ws-sheet .is-bad { color: rgb(var(--danger)); font-weight: 700; }
+        .ws-sheet .is-many { color: rgb(var(--warn)); font-weight: 700; }
         .ws-sheet .is-ok { color: rgb(var(--ok)); font-weight: 700; }
         .ws-sheet tr.is-blocked > th { box-shadow: inset 3px 0 0 rgb(var(--danger)); }
         .ws-sheet tr.is-warned > th { box-shadow: inset 3px 0 0 rgb(var(--warn)); }
@@ -655,10 +658,11 @@
                                 @foreach ($days as $day)
                                     @php $date = $day->toDateString(); @endphp
                                     <th class="{{ isset($holidays[$date]) ? 'ws-holiday' : ($day->isWeekend() ? 'ws-weekend' : '') }} {{ $day->dayOfWeekIso === 1 && !$loop->first ? 'ws-week' : '' }}" data-wk="{{ $wkOf($day) }}"
-                                        title="{{ $day->format('d/m') }} · {{ $day->dayOfWeekIso === 7 ? (intdiv($day->day - 1, 7) + 1) . 'º domingo do mês' : $weekdayNames[$day->dayOfWeekIso] }}{{ isset($holidays[$date]) ? ' · ' . $holidays[$date] : '' }}">
+                                        title="{{ $day->format('d/m') }} · {{ $day->dayOfWeekIso === 7 ? (intdiv($day->day - 1, 7) + 1) . 'º domingo do mês' : $weekdayNames[$day->dayOfWeekIso] }}{{ isset($holidays[$date]) ? ' · ' . $holidays[$date] : '' }}{{ isset($grantedDaysOff[$date]) ? ' · Folga concedida: ' . $grantedDaysOff[$date] : '' }}">
                                         <span class="ws-day {{ $date === $today ? 'is-today' : '' }}">
                                             <b>{{ $day->format('d') }}</b><span>{!! $dayLabel($day) !!}</span>
                                             @isset($holidays[$date])<span class="ws-hol"></span>@endisset
+                                            @isset($grantedDaysOff[$date])<span class="ws-hol is-granted"></span>@endisset
                                         </span>
                                     </th>
                                     @if ($day->dayOfWeekIso === 7){!! $weekTh($day) !!}@endif
@@ -761,6 +765,9 @@
                     <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="box-shadow: inset 0 -3px 0 rgb(var(--warn))"></span> Férias ou afastamento (RH)</span>
                     <span><span class="inline-block h-2.5 w-2.5 rounded-sm align-middle" style="background: repeating-linear-gradient(45deg, rgb(var(--line-strong)), rgb(var(--line-strong)) 2px, transparent 2px, transparent 4px)"></span> Fora do contrato</span>
                     <span><span class="inline-block h-2 w-2 rounded-full align-middle" style="background: rgb(var(--warn))"></span> Feriado</span>
+                    @if ($grantedDaysOff)
+                        <span title="Quem está de folga nesse dia não o tem contado no máximo de folgas da semana."><span class="inline-block h-2 w-2 rounded-full align-middle" style="background: rgb(var(--ok))"></span> Folga concedida pelo clube</span>
+                    @endif
                     <span><b class="text-ink-2">✎</b> Horário digitado</span>
                     <span title="Segunda a domingo, com os dias do mês vizinho. No 5x2 fica vermelho acima do limite da semana."><b class="text-ink-2">Sem.</b> Total da semana (seg a dom)</span>
                     @if ($edgeCount)
@@ -870,7 +877,7 @@
                     <summary class="cursor-pointer font-display text-base font-semibold text-ink">Regras que a escala confere</summary>
                     <p class="mt-3">
                         <strong class="text-ink">5x2:</strong> até {{ Fmt::hours($limits->dailyMinutes) }} de trabalho por dia (mais {{ Fmt::hours($limits->breakMinutes) }} de intervalo, descontado sozinho),
-                        até {{ Fmt::hours($limits->weeklyMinutes) }} de segunda a domingo e exatamente {{ $limits->restDaysPerWeek }} folgas em cada semana (segunda a domingo), nem menos nem mais. Férias, afastamento e feriado sem trabalho não contam como folga a mais.
+                        até {{ Fmt::hours($limits->weeklyMinutes) }} de segunda a domingo e {{ $limits->restDaysPerWeek }} folgas em cada semana (segunda a domingo): menos bloqueia, mais só avisa. Semana sem nenhum dia marcado não é conferida. Férias, afastamento, feriado sem trabalho e folga concedida pelo clube não contam como folga a mais.
                     </p>
                     @if ($schedule->sector->work_schedule_compensation)
                         <p class="mt-2">
@@ -881,7 +888,7 @@
                     @endif
                     <p class="mt-2"><strong class="text-ink">12x36:</strong> plantão de até 12h e 36h de descanso depois dele.</p>
                     <p class="mt-2"><strong class="text-ink">Todos:</strong> 11h de descanso entre um dia e outro, no máximo {{ \App\Services\WorkSchedule\Limits::MAX_CONSECUTIVE_DAYS }} dias seguidos (mesmo virando a semana) e, para funcionárias, 2 domingos de folga no mês.</p>
-                    <p class="mt-2 text-xs text-ink-3">Férias, afastamento e feriado trabalhado só avisam.</p>
+                    <p class="mt-2 text-xs text-ink-3">Férias, afastamento, feriado trabalhado e folga a mais na semana só avisam.</p>
                 </details>
 
                 @if ($versions->isNotEmpty())
@@ -1730,15 +1737,16 @@
                         else { m = (B.edge[e] && B.edge[e][d]) || 0; edge += m; }
                         min += m; if (!m) off++;
                         // Folga que conta no máximo (mesma régua da WeeklyRestMaxRule).
-                        if (!m && !isAbsent(e, d) && !isOutside(e, d) && !(d in B.holidays) && (days.includes(d) || knowsEdge)) extra++;
+                        if (!m && !isAbsent(e, d) && !isOutside(e, d) && !(d in B.restFree) && (days.includes(d) || knowsEdge)) extra++;
                     });
                     const cell = $(`tr[data-week="${wi}"] td`, sheetBody);
                     const over = is5x2 && min > B.limits.weekly;
-                    const badOff = is5x2 && (off < B.limits.rest || extra > B.limits.rest);
+                    const fewOff = is5x2 && off < B.limits.rest; // bloqueia
+                    const manyOff = is5x2 && min > 0 && extra > B.limits.rest; // só avisa; semana em branco não conta
                     const neighbor = edge ? ` (com ${fmtHours(edge)} de ${week[0] < days[0] ? B.monthNames.before : B.monthNames.after})` : '';
                     cell.innerHTML = `Semana ${dm(week[0])} a ${dm(week[6])}: <span class="${over ? 'is-bad' : (is5x2 ? 'is-ok' : '')}">${fmtHours(min)}</span>`
                         + (is5x2 ? ` de ${fmtHours(B.limits.weekly)}` : '') + esc(neighbor)
-                        + ` · <span class="${badOff ? 'is-bad' : ''}">${off} folga(s)</span>${is5x2 && extra > B.limits.rest ? ' · o máximo é ' + B.limits.rest : ''}`;
+                        + ` · <span class="${fewOff ? 'is-bad' : (manyOff ? 'is-many' : '')}">${off} folga(s)</span>${manyOff ? ' · o máximo é ' + B.limits.rest : ''}`;
                 });
                 sheetIssues();
             }

@@ -3,6 +3,7 @@
 namespace App\Services\WorkSchedule;
 
 use App\Models\Employee;
+use App\Models\WorkSchedule\GrantedDayOff;
 use App\Models\WorkSchedule\Holiday;
 use App\Models\WorkSchedule\WorkSchedule;
 use App\Models\WorkSchedule\WorkScheduleEntry;
@@ -74,20 +75,22 @@ final class ScheduleContextBuilder
             );
         }
 
-        // Com a folga dos dois lados: a semana que atravessa o mês também conta feriado.
-        $holidays = Holiday::query()
+        // Com a folga dos dois lados: a semana que atravessa o mês também conta
+        // feriado e folga concedida.
+        $namesByDate = fn (string $model) => $model::query()
             ->whereDate('date', '>=', $monthStart->subDays(self::MARGIN_DAYS)->toDateString())
             ->whereDate('date', '<=', $context->monthEnd()->addDays(self::MARGIN_DAYS)->toDateString())
             ->get()
-            ->mapWithKeys(fn (Holiday $h) => [$h->date->toDateString() => $h->name])
+            ->mapWithKeys(fn ($day) => [$day->date->toDateString() => $day->name])
             ->all();
 
         return new ScheduleContext(
-            $monthStart, $context->employees, $shifts, $limits, $holidays,
+            $monthStart, $context->employees, $shifts, $limits, $namesByDate(Holiday::class),
             (bool) $schedule->sector?->work_schedule_compensation,
             $sectorBreak,
             $schedule->sector?->work_schedule_daily_minutes,
             $schedule->sector?->work_schedule_weekly_minutes,
+            $namesByDate(GrantedDayOff::class),
         );
     }
 

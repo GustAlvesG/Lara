@@ -8,13 +8,14 @@ use App\Services\WorkSchedule\ScheduleContext;
 use Carbon\CarbonImmutable;
 
 /**
- * 5x2: as folgas da semana de segunda a domingo são exatamente as da regra
- * (decisão de 28/12/2026) — o mínimo é da WeeklyRestRule; aqui, o máximo.
+ * 5x2: folgas a mais na semana de segunda a domingo. Só AVISA (29/12/2026;
+ * no dia 28/12 bloqueava) — o mínimo é da WeeklyRestRule, que bloqueia.
  *
- * Não contam como folga a mais: férias e afastamento, dia fora do contrato,
- * feriado sem trabalho, e os dias do mês vizinho enquanto o funcionário não
- * tem nada marcado nele (a escala de lá ainda não foi montada). Quem está com
- * o mês inteiro sem dia marcado ganha um bloqueio só, e não um por semana.
+ * Só se confere a semana com pelo menos um dia de trabalho marcado: semana em
+ * branco é escala ainda não montada, não folga. Não contam como folga a mais:
+ * férias e afastamento, dia fora do contrato, feriado sem trabalho, folga
+ * concedida pelo clube (GrantedDayOff) e os dias do mês vizinho enquanto o
+ * funcionário não tem nada marcado nele.
  */
 final class WeeklyRestMaxRule implements ScheduleRule
 {
@@ -25,21 +26,8 @@ final class WeeklyRestMaxRule implements ScheduleRule
                 continue;
             }
 
-            $excess = $this->weeksOverLimit($context, $employee);
-
-            if ($excess === []) {
-                continue;
-            }
-
-            if ($context->ownShiftsOf($employee->id) === []) {
-                yield Issue::block('weekly_rest_max', $employee->id,
-                    'Nenhum dia de trabalho marcado no mês. Se tem cargo de confiança, o RH marca no cadastro e a pessoa sai da escala.');
-
-                continue;
-            }
-
-            foreach ($excess as [$monday, $sunday, $rest, $max, $dates]) {
-                yield Issue::block('weekly_rest_max', $employee->id, sprintf(
+            foreach ($this->weeksOverLimit($context, $employee) as [$monday, $sunday, $rest, $max, $dates]) {
+                yield Issue::warn('weekly_rest_max', $employee->id, sprintf(
                     'Semana de %s a %s: %d folgas; o máximo é %d.',
                     $monday->format('d/m'), $sunday->format('d/m'), $rest, $max,
                 ), $dates);
@@ -51,10 +39,11 @@ final class WeeklyRestMaxRule implements ScheduleRule
     private function weeksOverLimit(ScheduleContext $context, EmployeeProfile $employee): array
     {
         $busy = $context->busyDates($employee->id);
+        $worked = $context->workedDates($employee->id);
         // Meses em que há algo marcado: no vizinho sem nada, folga não se conta.
         $knownMonths = [$context->monthStart->format('Y-m') => true];
 
-        foreach (array_keys($context->workedDates($employee->id)) as $date) {
+        foreach (array_keys($worked) as $date) {
             $knownMonths[substr($date, 0, 7)] = true;
         }
 
@@ -63,12 +52,14 @@ final class WeeklyRestMaxRule implements ScheduleRule
         foreach ($context->weeks() as [$monday, $sunday]) {
             $rest = 0;
             $dates = [];
+            $filled = false;
 
             for ($day = $monday; $day->lte($sunday); $day = $day->addDay()) {
                 $date = $day->toDateString();
+                $filled = $filled || isset($worked[$date]);
 
                 if (isset($busy[$date]) || !isset($knownMonths[substr($date, 0, 7)])
-                    || isset($context->holidays[$date])
+                    || $context->isRestFree($date)
                     || $employee->notEmployedReason($date) !== null || $employee->absenceOn($date) !== null) {
                     continue;
                 }
@@ -83,7 +74,7 @@ final class WeeklyRestMaxRule implements ScheduleRule
             $max = $context->limitsOn($sunday)->restDaysPerWeek;
 
             // Só com folga neste mês: a do vizinho se corrige na escala de lá.
-            if ($rest > $max && $dates !== []) {
+            if ($filled && $rest > $max && $dates !== []) {
                 $weeks[] = [$monday, $sunday, $rest, $max, $dates];
             }
         }

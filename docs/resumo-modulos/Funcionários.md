@@ -79,6 +79,10 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   `limitsOn()`, nunca acima da regra; (4) rascunhos com nome (`work_schedule_drafts`, `saveDraft`/`loadDraft`…),
   cópias da grade: a grade em uso continua em `work_schedule_entries`; (5) prévia do PDF sem publicar
   (`work-schedules.preview`, `pdf.blade.php` com `$version` nulo).
+- **Ajustes de 29/12/2026** (valem sobre o item 2 acima): folga **a mais** (`WeeklyRestMaxRule`) só **avisa**; a
+  semana sem nenhum dia marcado não é conferida (mês em branco não acusa nada); e o RH cadastra **folgas
+  concedidas pelo clube** em Regras da Escala (`granted_days_off`, `GrantedDayOff`, `rules.days-off.*`), que não
+  contam no máximo de quem está de folga nelas — use `ScheduleContext::isRestFree()`. O mínimo continua bloqueando.
 - Aprovação do RH (23/12/2026): setor `submit` → status `pending` (grade travada; `saveGrid`/`applyPattern`
   recusam) → RH `approve` (cria a versão; confere de novo) ou `returnToSector` (motivo obrigatório,
   `return_reason`); o setor pode `recall`. Fila "Aguardando a aprovação do RH" no alto da lista.

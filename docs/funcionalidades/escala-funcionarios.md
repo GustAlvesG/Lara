@@ -39,7 +39,8 @@ O escopo foi reduzido pelo usuário em 21/12/2026:
 | Intervalo por setor (23/12/2026) | Cada setor pode ter **intervalo próprio** (ex.: 1h num, 1h30 noutro), marcado pelo RH em Regras da Escala (`sectors.work_schedule_break_minutes`; nulo = o da regra). Para não furar as outras regras, fica entre o intervalo da regra (o mínimo, `work_schedule_rules.break_minutes`) e o máximo da CLT art. 71 (`Limits::BREAK_MAX`, 2h); os limites do dia e da semana não mudam — com 1h30, o dia de 8h24 vai de 07:00 a 16:54. Dia de outra escala (semana que vira o mês, outro setor) conta com o intervalo do setor dela. |
 | Método manual (22/12/2026) | Além de pintar turnos, a gestão pode **digitar a entrada e a saída** de cada dia (folha por funcionário). O intervalo continua descontado sozinho; as travas e os totais são os mesmos, porque partem dos horários. Não precisa de turno cadastrado. |
 | Férias e afastamento | Só **avisam**. |
-| Máximo de folgas (28/12/2026) | No 5x2 as folgas da semana de segunda a domingo são **exatamente** as da regra (2): nem menos, nem mais. Não contam como folga a mais: férias e afastamento, dia fora do contrato, feriado sem trabalho e os dias do mês vizinho enquanto o funcionário não tem nada marcado nele. |
+| Máximo de folgas (28/12/2026; **só avisa** desde 29/12/2026) | No 5x2, folga a menos na semana de segunda a domingo bloqueia; folga **a mais** que a da regra (3 ou mais) só **avisa** e pede a justificativa no envio. Só se confere a semana com **pelo menos um dia de trabalho marcado**: o setor pode preencher só a última semana de dezembro para montar janeiro. Não contam como folga a mais: férias e afastamento, dia fora do contrato, feriado sem trabalho, **folga concedida pelo clube** e os dias do mês vizinho enquanto o funcionário não tem nada marcado nele. |
+| Folga concedida pelo clube (29/12/2026) | O RH cadastra em Regras da Escala dias específicos (ex.: sexta 01/01/2027) que, para quem está **de folga** neles, não entram no máximo de folgas da semana. Vale para todos os setores. Diferente do feriado, trabalhar nesse dia não gera aviso. No **mínimo** de folgas o dia continua valendo como folga. |
 | Cargo de confiança (28/12/2026) | `employees.trust_position`, marcado pelo RH: horário livre, **fica de fora das escalas** e dispensa o modelo de trabalho. |
 | Limite de horas por setor (28/12/2026) | Cada setor pode ter limite do dia e da semana **menor** que o da regra (`sectors.work_schedule_daily_minutes`, `work_schedule_weekly_minutes`), marcado pelo RH em Regras da Escala. Nulo = o da regra. Nunca acima dela: se uma regra nova baixar o limite, vale o menor dos dois (`Limits::withSectorHours`). A compensação soma o extra sobre o limite do setor. Vale para o 5x2, como os da regra. |
 | Rascunhos (28/12/2026) | A escala guarda vários rascunhos com nome, do setor inteiro, além da grade em uso. |
@@ -59,7 +60,7 @@ a mesma para a conferência na tela e para a publicação.
 | `daily_limit` | Bloqueio | Trabalho do dia acima do limite vigente (8h24). No setor com compensação semanal, acima do limite + o extra da regra (10h24). Sem a marca, se o dia caberia na compensação, a mensagem sugere pedir ao RH. | 5x2 |
 | `weekly_limit` | Bloqueio | Trabalho de segunda a domingo acima do limite vigente (42h). O turno conta na semana do dia em que começa. | 5x2 |
 | `weekly_rest` | Bloqueio | Menos folgas na semana de segunda a domingo do que a regra pede (2). Folga é o dia inteiro sem trabalho: o turno da noite ocupa também o dia seguinte. | 5x2 |
-| `weekly_rest_max` | Bloqueio | Mais folgas na semana de segunda a domingo do que a regra pede (28/12/2026, `WeeklyRestMaxRule`; o que não conta está em "Máximo de folgas" acima). Só acusa se há folga em dia desta escala. Mês inteiro sem dia marcado = um bloqueio só. | 5x2 |
+| `weekly_rest_max` | Aviso | Mais folgas na semana de segunda a domingo do que a regra pede (`WeeklyRestMaxRule`; bloqueava em 28/12/2026 e só avisa desde 29/12/2026; o que não conta está em "Máximo de folgas" acima). Só acusa se há folga em dia desta escala e se a semana tem ao menos um dia marcado; mês em branco não acusa nada. | 5x2 |
 | `shift_length` | Bloqueio | Plantão com mais de 12h de permanência. | 12x36 |
 | `rest_between` | Bloqueio | Descanso entre o fim de um turno e o começo do seguinte: menos de 11h no 5x2 (CLT art. 66) ou de 36h no 12x36. | Todos |
 | `overlap` | Bloqueio | Turnos que se sobrepõem. | Todos |
@@ -91,7 +92,7 @@ domingo que fecha a semana.
 
 ## Fluxo
 
-1. **Regras da Escala** (`funcionarios.escala.regras`): limites com vigência e feriados. A
+1. **Regras da Escala** (`funcionarios.escala.regras`): limites com vigência, feriados e folgas concedidas pelo clube. A
    migration já traz 16/12/2026 (42h, 8h24, 1h, 2 folgas) e 16/12/2027 (40h, 8h, 1h, 2 folgas).
 2. **Turnos** (`funcionarios.escala.editar`): cada setor cadastra os seus turnos (nome, sigla,
    entrada, saída). Saída antes da entrada = o turno passa da meia-noite. Turno com mais de 13h de
@@ -252,7 +253,7 @@ Situação da escala (`work_schedules.status`): `draft` (nunca publicada), `pend
 | `funcionarios.escala.publicar` | **Enviar ao RH** e retirar o envio, nos **próprios setores** (o nome ficou de antes de 23/12/2026, quando o setor publicava sozinho). |
 | `funcionarios.escala.aprovar` | **Aprovar** (publicar) ou **devolver** as escalas enviadas, dos setores que alcança (23/12/2026; para o RH, junto com `todas`). |
 | `funcionarios.escala.todas` | Alcançar **todos** os setores (para o RH). Montar, enviar ou aprovar continua pedindo as de cima. |
-| `funcionarios.escala.regras` | Limites com vigência e feriados. |
+| `funcionarios.escala.regras` | Limites com vigência, feriados e folgas concedidas pelo clube. |
 
 O item de menu **Escalas** pede `acessar-escalas` (qualquer uma das cinco, `Permissions::ANY_OF`).
 A régua de setor fica em `App\Services\WorkSchedule\ScheduleAccess`: cada um alcança os setores em
@@ -271,6 +272,7 @@ setor. Setores de acesso total (Gerência, Diretoria, TI) têm `todas`.
 | `work_schedule_drafts` | Rascunhos guardados (28/12/2026): `name`, `entries` (JSON com `employee_id`, `date`, `shift_id`, `start`, `end`, `compensation`), `is_backup`, `created_by`, `updated_by`. |
 | `sectors.work_schedule_compensation` | Setor com acordo de compensação semanal (boolean, padrão falso). Gravado só em `PUT /funcionarios/escalas/regras/compensacao` (`work-schedules.rules.compensation.update`, permissão `funcionarios.escala.regras`). Lido pelo `ScheduleContextBuilder` → `ScheduleContext::$weeklyCompensation` → `Limits::dailyCap()`. Vale na hora para os rascunhos; versão publicada não muda. |
 | `holidays` | `date` (única), `name`. É o primeiro calendário de feriados do Lara. O `App\Support\BusinessDays` continua sem usá-lo. |
+| `granted_days_off` | Folgas concedidas pelo clube (29/12/2026): `date` (única), `name`. Gravada só em `POST`/`DELETE /funcionarios/escalas/regras/folgas-concedidas` (`work-schedules.rules.days-off.store`/`.destroy`, permissão `funcionarios.escala.regras`). Lida pelo `ScheduleContextBuilder` → `ScheduleContext::$grantedDaysOff` → `isRestFree()`. Vale na hora para os rascunhos; versão publicada não muda. Na grade, ponto verde no dia. |
 | `work_shifts` | Turnos do setor: `code` (sigla de até 4), `start_time`/`end_time` (`HH:MM`), `active`. |
 | `work_schedules` | Uma por `sector_id` + `month` (1º dia do mês). `status`, `current_version`. Envio ao RH (23/12/2026): `submitted_by/at`, `submit_justification`, `submit_change_reason` (só enquanto `pending`); última devolução: `returned_by/at`, `return_reason` (some no envio seguinte). |
 | `work_schedule_entries` | Dia de trabalho do rascunho: `employee_id`, `date`, `work_shift_id`, horários copiados. Dia sem linha = folga. `work_shift_id` nulo = horário digitado (método manual, 22/12/2026). `compensation_minutes` (21/12/2026, padrão 0): ajuste da saída do dia marcado como compensação; `end_time` já vem ajustado. O snapshot da versão leva `compensation` em cada dia. |
@@ -282,8 +284,7 @@ Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 `2026_12_21_100300_add_compensation_to_work_schedule_entries` (idempotente),
 `2026_12_23_100000_add_break_minutes_to_sectors` (idempotente),
 `2026_12_23_100200_add_approval_to_work_schedules` (idempotente),
-`2026_12_28_130000_add_trust_position_to_employees`, `2026_12_28_130100_add_hour_limits_to_sectors` e
-`2026_12_28_130200_create_work_schedule_drafts_table` (idempotentes).
+`2026_12_28_130000_add_trust_position_to_employees`, `2026_12_28_130100_add_hour_limits_to_sectors` `2026_12_28_130200_create_work_schedule_drafts_table` e `2026_12_29_100000_create_granted_days_off_table` (idempotentes).
 
 ## Implantação
 
@@ -297,16 +298,15 @@ Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 5. O RH completa o **modelo de trabalho** e o **sexo** dos funcionários, de vários de uma vez em
    **Funcionários › Completar modelo e sexo** (`/funcionarios/completar`), pela ficha ou pela
    planilha. Sem isso, a escala de quem não tem esses dados não publica.
-6. Cadastrar os feriados do ano em **Regras da Escala** (com o máximo de folgas, a folga em feriado não
-   cadastrado conta como folga a mais e bloqueia).
-7. Desde 28/12/2026: marcar **Cargo de confiança** em quem tem horário livre. Sem a marca, quem é 5x2 e está
-   sem nenhum dia marcado bloqueia o envio.
+6. Cadastrar os feriados do ano e as folgas concedidas pelo clube em **Regras da Escala** (a folga num dia
+   não cadastrado conta como folga a mais e avisa).
+7. Desde 28/12/2026: marcar **Cargo de confiança** em quem tem horário livre, para a pessoa sair da escala.
 
 ## Referência técnica
 
 - Motor, puro e sem banco: `App\Services\WorkSchedule\{ScheduleValidator, ValidationResult, Issue, ScheduleContext, EmployeeProfile, WorkedShift, Limits, WorkTime, PatternGenerator, Fmt}` e `Rules\*`
 - Banco: `ScheduleContextBuilder` (monta o contexto), `WorkScheduleService` (**único caminho de gravação**: `open`, `saveGrid`, `applyPattern`, `saveDraft`, `updateDraft`, `loadDraft`, `deleteDraft`, `submit`, `recall`, `approve`, `returnToSector`), `ScheduleAccess`
-- Models: `App\Models\WorkSchedule\{WorkSchedule, WorkScheduleEntry, WorkScheduleDraft, WorkScheduleVersion, WorkShift, WorkScheduleRule, Holiday}`
+- Models: `App\Models\WorkSchedule\{WorkSchedule, WorkScheduleEntry, WorkScheduleDraft, WorkScheduleVersion, WorkShift, WorkScheduleRule, Holiday, GrantedDayOff}`
 - Controllers: `App\Http\Controllers\WorkSchedule\{WorkScheduleController, WorkShiftController, WorkScheduleRuleController, MyWorkScheduleController}`
 - Telas: `resources/views/work-schedules/*` (o PDF usa `pdf.blade.php`, com CSS próprio para o dompdf)
 - Notificação: `App\Notifications\WorkSchedulePublished` (canal `database`, como os avisos) — desligada desde 21/12/2026 por `WorkScheduleService::NOTIFY_ON_PUBLISH`
