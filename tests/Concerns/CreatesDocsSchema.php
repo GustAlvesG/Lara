@@ -34,6 +34,9 @@ trait CreatesDocsSchema
             'database/migrations/2026_12_01_110000_add_repository_source_to_docs.php',
             'database/migrations/2026_12_02_100000_add_source_seen_to_doc_collections.php',
             'database/migrations/2026_12_03_100000_create_doc_attachments_table.php',
+            'database/migrations/2026_12_29_120000_add_package_to_docs.php',
+            // O Logout consulta as sessões da Plataforma (SsoBroker::handleLogout).
+            'database/migrations/2026_12_28_120000_create_sso_sessions_table.php',
         ]]);
 
         $this->shareSqliteWithUserConnection();

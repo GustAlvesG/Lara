@@ -37,6 +37,13 @@ busca nelas por `GET /api/docs/search`, com a mesma régua da tela.
   linguagem nova = import + `registerLanguage`) e `.doc-prose`/`.doc-callout`/`.hljs-*` no fim de
   `app.css`. O Alpine do editor fica no Blade (como no Disparo), porque módulo do Vite roda depois
   do `Alpine.start()`. Mexeu → `npm run build`.
+- **Importar pacote** (`App\Services\Docs\Package`, desde 29/12/2026): vários `.md` ou um `.zip` →
+  documentações, links e conjunto. `check` não grava; `store` refaz o plano e compara a
+  `fingerprint`. Identidade do reenvio em `docs.package_key` (nunca `source_path`: trava a edição e o
+  deploy arquivaria). Três regras que não se afrouxam: edição feita pela tela é mantida por padrão,
+  "quem lê" que falta nunca vira Geral, e o reenvio não muda quem lê a documentação que já existe.
+  Mudou o formato da ficha → atualize os prompts citados em `docs/funcionalidades/docs.md`.
+- **Rascunho pode estar num conjunto** (guarda o lugar); toda tela de leitura do conjunto o filtra.
 - **Senha no texto só avisa**, e o aviso nunca repete o trecho (`SecretScanner`).
 - **IA**: mudou `/api/docs/search` ou a régua → atualize
   `docs/funcionalidades/lara-ia-consultas.md` e gere prompt em `docs/prompts/IA/`.

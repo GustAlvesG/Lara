@@ -70,6 +70,7 @@ use App\Http\Controllers\Docs\DocAttachmentController;
 use App\Http\Controllers\Docs\DocCollectionController;
 use App\Http\Controllers\Docs\DocController;
 use App\Http\Controllers\Docs\DocHistoryController;
+use App\Http\Controllers\Docs\DocImportController;
 use App\Http\Controllers\Docs\DocProgressController;
 use App\Http\Controllers\EmailCampaign\EmailCampaignController;
 use App\Http\Controllers\EmailCampaign\EmailSuppressionController;
@@ -927,7 +928,7 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
     // Ler não pede permissão (a régua é o setor da documentação, conferida no
     // controller); escrever pede `escrever-documentacoes` (editar OU
     // gerenciar). As rotas fixas vêm antes de `{doc}` (slug): `nova`,
-    // `conjuntos`, `previa`, `imagens` e `buscar-links` são palavras
+    // `conjuntos`, `previa`, `imagens`, `buscar-links` e `importar` são palavras
     // reservadas no Doc::uniqueSlug.
     Route::prefix('documentacoes')->name('club-docs.')->group(function () {
         Route::get('/', [DocController::class, 'index'])->name('index');
@@ -939,6 +940,7 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
                 Route::get('/novo', 'create')->name('create');
                 Route::post('/', 'store')->name('store');
                 Route::get('/{collection}/editar', 'edit')->name('edit');
+                Route::post('/{collection}/publicar', 'publishDrafts')->name('publish');
                 Route::put('/{collection}', 'update')->name('update');
             });
             Route::delete('/{collection}', 'destroy')->middleware('can:' . P::DOCUMENTACOES_GERENCIAR)->name('destroy');
@@ -951,6 +953,13 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
             Route::post('/previa', 'preview')->name('preview');
             Route::post('/imagens', 'uploadImage')->name('images.store');
             Route::get('/buscar-links', 'linkSearch')->name('link-search');
+        });
+
+        // Várias documentações de uma vez, com os links e o conjunto.
+        Route::middleware('can:escrever-documentacoes')->prefix('importar')->name('import.')->controller(DocImportController::class)->group(function () {
+            Route::get('/', 'create')->name('create');
+            Route::post('/conferir', 'check')->name('check');
+            Route::post('/', 'store')->name('store');
         });
 
         Route::prefix('/{doc}')->group(function () {

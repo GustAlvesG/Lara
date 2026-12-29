@@ -37,6 +37,22 @@
             </div>
         </section>
 
+        @if ($drafts->isNotEmpty())
+            <section class="flex flex-wrap items-center justify-between gap-3 rounded-card bg-warn-soft px-5 py-4">
+                <div class="min-w-0 flex-1 text-sm text-ink-2">
+                    <p class="font-bold text-warn">{{ $drafts->count() === 1 ? '1 rascunho neste conjunto' : $drafts->count() . ' rascunhos neste conjunto' }}</p>
+                    <p class="mt-1">
+                        @foreach ($drafts as $draft)<a href="{{ route('club-docs.show', $draft) }}" class="font-bold text-grena-ink hover:underline">{{ $draft->title }}</a>@if (! $loop->last), @endif @endforeach
+                    </p>
+                    <p class="mt-1 text-xs text-ink-3">Só quem edita vê. Publicados, aparecem aqui para quem lê, no lugar deles na ordem.</p>
+                </div>
+                <form method="POST" action="{{ route('club-docs.collections.publish', $collection) }}" onsubmit="return confirm('Publicar os rascunhos deste conjunto?')">
+                    @csrf
+                    <x-primary-button><x-icon name="check" /> {{ $drafts->count() === 1 ? 'Publicar rascunho' : 'Publicar todos' }}</x-primary-button>
+                </form>
+            </section>
+        @endif
+
         @if ($docs->isEmpty())
             <x-empty-state icon="doc">
                 Nenhuma documentação deste conjunto está publicada para você.

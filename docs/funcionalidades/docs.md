@@ -24,11 +24,13 @@ Menu **Docs** (`App\View\Navigation`), prefixo `/documentacoes`, rotas `club-doc
 | Conjuntos (lista, conjunto) | `club-docs.collections.index`, `.show` | Todos (cada um vê só o que lê) |
 | Novo / editar conjunto | `club-docs.collections.create`, `.edit` | `escrever-documentacoes` |
 | Excluir conjunto | `club-docs.collections.destroy` | `documentacoes.gerenciar` |
+| Importar pacote (enviar e conferir, gravar) | `club-docs.import.create`, `.check`, `.store` | `escrever-documentacoes` |
+| Publicar os rascunhos de um conjunto | `club-docs.collections.publish` | `escrever-documentacoes`, só os que a pessoa edita |
 | Apoio do editor: prévia, busca de links, imagens | `club-docs.preview`, `club-docs.link-search`, `club-docs.images.store` | `escrever-documentacoes` |
 | Imagem | `club-docs.images.show` | Logado |
 | Progresso, concluir, desmarcar | `club-docs.progress`, `club-docs.complete`, `club-docs.reopen` | Quem lê |
 
-`nova`, `conjuntos`, `previa`, `imagens` e `buscar-links` são rotas fixas antes de `{doc}`: o
+`nova`, `conjuntos`, `previa`, `imagens`, `buscar-links` e `importar` são rotas fixas antes de `{doc}`: o
 `Doc::uniqueSlug` nunca gera esses slugs (`Doc::RESERVED_SLUGS`). O slug nasce do título e **não
 muda** quando o título muda.
 
@@ -63,9 +65,10 @@ Ler não pede permissão. Setor com acesso total (TI, Gerência, Diretoria) alca
 
 ## Modelo de dados
 
-Migrations `2026_12_01_100000_create_docs_tables.php` e
+Migrations `2026_12_01_100000_create_docs_tables.php`,
 `2026_12_01_110000_add_repository_source_to_docs.php` (`docs.source_path`,
-`doc_collections.source_key`), idempotentes, nomes de índice curtos, sem FK para `users`, que
+`doc_collections.source_key`) e `2026_12_29_120000_add_package_to_docs.php` (`docs.package_key`,
+`package_version_id`, `package_hash` e `doc_collections.package_key`), idempotentes, nomes de índice curtos, sem FK para `users`, que
 vive noutra conexão.
 
 | Tabela | O que guarda |
@@ -196,10 +199,80 @@ as duas versões. Versões em formatos diferentes ganham um aviso.
 
 ## Conjuntos (`DocCollectionController`)
 
-Sem setor próprio: cada pessoa vê só as documentações do conjunto que lê (rascunho não entra), e o
-conjunto sem nenhuma some para quem não escreve. Ao salvar, documentações que quem monta não
+Sem setor próprio: cada pessoa vê só as documentações do conjunto que lê, e o conjunto sem nenhuma
+some para quem não escreve. Desde 29/12/2026 **rascunho pode estar no conjunto**: guarda o lugar na
+ordem, não aparece na leitura nem no progresso, e quem edita vê o quadro "rascunhos neste conjunto"
+com **Publicar todos** (`club-docs.collections.publish`). Ao salvar, documentações que quem monta não
 enxerga e já estavam no conjunto ficam, no fim, na ordem de antes. A leitura aberta pelo conjunto
 leva `?conjunto=slug` e ganha "x de y", Anterior e Próxima.
+
+## Importar pacote (`DocImportController`, `App\Services\Docs\Package`)
+
+Desde 29/12/2026. Recebe de uma vez os `.md` de um assunto (soltos ou num `.zip`, com as imagens),
+cria as documentações, liga os links entre elas e monta o conjunto na ordem. Sem permissão nova:
+vale `escrever-documentacoes`.
+
+**Dois passos, mesmos arquivos.** `check` confere e devolve o plano, sem gravar nada; `store` recebe
+os arquivos de novo mais o plano ajustado (campo `plan`, em JSON). Entre um e outro os arquivos ficam
+no navegador, nunca no servidor. A `fingerprint` do plano cobre o conteúdo e a versão atual de cada
+documentação: se algo mudou no meio, a importação é recusada e a pessoa confere de novo.
+
+| Classe | O que faz |
+|---|---|
+| `DocPackageReader` | Lê os envios. O zip é lido em memória, sem extrair para o disco: até 300 arquivos, 2 MB por `.md`, 5 MB por imagem, 60 MB descompactado. Converte Windows-1252 e ignora (avisando) outros tipos |
+| `DocPackageParser` | Entende o pacote sem tocar no banco: ficha, tabela do README, ordem, links e imagens |
+| `DocPackageImporter` | `analyze` (plano) e `import` (grava pelo `DocWriter`, numa transação: tudo ou nada) |
+
+**Formato** (o que o prompt `docs/prompts/docs-documentar-no-padrao-prompt.md` manda gerar):
+
+- Ficha no topo de cada `.md`: `titulo`, `resumo`, `quem_le`, `tags` (e `ordem`, opcional). Na falta,
+  a tabela "Arquivo | Título | Resumo | Quem lê | Tags" do README; na falta, o `#` do começo ou o nome
+  do arquivo, e o primeiro parágrafo.
+- `README.md` com `pacote`, `conjunto` e `descricao`; não vira documentação. O `pacote` também vale na
+  ficha de um `.md`. Sem nenhum dos dois, a tela pede o nome do conjunto, e a chave sai dele.
+- Ordem: número do nome do arquivo; depois a tabela do README; depois o nome.
+
+**Links.** `[x](02-outro.md#secao)` (e por referência, e `<a href>`), fora de código, vira
+`pacote:outro#secao` e, ao gravar, `doc:slug#secao`. Duas passadas: todas as documentações nascem
+antes (rascunho sem setor) e só depois entram os textos. Vale também para arquivo já importado que
+não veio neste envio. Sem destino, fica `pacote:…` no `source` e só o texto na leitura; quando o
+arquivo chegar, a documentação aparece como "Atualizada" e o link é refeito. A conferência avisa de
+arquivo que não veio, seção que não existe e destino que parte dos leitores não lê.
+
+**Imagens.** A do pacote vai para o FTP com nome tirado do conteúdo (UUID v5): reenviar a mesma não
+muda o texto nem sobe de novo. A que faltar, ou `![x](PRINT: y)`, vira o quadro "Print pendente". As
+imagens sobem antes da transação: com o FTP fora, 503 e nada é gravado.
+
+**Reenvio.** `docs.package_key` = `<pacote>/<arquivo sem número>`; renumerar não duplica.
+
+| Estado | Quando | Padrão |
+|---|---|---|
+| Nova | Não existe (ou foi excluída antes: a chave passa para a nova) | Importar |
+| Sem mudança | `package_hash` igual | Manter |
+| Atualizada | O arquivo mudou e ninguém editou pela tela | Atualizar |
+| Editada pela tela | O arquivo mudou e a versão atual não é a `package_version_id` | **Manter a da tela** (decisão do usuário); mantida, só volta a perguntar se o arquivo mudar de novo |
+| Sem permissão | A pessoa não edita a que existe | Travada, sem título nem link |
+
+Arquivada fica como está, a não ser que a pessoa escolha atualizar. Arquivo que não veio só gera
+aviso; nada se apaga.
+
+**Quem lê** nunca vira Geral sozinho: ficha sem `quem_le` ou com setor que não existe exige escolha.
+Na documentação que já existe vale quem lê no Lara, e a ficha diferente só gera aviso (alguém pode
+tê-la restringido pela tela). Quem só edita põe apenas os próprios setores.
+
+**Situação**: publicada direto (decisão do usuário). Texto com cara de senha (`SecretScanner`) vem
+marcado como rascunho; a pessoa pode trocar.
+
+**Conjunto**: `doc_collections.package_key`. Já existe → nome e descrição da tela valem. Com o pacote
+completo, a ordem é a do pacote e o que foi posto à mão fica no fim; com envio parcial, a ordem fica.
+O que alguém tirou do conjunto não volta (`source_seen`).
+
+**Não use `source_path`** para isto: ele trava a edição, e o `docs:sync-repo` arquivaria a
+documentação no deploy.
+
+**Limites do PHP**: `max_file_uploads` (20, por padrão) descarta o excesso em silêncio; a tela manda o
+`file_count`, o servidor confere, e acima disso é preciso usar `.zip`. O tamanho é o menor entre
+`upload_max_filesize` e `post_max_size`; o proxy (nginx, `client_max_body_size`) também pode limitar.
 
 ## Documentações do repositório (`docs:sync-repo`)
 
@@ -260,17 +333,20 @@ formato da resposta → atualize lá e gere o prompt para o agent da VM da IA
 O site Next.js e o Monitor de Acesso (app da guarita) documentam a si mesmos no Docs. Não existe
 API de escrita: o agent de cada sistema escreve os `.md` em `docs/lara-docs/` no próprio
 repositório. Lá fica também um README com título, resumo, quem lê, tags, ordem de leitura e
-prints pendentes. A TI cria cada documentação pela tela (**Abrir arquivo .md**) e monta o
-conjunto. Prompts: `docs/prompts/NextJS/docs-documentacao-do-site-prompt.md` e
+prints pendentes. A TI envia a pasta inteira em **Docs › Importar pacote** (ver acima). Prompts: `docs/prompts/NextJS/docs-documentacao-do-site-prompt.md` e
 `docs/prompts/LaraExternos/docs-documentacao-monitor-acesso-prompt.md`. Para qualquer outro
 assunto (procedimento, sistema, solução de problemas), use o prompt genérico
 `docs/prompts/docs-documentar-no-padrao-prompt.md`, com os campos a preencher. Mudou o formato que
-o Docs aceita (tags do sanitizador, linguagens de código, quadros), ajuste os três.
+o Docs aceita (tags do sanitizador, linguagens de código, quadros, ficha do pacote), ajuste os três.
+
+Em 29/12/2026 só o genérico foi passado para o formato do pacote, por decisão do usuário. Os do site e
+do Monitor de Acesso ainda pedem a tabela no README, que a importação também lê (sem `pacote`, a tela
+pergunta o nome do conjunto).
 
 ## Testes
 
 `tests/Feature/Docs/*` (conteúdo, régua e telas, histórico e progresso, links e conjuntos, API,
-documentações do repositório, importação do site antigo, anexos)
+documentações do repositório, importação do site antigo, anexos, importar pacote)
 e `tests/Unit/Docs/DocDiffAndSecretsTest`. O banco é montado por `tests/Concerns/CreatesDocsSchema`
 (acesso de verdade + a migration do módulo; `withoutVite()`, para não depender do build local).
 

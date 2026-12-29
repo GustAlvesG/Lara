@@ -1,6 +1,6 @@
 ---
 modulo: Docs
-palavras: documentação, documentacao, docs, tutorial, procedimento, processo, passo a passo, manual, instrução, como funciona, backup, servidor, configuração, wiki, base de conhecimento, artigo, ler, leitura, concluída, concluir, progresso, conjunto, trilha, assunto, tag, setor, histórico, versão, versão antiga, comparar, restaurar, markdown, html, código, script, comando, tabela, quadro de atenção, link para outra documentação, imagem, print, rascunho, arquivar, quem leu
+palavras: documentação, documentacao, docs, tutorial, procedimento, processo, passo a passo, manual, instrução, como funciona, backup, servidor, configuração, wiki, base de conhecimento, artigo, ler, leitura, concluída, concluir, progresso, conjunto, trilha, assunto, tag, setor, histórico, versão, versão antiga, comparar, restaurar, markdown, html, código, script, comando, tabela, quadro de atenção, link para outra documentação, imagem, print, rascunho, arquivar, quem leu, importar, importar pacote, enviar vários arquivos, zip, upload, várias documentações, links automáticos, print pendente
 ---
 
 # Docs — guia de uso
@@ -14,10 +14,10 @@ Ler não pede permissão: todo mundo que entra no Lara vê as documentações **
 | Para | Permissão (como aparece na tela Setores) |
 |---|---|
 | Ler as documentações gerais e as do seu setor, marcar como concluída, ver o histórico | Nenhuma: é de todo mundo |
-| Escrever documentações novas, editar as gerais e as dos seus setores, restaurar uma versão antiga, montar conjuntos | Docs › Escrever e editar as documentações gerais e as dos próprios setores, e montar conjuntos |
+| Escrever documentações novas, editar as gerais e as dos seus setores, restaurar uma versão antiga, importar um pacote, montar conjuntos | Docs › Escrever e editar as documentações gerais e as dos próprios setores, e montar conjuntos |
 | Ler e editar documentações de qualquer setor, arquivar, excluir, excluir conjuntos e ver quem leu | Docs › Documentações de qualquer setor: ler, editar, arquivar, excluir e ver quem leu |
 
-Quem libera é a TI ou a Gerência, na tela **Setores** (ou só para uma pessoa, na tela **Usuários**); o coordenador do setor pede a liberação e coloca a equipe no setor pela tela **Meu setor**. Sem a permissão de escrever, o item **Nova documentação** não aparece no menu.
+Quem libera é a TI ou a Gerência, na tela **Setores** (ou só para uma pessoa, na tela **Usuários**); o coordenador do setor pede a liberação e coloca a equipe no setor pela tela **Meu setor**. Sem a permissão de escrever, os itens **Nova documentação** e **Importar pacote** não aparecem no menu.
 
 ## Guias de uso e documentação técnica do Lara
 <!-- telas: club-docs.collections.index -->
@@ -72,6 +72,34 @@ No menu **Docs › Nova documentação** (ou no botão **Nova documentação** d
 O endereço da documentação é criado a partir do título e não muda depois, mesmo que o título mude.
 
 Se o texto tiver algo parecido com uma senha ou um token, O Lara salva mas avisa a linha. Senha de verdade fica no cofre de senhas: troque por `********`. Lembre que a versão salva fica no histórico, então troque também a senha que vazou.
+
+## Importar várias documentações de uma vez
+<!-- telas: club-docs.import.create -->
+
+Quando um assunto tem vários arquivos `.md` (por exemplo, os que o Claude gera), não precisa criar um por um. Em **Docs › Importar pacote**, O Lara cria todas as documentações, faz os links entre elas e monta o conjunto na ordem de leitura.
+
+1. Arraste os arquivos para a tela, ou clique para escolher. Pode ser um `.zip` com a pasta inteira. Junte o `README.md` e as imagens, se houver.
+2. Clique em **Conferir**. Nada é gravado ainda.
+3. Se aparecer **Nome do conjunto**, digite e clique em **Conferir** de novo. Se já importou esse pacote antes, use o mesmo nome.
+4. Confira cada documentação: título, resumo, **Quem lê**, tags e situação. Os avisos em amarelo mostram o que merece atenção: link para arquivo que não veio, print que falta, algo parecido com senha. **Ver o texto** mostra o conteúdo.
+5. Clique em **Importar**. Entra tudo ou nada: se algo falhar, nenhuma documentação é criada pela metade.
+
+Para os links saírem sozinhos, o texto precisa citar o outro arquivo pelo nome, como em `[como restaurar](02-restaurar.md)`. A ordem do conjunto vem do número no começo do nome dos arquivos.
+
+Se a ficha do arquivo não diz quem lê, ou cita um setor que não existe, você precisa escolher antes de importar. Arquivo com algo parecido com senha vem marcado como **Rascunho**.
+
+## Reenviar um pacote atualizado
+<!-- telas: club-docs.import.create -->
+
+Mudou algum arquivo? Envie o pacote de novo em **Docs › Importar pacote** (inteiro, ou só o que mudou junto com o `README.md`). O Lara reconhece cada documentação pelo nome do arquivo, sem contar o número, e mostra a situação:
+
+- **Nova**: será criada.
+- **Atualizada**: o arquivo mudou; vira uma versão nova, e a anterior fica no **Histórico**.
+- **Sem mudança**: fica como está.
+- **Editada pela tela**: alguém corrigiu no Lara depois da última importação. A correção é mantida. Para trocar pelo arquivo, escolha **Atualizar com o arquivo**.
+- **Sem permissão**: já existe e você não pode editá-la.
+
+Quem lê continua como está no Lara, mesmo que o arquivo diga outra coisa. Documentação que não veio no envio não é apagada.
 
 ## Usar o editor: código, tabela, quadros, imagem e link
 <!-- telas: club-docs.create -->
@@ -130,7 +158,7 @@ Na leitura, **Histórico** mostra todas as versões, com quem salvou, quando e o
 
 Na tela **Docs › Conjuntos** ficam as documentações agrupadas por assunto (ex.: "Backups"), com o seu progresso em cada conjunto. Ao abrir um conjunto, as documentações aparecem em ordem; **Começar** ou **Continuar** abre a primeira que você ainda não concluiu. Lendo pelo conjunto, a leitura ganha **Anterior** e **Próxima**.
 
-Para montar um, quem escreve documentações clica em **Novo conjunto**, dá título e descrição e acrescenta as documentações buscando pelo título. As setas mudam a ordem e o **x** tira a documentação do conjunto. Rascunhos não entram: publique antes.
+Para montar um, quem escreve documentações clica em **Novo conjunto**, dá título e descrição e acrescenta as documentações buscando pelo título. As setas mudam a ordem e o **x** tira a documentação do conjunto. Um rascunho pode entrar: ele guarda o lugar, mas só aparece para quem lê depois de publicado. Ao abrir o conjunto, quem edita vê os rascunhos dele e pode clicar em **Publicar todos**.
 
 Cada pessoa vê, de um conjunto, só as documentações que pode ler. Por isso as de outros setores que já estavam lá continuam no conjunto quando você o edita, mesmo sem aparecerem para você.
 
@@ -160,6 +188,11 @@ Editar pede a permissão de escrever documentações, e só vale para as gerais 
 <!-- telas: club-docs.create -->
 
 Pode. Na aba **Markdown**, cole o texto ou use **Abrir arquivo .md**. Tabelas, listas, código com três crases e a linguagem (ex.: ```` ```powershell ````) funcionam.
+
+### Importei um pacote e aparece "Print pendente"
+<!-- telas: club-docs.import.create -->
+
+O texto pede uma imagem que não veio no pacote. Salve o print com o nome que o texto pede, na pasta `prints`, e reenvie o `.zip`. Ou abra a documentação, clique em **Editar** e coloque a imagem no lugar do aviso.
 
 ### Onde estão as documentações do site antigo (docs.clubedosfuncionarios.com.br)?
 <!-- telas: club-docs.index -->

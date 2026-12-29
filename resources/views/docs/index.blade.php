@@ -24,6 +24,7 @@
             @if ($canWrite)
                 <x-slot:actions>
                     <x-secondary-button-a href="{{ route('club-docs.collections.index') }}"><x-icon name="list" /> Conjuntos</x-secondary-button-a>
+                    <x-secondary-button-a href="{{ route('club-docs.import.create') }}"><x-icon name="download" class="h-4 w-4 rotate-180" /> Importar pacote</x-secondary-button-a>
                     <x-primary-button-a href="{{ route('club-docs.create') }}"><x-icon name="plus" /> Nova documentação</x-primary-button-a>
                 </x-slot:actions>
             @endif

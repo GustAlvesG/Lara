@@ -42,11 +42,11 @@ class Doc extends Model
     public const VISIBILITY_GENERAL = 'general';
     public const VISIBILITY_SECTORS = 'sectors';
 
-    public const RESERVED_SLUGS = ['nova', 'conjuntos', 'previa', 'imagens', 'buscar-links'];
+    public const RESERVED_SLUGS = ['nova', 'conjuntos', 'previa', 'imagens', 'buscar-links', 'importar'];
 
     protected $fillable = [
         'slug', 'title', 'summary', 'search_text', 'status', 'visibility',
-        'current_version_id', 'major_version_id', 'versions_count', 'legacy_id', 'source_path',
+        'current_version_id', 'major_version_id', 'versions_count', 'legacy_id', 'source_path', 'package_key',
         'created_by', 'updated_by', 'published_at',
     ];
 

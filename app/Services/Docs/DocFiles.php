@@ -66,6 +66,17 @@ class DocFiles
         return $name;
     }
 
+    /**
+     * Grava com o nome dado (Importar pacote: o nome sai do conteúdo). A
+     * imagem que já está lá não sobe de novo.
+     */
+    public static function storeImageAs(string $name, string $contents): void
+    {
+        if (! self::disk()->exists(self::imagePath($name))) {
+            self::disk()->put(self::imagePath($name), $contents);
+        }
+    }
+
     public static function imageUrl(string $file): string
     {
         return route('club-docs.images.show', $file, false);

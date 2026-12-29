@@ -278,6 +278,7 @@ final class Navigation
                         'active' => ['club-docs.index', 'club-docs.show', 'club-docs.edit', 'club-docs.history*', 'club-docs.compare', 'club-docs.readers']],
                     ['route' => 'club-docs.collections.index', 'label' => 'Conjuntos', 'active' => 'club-docs.collections.*'],
                     ['route' => 'club-docs.create', 'label' => 'Nova documentação', 'permission' => 'escrever-documentacoes'],
+                    ['route' => 'club-docs.import.create', 'label' => 'Importar pacote', 'permission' => 'escrever-documentacoes'],
                 ],
             ],
             // Plataforma (Django) com o login do Lara (28/12/2026): o item leva

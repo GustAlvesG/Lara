@@ -16,23 +16,48 @@
 
 O Lara é o sistema interno do clube. O módulo **Docs** do Lara reúne a documentação dos processos e sistemas do clube. Cada documentação é **geral**, para todos os funcionários, ou de **setores**, e aí só quem está no setor lê. O Docs guarda o histórico de versões e tem tags, conjuntos (documentações em ordem de leitura) e busca. O HAL, a IA do Lara, responde às perguntas dos funcionários a partir dessas documentações. Por isso o texto precisa ser correto, completo e fácil de achar.
 
-Você **não publica nada**. Você entrega os arquivos Markdown e uma ficha de cada um. Uma pessoa com permissão cria cada documentação no Lara em **Docs › Nova documentação › aba Markdown › Abrir arquivo .md** e publica.
+Você **não publica nada**. Você entrega um **pacote**: os arquivos Markdown, cada um com a sua ficha no topo, e um `README.md` que identifica o conjunto. Uma pessoa com permissão envia tudo de uma vez em **Docs › Importar pacote** (os arquivos soltos ou a pasta num `.zip`), confere e importa. O Lara cria as documentações, liga os links entre elas e monta o conjunto. Por isso o formato abaixo precisa ser seguido à risca.
 
 ## O que entregar
 
 1. **Um arquivo `.md` por documentação**, com nome em kebab-case. Se houver mais de um, numere na ordem de leitura (`01-visao-geral.md`, `02-…`). Num repositório, salve em `docs/lara-docs/`; numa conversa, entregue cada arquivo num bloco separado.
    - **Uma documentação = um assunto que alguém procura sozinho.** Se o texto passar de umas 15 telas ou misturar públicos (técnico e uso), divida.
    - Para quem opera e para a TI, faça documentações separadas: o setor de cada uma é diferente.
-2. **Uma ficha** (num repositório, em `docs/lara-docs/README.md`) com uma linha por arquivo:
+   - O nome do arquivo, sem o número, é a identidade da documentação no Lara. Numa atualização, **mantenha os nomes**: mudar só o número da frente muda a ordem; mudar o resto do nome cria outra documentação.
+2. **Uma ficha no topo de cada arquivo**, antes de qualquer texto:
 
-   | Arquivo | Título | Resumo (1 frase, até 300 caracteres) | Quem lê | Tags |
-   |---|---|---|---|---|
+   ```markdown
+   ---
+   titulo: Backup das VMs no Veeam
+   resumo: Como o backup das VMs roda toda noite e como conferir se deu certo.
+   quem_le: TI
+   tags: veeam, backup, procedimento
+   ---
 
-   Depois da tabela, inclua:
-   - a **ordem de leitura**, quando houver mais de uma documentação: com ela se monta um conjunto no Lara;
-   - os **prints pendentes** (ver "Imagens");
-   - os **links entre arquivos** que precisam ser refeitos no Lara;
-   - os pontos marcados **"A confirmar"**.
+   O backup das VMs do clube roda no Veeam, toda noite…
+   ```
+
+   - `titulo`: até 200 caracteres. `resumo`: uma frase, até 300 caracteres.
+   - `quem_le`: `Geral` ou o nome do setor como está no Lara; mais de um, separados por vírgula (`Portaria, Atendimento`). Não junte `Geral` com setor.
+   - `tags`: separadas por vírgula.
+   - Um campo por linha, sem quebrar o valor em duas linhas.
+3. **Um `README.md`** na mesma pasta, com a identificação do pacote no topo. Ele não vira documentação:
+
+   ```markdown
+   ---
+   pacote: backup-veeam
+   conjunto: Backup do clube
+   descricao: Rotina, conferência e restauração dos backups.
+   ---
+   ```
+
+   - `pacote`: um identificador curto em kebab-case, só deste assunto (nunca `docs` nem `lara-docs`). É por ele que o Lara reconhece um reenvio: **numa atualização, repita o mesmo**.
+   - `conjunto`: o nome que aparece em **Docs › Conjuntos**. `descricao`: uma frase.
+
+   Depois, para quem vai conferir, liste:
+   - os **prints pendentes**: o nome do arquivo, a tela e o que destacar (ver "Imagens");
+   - os pontos marcados **"A confirmar"**, com o arquivo de cada um.
+4. **Numa atualização**, entregue o pacote inteiro ou só os arquivos que mudaram. Se for só parte, mande o `README.md` junto. O que não mudou o Lara deixa como está.
 
 ## Antes de escrever
 
@@ -74,8 +99,8 @@ Use as seções que fizerem sentido; os títulos podem mudar.
 
   Use `PERIGO` para perda de dados ou serviço fora do ar, `ATENCAO` para o erro comum, `DICA` para o atalho e `NOTA` para contexto ou "A confirmar". No máximo um ou dois por seção.
 - **HTML**, só o simples: `<kbd>` (teclas: `<kbd>Ctrl</kbd>+<kbd>C</kbd>`), `<mark>`, `<br>` e tabelas. O Docs remove `script`, `style`, `iframe`, `svg`, `form`, `button`, `div` com layout e atributos como `style` e `onclick`.
-- **Imagens**: o Lara não alcança arquivos locais nem do repositório. Onde precisar de print, escreva `![o que o print mostra](PRINT: tela e o que destacar)` e liste na ficha. A pessoa tira o print e sobe pelo botão **Imagem** do editor. Use print só quando ele poupa explicação.
-- **Links**: para outra documentação que você entregou, escreva `[texto](arquivo.md#secao)` e anote na ficha; no Lara, o link é refeito pelo botão **Link** do editor, que liga as documentações. Link externo (`https://…`) funciona como está. A âncora de uma seção é o título em minúsculas, sem acento e com hífens (`## Se der errado` → `#se-der-errado`).
+- **Imagens**: ficam na pasta `prints/` do pacote e o Lara as envia junto. Escreva `![o que o print mostra](prints/01-tela-de-login.png)`, com nome em kebab-case, sem acento nem espaço, e liste no README o que cada print deve mostrar. A pessoa tira o print, salva com esse nome na pasta e importa. O que faltar aparece na documentação como "Print pendente". Só PNG, JPG, GIF ou WEBP, até 5 MB. Use print só quando ele poupa explicação.
+- **Links**: para outra documentação do pacote, escreva `[texto](02-restaurar.md#se-der-errado)`, com o nome exato do arquivo; o Lara transforma em link de verdade. Ligue as documentações onde a leitura pede, com um texto que diga aonde leva (nunca "clique aqui"). Para uma documentação que já está no Lara, use `[texto](doc:endereco-dela)`, só se a pessoa informou o endereço (o fim do link `/documentacoes/…`). Documentação `Geral` não deve depender de link para uma de setor: quem não é do setor não abre. Link externo (`https://…`) funciona como está. A âncora de uma seção é o título em minúsculas, sem acento e com hífens (`## Se der errado` → `#se-der-errado`).
 
 ## Quem lê e tags
 
@@ -95,6 +120,8 @@ Use as seções que fizerem sentido; os títulos podem mudar.
 - O primeiro parágrafo de cada arquivo funciona sozinho como resumo?
 - Os blocos de código têm linguagem e funcionam ao copiar e colar?
 - Procure `senha`, `password`, `token`, `secret`, `key=` e `@` nos arquivos e confirme que nenhum traz valor real.
-- A ficha tem todos os arquivos, com título, resumo, quem lê e tags, mais ordem de leitura, prints, links e pontos "A confirmar".
+- Todo arquivo começa pela ficha, com `titulo`, `resumo`, `quem_le` e `tags`, e o corpo não repete o título?
+- O `README.md` tem `pacote`, `conjunto` e `descricao`, e a lista de prints e de pontos "A confirmar"?
+- Cada link entre arquivos aponta para um arquivo que existe no pacote, e a `#secao` para um título que existe nele?
 
-No fim, entregue um resumo curto: os arquivos criados, o que ficou "A confirmar" e os prints a tirar.
+No fim, entregue um resumo curto: os arquivos criados, o que ficou "A confirmar", os prints a tirar e o lembrete de enviar a pasta em **Docs › Importar pacote**.

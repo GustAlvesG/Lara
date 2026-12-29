@@ -59,14 +59,14 @@
                         <template x-for="doc in candidates" :key="doc.id">
                             <li>
                                 <button type="button" class="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-subtle" @click="add(doc.id)">
-                                    <span class="truncate text-ink" x-text="doc.title"></span>
+                                    <span class="truncate text-ink" x-text="title(doc.id)"></span>
                                     <span class="shrink-0 text-xs font-bold text-grena-ink">+ Acrescentar</span>
                                 </button>
                             </li>
                         </template>
                         <li x-show="!candidates.length" class="px-3 py-2 text-sm text-ink-3">Nada para acrescentar.</li>
                     </ul>
-                    <p class="{{ $hint }}">Rascunhos não entram: publique a documentação antes.</p>
+                    <p class="{{ $hint }}">Rascunho pode entrar, mas só aparece para quem lê depois de publicado.</p>
                 </div>
             </section>
 
@@ -88,7 +88,7 @@
 
                 title(id) {
                     const doc = this.available.find((d) => d.id === id);
-                    return doc ? doc.title + (doc.archived ? ' (arquivada)' : '') : '#' + id;
+                    return doc ? doc.title + (doc.archived ? ' (arquivada)' : doc.draft ? ' (rascunho)' : '') : '#' + id;
                 },
 
                 get candidates() {

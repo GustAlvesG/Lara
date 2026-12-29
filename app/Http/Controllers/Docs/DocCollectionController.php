@@ -16,7 +16,8 @@ use Illuminate\View\View;
 /**
  * Conjuntos: documentações sobre um assunto, em ordem, com o progresso da
  * pessoa no conjunto. O conjunto não tem setor: cada um vê dele só as
- * documentações que lê (rascunho não conta), e o conjunto sem nenhuma some
+ * documentações que lê (rascunho não conta: fica no conjunto, no lugar dele,
+ * e aparece quando for publicado), e o conjunto sem nenhuma some
  * da lista de quem não escreve. Montar é de quem escreve documentações;
  * excluir, de quem gerencia.
  */
@@ -52,6 +53,7 @@ class DocCollectionController extends Controller
         abort_if($summary['total'] === 0 && ! Doc::canWrite($user), 404);
 
         return view('docs.collections.show', $summary + [
+            'drafts' => $this->editableDrafts($collection, $user),
             'canWrite' => Doc::canWrite($user),
             'canManage' => Doc::canManageAll($user),
         ]);
@@ -100,6 +102,25 @@ class DocCollectionController extends Controller
         return redirect()->route('club-docs.collections.show', $collection)->with('success', 'Conjunto salvo.');
     }
 
+    /** Publica de uma vez os rascunhos do conjunto que a pessoa pode editar. */
+    public function publishDrafts(Request $request, DocCollection $collection): RedirectResponse
+    {
+        $user = $request->user();
+        $drafts = $this->editableDrafts($collection->load('docs.sectors:id,name'), $user);
+
+        DB::transaction(fn () => $drafts->each(fn (Doc $d) => $d->update([
+            'status' => Doc::STATUS_PUBLISHED,
+            'published_at' => $d->published_at ?? now(),
+            'updated_by' => $user->id,
+        ])));
+
+        return redirect()->route('club-docs.collections.show', $collection)->with('success', match ($drafts->count()) {
+            0 => 'Nenhum rascunho para publicar.',
+            1 => '1 documentação publicada.',
+            default => $drafts->count() . ' documentações publicadas.',
+        });
+    }
+
     public function destroy(DocCollection $collection): RedirectResponse
     {
         $collection->delete();
@@ -108,6 +129,12 @@ class DocCollectionController extends Controller
     }
 
     // --- apoio ---
+
+    /** @return Collection<int, Doc> */
+    private function editableDrafts(DocCollection $collection, User $user): Collection
+    {
+        return $collection->docs->filter(fn (Doc $d) => $d->status === Doc::STATUS_DRAFT && $d->isEditableBy($user))->values();
+    }
 
     /**
      * As documentações do conjunto que a pessoa lê, com o estado de leitura
@@ -136,13 +163,13 @@ class DocCollectionController extends Controller
 
     private function form(DocCollection $collection, User $user): View
     {
-        $available = Doc::readableBy($user)->where('status', '!=', Doc::STATUS_DRAFT)->orderBy('title')->get(['id', 'title', 'slug', 'status']);
+        $available = Doc::readableBy($user)->orderBy('title')->get(['id', 'title', 'slug', 'status']);
         $selected = $collection->exists ? $collection->docs()->pluck('docs.id')->map(fn ($id) => (int) $id)->all() : [];
         $visibleIds = $available->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         return view('docs.collections.form', [
             'collection' => $collection,
-            'available' => $available->map(fn (Doc $d) => ['id' => $d->id, 'title' => $d->title, 'archived' => $d->status === Doc::STATUS_ARCHIVED])->values(),
+            'available' => $available->map(fn (Doc $d) => ['id' => $d->id, 'title' => $d->title, 'archived' => $d->status === Doc::STATUS_ARCHIVED, 'draft' => $d->status === Doc::STATUS_DRAFT])->values(),
             // A ordem atual, só com o que esta pessoa enxerga.
             'selected' => array_values(array_filter($selected, fn ($id) => in_array($id, $visibleIds, true))),
             'hiddenCount' => count(array_filter($selected, fn ($id) => ! in_array($id, $visibleIds, true))),
@@ -168,14 +195,14 @@ class DocCollectionController extends Controller
 
     /**
      * Grava a ordem escolhida. Documentações que a pessoa não enxerga (de
-     * outro setor, ou rascunho) e que já estavam no conjunto ficam, no fim,
+     * outro setor) e que já estavam no conjunto ficam, no fim,
      * na ordem de antes: quem monta não tira o que não vê.
      *
      * @param list<int> $chosen
      */
     private function syncDocs(DocCollection $collection, array $chosen, User $user, bool $existing): void
     {
-        $visible = Doc::readableBy($user)->where('status', '!=', Doc::STATUS_DRAFT)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $visible = Doc::readableBy($user)->pluck('id')->map(fn ($id) => (int) $id)->all();
         $ordered = array_values(array_filter($chosen, fn ($id) => in_array($id, $visible, true)));
 
         $hidden = $existing

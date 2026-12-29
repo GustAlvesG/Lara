@@ -16,7 +16,7 @@ class DocCollection extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['slug', 'title', 'description', 'source_key', 'source_seen', 'created_by'];
+    protected $fillable = ['slug', 'title', 'description', 'source_key', 'source_seen', 'package_key', 'created_by'];
 
     protected function casts(): array
     {
