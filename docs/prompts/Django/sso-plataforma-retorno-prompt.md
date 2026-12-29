@@ -12,6 +12,8 @@
 - **Acesso total continua recebendo todas as permissões**, inclusive `hal.*`, por decisão do clube. Quem tem
   acesso total no Lara entra como **Admin** no HAL. O contrato não mudou.
 - **Recomendação:** case o setor pelo **`id`**, não pelo `name`, porque o nome pode ser renomeado na tela.
+- **A conferência agora renova a sessão do Lara:** usar o HAL conta como usar o Lara. Em troca, a conferência
+  só pode sair de requisição de verdade da pessoa, nunca de polling (item 5.6). O formato da API não mudou.
 
 ## 1. Endereços e .env do Lara
 
@@ -113,9 +115,15 @@ mas não têm pessoas ativas.
    - `usuario_inativo`: usuário excluído, cancelado, suspenso ou expirado.
    - `desconhecida`
    - Trate qualquer outro valor como inativo.
-6. **Duração da sessão:** 120 minutos sem uso do Lara. A conferência **não renova** a sessão, porque a API não
-   abre sessão. Quem trabalhar mais de 2 h só no HAL, sem abrir o Lara, cai e precisa entrar de novo pelo
-   Lara. Se pedir a senha, ela é digitada no Lara.
+6. **Duração da sessão:** 120 minutos sem uso. A conferência com `active: true` **renova** a sessão do Lara:
+   usar o HAL conta como usar o Lara. Quem trabalha só no HAL não cai, e a pessoa cai quando fica 2 h sem
+   usar nenhum dos dois. Sessão já vencida não volta. Quando cair, ela entra de novo pelo Lara, e a senha
+   (se for pedida) é digitada no Lara.
+   - **Condição, para não manter a sessão viva para sempre:** chame a conferência só em requisição de verdade
+     da pessoa, no middleware, como no contrato. Polling de fundo, atualização automática da tela de
+     atendimento, websocket e health check **não** podem disparar a conferência. Se a tela de atendimento
+     se atualiza sozinha, marque essas requisições para o middleware pular a conferência, por exemplo com um
+     header ou um caminho próprio.
 7. **Aviso de saída:**
    - `POST` com `Content-Type: application/json` e corpo `{"sid": "<sid>"}`, sem autenticação. Por isso,
      confira o `sid` em `GET /api/sso/sessions/<sid>` antes de agir.

@@ -154,8 +154,32 @@ class SsoBroker
         }
 
         $session->forceFill(['last_checked_at' => now()])->saveQuietly();
+        $this->renewLaraSession($session->session_id, $user->id);
 
         return ['active' => true, 'user' => $this->userPayload($user)];
+    }
+
+    /**
+     * Uso na Plataforma conta como uso do Lara (decisão de 28/12/2026): a
+     * conferência viva empurra o `last_activity` da sessão do Lara, e quem
+     * trabalha só na Plataforma não cai depois de `session.lifetime`. Só o
+     * relógio muda (o payload é do Lara). A Plataforma confere só em
+     * requisição de verdade da pessoa, nunca em polling de fundo — senão a
+     * sessão nunca vence. Desliga com SSO_CHECK_RENEWS_SESSION=false.
+     */
+    private function renewLaraSession(?string $laraSessionId, int $userId): void
+    {
+        if (! config('sso.check_renews_session', true)
+            || config('session.driver') !== 'database'
+            || blank($laraSessionId)) {
+            return;
+        }
+
+        DB::connection(config('session.connection'))
+            ->table(config('session.table', 'sessions'))
+            ->where('id', $laraSessionId)
+            ->where('user_id', $userId)
+            ->update(['last_activity' => now()->getTimestamp()]);
     }
 
     /**

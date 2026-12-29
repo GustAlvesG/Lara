@@ -34,4 +34,9 @@ return [
 
     // Validade do código de uso único, em segundos.
     'code_ttl_seconds' => (int) env('SSO_CODE_TTL_SECONDS', 60),
+
+    // A conferência (GET /api/sso/sessions/{sid}) com a pessoa ativa renova a
+    // sessão do Lara: usar a Plataforma conta como usar o Lara (28/12/2026).
+    // false = a sessão do Lara vence por falta de uso do próprio Lara.
+    'check_renews_session' => filter_var(env('SSO_CHECK_RENEWS_SESSION', true), FILTER_VALIDATE_BOOL),
 ];

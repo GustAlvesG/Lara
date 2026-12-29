@@ -186,6 +186,52 @@ class SsoPlatformTest extends TestCase
             ->assertJson(['active' => false, 'reason' => SsoBroker::REVOKED_SESSION_ENDED]);
     }
 
+    public function test_conferencia_viva_renova_a_sessao_do_lara(): void
+    {
+        $user = $this->makeUser('Ana');
+        $laraSession = Str::random(40);
+        $code = app(SsoBroker::class)->issue($user, $laraSession)['code'];
+
+        config(['session.driver' => 'database', 'session.lifetime' => 120]);
+        DB::table('sessions')->insert([
+            'id' => $laraSession, 'user_id' => $user->id, 'ip_address' => null, 'user_agent' => null,
+            'payload' => 'intocado', 'last_activity' => now()->getTimestamp(),
+        ]);
+        $sid = $this->api()->postJson(route('api.sso.exchange'), ['code' => $code])->assertOk()->json('sid');
+
+        // 100 min sem abrir o Lara, mas usando a Plataforma: a conferência renova.
+        DB::table('sessions')->where('id', $laraSession)->update(['last_activity' => now()->subMinutes(100)->getTimestamp()]);
+        $this->api()->getJson(route('api.sso.session', $sid))->assertJson(['active' => true]);
+
+        $row = DB::table('sessions')->where('id', $laraSession)->first();
+        $this->assertGreaterThanOrEqual(now()->subMinute()->getTimestamp(), (int) $row->last_activity);
+        $this->assertSame('intocado', $row->payload);
+
+        // Sessão já vencida não ressuscita.
+        DB::table('sessions')->where('id', $laraSession)->update(['last_activity' => now()->subMinutes(121)->getTimestamp()]);
+        $this->api()->getJson(route('api.sso.session', $sid))
+            ->assertJson(['active' => false, 'reason' => SsoBroker::REVOKED_SESSION_ENDED]);
+        $this->assertLessThan(now()->subMinutes(120)->getTimestamp(), (int) DB::table('sessions')->where('id', $laraSession)->value('last_activity'));
+    }
+
+    public function test_sem_a_renovacao_a_conferencia_nao_mexe_na_sessao_do_lara(): void
+    {
+        $user = $this->makeUser('Ana');
+        $laraSession = Str::random(40);
+        $code = app(SsoBroker::class)->issue($user, $laraSession)['code'];
+
+        config(['session.driver' => 'database', 'session.lifetime' => 120, 'sso.check_renews_session' => false]);
+        $old = now()->subMinutes(100)->getTimestamp();
+        DB::table('sessions')->insert([
+            'id' => $laraSession, 'user_id' => $user->id, 'ip_address' => null, 'user_agent' => null,
+            'payload' => '', 'last_activity' => $old,
+        ]);
+        $sid = $this->api()->postJson(route('api.sso.exchange'), ['code' => $code])->assertOk()->json('sid');
+        $this->api()->getJson(route('api.sso.session', $sid))->assertJson(['active' => true]);
+
+        $this->assertSame($old, (int) DB::table('sessions')->where('id', $laraSession)->value('last_activity'));
+    }
+
     public function test_sair_do_lara_derruba_a_plataforma_e_manda_o_aviso(): void
     {
         Http::fake(['plataforma.teste/*' => Http::response(null, 204)]);

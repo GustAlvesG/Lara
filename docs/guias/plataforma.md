@@ -46,19 +46,21 @@ Sair de um sai do outro:
 
 - clicou em **Sair** no Lara, o HAL também fecha a sua sessão;
 - clicou em **Sair** no HAL, você sai do Lara também;
-- ficou muito tempo sem usar o Lara e a sessão venceu, o HAL pede para entrar de novo.
+- ficou muito tempo sem usar o Lara **e** o HAL (cerca de 2 horas), a sessão vence e o HAL pede para
+  entrar de novo. Trabalhar no HAL conta como usar o Lara: quem passa o dia só no HAL não cai.
 
 ## Dúvidas comuns
 
 ### Não vejo HAL no menu
-O HAL ainda não foi ligada neste Lara. Fale com a TI.
+O HAL ainda não foi ligado neste Lara. Fale com a TI.
 
 ### Cliquei em HAL e ele recusou a entrada
 Falta a você uma permissão do grupo HAL. Peça ao coordenador do seu setor, que pede a liberação à TI.
 
-### Uso só o HAL e ele me pede para entrar de novo
-A sua sessão no Lara vence depois de um tempo sem usar o Lara, mesmo que você esteja trabalhando na
-HAL. Clique em **Entrar com o Lara**.
+### Uso só o HAL. Preciso abrir o Lara de vez em quando?
+Não. Enquanto você usa o HAL, a sua sessão no Lara continua aberta. Ela só vence se você ficar cerca de
+2 horas sem mexer em nenhum dos dois, e aí basta clicar em **Entrar com o Lara**. Deixar a tela do HAL
+aberta sem mexer não conta como uso.
 
 ### Esqueci a senha do HAL
 A senha é a do Lara. Troque na tela de login do Lara (Esqueci minha senha) ou no seu **Perfil**.
@@ -68,4 +70,4 @@ Espere cerca de um minuto e recarregue a página do HAL. Se continuar igual, sai
 novo.
 
 ### O HAL me mandou entrar de novo do nada
-Você saiu do Lara, ou a sua sessão do Lara venceu por falta de uso. Clique em **Entrar com o Lara**.
+Você saiu do Lara, ou ficou cerca de 2 horas sem usar o Lara nem o HAL e a sessão venceu. Clique em **Entrar com o Lara**.

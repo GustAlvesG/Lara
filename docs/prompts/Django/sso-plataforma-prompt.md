@@ -93,6 +93,10 @@ pessoa, e ela some de `permissions`.
      pessoa ainda estiver logada no Lara, ela volta sem digitar nada;
    - Lara fora do ar ou timeout: mantenha a sessão e tente de novo na próxima requisição, mas
      **no máximo 5 minutos** sem conferência bem-sucedida; depois disso, deslogue.
+   - A conferência com `active: true` **renova a sessão do Lara** (desde 28/12/2026): usar a
+     Plataforma conta como usar o Lara. Por isso, só confira em requisição de verdade da pessoa.
+     Polling de fundo, atualização automática de tela, websocket e health check pulam a
+     conferência, senão a sessão do Lara nunca vence.
 5. **Permissões**: escreva um helper (`user_has_lara_permission(user, "siv.busca")`), um decorator
    ou mixin (`@lara_permission_required(...)`) e um acesso no template. Considere `full_access`.
    Setor por nome (`"Atendimento"`) e papel (`coordinator`) também ficam disponíveis.

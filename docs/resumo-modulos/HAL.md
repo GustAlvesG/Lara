@@ -22,6 +22,9 @@ cada minuto. Sair de um sai do outro.
 - O listener do `Logout` (`SsoBroker::handleLogout`, no `AppServiceProvider`) é o que derruba a
   Plataforma quando a pessoa sai do Lara. Não tire.
 - `/sso/sair` só desloga se o `sid` for da sessão do navegador.
+- A conferência viva renova a sessão do Lara (`SsoBroker::renewLaraSession`, desde 28/12/2026): mexe só
+  no `last_activity`, depois de confirmar que a sessão está viva (vencida não ressuscita). Desliga com
+  `SSO_CHECK_RENEWS_SESSION=false`.
 - Rotas `/api/sso/*` com `api_token:sso`.
 - O item do menu tem `'config' => 'sso.callback_url'`: some sem configuração. O `Navigation::build`
   respeita essa chave para qualquer item.

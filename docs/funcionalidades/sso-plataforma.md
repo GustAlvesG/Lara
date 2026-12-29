@@ -149,9 +149,16 @@ setor com departamento use o `id`.
 - O aviso é `POST` com `Content-Type: application/json` e corpo `{"sid": "<48 caracteres>"}`, sem
   autenticação. Sai do servidor do Lara. Só é enviado na saída pelo botão: sessão vencida e usuário
   desativado aparecem só na conferência.
-- **A conferência não renova a sessão do Lara.** As rotas `/api/*` não abrem sessão, então só o uso
-  do próprio Lara mantém a sessão viva. Quem passar `SESSION_LIFETIME` (120 min) só na Plataforma,
-  sem abrir o Lara, cai na próxima conferência e precisa entrar de novo.
+- **A conferência renova a sessão do Lara** (desde 28/12/2026; antes não renovava). Usar a
+  Plataforma conta como usar o Lara: a conferência com `active: true` grava `last_activity = agora` na
+  linha da tabela `sessions` (`SsoBroker::renewLaraSession`). Só o relógio muda, nunca o payload da
+  sessão. Sessão já vencida não ressuscita, porque a conferência verifica primeiro e só depois
+  renova. Quem trabalha só na Plataforma não cai depois de `SESSION_LIFETIME` (120 min). Cai quando
+  fica esse tempo sem usar nenhum dos dois.
+  - **Regra para a Plataforma:** conferir só em requisição de verdade da pessoa (o middleware já faz
+    assim). Polling de fundo, atualização automática de tela ou websocket não podem chamar a
+    conferência, senão a sessão do Lara nunca vence com a aba aberta.
+  - `SSO_CHECK_RENEWS_SESSION=false` volta ao comportamento antigo. O contrato da API não muda.
 - **Sessão do Lara venceu**: com `SESSION_DRIVER=database` (o padrão), a conferência olha a
   tabela `sessions`: a linha precisa existir, ser do mesmo usuário e ter uso dentro de
   `SESSION_LIFETIME`. Com outro driver, só a saída pelo botão derruba a Plataforma.
@@ -171,6 +178,7 @@ setor com departamento use o `id`.
 | `SSO_BACKCHANNEL_LOGOUT_URL` | — | Onde o Lara avisa a saída. Vazia = sem aviso |
 | `SSO_POST_LOGOUT_URL` | — | Para onde vai depois de `/sso/sair`. Vazia = login do Lara |
 | `SSO_CODE_TTL_SECONDS` | `60` | Validade do código (mínimo 10) |
+| `SSO_CHECK_RENEWS_SESSION` | `true` | A conferência viva renova a sessão do Lara |
 
 Depois de mudar: `php artisan config:cache`.
 
