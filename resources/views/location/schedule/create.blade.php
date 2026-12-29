@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout page-title="Novo Agendamento">
     <x-slot name="header">
        <div class="flex justify-between items-center">
         <div class="div">

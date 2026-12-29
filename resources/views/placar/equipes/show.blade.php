@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout :page-title="$equipe->nome">
 <div class="py-6">
     <div class="max-w-3xl mx-auto sm:px-6 lg:px-8 space-y-8">
 

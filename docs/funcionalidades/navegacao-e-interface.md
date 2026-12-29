@@ -50,6 +50,20 @@ Assinaturas) e das modalidades `place-group` (aba Novo Agendamento, em Reservas)
 Nas telas de criar e editar, a estrela favorita a aba do recurso (a lista), porque favorito é
 sempre um destino do menu.
 
+## Título da guia do navegador
+
+Desde 29/12/2026 toda tela aparece na guia do navegador como **Lara - X**, X sendo a página aberta
+(`App\View\PageTitle`; "Lara" é o `APP_NAME`). O layout escolhe o X nesta ordem:
+
+1. o `page-title` passado ao layout: `<x-app-layout page-title="Dashboard">`;
+2. o primeiro `h1`/`h2` com texto da tela — inclui o `x-page-title`, então tela nova não precisa de nada;
+3. o nome da página no menu.
+
+Passe `page-title` só quando o título da tela não serve: saudação, título com selo dentro ou texto
+preenchido pelo Alpine. Página sem o layout (login, erro, editor de contrato em tela cheia) usa
+`PageTitle::make('X')` no `<title>`. Ficam de fora os PDFs e as folhas de impressão (o título vira
+o nome do arquivo), os e-mails, e o quiosque e a validação pública de documento, que levam o nome do clube.
+
 ## Navegação por Módulos
 
 É a única navegação do sistema (`partials/navigation-areas.blade.php`). Desde 10/11/2026 é uma

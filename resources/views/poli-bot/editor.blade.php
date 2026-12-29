@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout page-title="Editor de fluxo">
     @php
         $campo = 'w-full px-3 py-2 border border-line-strong rounded-lg shadow-card text-sm focus:border-grena focus:ring-grena-tint bg-surface';
         $rotulo = 'block text-xs font-semibold text-ink-2 mb-1';

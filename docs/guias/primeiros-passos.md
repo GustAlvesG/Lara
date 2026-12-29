@@ -75,6 +75,9 @@ No celular, a navegação fica numa barra flutuante embaixo: **Início**, **Favo
 **Módulos** (o botão grená do meio), **Recentes** e **Buscar**. O painel de Módulos sobe de baixo,
 com abas para Módulos, Favoritos e Recentes.
 
+Com várias guias abertas no navegador, cada uma mostra o nome da página: **Lara - Frota**,
+**Lara - Escalas** e assim por diante.
+
 ## Buscar uma tela pelo nome (Ctrl K)
 
 Clique em **Buscar ou ir para…** na barra de cima, ou aperte **Ctrl K** (Cmd K no Mac) em

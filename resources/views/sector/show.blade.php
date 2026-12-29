@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout :page-title="$sector->name">
 @php
     $inputClass = 'w-full px-4 py-2 border border-line rounded-lg focus:ring-2 focus:ring-grena-tint outline-none transition bg-surface text-ink';
     $cardClass = 'bg-surface rounded-2xl shadow-pop border border-line overflow-hidden';

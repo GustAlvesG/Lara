@@ -28,7 +28,7 @@
 @endphp
 
 {{-- Sem capa: é o início, a saudação faz esse papel e o logo já leva aqui. --}}
-<x-app-layout :bootstrap-grid="false" :cover="false">
+<x-app-layout page-title="Dashboard" :bootstrap-grid="false" :cover="false">
     <x-page class="gap-6">
 
         {{-- ========================== Boas-vindas =========================== --}}

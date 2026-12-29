@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout page-title="Editar empresa">
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-ink leading-tight">
             {{ __('Externos Terceirizados - Editar') }}

@@ -3,7 +3,7 @@
     bloqueados) para a reserva ser feita direto: marcar os horários livres,
     achar o sócio, confirmar. A seleção vale para um local por vez.
 --}}
-<x-app-layout :bootstrap-grid="false">
+<x-app-layout page-title="Novo Agendamento" :bootstrap-grid="false">
 
     <style>
         /* Horário marcado para a reserva (o JS liga/desliga a classe). */

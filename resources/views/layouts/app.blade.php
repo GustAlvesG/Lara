@@ -5,7 +5,20 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'Laravel') }}</title>
+        @php
+            // O menu sai de App\View\Navigation (permissões, rotas e a página
+            // atual); a barra de Módulos e a busca usam estas variáveis.
+            $nav = \App\View\Navigation::build(auth()->user(), request());
+            $navGroups = $nav['groups'];
+            $navIndex = $nav['index'];
+            $navCurrent = $nav['current'];
+
+            // Guia do navegador: "Lara - X" (App\View\PageTitle).
+            $tabTitle = \App\View\PageTitle::make($pageTitle
+                ?? \App\View\PageTitle::heading((string) ($header ?? ''), (string) $slot)
+                ?? $navCurrent['label'] ?? null);
+        @endphp
+        <title>{{ $tabTitle }}</title>
 
         <!-- Icon -->
         <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon" />
@@ -32,13 +45,6 @@
     </head>
     <body class="font-sans antialiased">
         @php
-            // O menu sai de App\View\Navigation (permissões, rotas e a página
-            // atual); a barra de Módulos e a busca usam estas variáveis.
-            $nav = \App\View\Navigation::build(auth()->user(), request());
-            $navGroups = $nav['groups'];
-            $navIndex = $nav['index'];
-            $navCurrent = $nav['current'];
-
             $unreadNotifications = auth()->user()->unreadNotifications()->latest()->limit(8)->get();
         @endphp
 

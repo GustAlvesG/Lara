@@ -42,7 +42,7 @@
         <meta name="theme-color" content="#8A1538">
         <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon" />
 
-        <title>{{ config('app.name', 'Lara') }} · Clube dos Funcionários</title>
+        <title>{{ \App\View\PageTitle::make('Clube dos Funcionários') }}</title>
 
         @include('partials.theme-script')
         <link rel="preconnect" href="https://fonts.bunny.net">

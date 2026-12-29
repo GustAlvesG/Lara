@@ -18,8 +18,12 @@ class AppLayout extends Component
      *                       Sai com `:cover="false"` em tela que precisa da
      *                       altura toda (chat, quiosque). Ações da página na
      *                       capa: `<x-slot:cover-actions>`.
+     * @param  string|null  $pageTitle  O X de "Lara - X" na guia do navegador.
+     *                       Sem informar, vale o primeiro h1/h2 da tela (ver
+     *                       App\View\PageTitle); passe quando ele não serve
+     *                       (saudação, título com selo, texto só do Alpine).
      */
-    public function __construct(public bool $bootstrapGrid = true, public bool $cover = true)
+    public function __construct(public bool $bootstrapGrid = true, public bool $cover = true, public ?string $pageTitle = null)
     {
     }
 

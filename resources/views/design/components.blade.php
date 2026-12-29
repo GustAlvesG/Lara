@@ -11,7 +11,7 @@
     ];
 @endphp
 
-<x-app-layout :bootstrap-grid="false">
+<x-app-layout page-title="Catálogo de componentes" :bootstrap-grid="false">
     <div class="bg-canvas text-ink">
         <x-area-cover area="info" title="Catálogo de componentes" icon="grid" eyebrow="Rebrand"
             :tabs="[

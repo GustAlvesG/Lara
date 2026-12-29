@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Validar {{ $service->isAmendment() ? 'termo' : 'contrato' }} #{{ $service->id }} — {{ $service->freelancer->name }}</title>
+    <title>{{ \App\View\PageTitle::make('Validar ' . ($service->isAmendment() ? 'termo' : 'contrato') . ' #' . $service->id . ' — ' . $service->freelancer->name) }}</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon" />
     {{--
         Página própria, como a de impressão, e não dentro do layout do painel: o

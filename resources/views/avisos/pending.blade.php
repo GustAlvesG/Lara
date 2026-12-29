@@ -12,7 +12,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon" />
 
-        <title>Aviso de leitura obrigatória · {{ config('app.name', 'Lara') }}</title>
+        <title>{{ \App\View\PageTitle::make('Aviso de leitura obrigatória') }}</title>
 
         @include('partials.theme-script')
         <link rel="preconnect" href="https://fonts.bunny.net">

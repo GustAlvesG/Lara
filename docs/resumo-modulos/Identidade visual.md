@@ -304,6 +304,8 @@ que gravam algo (Enter na busca não pode enviar o formulário).
   Item novo = uma entrada lá, com permissão do catálogo `App\Authorization\Permissions` ou Gate.
 - O layout renderiza em toda tela: permissão sempre por `can()`, nunca por método do model que
   consulte o banco; destinos conferidos com `Route::has` (cache de rotas velho não derruba tudo).
+- Guia do navegador: "Lara - X" sai sozinho do primeiro `h1`/`h2` da tela (`App\View\PageTitle`); se ele
+  não serve, passe `page-title` ao `x-app-layout`.
 - Painel de Módulos: abas fixas, só a lista rola. Ao acrescentar um módulo, confira numa tela
   baixa. Detalhes em [navegação e interface](../funcionalidades/navegacao-e-interface.md).
 

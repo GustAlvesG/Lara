@@ -33,7 +33,7 @@
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#8A1538">
     <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon" />
-    <title>{{ $title }} · {{ config('app.name', 'Lara') }}</title>
+    <title>{{ \App\View\PageTitle::make($title) }}</title>
     @include('partials.theme-script')
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700|unbounded:500,600,700&display=swap" rel="stylesheet" />

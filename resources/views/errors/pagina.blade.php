@@ -47,7 +47,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
     @endif
     <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon" />
-    <title>{{ $titulo }} — {{ config('app.name', 'Laravel') }}</title>
+    <title>{{ \App\View\PageTitle::make($titulo) }}</title>
     @include('partials.theme-script')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>[x-cloak]{display:none!important;}</style>
