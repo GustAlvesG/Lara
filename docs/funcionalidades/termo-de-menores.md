@@ -355,7 +355,18 @@ navegador de quem usa em `X-Signer-Ip` / `X-Signer-User-Agent`. Toda recusa é `
 Limites: `minor-term-online` (60/min por IP de quem usa + rota), `minor-term-online-code` (6/min — código
 e pareamento), `minor-term-entry` (300/min por aparelho).
 
+## Setor do termo (desde 29/12/2026)
+
+Cada termo de evento tem um **Setor** (`signature_minor_terms.sector_id`), escolhido no cadastro. Os
+documentos que ele gera (tablet, balcão e site) nascem com esse setor, e só ele os vê em Assinaturas ›
+Documentos (Gerência, Diretoria e TI veem todos). Trocar o setor do termo vale para os próximos.
+O cadastro dos termos, os tablets e o histórico seguem **por permissão**, sem recorte de setor: quem põe
+a pulseira precisa ver todos os menores do evento. No histórico, "Abrir documento" só aparece para quem
+alcança aquele documento.
+
 ## Histórico das decisões
+
+- **29/12/2026** — o termo tem setor, que passa para os documentos gerados.
 
 - **18/12/2026 (fase 1)** — só pai e mãe no tablet (titular/cônjuge → filho/filha), com declaração.
 - **18/12/2026 (fases 2 a 7)** — balcão com conferência dos originais; link fixo do evento no site (sócio

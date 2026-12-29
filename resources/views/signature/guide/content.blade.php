@@ -191,6 +191,8 @@
         <li><span class="menu">Contratos → Contratos</span> (módulo próprio no menu desde 04/11/2026; a assinatura fica em <span class="menu">Contratos → Assinaturas</span>) — redigir um contrato em cláusulas, mandar para a
             validação da Gerência e, aprovado, gerar o documento de assinatura (seção 13).</li>
         <li>Um item do menu que não aparece para você depende de permissão: peça o acesso à TI.</li>
+        <li><b>Cada setor vê o que é seu:</b> os documentos que emitiu, a revisão deles e os modelos que usa.
+            Gerência, Diretoria e TI veem os de todos os setores e podem trocar o setor de um documento.</li>
     </ul>
 
     <h3>Três formas de assinar</h3>

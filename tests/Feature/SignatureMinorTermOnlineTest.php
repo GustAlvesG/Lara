@@ -643,6 +643,7 @@ class SignatureMinorTermOnlineTest extends TestCase
     {
         $gestor = $this->usuarioComPermissoes(['assinatura.termo-menores.gerenciar']);
         $comum = SignatureTemplate::where('name', MinorTermTemplateSeeder::NAME)->value('id');
+        SignatureTemplate::find($comum)->sectors()->sync([1]);
 
         // O modelo comum não serve como modelo com acompanhante (falta [[nome_acompanhante]]).
         $this->actingAs($gestor)->post(route('minor-terms.store'), [

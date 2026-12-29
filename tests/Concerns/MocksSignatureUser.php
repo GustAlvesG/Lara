@@ -29,18 +29,24 @@ trait MocksSignatureUser
 {
     /**
      * @param  array<int, string>  $permissoes  nomes das permissões que este usuário tem
+     * @param  array<int, string>  $acessoTotal  setores de acesso total dele (Gerência, Diretoria, TI)
      */
-    protected function usuarioComPermissoes(array $permissoes = []): User
+    protected function usuarioComPermissoes(array $permissoes = [], array $acessoTotal = []): User
     {
         $user = Mockery::mock(User::class)->makePartial();
 
         // O acesso efetivo é o que o Gate::before do catálogo consulta — pela
         // rota (`can:`), pela policy e pelo menu. Devolvido pronto, nada vai
         // ao banco (o User é preso à conexão mysql).
-        $user->shouldReceive('access')->andReturn(new \App\Authorization\UserAccess($permissoes));
+        $user->shouldReceive('access')->andReturn(new \App\Authorization\UserAccess($permissoes, $acessoTotal));
 
         $user->shouldReceive('hasRole')->andReturn(false);
         $user->shouldReceive('isCoordinator')->andReturn(false);
+
+        // Setor 1 (ver CreatesSignatureSchema). `byDefault`: o teste que precisa
+        // de outro setor, ou da Gerência, redefine.
+        $user->shouldReceive('sectorIds')->andReturn([1])->byDefault();
+        $user->shouldReceive('isManagementMember')->andReturn(false)->byDefault();
 
         $semNotificacoes = Mockery::mock();
         $semNotificacoes->shouldReceive('latest')->andReturnSelf();

@@ -17,6 +17,9 @@
     use App\Models\SignatureDocument as Doc;
 
     $contractsTab = $contractsTab ?? false;
+    $setores = $setores ?? collect();
+    $setor = $setor ?? '';
+    $mostraSetor = $setores->count() > 1;
 
     $th = 'px-5 py-3 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3';
     $field = 'h-11 rounded-full border border-line-strong bg-surface px-4 text-sm text-ink focus:border-grena focus:ring-4 focus:ring-grena-tint';
@@ -61,7 +64,7 @@
             Tablet do balcão, link por e-mail ou gov.br: cada assinatura fica registrada com a trilha de auditoria.
         </x-mod-hero>
 
-        <x-search-bar :filters="['status', 'modelo', 'de', 'ate', 'meus', 'arquivados']" placeholder="{{ $contractsTab ? 'Título, signatário, e-mail, CPF, código, nº do contrato, contratada ou CNPJ' : 'Título, modelo, signatário, e-mail, CPF ou código' }}">
+        <x-search-bar :filters="['status', 'setor', 'modelo', 'de', 'ate', 'meus', 'arquivados']" placeholder="{{ $contractsTab ? 'Título, signatário, e-mail, CPF, código, nº do contrato, contratada ou CNPJ' : 'Título, modelo, signatário, e-mail, CPF ou código' }}">
             <x-slot:controls>
                 <label for="status" class="sr-only">Situação</label>
                 <select name="status" id="status" class="{{ $field }} w-full sm:w-56">
@@ -73,6 +76,20 @@
                     {{-- Aguardando a assinatura de um diretor (Assinatura Diretoria). --}}
                     <option value="diretoria" @selected($status === 'diretoria')>Aguardando diretoria</option>
                 </select>
+
+                {{-- Setor (29/12/2026): só para quem alcança mais de um. --}}
+                @if($mostraSetor)
+                    <label for="setor" class="sr-only">Setor</label>
+                    <select name="setor" id="setor" class="{{ $field }} w-full sm:w-52">
+                        <option value="">Todos os setores</option>
+                        @foreach($setores as $opcao)
+                            <option value="{{ $opcao->id }}" @selected($setor === (string) $opcao->id)>{{ $opcao->name }}</option>
+                        @endforeach
+                        @if($semSetor ?? false)
+                            <option value="sem" @selected($setor === 'sem')>Sem setor</option>
+                        @endif
+                    </select>
+                @endif
 
                 @if(!$contractsTab)
                 <label for="modelo" class="sr-only">Modelo</label>
@@ -109,7 +126,7 @@
             </x-slot:controls>
         </x-search-bar>
 
-        @php $filtrou = filled($busca) || filled($status) || (filled($modelo) && !$contractsTab) || $de || $ate || $meus || $arquivados; @endphp
+        @php $filtrou = filled($busca) || filled($status) || (filled($modelo) && !$contractsTab) || filled($setor) || $de || $ate || $meus || $arquivados; @endphp
         @if($documents->isNotEmpty() && $filtrou)
             <p class="px-1 text-[13px] text-ink-3" aria-live="polite">
                 {{ $documents->total() }} {{ $documents->total() === 1 ? 'documento encontrado' : 'documentos encontrados' }}
@@ -159,6 +176,9 @@
                                             {{ $document->template?->name }} v{{ $document->template_version }}
                                             @if($document->validation_code)
                                                 · <span class="font-mono">{{ $document->validation_code }}</span>
+                                            @endif
+                                            @if($mostraSetor)
+                                                · {{ $document->sector_name ?? 'Sem setor' }}
                                             @endif
                                         </div>
                                     </td>

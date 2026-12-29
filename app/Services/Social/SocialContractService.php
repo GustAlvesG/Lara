@@ -8,12 +8,14 @@ use App\Models\SignatureDirectorArea;
 use App\Models\SignatureDocument;
 use App\Models\SignatureTemplate;
 use App\Models\Social\SocialBooking;
+use App\Models\User;
 use App\Services\Signature\Directors\DirectorAreaService;
 use App\Services\Signature\Directors\DirectorException;
 use App\Services\Signature\LaraUserSignerException;
 use App\Services\Signature\LaraUserSignerService;
 use App\Services\Signature\SignatureDocumentService;
 use App\Services\Signature\SignatureFieldTypes;
+use App\Services\Signature\SignatureSectors;
 use App\Support\Cpf;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -87,29 +89,38 @@ class SocialContractService
         private DirectorAreaService $directors,
         private LaraUserSignerService $laraUsers,
         private SocialBookingService $bookings,
+        private SignatureSectors $sectors,
     ) {
     }
 
     /**
      * Os modelos que a tela do grupo/espaço oferece: os ativos que se usam
-     * para criar documento (o de uso único é de um documento só).
+     * para criar documento (o de uso único é de um documento só), dos setores
+     * de quem configura — mais o que já está escolhido (`$currentRoots`).
      *
+     * @param  array<int, int|null>  $currentRoots
      * @return \Illuminate\Support\Collection<int, SignatureTemplate>
      */
-    public function templateOptions()
+    public function templateOptions(User $user, array $currentRoots = [])
     {
         return SignatureTemplate::where('active', true)
             ->where('single_use', false)
+            ->where(fn ($q) => $q
+                ->where(fn ($u) => $u->usableBy($user))
+                ->orWhereIn('root_id', array_filter($currentRoots)))
             ->orderBy('name')
             ->get(['id', 'root_id', 'name', 'version']);
     }
 
     /**
      * Confere a escolha do formulário e devolve a raiz do modelo (ou null).
+     * Trocar por um modelo de outro setor é recusado; manter o atual, não.
+     *
+     * @param  array<int, int|null>  $currentRoots
      *
      * @throws ValidationException
      */
-    public function normalizeChoice(mixed $value, string $field = 'social_contract_template_id'): ?int
+    public function normalizeChoice(mixed $value, User $user, array $currentRoots = [], string $field = 'social_contract_template_id'): ?int
     {
         if ($value === null || $value === '' || (int) $value === 0) {
             return null;
@@ -123,6 +134,13 @@ class SocialContractService
         if (! $template) {
             throw ValidationException::withMessages([
                 $field => 'Escolha um modelo de contrato ativo de Assinaturas › Modelos.',
+            ]);
+        }
+
+        if (! in_array((int) $template->root_id, array_map('intval', $currentRoots), true)
+            && ! $this->sectors->usesTemplate($user, $template)) {
+            throw ValidationException::withMessages([
+                $field => 'Este modelo não é do seu setor. Em Assinaturas › Modelos, inclua o seu setor nele.',
             ]);
         }
 
@@ -166,13 +184,14 @@ class SocialContractService
     }
 
     /**
-     * Gera o documento de contrato da reserva, em rascunho.
+     * Gera o documento de contrato da reserva, em rascunho. O setor dele é o de
+     * quem gera (`$user`), se usa o modelo; senão, o do modelo.
      *
      * @return array{document: SignatureDocument, warnings: array<int, string>}
      *
      * @throws SocialBookingException
      */
-    public function generate(SocialBooking $booking, int $userId, ?string $userName = null): array
+    public function generate(SocialBooking $booking, int $userId, ?string $userName = null, ?User $user = null): array
     {
         $booking->loadMissing(['place.group', 'member', 'items', 'contractDocument']);
 
@@ -208,7 +227,9 @@ class SocialContractService
             . ' — ' . $booking->event_date->format('d/m/Y')
             . ' — ' . trim((string) $member->name);
 
-        $document = DB::transaction(function () use ($booking, $template, $data, $signers, $title, $userId, $userName) {
+        $sector = $this->sectors->automatic($template, $user);
+
+        $document = DB::transaction(function () use ($booking, $template, $data, $signers, $title, $userId, $userName, $sector) {
             // Trava a reserva: dois cliques em "Gerar" não geram dois documentos.
             $locked = SocialBooking::whereKey($booking->id)->lockForUpdate()->first();
 
@@ -218,7 +239,12 @@ class SocialContractService
 
             $document = $this->documents->create(
                 $template,
-                ['title' => mb_substr($title, 0, 200), 'data' => $data],
+                [
+                    'title' => mb_substr($title, 0, 200),
+                    'data' => $data,
+                    'sector_id' => $sector?->id,
+                    'sector_name' => $sector?->name,
+                ],
                 $signers,
                 $userId,
                 $userName,

@@ -13,6 +13,7 @@ use App\Models\SignatureTemplate;
 use App\Services\Signature\Directors\DirectorAreaService;
 use App\Services\Signature\SignatureDocumentService;
 use App\Services\Signature\SignatureMemberDirectory;
+use App\Services\Signature\SignatureSectors;
 use App\Support\Cpf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -33,8 +34,10 @@ class DocumentController extends Controller
     // trait, como em Cotacao\MapaController.
     use AuthorizesRequests;
 
-    public function __construct(private SignatureDocumentService $documents)
-    {
+    public function __construct(
+        private SignatureDocumentService $documents,
+        private SignatureSectors $sectors,
+    ) {
     }
 
     public function index(Request $request)
@@ -68,6 +71,10 @@ class DocumentController extends Controller
         $meus = $request->boolean('meus');
         // Arquivados saem da lista padrão; o filtro mostra só eles.
         $arquivados = $request->boolean('arquivados');
+        // Setor (29/12/2026): o recorte é do visibleTo; o filtro só aparece a
+        // quem alcança mais de um. "sem" = os sem setor, só no acesso total.
+        $setores = $contratos ? collect() : $this->sectors->choices($user);
+        $setor = $setores->count() > 1 ? (string) $request->query('setor', '') : '';
 
         $documentos = SignatureDocument::with(['template', 'signers', 'minorAuthorization', 'contract'])
             ->hidden($arquivados)
@@ -78,8 +85,10 @@ class DocumentController extends Controller
             ->when(
                 $contratos,
                 fn($query) => $query->contractsVisibleTo($user->sectorIds(), $user->isManagementMember()),
-                fn($query) => $query->outsideContracts(),
+                fn($query) => $query->outsideContracts()->visibleTo($user),
             )
+            ->when($setor === 'sem', fn($query) => $query->whereNull('sector_id'))
+            ->when(ctype_digit($setor), fn($query) => $query->where('sector_id', (int) $setor))
             ->when($modelo === 'avulso', fn($query) => $query->whereHas('template', fn($t) => $t->where('single_use', true)))
             ->when(ctype_digit($modelo), fn($query) => $query->whereHas('template', fn($t) => $t->where('root_id', (int) $modelo)))
             ->when($de, fn($query) => $query->where('created_at', '>=', $de->startOfDay()))
@@ -106,11 +115,15 @@ class DocumentController extends Controller
             ->withQueryString();
 
         // Um item por modelo (a versão mais nova dá o nome), ativos e inativos:
-        // documento antigo também se procura pelo modelo que saiu de uso.
+        // documento antigo também se procura pelo modelo que saiu de uso. Só os
+        // do setor da pessoa e os que geraram documento que ela alcança.
         $modelos = $contratos ? collect() : SignatureTemplate::whereIn('id', fn($q) => $q->selectRaw('MAX(id)')
             ->from('signature_templates')
             ->groupBy('root_id'))
             ->where('single_use', false)
+            ->when(!$this->sectors->seesAll($user), fn($q) => $q->where(fn($q) => $q
+                ->where(fn($u) => $u->usableBy($user))
+                ->orWhereIn('root_id', SignatureTemplate::whereHas('documents', fn($d) => $d->visibleTo($user))->select('root_id'))))
             ->orderBy('name')
             ->get(['id', 'root_id', 'name', 'active']);
 
@@ -120,6 +133,9 @@ class DocumentController extends Controller
             'busca' => $busca,
             'modelos' => $modelos,
             'modelo' => $modelo,
+            'setores' => $setores,
+            'setor' => $setor,
+            'semSetor' => $this->sectors->seesAll($user),
             'de' => $de?->toDateString(),
             'ate' => $ate?->toDateString(),
             'meus' => $meus,
@@ -151,7 +167,7 @@ class DocumentController extends Controller
     {
         $this->authorize('create', SignatureDocument::class);
 
-        $modelos = SignatureTemplate::where('active', true)->orderBy('name')->get();
+        $modelos = SignatureTemplate::where('active', true)->usableBy($request->user())->orderBy('name')->get();
 
         $escolhido = $request->filled('template')
             ? $modelos->firstWhere('id', (int) $request->query('template'))
@@ -163,6 +179,7 @@ class DocumentController extends Controller
             // e os anexos dos exigidos (o composto).
             'template' => $escolhido?->composed(),
             'diretoria' => $escolhido ? $this->directorOptions() : [],
+            'setores' => $escolhido ? $this->sectors->documentChoices($request->user(), $escolhido) : collect(),
         ]);
     }
 
@@ -177,6 +194,8 @@ class DocumentController extends Controller
         $documento = $this->documents->create(
             $modelo,
             [
+                'sector_id' => $request->sector()?->id,
+                'sector_name' => $request->sector()?->name,
                 'title' => $dados['title'] ?? null,
                 'data' => $request->fieldData(),
                 'signer_field_keys' => $request->signerFieldKeys(),
@@ -198,13 +217,14 @@ class DocumentController extends Controller
      * documento de modelo: sem campos e sem partes, ele pede título, local e
      * quem assina.
      */
-    public function createUpload()
+    public function createUpload(Request $request)
     {
         $this->authorize('create', SignatureDocument::class);
 
         return view('signature.documents.upload', [
             'template' => new SignatureTemplate(['name' => '']),
             'diretoria' => $this->directorOptions(),
+            'setores' => $this->sectors->choices($request->user()),
         ]);
     }
 
@@ -218,6 +238,8 @@ class DocumentController extends Controller
             $documento = $this->documents->createFromUpload(
                 (string) file_get_contents($request->file('file')->getRealPath()),
                 [
+                    'sector_id' => $request->sector()?->id,
+                    'sector_name' => $request->sector()?->name,
                     'title' => $dados['title'],
                     'attachment_requirements' => $request->attachmentRequirements(),
                 ],
@@ -283,6 +305,9 @@ class DocumentController extends Controller
             // voltam direto para a aba deles, com o resultado na tela.
             'aba' => $aba === 'revisao' && $signatureDocument->status !== SignatureDocument::STATUS_FINALIZED ? 'documento' : $aba,
             'podeRevisar' => $podeRevisar,
+            'setoresParaTrocar' => $request->user()->can('changeSector', $signatureDocument)
+                ? $this->sectors->choices($request->user())
+                : collect(),
             'bloqueioRevisao' => $podeRevisar
                 ? app(\App\Services\Signature\SignatureReviewService::class)->blockReason(
                     $signatureDocument,
@@ -341,6 +366,23 @@ class DocumentController extends Controller
 
         return redirect(\App\Support\DocumentRoutes::route('show', $signatureDocument))
             ->with('success', 'Documento atualizado.');
+    }
+
+    /** Passa o documento a outro setor: só o acesso total (29/12/2026). */
+    public function changeSector(Request $request, SignatureDocument $signatureDocument)
+    {
+        $this->authorize('changeSector', $signatureDocument);
+
+        $setor = $this->sectors->pick($this->sectors->choices($request->user()), $request->input('sector_id'));
+
+        if (!$setor) {
+            return back()->withErrors(['sector_id' => 'Escolha o setor do documento.']);
+        }
+
+        $this->documents->changeSector($signatureDocument, $setor, auth()->id(), auth()->user()?->name);
+
+        return redirect()->route('signature-documents.show', $signatureDocument)
+            ->with('success', 'O documento agora é do setor ' . $setor->name . '.');
     }
 
     /**

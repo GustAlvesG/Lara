@@ -68,6 +68,7 @@
                                     @if($template->description)
                                         <div class="text-xs text-ink-2">{{ $template->description }}</div>
                                     @endif
+                                    <div class="text-xs text-ink-3">{{ $template->sectors->pluck('name')->join(', ') ?: 'Sem setor' }}</div>
                                 </td>
                                 <td class="px-5 py-3.5 font-mono text-ink-2">v{{ $template->version }}</td>
                                 <td class="px-5 py-3.5 text-xs text-ink-2">
@@ -91,7 +92,7 @@
                                         @endif
                                         <x-secondary-button-a size="sm" href="{{ route('signature-templates.show', $template) }}"><x-icon name="eye" /> Ver</x-secondary-button-a>
                                         <form method="POST" action="{{ route('signature-templates.destroy', $template) }}"
-                                              onsubmit="return confirm('Excluir (ou desativar, se já usado) o modelo \'{{ $template->name }}\'?')">
+                                              onsubmit="return confirm('Excluir (ou desativar, se já usado) o modelo \'{{ $template->name }}\'? Vale para todos os setores que o usam.')">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" aria-label="Excluir {{ $template->name }}"

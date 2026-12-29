@@ -414,7 +414,7 @@ class SocialBookingController extends Controller
     public function generateContract(Request $request, SocialBooking $booking, SocialContractService $contracts): RedirectResponse
     {
         try {
-            $result = $contracts->generate($booking, $request->user()->id, $request->user()->name);
+            $result = $contracts->generate($booking, $request->user()->id, $request->user()->name, $request->user());
         } catch (SocialBookingException $e) {
             // Recusa de regra ("Atenção"), não falha do sistema: o "error" manda procurar a TI.
             return redirect()->route('social-booking.show', $booking)->with('warning', $e->getMessage());

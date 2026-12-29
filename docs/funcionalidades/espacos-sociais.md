@@ -237,6 +237,11 @@ No detalhe da reserva (Abrir):
 
 ### Contrato pelo modelo de Assinaturas (01/12/2026)
 
+> **Setor (29/12/2026):** o módulo Assinaturas é separado por setor. A lista de modelos do grupo e do
+> espaço traz só os modelos dos setores de quem edita (mais o que já está escolhido, que continua
+> valendo). O documento gerado fica num setor de quem gerou que use o modelo; se nenhum dos setores
+> da pessoa o usa, no setor do modelo.
+
 Liga a reserva ao módulo **Assinaturas**: o contrato da locação é um documento de assinatura
 gerado de um **modelo** (Assinaturas › Modelos), preenchido com os dados da reserva.
 

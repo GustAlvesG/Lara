@@ -34,6 +34,7 @@ class SignatureMinorTermPanelTest extends TestCase
 
         (new MinorTermTemplateSeeder())->run();
         $this->modelo = SignatureTemplate::where('name', MinorTermTemplateSeeder::NAME)->firstOrFail();
+        $this->modelo->sectors()->sync([1]);
     }
 
     private function termo(string $inicio, string $fim, array $extra = []): SignatureMinorTerm
@@ -84,6 +85,8 @@ class SignatureMinorTermPanelTest extends TestCase
         $termo = SignatureMinorTerm::firstOrFail();
         $this->assertSame('Atendente de Teste', $termo->created_by_name);
         $this->assertTrue($termo->active);
+        // Um setor só: o formulário não pergunta, e o termo fica com ele.
+        $this->assertSame(1, $termo->sector_id);
     }
 
     public function test_vigencias_nao_se_cruzam(): void

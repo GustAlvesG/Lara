@@ -47,6 +47,38 @@ outra. São permissões do catálogo de acesso (`App\Authorization\Permissions`)
 acesso total (Gerência, Diretoria, TI) já as têm, e quem mais precisar recebe pela tela de
 Setores (o setor inteiro ou só os coordenadores) ou, individualmente, pela tela de Usuários.
 
+## Recorte por setor (desde 29/12/2026)
+
+O setor **se soma** à permissão: a permissão diz o que a pessoa faz; o setor, em quais documentos e
+modelos.
+
+| Tema | Decisão do usuário |
+|---|---|
+| Quem vê tudo | Os setores de acesso total (Gerência, Diretoria, TI) |
+| Modelo | De **um ou mais** setores; vale para todas as versões |
+| Documento | De **um** setor só: o de quem o gerou |
+| Revisão interna | Também por setor |
+| O que já existia | Atendimento; o que veio de modelo criado pela TI ficou com a TI |
+
+- **Régua única:** `App\Services\Signature\SignatureSectors`. Em consulta, `SignatureDocument::visibleTo($user)`
+  e `SignatureTemplate::usableBy($user)`; por documento, `SignatureDocumentPolicy` (`reaches`).
+- **Banco:** `signature_documents.sector_id`/`sector_name` (o nome é congelado para a lista),
+  `signature_minor_terms.sector_id`/`sector_name` e `signature_template_sectors`, ligada à **raiz** do
+  modelo. Migration `2026_12_29_110000_add_sector_to_signature_tables`, que também classifica o que já existe.
+- **Escolha do setor:** com uma opção só, o formulário não pergunta. PDF enviado pronto e termo de
+  menores oferecem os setores da pessoa; documento de modelo, os dela que usam o modelo.
+- **Trocar o setor** de um documento: só acesso total, na tela do documento
+  (`signature-documents.sector`), com o evento `EVENT_SECTOR_CHANGED` na trilha. Setores do modelo:
+  `signature-templates.sectors`, sem criar versão.
+- **Modelo vinculado:** um vínculo novo só aceita modelo que a pessoa usa; o já existente continua.
+- **Documento de contrato** fica com `sector_id` nulo e segue o setor do contrato — inclusive ao abrir
+  pela URL.
+- **Sem recorte de setor, de propósito:** quem assina (tablet, link, gov.br, diretoria), papel timbrado,
+  cadastro da diretoria e o cadastro, os tablets e o histórico do Termo de Menores.
+- Pessoa sem setor e sem acesso total não vê nenhum documento.
+
+Testes: `tests/Feature/SignatureSectorTest.php`.
+
 ## A regra central: liberação única por QR Code
 
 O tablet **não é pareado** e não guarda token de longa duração. Cada documento exige uma

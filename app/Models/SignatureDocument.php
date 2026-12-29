@@ -78,6 +78,9 @@ class SignatureDocument extends Model
         'template_version',
         'linked_templates',
         'signature_layout_id',
+        // Setor do documento (29/12/2026); de contrato fica vazio: vale o do contrato.
+        'sector_id',
+        'sector_name',
         'title',
         'data',
         'attachment_requirements',
@@ -129,6 +132,7 @@ class SignatureDocument extends Model
 
     protected $casts = [
         'signature_template_id' => 'integer',
+        'sector_id' => 'integer',
         // Origem no módulo Contratos (14/12/2026): nunca apagada.
         'signature_contract_id' => 'integer',
         'template_version' => 'integer',
@@ -465,6 +469,18 @@ class SignatureDocument extends Model
     public function scopeOutsideContracts($query)
     {
         return $query->whereNull('signature_contract_id')->whereDoesntHave('contract');
+    }
+
+    /**
+     * Os documentos do módulo Assinaturas que a pessoa alcança: os dos setores
+     * dela; com acesso total, todos (e os sem setor). Mesma régua da
+     * SignatureDocumentPolicy. Documento de contrato: `contractsVisibleTo`.
+     */
+    public function scopeVisibleTo($query, User $user)
+    {
+        return app(\App\Services\Signature\SignatureSectors::class)->seesAll($user)
+            ? $query
+            : $query->whereIn('sector_id', $user->sectorIds() ?: [0]);
     }
 
     /**

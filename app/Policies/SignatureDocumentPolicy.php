@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Authorization\Permissions as P;
 use App\Models\SignatureDocument;
 use App\Models\User;
+use App\Services\Signature\SignatureSectors;
 
 /**
  * Quem pode o quê com um documento de assinatura.
@@ -23,6 +24,10 @@ use App\Models\User;
  * conduz a assinatura como o atendente de Assinaturas: ver, editar o rascunho,
  * congelar, liberar, link remoto, gov.br, anexos, conferência, cancelar e
  * arquivar. Evidências e revisão continuam com as permissões de Assinaturas.
+ *
+ * Setor (29/12/2026): em todo ato sobre UM documento, a permissão de Assinaturas
+ * só vale para os documentos dos setores da pessoa (`reaches`); acesso total
+ * alcança todos. Ato novo aqui passa por `reaches` também.
  */
 class SignatureDocumentPolicy
 {
@@ -48,12 +53,45 @@ class SignatureDocumentPolicy
      */
     public function review(User $user, SignatureDocument $document): bool
     {
-        return $this->reviewAny($user);
+        return $this->reviewAny($user) && $this->reaches($user, $document);
     }
 
     public function view(User $user, SignatureDocument $document): bool
     {
-        return $this->viewAny($user) || $this->conductsContract($user, $document);
+        return ($this->viewAny($user) && $this->reaches($user, $document)) || $this->conductsContract($user, $document);
+    }
+
+    /**
+     * O documento é de um setor da pessoa? O de contrato, pelo setor do
+     * contrato (e a Gerência), como na aba Assinaturas de Contratos.
+     */
+    private function reaches(User $user, SignatureDocument $document): bool
+    {
+        $setores = app(SignatureSectors::class);
+
+        if (!$document->isContract()) {
+            return $setores->covers($user, $document->sector_id);
+        }
+
+        return $setores->covers($user, ($document->originContract ?? $document->contract)?->sector_id)
+            || $user->isManagementMember();
+    }
+
+    /** O atendente de Assinaturas, nos documentos que alcança. */
+    private function attends(User $user, SignatureDocument $document): bool
+    {
+        return $user->can(P::ASSINATURA_DOCUMENTOS) && $this->reaches($user, $document);
+    }
+
+    /**
+     * Trocar o setor do documento: só o acesso total — para o setor, seria
+     * perder o documento de vista. O de contrato segue o contrato.
+     */
+    public function changeSector(User $user, SignatureDocument $document): bool
+    {
+        return $user->can(P::ASSINATURA_DOCUMENTOS)
+            && app(SignatureSectors::class)->seesAll($user)
+            && !$document->isContract();
     }
 
     /**
@@ -97,14 +135,14 @@ class SignatureDocumentPolicy
     /** Editar só existe enquanto é rascunho — a regra de estado é do model. */
     public function update(User $user, SignatureDocument $document): bool
     {
-        return ($user->can(P::ASSINATURA_DOCUMENTOS) || $this->conductsContract($user, $document))
+        return ($this->attends($user, $document) || $this->conductsContract($user, $document))
             && $document->editBlockReason() === null;
     }
 
     /** Congelar e liberar para o tablet. */
     public function release(User $user, SignatureDocument $document): bool
     {
-        return $user->can(P::ASSINATURA_DOCUMENTOS) || $this->conductsContract($user, $document);
+        return $this->attends($user, $document) || $this->conductsContract($user, $document);
     }
 
     /**
@@ -115,7 +153,7 @@ class SignatureDocumentPolicy
      */
     public function checkGovbr(User $user, SignatureDocument $document): bool
     {
-        return $user->can(P::ASSINATURA_DOCUMENTOS) || $this->conductsContract($user, $document);
+        return $this->attends($user, $document) || $this->conductsContract($user, $document);
     }
 
     /**
@@ -125,7 +163,7 @@ class SignatureDocumentPolicy
      */
     public function attach(User $user, SignatureDocument $document): bool
     {
-        return $user->can(P::ASSINATURA_DOCUMENTOS) || $this->conductsContract($user, $document);
+        return $this->attends($user, $document) || $this->conductsContract($user, $document);
     }
 
     /**
@@ -134,12 +172,12 @@ class SignatureDocumentPolicy
      */
     public function checkAnswers(User $user, SignatureDocument $document): bool
     {
-        return $user->can(P::ASSINATURA_DOCUMENTOS) || $this->conductsContract($user, $document);
+        return $this->attends($user, $document) || $this->conductsContract($user, $document);
     }
 
     public function cancel(User $user, SignatureDocument $document): bool
     {
-        return $user->can(P::ASSINATURA_DOCUMENTOS) || $this->conductsContract($user, $document);
+        return $this->attends($user, $document) || $this->conductsContract($user, $document);
     }
 
     /**
@@ -148,13 +186,13 @@ class SignatureDocumentPolicy
      */
     public function hide(User $user, SignatureDocument $document): bool
     {
-        return $user->can(P::ASSINATURA_DOCUMENTOS) || $this->conductsContract($user, $document);
+        return $this->attends($user, $document) || $this->conductsContract($user, $document);
     }
 
     /** Baixar o PDF (original ou final). */
     public function download(User $user, SignatureDocument $document): bool
     {
-        return $this->viewAny($user) || $this->conductsContract($user, $document);
+        return ($this->viewAny($user) && $this->reaches($user, $document)) || $this->conductsContract($user, $document);
     }
 
     /**
@@ -163,6 +201,6 @@ class SignatureDocumentPolicy
      */
     public function viewEvidence(User $user, SignatureDocument $document): bool
     {
-        return $user->can(P::ASSINATURA_EVIDENCIAS);
+        return $user->can(P::ASSINATURA_EVIDENCIAS) && $this->reaches($user, $document);
     }
 }

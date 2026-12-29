@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Models\SignatureTemplate;
+use App\Services\Signature\SignatureSectors;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 /**
@@ -14,6 +16,12 @@ use Illuminate\Validation\Rule;
  */
 class StoreUploadedSignatureDocumentRequest extends StoreSignatureDocumentRequest
 {
+    /** Sem modelo: qualquer setor da pessoa. */
+    protected function sectorChoices(): Collection
+    {
+        return app(SignatureSectors::class)->choices($this->user());
+    }
+
     /**
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */

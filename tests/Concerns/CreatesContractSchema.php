@@ -23,6 +23,12 @@ trait CreatesContractSchema
     {
         $this->createSignatureSchema();
 
+        // O esquema de assinatura cria `sectors` com o setor 1; aqui ela volta
+        // vazia, porque cada teste de contrato cadastra os setores dele.
+        if ($withSectors) {
+            \Illuminate\Support\Facades\Schema::dropIfExists('sectors');
+        }
+
         $arquivos = $withSectors ? ['2026_06_05_102714_create_sectors_table.php'] : [];
         $arquivos[] = '2026_10_29_100000_create_signature_contracts.php';
         $arquivos[] = '2026_10_29_110000_create_signature_contract_ai_reviews.php';

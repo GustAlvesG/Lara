@@ -107,7 +107,7 @@
                                 <div class="text-xs text-ink-2">{{ $aut->situationLabel() }}</div>
                             @endif
 
-                            @if($canSeeDocument && $documento)
+                            @if($documento && auth()->user()->can('view', $documento))
                                 <a href="{{ route('signature-documents.show', $documento) }}" class="mt-2 inline-block text-xs font-semibold text-grena-ink hover:underline">
                                     Abrir documento
                                 </a>

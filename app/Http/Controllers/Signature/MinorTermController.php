@@ -13,6 +13,7 @@ use App\Services\Signature\MinorTerms\MinorTermException;
 use App\Services\Signature\MinorTerms\MinorTermFields;
 use App\Services\Signature\MinorTerms\MinorTermIssuer;
 use App\Services\Signature\SignatureQrCode;
+use App\Services\Signature\SignatureSectors;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ class MinorTermController extends Controller
     public function __construct(
         private KioskDeviceService $devices,
         private MinorTermIssuer $issuer,
+        private SignatureSectors $sectors,
     ) {
     }
 
@@ -64,6 +66,7 @@ class MinorTermController extends Controller
         return view('signature.minor-terms.terms', [
             'terms' => $termos,
             'templates' => $this->templateOptions(),
+            'setores' => $this->sectorChoices(),
             'current' => SignatureMinorTerm::current(),
         ]);
     }
@@ -84,7 +87,8 @@ class MinorTermController extends Controller
     {
         return view('signature.minor-terms.edit', [
             'term' => $signatureMinorTerm,
-            'templates' => $this->templateOptions(),
+            'templates' => $this->templateOptions($signatureMinorTerm),
+            'setores' => $this->sectorChoices($signatureMinorTerm),
         ]);
     }
 
@@ -130,6 +134,12 @@ class MinorTermController extends Controller
             'online_opens_on' => 'abertura do link no site',
         ]);
 
+        $setor = $this->sectors->pick($this->sectorChoices($term), $request->input('sector_id'));
+
+        if (!$setor) {
+            throw ValidationException::withMessages(['sector_id' => 'Escolha o setor que cuida dos termos deste evento.']);
+        }
+
         $acompanhante = null;
 
         if (!empty($dados['companion_template_id'])) {
@@ -138,6 +148,8 @@ class MinorTermController extends Controller
             if ($acompanhante->single_use) {
                 throw ValidationException::withMessages(['companion_template_id' => 'Escolha um modelo da lista de Modelos.']);
             }
+
+            $this->ensureTemplateReach($acompanhante, $term, 'companion_template_id');
 
             $problemas = MinorTermFields::companionTemplateProblems($acompanhante->currentVersion());
 
@@ -160,6 +172,8 @@ class MinorTermController extends Controller
             throw ValidationException::withMessages(['signature_template_id' => 'Escolha um modelo da lista de Modelos.']);
         }
 
+        $this->ensureTemplateReach($modelo, $term, 'signature_template_id');
+
         $problemas = MinorTermFields::templateProblems($modelo->currentVersion());
 
         if ($problemas !== []) {
@@ -181,6 +195,8 @@ class MinorTermController extends Controller
 
         return [
             'name' => trim($dados['name']),
+            'sector_id' => $setor->id,
+            'sector_name' => $setor->name,
             // A raiz das versões: o documento sai sempre da versão vigente.
             'signature_template_id' => $modelo->root_id ?? $modelo->id,
             'companion_template_id' => $acompanhante ? ($acompanhante->root_id ?? $acompanhante->id) : null,
@@ -195,16 +211,53 @@ class MinorTermController extends Controller
         ];
     }
 
+    /** @return array<int, int> */
+    private function templateRootsOf(?SignatureMinorTerm $term): array
+    {
+        return array_values(array_filter([$term?->signature_template_id, $term?->companion_template_id]));
+    }
+
+    /** @throws ValidationException */
+    private function ensureTemplateReach(SignatureTemplate $template, ?SignatureMinorTerm $term, string $field): void
+    {
+        if (!in_array((int) $template->root_id, $this->templateRootsOf($term), true)
+            && !$this->sectors->usesTemplate(auth()->user(), $template)) {
+            throw ValidationException::withMessages([$field => 'Este modelo não é do seu setor.']);
+        }
+    }
+
+    /**
+     * Os setores que podem cuidar dos documentos do termo: os da pessoa e, na
+     * edição, o que ele já tem.
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\Sector>
+     */
+    private function sectorChoices(?SignatureMinorTerm $term = null)
+    {
+        $opcoes = $this->sectors->choices(auth()->user());
+
+        if ($term?->sector_id && !$opcoes->contains('id', $term->sector_id)
+            && $atual = \App\Models\Sector::find($term->sector_id, ['id', 'name'])) {
+            $opcoes = $opcoes->push($atual);
+        }
+
+        return $opcoes;
+    }
+
     /**
      * Os modelos que o cadastro oferece: a versão vigente de cada um, com o
      * que impede o uso no autoatendimento (vazio = serve).
      *
      * @return \Illuminate\Support\Collection<int, array{template: SignatureTemplate, problems: array<int, string>}>
      */
-    private function templateOptions()
+    private function templateOptions(?SignatureMinorTerm $term = null)
     {
         return SignatureTemplate::where('active', true)
             ->where('single_use', false)
+            // Os do setor da pessoa e os que o termo já usa (29/12/2026).
+            ->where(fn($q) => $q
+                ->where(fn($u) => $u->usableBy(auth()->user()))
+                ->orWhereIn('root_id', $this->templateRootsOf($term)))
             ->orderBy('name')
             ->get()
             ->map(fn(SignatureTemplate $t) => [
@@ -420,7 +473,7 @@ class MinorTermController extends Controller
             . 'Libere a assinatura do pai ou da mãe no tablet do balcão.'
             . ($autorizacao->isCompanion() ? ' O acompanhante assina na entrada do evento.' : '');
 
-        return $request->user()->can('acessar-documentos-assinatura')
+        return $request->user()->can('view', $autorizacao->document)
             ? redirect()->route('signature-documents.show', $autorizacao->signature_document_id)->with('success', $mensagem)
             : redirect()->route('minor-terms.counter')->with('success', $mensagem);
     }
@@ -456,7 +509,7 @@ class MinorTermController extends Controller
         $situacao = $request->query('situacao') === 'todos' ? 'todos' : 'autorizados';
         $busca = trim((string) $request->query('q', ''));
 
-        $autorizacoes = SignatureMinorAuthorization::with(['term', 'document.signers.evidence'])
+        $autorizacoes = SignatureMinorAuthorization::with(['term', 'document.signers.evidence', 'document.contract', 'document.originContract'])
             ->when($termoId, fn($q) => $q->where('signature_minor_term_id', $termoId))
             ->when($situacao === 'autorizados', fn($q) => $q->authorized())
             ->when($busca !== '', function ($q) use ($busca) {
@@ -480,7 +533,6 @@ class MinorTermController extends Controller
             'terms' => $termos,
             'termId' => $termoId,
             'situacao' => $situacao,
-            'canSeeDocument' => $request->user()->can('acessar-documentos-assinatura'),
         ]);
     }
 

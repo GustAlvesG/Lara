@@ -76,7 +76,7 @@
 <div class="space-y-6">
 
     {{-- Cada cartão é um passo do formulário (partials/steps): um por vez na tela. --}}
-    <div class="bg-surface rounded-card shadow-card p-6 space-y-5" data-step="Documento" data-step-keys="title">
+    <div class="bg-surface rounded-card shadow-card p-6 space-y-5" data-step="Documento" data-step-keys="title,sector_id">
         <h3 class="text-sm font-bold text-ink-3 uppercase tracking-wider">Documento</h3>
 
         <div>
@@ -91,6 +91,15 @@
                 </p>
             @endif
         </div>
+
+        {{-- Só na criação: depois, quem troca o setor é o acesso total, na tela do documento. --}}
+        @if(!$document)
+            @include('signature.partials.sector-field', [
+                'setores' => $setores,
+                'setorAtual' => null,
+                'ajuda' => 'Só este setor vê e acompanha o documento.',
+            ])
+        @endif
     </div>
 
     {{-- Os signatários vêm ANTES dos dados: quase sempre o nome, o CPF e o contato que o texto pede são os de quem assina, e os campos abaixo os aproveitam. --}}

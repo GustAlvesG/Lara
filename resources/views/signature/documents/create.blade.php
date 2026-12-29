@@ -36,7 +36,7 @@
 
                 @if($templates->isEmpty())
                     <p class="text-sm text-ink-2">
-                        Nenhum modelo ativo. Cadastre um em <a href="{{ route('signature-templates.index') }}" class="text-grena-ink font-bold hover:underline">Modelos</a>.
+                        Nenhum modelo ativo para o seu setor. Cadastre um, ou peça para incluírem o seu setor num que já existe, em <a href="{{ route('signature-templates.index') }}" class="text-grena-ink font-bold hover:underline">Modelos</a>.
                     </p>
                 @else
                     @if($templates->count() > 6)

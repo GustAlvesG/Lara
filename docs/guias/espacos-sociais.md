@@ -225,7 +225,7 @@ No formulário do grupo social:
 - **Ant. Mín. (d)** e **Ant. Máx. (d)**: com quantos dias de antecedência o sócio pode reservar. Máxima 0 = sem limite.
 - **Disponibilidade Semanal**: os dias em que o grupo funciona.
 - **Prazo p/ pagar (d)** (padrão 7, contado da aprovação), **Ativas ao mesmo tempo**, **Máx. de reservas** **A cada (dias)** (ex.: 1 a cada 30 dias) e **Regras mostradas ao sócio (app e e-mail)**. Em branco, os limites não se aplicam.
-- **Modelo do contrato (Assinaturas)**: o modelo usado para gerar o contrato das reservas do grupo. "Sem modelo" = o contrato é feito fora do Lara e marcado à mão. A lista mostra os modelos ativos de **Assinaturas › Modelos**; uma versão nova do modelo passa a valer sozinha. Cada espaço pode usar outro modelo (veja abaixo).
+- **Modelo do contrato (Assinaturas)**: o modelo usado para gerar o contrato das reservas do grupo. "Sem modelo" = o contrato é feito fora do Lara e marcado à mão. A lista mostra os modelos ativos de **Assinaturas › Modelos** que o seu setor usa (e o que já estiver escolhido); uma versão nova do modelo passa a valer sozinha. Cada espaço pode usar outro modelo (veja abaixo).
 
 **Como escrever o modelo do contrato.** Em **Assinaturas › Modelos**, crie o modelo e use, no texto, os campos abaixo com estas chaves. O Lara preenche sozinho os que encontrar; os outros ficam para o atendente completar no documento.
 

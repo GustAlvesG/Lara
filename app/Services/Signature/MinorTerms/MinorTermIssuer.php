@@ -181,6 +181,9 @@ class MinorTermIssuer
             }
 
             $documento = $this->documents->create($modelo, [
+                // Sem atendente de quem herdar: o setor é o do termo do evento.
+                'sector_id' => $termo->sector_id,
+                'sector_name' => $termo->sector_name,
                 'title' => mb_substr($termo->name . ' - ' . $menor['name'] . ($acompanhante ? ' (acompanhante)' : ''), 0, 200),
                 'data' => $dados,
                 'attachment_requirements' => $anexos,

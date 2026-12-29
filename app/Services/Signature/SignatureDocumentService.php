@@ -4,6 +4,7 @@ namespace App\Services\Signature;
 
 use App\Exceptions\SignatureDocumentLockedException;
 use App\Jobs\NotifySignatureDirector;
+use App\Models\Sector;
 use App\Models\SignatureAuditEvent;
 use App\Models\SignatureDocument;
 use App\Models\SignatureLayout;
@@ -140,7 +141,8 @@ class SignatureDocumentService
     /**
      * Cria o documento em rascunho, já com os signatários.
      *
-     * @param  array<string, mixed>  $attributes  title, data, attachment_requirements, signer_field_keys
+     * @param  array<string, mixed>  $attributes  title, data, attachment_requirements, signer_field_keys,
+     *                                            sector_id e sector_name (vazios só no documento de contrato)
      * @param  array<int, array<string, mixed>>  $signers
      */
     public function create(
@@ -162,6 +164,8 @@ class SignatureDocumentService
                 'signature_template_id' => $template->id,
                 'template_version' => $template->version,
                 'linked_templates' => $vinculados ?: null,
+                'sector_id' => $attributes['sector_id'] ?? null,
+                'sector_name' => $attributes['sector_name'] ?? null,
                 'title' => $this->titleFor($template, $attributes['title'] ?? null, $signers),
                 'data' => $attributes['data'] ?? [],
                 'attachment_requirements' => $attributes['attachment_requirements'] ?? [],
@@ -190,6 +194,28 @@ class SignatureDocumentService
             ]);
 
             return $document->fresh();
+        });
+    }
+
+    /**
+     * Passa o documento a outro setor (29/12/2026). Vale em qualquer situação:
+     * muda quem o vê, não o que ele diz. Fica na trilha.
+     */
+    public function changeSector(SignatureDocument $document, Sector $sector, ?int $userId, ?string $userName): void
+    {
+        if ($document->sector_id === $sector->id) {
+            return;
+        }
+
+        DB::transaction(function () use ($document, $sector, $userId, $userName) {
+            $anterior = $document->sector_name;
+
+            $document->forceFill(['sector_id' => $sector->id, 'sector_name' => $sector->name])->save();
+
+            $this->states->note($document, SignatureAuditEvent::EVENT_SECTOR_CHANGED, [
+                'actor_id' => $userId,
+                'payload' => ['de' => $anterior ?? 'sem setor', 'para' => $sector->name, 'trocado_por' => $userName],
+            ]);
         });
     }
 

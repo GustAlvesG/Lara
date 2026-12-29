@@ -60,6 +60,8 @@ class SignatureMinorTermKioskTest extends TestCase
         $this->termo = SignatureMinorTerm::create([
             'name' => 'OKTOBERPET 2026',
             'signature_template_id' => SignatureTemplate::where('name', MinorTermTemplateSeeder::NAME)->value('id'),
+            'sector_id' => 1,
+            'sector_name' => 'Atendimento',
             'starts_on' => now()->subDay()->toDateString(),
             'ends_on' => now()->addDay()->toDateString(),
         ]);

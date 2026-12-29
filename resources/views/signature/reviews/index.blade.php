@@ -60,6 +60,9 @@
                                             @if($document->validation_code)
                                                 · <span class="font-mono">{{ $document->validation_code }}</span>
                                             @endif
+                                            @if($mostraSetor ?? false)
+                                                · {{ $document->sector_name ?? 'Sem setor' }}
+                                            @endif
                                         </div>
                                     </td>
                                     <td class="whitespace-nowrap px-5 py-3.5 font-mono text-xs text-ink-2">

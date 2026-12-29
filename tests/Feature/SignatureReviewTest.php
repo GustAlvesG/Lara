@@ -218,7 +218,7 @@ class SignatureReviewTest extends TestCase
     {
         $documento = $this->concluido();
         $documento->forceFill(['title' => 'Documento do contrato'])->save();
-        SignatureContract::create(['title' => 'Contrato', 'signature_document_id' => $documento->id]);
+        SignatureContract::create(['title' => 'Contrato', 'signature_document_id' => $documento->id, 'sector_id' => 1]);
 
         $documento->refresh();
         $this->assertFalse($documento->awaitsReview());

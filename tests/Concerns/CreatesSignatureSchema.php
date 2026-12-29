@@ -86,10 +86,20 @@ trait CreatesSignatureSchema
             // Termo de Menores só para pai e mãe: a declaração de quem assina (18/12/2026).
             '2026_12_18_100000_add_relationship_to_signature_minor_authorizations.php',
             '2026_12_18_110000_add_online_and_companion_to_signature_minor_terms.php',
+            // Assinaturas por setor (29/12/2026).
+            '2026_12_29_110000_add_sector_to_signature_tables.php',
         ];
 
         foreach ($migrations as $arquivo) {
             (require base_path('database/migrations/' . $arquivo))->up();
+        }
+
+        // O setor 1, o do usuário de MocksSignatureUser: modelo e documento de
+        // criaModelo/criaDocumento nascem nele. Quem monta o esquema de acesso
+        // (com os setores de verdade) o cria antes ou depois; aqui, só se falta.
+        if (!\Illuminate\Support\Facades\Schema::hasTable('sectors')) {
+            (require base_path('database/migrations/2026_06_05_102714_create_sectors_table.php'))->up();
+            \Illuminate\Support\Facades\DB::table('sectors')->insert(['id' => 1, 'name' => 'Atendimento', 'created_at' => now(), 'updated_at' => now()]);
         }
     }
 
@@ -118,12 +128,19 @@ trait CreatesSignatureSchema
      */
     protected function criaModeloDeAssinatura(array $attributes = []): SignatureTemplate
     {
-        return SignatureTemplate::create(array_merge([
+        $setores = $attributes['sectors'] ?? [1];
+        unset($attributes['sectors']);
+
+        $modelo = SignatureTemplate::create(array_merge([
             'name' => 'Termo de responsabilidade',
             'body_html' => '<p>Declaro estar ciente das regras de uso.</p>[[assinatura]]',
             'variables' => [],
             'created_by' => 1,
         ], $attributes));
+
+        $modelo->sectors()->sync($setores);
+
+        return $modelo;
     }
 
     /**
@@ -142,6 +159,8 @@ trait CreatesSignatureSchema
         $documento = SignatureDocument::create(array_merge([
             'signature_template_id' => $modelo->id,
             'template_version' => $modelo->version,
+            'sector_id' => 1,
+            'sector_name' => 'Atendimento',
             'title' => 'Termo de responsabilidade — Piscina',
             'data' => [],
             'created_by' => 1,

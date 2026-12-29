@@ -34,6 +34,7 @@ class SocialContractTest extends TestCase
 {
     use CreatesSignatureSchema;
     use CreatesSocialBookingSchema;
+    use \Tests\Concerns\MocksSignatureUser;
 
     private const TODAY = '2026-12-01 10:00:00';
     private const EVENT = '2026-12-19';
@@ -73,6 +74,7 @@ class SocialContractTest extends TestCase
             ],
             'created_by' => 1,
         ]);
+        $this->template->sectors()->sync([1]);
 
         $this->group = PlaceGroup::create([
             'name' => 'Churrasqueiras',
@@ -300,13 +302,37 @@ class SocialContractTest extends TestCase
     public function test_escolha_do_modelo_aceita_so_modelo_ativo_e_guarda_a_raiz(): void
     {
         $nova = $this->template->newVersion(['name' => 'v2'], 1);
+        $usuario = $this->usuarioComPermissoes();
 
-        $this->assertSame($this->template->root_id, $this->contracts()->normalizeChoice((string) $nova->root_id));
-        $this->assertNull($this->contracts()->normalizeChoice(''));
+        $this->assertSame($this->template->root_id, $this->contracts()->normalizeChoice((string) $nova->root_id, $usuario));
+        $this->assertNull($this->contracts()->normalizeChoice('', $usuario));
 
         $avulso = $this->criaModeloDeAssinatura(['single_use' => true]);
         $this->expectException(ValidationException::class);
-        $this->contracts()->normalizeChoice($avulso->root_id);
+        $this->contracts()->normalizeChoice($avulso->root_id, $usuario);
+    }
+
+    /** Assinaturas por setor (29/12/2026). */
+    public function test_modelo_de_outro_setor_nao_e_oferecido_mas_o_atual_continua(): void
+    {
+        $this->template->sectors()->sync([2]);
+        $usuario = $this->usuarioComPermissoes();
+        $raiz = $this->template->root_id;
+
+        $this->assertCount(0, $this->contracts()->templateOptions($usuario));
+        $this->assertCount(1, $this->contracts()->templateOptions($usuario, [$raiz]));
+        $this->assertSame($raiz, $this->contracts()->normalizeChoice($raiz, $usuario, [$raiz]));
+
+        $this->expectException(ValidationException::class);
+        $this->contracts()->normalizeChoice($raiz, $usuario);
+    }
+
+    public function test_documento_da_reserva_nasce_no_setor_do_modelo(): void
+    {
+        $gerado = $this->contracts()->generate($this->booking(), 7, 'Atendente', $this->usuarioComPermissoes());
+
+        $this->assertSame(1, $gerado['document']->sector_id);
+        $this->assertSame('Atendimento', $gerado['document']->sector_name);
     }
 
     private function assertUnavailable(callable $action): void

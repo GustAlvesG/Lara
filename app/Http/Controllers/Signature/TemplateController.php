@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Signature;
 use App\Exceptions\DocxImportException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSignatureTemplateRequest;
+use App\Models\Sector;
 use App\Models\SignatureDirectorArea;
 use App\Models\SignatureDocument;
 use App\Models\SignatureTemplate;
@@ -14,10 +15,12 @@ use App\Services\Signature\LinkedTemplateComposer;
 use App\Services\Signature\SignatureAttachmentService;
 use App\Services\Signature\SignatureDocumentRenderer;
 use App\Services\Signature\SignatureFieldTypes;
+use App\Services\Signature\SignatureSectors;
 use App\Support\HtmlSanitizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Modelos de documento: o texto do termo, da ficha ou do contrato.
@@ -29,9 +32,17 @@ use Illuminate\Support\Str;
  *
  * Por isso não há "editar" que sobrescreva, e o `destroy` de um modelo já
  * usado desativa em vez de apagar.
+ *
+ * Setor (29/12/2026): a pessoa só alcança os modelos de um dos setores dela
+ * (`ensureUses` em toda ação sobre um modelo); acesso total, todos. Os setores
+ * são da raiz: trocá-los não cria versão.
  */
 class TemplateController extends Controller
 {
+    public function __construct(private SignatureSectors $sectors)
+    {
+    }
+
     public function index(Request $request)
     {
         /*
@@ -46,6 +57,8 @@ class TemplateController extends Controller
             // Os de uso único pertencem a UM documento enviado em PDF — não
             // são modelos de ninguém.
             ->where('single_use', false)
+            ->usableBy($request->user())
+            ->with('sectors')
             ->orderBy('name')
             ->get();
 
@@ -73,6 +86,9 @@ class TemplateController extends Controller
             'areasDaDiretoria' => $this->directorAreas(),
             'modelosParaVincular' => $this->linkOptions(null),
             'vinculos' => $this->linksForForm(null),
+            'setores' => Sector::orderBy('name')->get(['id', 'name']),
+            // Quem tem um setor só já o vê marcado.
+            'setoresMarcados' => count(auth()->user()->sectorIds()) === 1 ? auth()->user()->sectorIds() : [],
         ]);
     }
 
@@ -83,6 +99,8 @@ class TemplateController extends Controller
      */
     public function linkInfo(SignatureTemplate $signatureTemplate, LinkedTemplateComposer $composer)
     {
+        $this->ensureUses($signatureTemplate);
+
         $info = $this->linkPayload((int) ($signatureTemplate->root_id ?? $signatureTemplate->id), $composer);
 
         abort_if($info === null, 404);
@@ -123,7 +141,7 @@ class TemplateController extends Controller
 
     /**
      * Os modelos que podem ser exigidos por este: ativos, de uso comum, menos
-     * ele mesmo. Ciclo é recusado na gravação (StoreSignatureTemplateRequest).
+     * ele mesmo, do setor da pessoa (ou já exigidos por este). Ciclo é recusado na gravação (StoreSignatureTemplateRequest).
      */
     private function linkOptions(?SignatureTemplate $template)
     {
@@ -135,6 +153,9 @@ class TemplateController extends Controller
             ->where('active', true)
             ->where('single_use', false)
             ->when($minhaRaiz, fn($q) => $q->where('root_id', '!=', $minhaRaiz))
+            ->where(fn($q) => $q
+                ->where(fn($u) => $u->usableBy(auth()->user()))
+                ->when($template?->declaredLinks(), fn($q, $links) => $q->orWhereIn('root_id', array_column($links, 'root_id'))))
             ->orderBy('name')
             ->get(['id', 'root_id', 'name', 'version']);
     }
@@ -166,10 +187,68 @@ class TemplateController extends Controller
 
     public function store(StoreSignatureTemplateRequest $request)
     {
-        $template = SignatureTemplate::create($this->attributes($request));
+        // Modelo novo de quem só tem um setor: sem o campo, vale o dele.
+        $meus = $request->user()->sectorIds();
+        $setores = !$request->has('sectors') && count($meus) === 1 ? $meus : $this->sectorSelection($request);
+
+        $template = DB::transaction(function () use ($request, $setores) {
+            $template = SignatureTemplate::create($this->attributes($request));
+            $template->sectors()->sync($setores);
+
+            return $template;
+        });
 
         return redirect()->route('signature-templates.show', $template)
             ->with('success', 'Modelo "' . $template->name . '" criado.');
+    }
+
+    /**
+     * Quem usa o modelo. Não cria versão: o texto é o mesmo, e os documentos já
+     * emitidos continuam no setor deles.
+     */
+    public function updateSectors(Request $request, SignatureTemplate $signatureTemplate)
+    {
+        $this->ensureUses($signatureTemplate);
+
+        $signatureTemplate->sectors()->sync($this->sectorSelection($request));
+
+        return redirect()->route('signature-templates.show', $signatureTemplate)
+            ->with('success', 'Setores do modelo atualizados.');
+    }
+
+    /**
+     * Os setores marcados. Um deles precisa ser da pessoa: sem isso ela
+     * perderia de vista o modelo que está salvando.
+     *
+     * @return array<int, int>
+     */
+    private function sectorSelection(Request $request): array
+    {
+        $usuario = $request->user();
+
+        $dados = $request->validate([
+            'sectors' => ['required', 'array', 'max:100'],
+            'sectors.*' => ['integer', 'exists:sectors,id'],
+        ], [
+            'sectors.required' => 'Marque ao menos um setor que usa o modelo.',
+            'sectors.*' => 'Um dos setores marcados não existe mais.',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $dados['sectors'])));
+
+        if (!$this->sectors->seesAll($usuario) && array_intersect($ids, $usuario->sectorIds()) === []) {
+            throw ValidationException::withMessages([
+                'sectors' => 'Marque também o seu setor: sem ele, você não veria mais este modelo.',
+            ]);
+        }
+
+        return $ids;
+    }
+
+    /** Modelo de outro setor responde 403, por qualquer endereço. */
+    private function ensureUses(SignatureTemplate $template): void
+    {
+        abort_unless($this->sectors->usesTemplate(auth()->user(), $template), 403);
     }
 
     /**
@@ -205,6 +284,8 @@ class TemplateController extends Controller
      */
     public function docx(SignatureTemplate $signatureTemplate, DocxTemplateExporter $exporter)
     {
+        $this->ensureUses($signatureTemplate);
+
         $nome = Str::slug('modelo ' . $signatureTemplate->name . ' v' . $signatureTemplate->version) . '.docx';
 
         return response($exporter->export($signatureTemplate), 200, [
@@ -216,6 +297,8 @@ class TemplateController extends Controller
 
     public function show(SignatureTemplate $signatureTemplate)
     {
+        $this->ensureUses($signatureTemplate);
+
         $versoes = $signatureTemplate->versions()->get();
 
         $usos = SignatureDocument::selectRaw('signature_template_id, COUNT(*) as total')
@@ -227,11 +310,14 @@ class TemplateController extends Controller
             'template' => $signatureTemplate,
             'versoes' => $versoes,
             'usos' => $usos,
+            'setores' => Sector::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
     public function edit(SignatureTemplate $signatureTemplate)
     {
+        $this->ensureUses($signatureTemplate);
+
         return view('signature.templates.edit', [
             'template' => $signatureTemplate,
             'areasDaDiretoria' => $this->directorAreas(),
@@ -251,6 +337,8 @@ class TemplateController extends Controller
      */
     public function update(StoreSignatureTemplateRequest $request, SignatureTemplate $signatureTemplate)
     {
+        $this->ensureUses($signatureTemplate);
+
         $nova = DB::transaction(
             fn() => $signatureTemplate->newVersion($this->attributes($request), auth()->id()),
         );
@@ -268,6 +356,8 @@ class TemplateController extends Controller
      */
     public function destroy(SignatureTemplate $signatureTemplate)
     {
+        $this->ensureUses($signatureTemplate);
+
         $nome = $signatureTemplate->name;
         $raiz = (int) ($signatureTemplate->root_id ?? $signatureTemplate->id);
 

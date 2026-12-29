@@ -77,6 +77,14 @@
         @error('ends_on')<p class="mt-1 text-xs text-danger">{{ $message }}</p>@enderror
     </div>
 
+    <div class="md:col-span-2">
+        @include('signature.partials.sector-field', [
+            'setores' => $setores,
+            'setorAtual' => $term?->sector_id,
+            'ajuda' => 'Os documentos gerados por este termo (tablet, balcão e site) ficam com este setor em Assinaturas → Documentos.',
+        ])
+    </div>
+
     @php $acompanhanteSel = (int) old('companion_template_id', $term?->companion_template_id); @endphp
     <div class="md:col-span-2">
         <label for="companion_template_id" class="mb-1 block text-sm font-bold text-ink">Modelo com acompanhante (opcional)</label>

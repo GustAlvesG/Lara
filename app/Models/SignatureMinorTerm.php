@@ -27,6 +27,9 @@ class SignatureMinorTerm extends Model
         'name',
         'signature_template_id',
         'companion_template_id',
+        // O setor dos documentos deste termo (29/12/2026).
+        'sector_id',
+        'sector_name',
         'starts_on',
         'ends_on',
         'active',
@@ -45,6 +48,7 @@ class SignatureMinorTerm extends Model
     protected $casts = [
         'signature_template_id' => 'integer',
         'companion_template_id' => 'integer',
+        'sector_id' => 'integer',
         'online_enabled' => 'boolean',
         'online_opens_on' => 'date',
         'starts_on' => 'date',

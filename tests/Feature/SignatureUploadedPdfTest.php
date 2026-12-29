@@ -77,7 +77,7 @@ class SignatureUploadedPdfTest extends TestCase
     {
         return app(SignatureDocumentService::class)->createFromUpload(
             $this->pdf(),
-            ['title' => 'Contrato de patrocínio'],
+            ['title' => 'Contrato de patrocínio', 'sector_id' => 1, 'sector_name' => 'Atendimento'],
             array_merge(['identity_check' => SignatureTemplate::IDENTITY_NONE], $regras),
             $this->signers(),
         );

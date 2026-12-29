@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Sector;
 use App\Models\SignatureSigner;
 use App\Models\SignatureTemplate;
 use App\Services\Signature\Directors\DirectorAreaService;
@@ -9,8 +10,10 @@ use App\Services\Signature\Directors\DirectorException;
 use App\Services\Signature\LaraUserSignerException;
 use App\Services\Signature\LaraUserSignerService;
 use App\Services\Signature\SignatureFieldTypes;
+use App\Services\Signature\SignatureSectors;
 use App\Support\Cpf;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 /**
@@ -50,6 +53,9 @@ class StoreSignatureDocumentRequest extends FormRequest
      */
     private array $laraUserErrors = [];
 
+    /** O setor do documento novo, já conferido (29/12/2026). */
+    private ?Sector $sector = null;
+
     public function authorize(): bool
     {
         return true;
@@ -78,6 +84,38 @@ class StoreSignatureDocumentRequest extends FormRequest
     public function signerFieldKeys(): array
     {
         return $this->signerFieldKeys;
+    }
+
+    /** O setor do documento novo; na correção é null — o setor não muda por aqui. */
+    public function sector(): ?Sector
+    {
+        return $this->sector;
+    }
+
+    /**
+     * Os setores que este documento pode ter. O envio de PDF pronto não tem
+     * modelo e troca esta lista.
+     *
+     * @return Collection<int, Sector>
+     */
+    protected function sectorChoices(): Collection
+    {
+        $modelo = SignatureTemplate::find($this->input('signature_template_id'));
+
+        return $modelo ? app(SignatureSectors::class)->documentChoices($this->user(), $modelo) : collect();
+    }
+
+    /** Modelo de outro setor não gera documento; com mais de um setor possível, é preciso escolher. */
+    private function resolveSector(\Illuminate\Validation\Validator $validator): void
+    {
+        $opcoes = $this->sectorChoices();
+        $this->sector = app(SignatureSectors::class)->pick($opcoes, $this->input('sector_id'));
+
+        if (!$this->sector) {
+            $validator->errors()->add('sector_id', $opcoes->isEmpty()
+                ? 'Você não está em nenhum setor que possa gerar este documento. Peça para ser incluído no setor, ou para o modelo ser liberado para ele.'
+                : 'Escolha o setor do documento.');
+        }
     }
 
     /**
@@ -112,6 +150,10 @@ class StoreSignatureDocumentRequest extends FormRequest
             // Na correção o modelo é o do documento: ele não muda depois de criado.
             // Com modelo vinculado, os campos são os do composto (X + exigidos).
             $documento = $this->route('signatureDocument');
+
+            if (!is_object($documento)) {
+                $this->resolveSector($validator);
+            }
 
             $modelo = is_object($documento)
                 ? $documento->effectiveTemplate()

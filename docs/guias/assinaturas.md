@@ -1,6 +1,6 @@
 ---
 modulo: Assinaturas
-palavras: assinatura, assinar, assinatura eletrônica, tablet, balcão, QR Code, termo, contrato, documento, PDF assinado, modelo, Word, docx, gov.br, link por e-mail, assinatura remota, revisão, termo de menores, pulseira, acompanhante, comprovante, entrada do evento, diretoria, diretor, usuário do Lara, funcionário assina, PIN, Gerência, cláusula, anexo, via
+palavras: assinatura, setor, setores, trocar o setor, assinar, assinatura eletrônica, tablet, balcão, QR Code, termo, contrato, documento, PDF assinado, modelo, Word, docx, gov.br, link por e-mail, assinatura remota, revisão, termo de menores, pulseira, acompanhante, comprovante, entrada do evento, diretoria, diretor, usuário do Lara, funcionário assina, PIN, Gerência, cláusula, anexo, via
 ---
 
 # Assinaturas — guia de uso
@@ -33,6 +33,20 @@ Cada tela do menu Assinaturas depende de uma permissão. Quem libera é a TI ou 
 | Cadastrar áreas da diretoria, titulares e substitutos | Diretoria: áreas da diretoria, titulares e substitutos que assinam documentos |
 
 Todas ficam no grupo **Assinaturas** da tela Setores. As permissões de contratos ficam no grupo **Contratos** (veja o guia do módulo Contratos). O item **Guia** aparece para quem tem qualquer uma das permissões de documentos, modelos ou Termo de Menores.
+
+## O que cada setor vê
+<!-- telas: signature-documents.index -->
+
+Desde 29/12/2026 o módulo Assinaturas é separado por setor. A permissão diz **o que** você pode fazer; o setor diz **em quais** documentos e modelos.
+
+- **Modelos**: cada modelo é de um ou mais setores. Só eles veem o modelo e emitem documento dele.
+- **Documentos**: cada documento é de um setor só, o de quem o emitiu. Só esse setor o encontra na lista, acompanha a assinatura, baixa o PDF e vê as evidências.
+- **Revisão**: a lista traz só os documentos do seu setor.
+- **Gerência, Diretoria e TI** veem os documentos e modelos de todos os setores. Para elas, e para quem está em mais de um setor, a lista de documentos tem o filtro **Setor**.
+
+Para mudar o setor de um documento já emitido, peça à Gerência, à Diretoria ou à TI: na tela do documento, em **Trocar o setor**, escolha o novo e clique em **Salvar setor**. O setor anterior deixa de ver o documento, e a troca fica na trilha de auditoria.
+
+Nada muda para quem assina: o tablet, o link por e-mail, o gov.br e a assinatura da diretoria funcionam como antes. Os contratos seguem o setor do contrato (veja o guia do módulo Contratos).
 
 ## As situações de um documento
 <!-- telas: signature-documents.index -->
@@ -85,7 +99,10 @@ Com o .docx pronto, vá em **Assinaturas › Modelos** e clique em **Novo modelo
    - **Visto em todas as páginas**: a rubrica vai ao pé de cada página. Use nos contratos.
    - **Prazo de guarda (meses)**: só um registro, nada é apagado sozinho.
    - **Itens da revisão**: o que a revisão interna vai conferir depois.
-6. Clique em **Criar modelo**. Ele já fica disponível para o atendimento.
+6. Em **Setores que usam este modelo**, marque quem vai emitir documento dele. Quem está em um setor só não precisa mudar nada: o próprio setor já vale.
+7. Clique em **Criar modelo**. Ele já fica disponível para esses setores.
+
+Para mudar os setores depois, abra o modelo (**Ver**), ajuste o quadro **Setores que usam este modelo** e clique em **Salvar setores**. Vale para todas as versões e não cria versão nova. Os documentos já emitidos continuam no setor deles.
 
 Se a prévia não ficou boa, corrija o Word e escolha o arquivo de novo: os ajustes feitos nos campos que continuam existindo são mantidos. Nada é gravado até clicar em **Criar modelo**.
 
@@ -346,7 +363,7 @@ Cancelar e arquivar exigem a permissão de criar documentos. Quem só consulta n
 ## Fazer a revisão interna de documentos assinados
 <!-- telas: signature-reviews.index -->
 
-Todo documento concluído passa por uma revisão: outra pessoa confere se os processos internos daquele atendimento foram feitos. O que conferir vem do modelo, nos **Itens da revisão** (por exemplo "Cadastro atualizado no sistema", "Pagamento lançado").
+Todo documento concluído passa por uma revisão: outra pessoa do mesmo setor (ou da Gerência, Diretoria ou TI) confere se os processos internos daquele atendimento foram feitos. O que conferir vem do modelo, nos **Itens da revisão** (por exemplo "Cadastro atualizado no sistema", "Pagamento lançado").
 
 1. Abra **Assinaturas › Revisão**. A lista traz os documentos concluídos ainda não revisados, o mais antigo primeiro. O filtro **Situação** alterna entre **A revisar** e **Revisados em ordem**.
 2. Clique em **Revisar**. Na aba **Revisão** do documento, marque cada item feito, escolha **Tudo em ordem** ou **Com pendência** e clique em **Registrar revisão**.
@@ -514,6 +531,11 @@ Para o Lara preencher os campos, o modelo usa chaves combinadas, como `[[socio_n
 <!-- telas: signature-documents.index -->
 
 Documento congelado não muda: a mensagem é "Documento já congelado: o texto e os dados não mudam mais. Para corrigir algo, cancele e gere um novo documento." Abra o documento em **Assinaturas › Documentos**, clique em **Cancelar** e emita outro. Só o rascunho tem o botão **Editar**.
+
+### Não encontro um documento ou um modelo que eu sei que existe
+<!-- telas: signature-documents.index -->
+
+Ele deve ser de outro setor: cada setor só vê os próprios documentos e os modelos que usa. Se o modelo também serve ao seu setor, peça a quem o cadastrou para marcar o seu setor em **Setores que usam este modelo**. Se o documento está no setor errado, peça à Gerência, à Diretoria ou à TI para usar **Trocar o setor**.
 
 ### O Lara não deixa congelar. O que falta?
 <!-- telas: signature-documents.index -->

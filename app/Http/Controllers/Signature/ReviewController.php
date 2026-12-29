@@ -44,6 +44,8 @@ class ReviewController extends Controller
             // Termo de menores e contrato não passam pela revisão (ver SignatureReviewService).
             ->whereDoesntHave('minorAuthorization')
             ->outsideContracts()
+            // Cada setor revisa os próprios documentos (29/12/2026).
+            ->visibleTo($usuario)
             ->when(
                 $situacao === 'revisados',
                 fn($q) => $q->where('review_status', SignatureReview::RESULT_OK),
@@ -84,6 +86,7 @@ class ReviewController extends Controller
             'busca' => $busca,
             'motivos' => $motivos,
             'coordenacao' => $coordenacao,
+            'mostraSetor' => $usuario->hasFullAccess() || count($usuario->sectorIds()) > 1,
         ]);
     }
 

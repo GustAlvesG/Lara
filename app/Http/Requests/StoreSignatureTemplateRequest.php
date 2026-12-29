@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\SignatureTemplate;
 use App\Services\Signature\LinkedTemplateComposer;
 use App\Services\Signature\SignatureFieldTypes;
+use App\Services\Signature\SignatureSectors;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -207,6 +208,7 @@ class StoreSignatureTemplateRequest extends FormRequest
         $partesDeX = array_values(array_unique(array_merge($partesDeX, $achados[1])));
 
         $vistos = [];
+        $jaVinculados = is_object($esteModelo) ? array_column($esteModelo->declaredLinks(), 'root_id') : [];
 
         foreach (array_values((array) $this->input('linked_templates', [])) as $i => $vinculo) {
             $raiz = (int) (is_array($vinculo) ? ($vinculo['root_id'] ?? 0) : 0);
@@ -215,6 +217,14 @@ class StoreSignatureTemplateRequest extends FormRequest
 
             if (!$y) {
                 $validator->errors()->add($atributo, 'Um dos modelos exigidos não existe ou está desativado.');
+
+                continue;
+            }
+
+            // Vínculo NOVO só com modelo do setor da pessoa; o que o modelo já
+            // tinha continua valendo, mesmo sendo de outro setor.
+            if (!in_array($raiz, $jaVinculados, true) && !app(SignatureSectors::class)->usesTemplate($this->user(), $y)) {
+                $validator->errors()->add($atributo, 'Um dos modelos exigidos não é do seu setor.');
 
                 continue;
             }

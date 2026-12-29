@@ -118,7 +118,7 @@ class PlaceGroupController extends Controller
     public function create()
     {
         return view('location.placeGroup.create', [
-            'contractTemplates' => $this->contracts()->templateOptions(),
+            'contractTemplates' => $this->contracts()->templateOptions(auth()->user()),
         ]);
     }
 
@@ -131,10 +131,10 @@ class PlaceGroupController extends Controller
      * Modelo do contrato da reserva (01/12/2026): só grupo social tem; a
      * escolha é conferida (modelo ativo de Assinaturas) e gravada pela raiz.
      */
-    private function mergeContractTemplate(Request $request): void
+    private function mergeContractTemplate(Request $request, ?PlaceGroup $group = null): void
     {
         $value = $request->input('category') === PlaceGroup::CATEGORY_SOCIAL
-            ? $this->contracts()->normalizeChoice($request->input('social_contract_template_id'))
+            ? $this->contracts()->normalizeChoice($request->input('social_contract_template_id'), $request->user(), [$group?->social_contract_template_id])
             : null;
 
         $request->merge(['social_contract_template_id' => $value]);
@@ -187,7 +187,7 @@ class PlaceGroupController extends Controller
             'item' => $placeGroup,
             'rules' => $rules,
             // Contrato pelo modelo de Assinaturas (01/12/2026): só o grupo social usa.
-            'contractTemplates' => $placeGroup->isSocial() ? $this->contracts()->templateOptions() : collect(),
+            'contractTemplates' => $placeGroup->isSocial() ? $this->contracts()->templateOptions(auth()->user(), [$placeGroup->social_contract_template_id]) : collect(),
         ]);
     }
 
@@ -212,7 +212,7 @@ class PlaceGroupController extends Controller
         if (! $request->has('category')) {
             $request->merge(['category' => $placeGroup->category]);
         }
-        $this->mergeContractTemplate($request);
+        $this->mergeContractTemplate($request, $placeGroup);
 
         try {
             $this->placeGroupService->update($request, $placeGroup, $images);
@@ -244,7 +244,7 @@ class PlaceGroupController extends Controller
             'contactors'  => Contactor::orderBy('name')->get(),
             'conflictOptions' => Place::with('group')->get(),
             'selectedConflicts' => [],
-            'contractTemplates' => $group->isSocial() ? $this->contracts()->templateOptions() : collect(),
+            'contractTemplates' => $group->isSocial() ? $this->contracts()->templateOptions(auth()->user(), [$group->social_contract_template_id]) : collect(),
         ]);
     }
 
@@ -288,7 +288,7 @@ class PlaceGroupController extends Controller
      * autoatendimento de luz: a reserva dele ocupa o dia inteiro, e um
      * contator ligado deixaria a luz acesa 24 horas pela automação.
      */
-    protected function socialAttributes(Request $request, ?PlaceGroup $group): array
+    protected function socialAttributes(Request $request, ?PlaceGroup $group, ?Place $place = null): array
     {
         if (! $group || ! $group->isSocial()) {
             return [];
@@ -310,7 +310,7 @@ class PlaceGroupController extends Controller
 
         // Modelo do contrato só deste espaço (01/12/2026); vazio = o do grupo.
         $contractTemplate = $request->has('social_contract_template_id')
-            ? $this->contracts()->normalizeChoice($request->input('social_contract_template_id'))
+            ? $this->contracts()->normalizeChoice($request->input('social_contract_template_id'), $request->user(), [$place?->social_contract_template_id, $group->social_contract_template_id])
             : null;
 
         return [
@@ -395,7 +395,9 @@ class PlaceGroupController extends Controller
             'selectedConflicts' => Place::conflictingPlaceIds($place->id),
             // Galeria de fotos (carrossel do site): só espaço social.
             'photos' => $place->photos()->get(),
-            'contractTemplates' => $place->group?->isSocial() ? $this->contracts()->templateOptions() : collect(),
+            'contractTemplates' => $place->group?->isSocial()
+                ? $this->contracts()->templateOptions(auth()->user(), [$place->social_contract_template_id, $place->group->social_contract_template_id])
+                : collect(),
         ]);
     }
 
@@ -415,7 +417,7 @@ class PlaceGroupController extends Controller
             'price'        => $validated['price'],
             'status_id'    => $validated['status_id'],
             'image'        => $validated['image'] ?? null,
-        ], $this->socialAttributes($request, $place->group)));
+        ], $this->socialAttributes($request, $place->group, $place)));
 
         $this->syncConflicts($place, $request->input('conflicts', []));
 

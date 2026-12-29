@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Signature\SignatureFieldTypes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -133,6 +134,33 @@ class SignatureTemplate extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(SignatureDocument::class);
+    }
+
+    /**
+     * Os setores que usam este modelo (29/12/2026), pela RAIZ: valem para todas
+     * as versões, e revisar o texto não mexe neles. Sem setor, só quem tem
+     * acesso total o vê. A régua é do SignatureSectors.
+     *
+     * @return BelongsToMany<Sector>
+     */
+    public function sectors(): BelongsToMany
+    {
+        return $this->belongsToMany(Sector::class, 'signature_template_sectors', 'template_root_id', 'sector_id', 'root_id', 'id')
+            ->orderBy('sectors.name');
+    }
+
+    /** @return array<int, int> */
+    public function sectorIds(): array
+    {
+        return $this->sectors->pluck('id')->map(fn($id) => (int) $id)->all();
+    }
+
+    /** Os modelos que a pessoa usa — SignatureSectors::usesTemplate, em consulta. */
+    public function scopeUsableBy($query, User $user)
+    {
+        return app(\App\Services\Signature\SignatureSectors::class)->seesAll($user)
+            ? $query
+            : $query->whereHas('sectors', fn($s) => $s->whereIn('sectors.id', $user->sectorIds() ?: [0]));
     }
 
     /** Todas as versões deste modelo, da mais nova para a mais antiga. */

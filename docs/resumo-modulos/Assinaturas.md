@@ -76,6 +76,8 @@ Menu **Assinaturas** (`app/View/Navigation.php`): Documentos, Revisão, Modelos,
 
 **Cada documento num módulo só (14/12/2026):** documento gerado de contrato (`signature_documents.signature_contract_id`, `SignatureDocument::fromContracts()`) **não** aparece em Assinaturas › Documentos (`outsideContracts()`), e `signature-documents.*` de um documento de contrato redireciona (307, `RedirectContractDocument`) para `contract-signatures.*`. No tablet da diretoria, abas Documentos × Contratos (`module` no payload) e lote de uma aba só. Lista nova de documentos de Assinaturas: aplique `outsideContracts()`.
 
+**Setor (29/12/2026):** o setor se soma à permissão. Régua em `App\Services\Signature\SignatureSectors`; toda consulta nova de documentos usa `SignatureDocument::visibleTo($user)` e de modelos `SignatureTemplate::usableBy($user)`; ato por documento passa pela `SignatureDocumentPolicy`. Modelo = um ou mais setores, pela raiz (`signature_template_sectors`); documento = um (`sector_id`), o de quem gerou; acesso total vê tudo; documento de contrato segue o contrato (`sector_id` nulo). Quem criar documento por código passa `sector_id`/`sector_name` ao `SignatureDocumentService::create` (sem formulário, `SignatureSectors::automatic`). Fora do recorte: lado de quem assina, diretoria, papel timbrado e telas do Termo de Menores.
+
 | Permissão (`App\Authorization\Permissions`) | Uso |
 |---|---|
 | `assinatura.modelos` (`ASSINATURA_MODELOS`) | Modelos e papel timbrado |

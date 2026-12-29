@@ -42,6 +42,16 @@
             </div>
 
             <div class="split-pane space-y-6">
+                {{-- Setores (29/12/2026): valem para todas as versões; salvar não cria versão. --}}
+                <form method="POST" action="{{ route('signature-templates.sectors', $template) }}" class="rounded-card bg-surface p-6 shadow-card">
+                    @csrf
+                    @method('PUT')
+                    @include('signature.templates.partials.sectors', ['setoresMarcados' => $template->sectorIds()])
+                    <div class="mt-4 flex justify-end">
+                        <x-secondary-button type="submit">Salvar setores</x-secondary-button>
+                    </div>
+                </form>
+
                 <div class="bg-surface rounded-card shadow-card p-6">
                     <h3 class="text-sm font-bold text-ink-3 uppercase tracking-wider mb-4">Regras</h3>
                     <dl class="space-y-3 text-sm">

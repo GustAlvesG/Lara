@@ -240,6 +240,32 @@
                         @if($document->created_at) em {{ $document->created_at->format('d/m/Y H:i') }} @endif
                     </p>
 
+                    {{-- Setor (29/12/2026): quem vê o documento. O de contrato segue o contrato. --}}
+                    @unless($document->isContract())
+                        <div class="mb-3 text-xs text-ink-2" data-document-sector>
+                            <span class="font-bold">Setor:</span> {{ $document->sector_name ?? 'Sem setor' }}
+                            @if($setoresParaTrocar->isNotEmpty())
+                                <details class="mt-1" @if($errors->has('sector_id')) open @endif>
+                                    <summary class="cursor-pointer font-bold text-grena-ink">Trocar o setor</summary>
+                                    <form method="POST" action="{{ route('signature-documents.sector', $document) }}" class="mt-2 flex flex-wrap items-center gap-2">
+                                        @csrf
+                                        @method('PUT')
+                                        <label for="sector_id" class="sr-only">Novo setor</label>
+                                        <select name="sector_id" id="sector_id" required class="rounded-xl border-line-strong text-sm focus:border-grena focus:ring-grena-tint">
+                                            <option value="">Escolha o setor…</option>
+                                            @foreach($setoresParaTrocar as $opcao)
+                                                <option value="{{ $opcao->id }}" @selected($document->sector_id === $opcao->id)>{{ $opcao->name }}</option>
+                                            @endforeach
+                                        </select>
+                                        <x-secondary-button type="submit">Salvar setor</x-secondary-button>
+                                    </form>
+                                    <p class="mt-1">O setor atual deixa de ver o documento. A troca fica na trilha de auditoria.</p>
+                                    @error('sector_id')<p class="mt-1 text-danger">{{ $message }}</p>@enderror
+                                </details>
+                            @endif
+                        </div>
+                    @endunless
+
                     @if($document->isFrozen())
                         <div class="rounded-xl bg-subtle p-4 text-xs text-ink-2 space-y-1 mb-5">
                             <div><span class="font-bold">Congelado em:</span> {{ $document->frozen_at?->format('d/m/Y H:i:s') }}</div>

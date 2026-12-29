@@ -1818,6 +1818,8 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
                 Route::get('/vinculo', [SignatureTemplateController::class, 'linkInfo'])->name('link-info');
                 // PUT cria a versão seguinte; não sobrescreve a linha em uso.
                 Route::put('/', [SignatureTemplateController::class, 'update'])->name('update');
+                // Os setores que usam o modelo (29/12/2026): não cria versão.
+                Route::put('/setores', [SignatureTemplateController::class, 'updateSectors'])->name('sectors');
                 Route::delete('/', [SignatureTemplateController::class, 'destroy'])->name('destroy');
             });
         });
@@ -2147,7 +2149,12 @@ Route::middleware(['auth', 'avisos_obrigatorios'])->group(function () {
         // endereço de Assinaturas, vai para a aba de Contratos (307).
         Route::prefix('/{signatureDocument}')->whereNumber('signatureDocument')
             ->middleware(\App\Http\Middleware\RedirectContractDocument::class)
-            ->group($rotasDoDocumento);
+            ->group(function () use ($rotasDoDocumento) {
+                $rotasDoDocumento();
+                // Só aqui: o documento de contrato segue o setor do contrato.
+                Route::put('/setor', [SignatureDocumentController::class, 'changeSector'])
+                    ->middleware('throttle:30,1')->name('sector');
+            });
     });
 
     // Aba Assinaturas do módulo Contratos (04/11/2026): os documentos gerados
