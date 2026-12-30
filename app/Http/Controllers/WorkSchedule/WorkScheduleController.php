@@ -16,6 +16,7 @@ use App\Services\WorkSchedule\Fmt;
 use App\Services\WorkSchedule\ScheduleAccess;
 use App\Services\WorkSchedule\ScheduleContext;
 use App\Services\WorkSchedule\ScheduleContextBuilder;
+use App\Services\WorkSchedule\ScheduleSheet;
 use App\Services\WorkSchedule\ScheduleValidator;
 use App\Services\WorkSchedule\WorkScheduleException;
 use App\Services\WorkSchedule\WorkScheduleService;
@@ -372,9 +373,10 @@ class WorkScheduleController extends Controller
     }
 
     /**
-     * PDF da versão (A4 em pé, uma tabela por semana de segunda a domingo, com
-     * "HH:MM a HH:MM" em cada dia). `funcionarios[]` tira o PDF só de quem foi
-     * escolhido; sem ele, sai todo mundo da versão.
+     * PDF da versão. `formato` (30/12/2026) é um dos ScheduleSheet::FORMATS;
+     * sem ele, ou desconhecido, sai o semanal, que é o do mural.
+     * `funcionarios[]` tira o PDF só de quem foi escolhido; sem ele, sai todo
+     * mundo da versão. Nenhum formato leva total por pessoa: isso fica na tela.
      */
     public function pdf(Request $request, WorkSchedule $schedule, WorkScheduleVersion $version)
     {
@@ -418,16 +420,47 @@ class WorkScheduleController extends Controller
             }
         }
 
+        $format = $request->query('formato');
+        $format = is_string($format) && isset(ScheduleSheet::FORMATS[$format]) ? $format : ScheduleSheet::WEEKLY;
+
         $data['total'] = $total;
         $data['weeks'] = $this->weeks($schedule);
+        $data['format'] = $format;
 
-        $name = sprintf('escala-%s-%s-%s%s.pdf',
+        $name = sprintf('escala-%s-%s-%s%s%s.pdf',
             str($schedule->sector?->name)->slug(), $schedule->monthStart()->format('Y-m'), $suffix,
+            $format === ScheduleSheet::WEEKLY ? '' : '-' . $format,
             count($data['employees']) < $total ? '-parcial' : '');
 
-        $pdf = Pdf::loadView('work-schedules.pdf', $data)->setPaper('a4', 'portrait');
+        // O dompdf guarda o documento inteiro na memória: 60 folhas individuais passam dos 128 MB padrão.
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($limit > 0 && $limit < 512 * 1024 * 1024) {
+            ini_set('memory_limit', '512M');
+        }
+
+        $pdf = Pdf::loadView('work-schedules.pdf', $data)
+            ->setPaper('a4', $format === ScheduleSheet::MONTH ? 'landscape' : 'portrait');
+        $this->pdfFooter($pdf, $schedule, $data['version']?->version, $format);
 
         return $inline ? $pdf->stream($name) : $pdf->download($name);
+    }
+
+    /** Rodapé de toda página: de qual escala e versão é a folha. A folha individual vai solta, sem número de página. */
+    private function pdfFooter(\Barryvdh\DomPDF\PDF $pdf, WorkSchedule $schedule, ?int $version, string $format): void
+    {
+        $pdf->render();
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $font = $dompdf->getFontMetrics()->getFont('Carlito');
+        $y = $canvas->get_height() - 26;
+        $grey = [.35, .29, .31];
+
+        $canvas->page_text(28.3, $y, 'Escala · ' . $schedule->sector?->name . ' · ' . $schedule->monthLabel() . ' · '
+            . ($version === null ? 'PRÉVIA' : 'Versão ' . $version), $font, 8, $grey);
+
+        if ($format !== ScheduleSheet::INDIVIDUAL) {
+            $canvas->page_text($canvas->get_width() - 88, $y, 'Página {PAGE_NUM} de {PAGE_COUNT}', $font, 8, $grey);
+        }
     }
 
     /**
@@ -471,10 +504,18 @@ class WorkScheduleController extends Controller
             $entries[$entry['employee_id']][$entry['date']] = $entry;
         }
 
+        $statuses = [];
+        foreach ($snapshot['day_status'] ?? [] as $row) {
+            $statuses[$row['employee_id']][$row['date']] = $row['status'];
+        }
+
         return [
             'schedule' => $schedule,
             'employees' => $snapshot['employees'] ?? [],
             'entries' => $entries,
+            'statuses' => $statuses,
+            // Versão até 29/12/2026 não guardava férias e afastamento: saem como folga.
+            'hasStatuses' => array_key_exists('day_status', $snapshot),
             'days' => $this->days($schedule),
             'holidays' => Holiday::whereDate('date', '>=', $schedule->monthStart()->toDateString())
                 ->whereDate('date', '<=', $schedule->monthEnd()->toDateString())->get()
@@ -483,20 +524,24 @@ class WorkScheduleController extends Controller
     }
 
     /**
-     * Horas do mês e dias de trabalho de cada um (só desta escala).
+     * Horas, dias de trabalho, folgas e domingos do mês de cada um (só desta escala).
      *
-     * @return array<int, array{minutes: int, days: int}>
+     * @return array<int, array{minutes: int, days: int, offs: int, sundays: int}>
      */
     private function totals(\App\Services\WorkSchedule\ScheduleContext $context, iterable $employees): array
     {
         $totals = [];
 
         foreach ($employees as $employee) {
-            $own = $context->ownShiftsOf($employee->id);
-            $totals[$employee->id] = [
-                'minutes' => array_sum(array_map(fn ($s) => $s->workMinutes, $own)),
-                'days' => count($own),
-            ];
+            $minutes = [];
+            foreach ($context->ownShiftsOf($employee->id) as $shift) {
+                $minutes[$shift->date] = $shift->workMinutes;
+            }
+
+            $profile = $context->employees[$employee->id] ?? null;
+            $totals[$employee->id] = ScheduleSheet::totals(
+                $context->monthStart, $minutes, fn (string $date) => $profile?->dayStatus($date),
+            );
         }
 
         return $totals;

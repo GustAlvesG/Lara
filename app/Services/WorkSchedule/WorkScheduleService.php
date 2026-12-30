@@ -639,8 +639,9 @@ final class WorkScheduleService
 
     private function snapshot(WorkSchedule $schedule, Collection $employees, ScheduleContext $context, ValidationResult $result): array
     {
-        $codes = WorkShift::where('sector_id', $schedule->sector_id)->pluck('code', 'id');
+        $shifts = WorkShift::where('sector_id', $schedule->sector_id)->get(['id', 'code', 'name'])->keyBy('id');
         $entries = [];
+        $worked = [];
 
         // Só de quem está na escala: cargo de confiança pode ter dias antigos no banco.
         foreach ($schedule->entries()->whereIn('employee_id', $employees->pluck('id'))->orderBy('date')->get() as $entry) {
@@ -648,15 +649,30 @@ final class WorkScheduleService
                 $context, $entry->employee_id, $entry->date->toDateString(), $entry->start_time, $entry->end_time, true,
             );
 
+            $worked[$entry->employee_id][$entry->date->toDateString()] = true;
             $entries[] = [
                 'employee_id' => $entry->employee_id,
                 'date' => $entry->date->toDateString(),
                 'start' => $entry->start_time,
                 'end' => $entry->end_time,
-                'code' => $codes[$entry->work_shift_id] ?? '',
+                'code' => $shifts->get($entry->work_shift_id)?->code ?? '',
+                'shift' => $shifts->get($entry->work_shift_id)?->name ?? '',
                 'compensation' => (int) $entry->compensation_minutes,
                 'work_minutes' => $shift->workMinutes,
             ];
+        }
+
+        // Dia sem trabalho que não é folga: férias, afastamento (sem o motivo) ou fora do contrato.
+        $dayStatus = [];
+        foreach ($context->employees as $profile) {
+            for ($day = $schedule->monthStart(); $day->lte($schedule->monthEnd()); $day = $day->addDay()) {
+                $date = $day->toDateString();
+                $status = isset($worked[$profile->id][$date]) ? null : $profile->dayStatus($date);
+
+                if ($status !== null) {
+                    $dayStatus[] = ['employee_id' => $profile->id, 'date' => $date, 'status' => $status];
+                }
+            }
         }
 
         return [
@@ -670,6 +686,7 @@ final class WorkScheduleService
                 'sex' => $e->sex,
             ])->values()->all(),
             'entries' => $entries,
+            'day_status' => $dayStatus,
             'warnings' => array_map(fn (Issue $i) => [
                 'employee_id' => $i->employeeId,
                 'dates' => $i->dates,

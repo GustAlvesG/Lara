@@ -38,7 +38,7 @@ class MyWorkScheduleController extends Controller
                 $listed = collect($version?->snapshot['employees'] ?? [])->contains('id', $employee->id);
 
                 if ($version && ($entries !== [] || $listed)) {
-                    $published[] = ['schedule' => $schedule, 'version' => $version, 'entries' => $entries];
+                    $published[] = ['schedule' => $schedule, 'version' => $version, 'entries' => $entries, 'statuses' => $version->statusesFor($employee->id)];
                 }
             }
         }

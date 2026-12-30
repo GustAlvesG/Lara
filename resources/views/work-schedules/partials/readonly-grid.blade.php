@@ -12,7 +12,9 @@
 @php
     $weekdays = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     $weeks = $weeks ?? [];
-    $cellTitle = fn ($entry) => $entry ? $entry['start'] . ' a ' . $entry['end'] . ($entry['code'] ? ' (turno ' . $entry['code'] . ')' : ' (digitado)') : 'Folga';
+    // Dia sem trabalho: folga, férias, afastado ou fora do contrato (30/12/2026).
+    $restLabel = fn ($status) => \App\Services\WorkSchedule\ScheduleSheet::restLabel($status);
+    $cellTitle = fn ($entry, $status) => $entry ? $entry['start'] . ' a ' . $entry['end'] . ($entry['code'] ? ' (turno ' . $entry['code'] . ')' : ' (digitado)') : $restLabel($status);
     // Domingo com a ordem no mês ("1º Dom"), desde 28/12/2026.
     $dayName = fn ($day) => ($day->dayOfWeekIso === 7 ? (intdiv($day->day - 1, 7) + 1) . 'º ' : '') . $weekdays[$day->dayOfWeekIso];
     $dayClass = fn ($day) => isset($holidays[$day->toDateString()]) ? 'bg-warn-soft' : ($day->isWeekend() ? 'bg-subtle' : '');
@@ -64,13 +66,14 @@
                                 @endif
                                 @php
                                     $entry = $entries[$employee['id']][$day->toDateString()] ?? null;
+                                    $status = $statuses[$employee['id']][$day->toDateString()] ?? null;
                                     $minutes += $entry['work_minutes'] ?? 0;
                                 @endphp
-                                <td class="whitespace-nowrap px-2 py-1.5 text-center text-xs {{ $entry ? 'font-bold text-ink' : 'text-ink-3' }} {{ $dayClass($day) }}" title="{{ $cellTitle($entry) }}">
+                                <td class="whitespace-nowrap px-2 py-1.5 text-center text-xs {{ $entry ? 'font-bold text-ink' : 'text-ink-3' }} {{ $dayClass($day) }}" title="{{ $cellTitle($entry, $status) }}">
                                     @if ($entry)
                                         {{ $entry['start'] }} a {{ $entry['end'] }}
                                     @else
-                                        <span class="text-[11px] font-semibold lowercase">folga</span>
+                                        <span class="text-[11px] font-semibold lowercase {{ $status ? 'text-warn' : '' }}">{{ $restLabel($status) }}</span>
                                     @endif
                                 </td>
                             @endforeach
@@ -108,13 +111,14 @@
                     @foreach ($days as $day)
                         @php
                             $entry = $entries[$employee['id']][$day->toDateString()] ?? null;
+                            $status = $statuses[$employee['id']][$day->toDateString()] ?? null;
                             $minutes += $entry['work_minutes'] ?? 0;
                         @endphp
-                        <td class="whitespace-nowrap px-1 py-2 text-center text-xs leading-tight {{ $entry ? 'font-bold text-ink' : 'text-ink-3' }}" title="{{ $cellTitle($entry) }}">
+                        <td class="whitespace-nowrap px-1 py-2 text-center text-xs leading-tight {{ $entry ? 'font-bold text-ink' : 'text-ink-3' }}" title="{{ $cellTitle($entry, $status) }}">
                             @if ($entry)
                                 {{ $entry['start'] }}<br>{{ $entry['end'] }}
                             @else
-                                <span class="text-[10px] font-semibold lowercase">folga</span>
+                                <span class="text-[10px] font-semibold lowercase {{ $status ? 'text-warn' : '' }}">{{ $restLabel($status) }}</span>
                             @endif
                         </td>
                     @endforeach

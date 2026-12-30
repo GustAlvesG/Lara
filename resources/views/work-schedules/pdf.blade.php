@@ -1,17 +1,33 @@
 {{--
-    PDF da versão publicada, para o mural. Desde 21/12/2026: A4 em pé, uma
-    tabela por semana de segunda a domingo (desde 23/12/2026; era domingo a
-    sábado), "HH:MM a HH:MM" na linha de cada
-    funcionário, e dá para tirar só de alguns (funcionarios[] na URL; o
-    controller já filtrou $employees).
-    Prévia (28/12/2026): $version nulo e $preview com os totais da conferência —
-    a grade ainda não publicada, com a tarja no alto. CSS próprio: o dompdf não lê o Tailwind.
+    PDF da escala (versão publicada ou prévia). A casca: CSS, cabeçalho e o
+    formato escolhido (30/12/2026), um arquivo por formato em pdf/:
+    semanal (padrão, o do mural), mes, individual e turno. O rodapé é do
+    WorkScheduleController::pdfFooter.
+
+    Nenhum formato leva total por pessoa (decisão de 30/12/2026): no mural,
+    folga a mais ou a menos vira intriga. Os totais ficam na tela da versão.
+
+    "Só alguns" (funcionarios[]): o controller já filtrou $employees; $total é
+    quantos a escala tem. Prévia (28/12/2026): $version nulo e $preview com os
+    totais da conferência. CSS próprio: o dompdf não lê o Tailwind. Largura de
+    coluna só em % (em mm o dompdf ignora com table-layout fixed).
 --}}
 @php
     use App\Services\WorkSchedule\Fmt;
+    use App\Services\WorkSchedule\ScheduleSheet;
 
-    $dayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-    $hasCompensation = false;
+    $format = $format ?? ScheduleSheet::WEEKLY;
+    $sectorName = $version?->snapshot['sector'] ?? $schedule->sector?->name;
+    $dayNames = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
+    $shade = fn ($day) => isset($holidays[$day->toDateString()]) ? 'hol' : ($day->isWeekend() ? 'we' : '');
+    $entryOn = fn ($employee, $day) => $entries[$employee['id']][$day->toDateString()] ?? null;
+    $statusOn = fn ($employee, $day) => $statuses[$employee['id']][$day->toDateString()] ?? null;
+    $restClass = fn ($status) => match ($status) { null => 'fo', 'out' => 'x', default => 'ab' };
+    $compLabel = fn ($entry) => ($entry['compensation'] > 0 ? '+' : '−') . Fmt::hours(abs($entry['compensation']));
+    // Equipe que cabe numa página: a semana não se parte. Maior: cada semana começa em folha nova.
+    // A primeira vem sempre logo abaixo do cabeçalho, senão a página 1 sairia vazia.
+    $weekStyle = fn (bool $first) => $first ? '' : (count($employees) <= 24 ? 'page-break-inside: avoid' : 'page-break-before: always');
+    $hasCompensation = collect($entries)->contains(fn ($own) => collect($own)->contains(fn ($e) => !empty($e['compensation'])));
 @endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -19,113 +35,57 @@
     <meta charset="utf-8">
     <title>Escala</title>
     <style>
-        @page { margin: 12mm 10mm; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 8px; color: #222; }
-        h1 { font-size: 13px; margin: 0 0 2px; }
-        h2 { font-size: 9.5px; margin: 10px 0 3px; }
-        p { margin: 0 0 4px; color: #555; }
+        {{-- Carlito (resources/fonts/carlito): estreita, deixa a letra maior na mesma coluna. --}}
+        @foreach (['normal' => 'Regular', 'bold' => 'Bold'] as $weight => $file)
+        @font-face { font-family: 'Carlito'; font-weight: {{ $weight }}; font-style: normal; src: url('{{ str_replace('\\', '/', resource_path("fonts/carlito/Carlito-{$file}.ttf")) }}') format('truetype'); }
+        @endforeach
+        @page { margin: 10mm 10mm 14mm; }
+        body { font-family: Carlito, DejaVu Sans, sans-serif; font-size: 9pt; color: #1E1215; margin: 0; }
+        p { margin: 0; }
         table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        th, td { border: 1px solid #bbb; padding: 3px 1px; text-align: center; }
         thead { display: table-header-group; }
         tr { page-break-inside: avoid; }
-        th { background: #f3f3f3; font-size: 7.5px; }
-        th.name, td.name { width: 24%; text-align: left; padding-left: 4px; }
-        td.name { font-size: 7.5px; }
-        td.name small { color: #777; font-size: 6.5px; }
-        td.day { font-size: 7px; white-space: nowrap; }
-        td.work { font-weight: bold; }
-        td.off { color: #999; }
-        td.none, th.none { background: #e9e9e9; color: #e9e9e9; }
-        .weekend { background: #f6f6f6; }
-        .holiday { background: #fdf0c8; }
-        .comp { display: block; font-size: 6px; font-weight: normal; color: #7a1f2b; }
-        .totals { width: 60%; }
-        .totals td.num { text-align: right; padding-right: 6px; }
-        .legend { margin-top: 8px; }
-        .preview { border: 1px solid #7a1f2b; color: #7a1f2b; padding: 4px 6px; font-weight: bold; }
+        td, th { text-align: center; vertical-align: middle; line-height: 1; }
+
+        .top { border-bottom: 2pt solid #8A1538; margin-bottom: 7pt; }
+        .top td { text-align: left; padding: 0 0 5pt; }
+        .top h1 { font-size: 19pt; line-height: 1; margin: 0; color: #8A1538; }
+        .top .sub { font-size: 12pt; margin-top: 2pt; }
+        .top td.r { text-align: right; font-size: 8.5pt; line-height: 1.2; color: #5A4A4E; }
+        .preview { border: 1pt solid #8A1538; color: #8A1538; padding: 3pt 6pt; margin-bottom: 7pt; font-weight: bold; }
+        .note { margin-bottom: 6pt; color: #5A4A4E; }
+
+        /* Semana: ver $weekStyle. A que passa da página quebra e repete o cabeçalho. */
+        .week { margin-bottom: 9pt; }
+        .wt { font-size: 10.5pt; font-weight: bold; margin-bottom: 3pt; color: #8A1538; }
+        .g th { background: #EEEAEA; padding: 3pt 1pt; border-bottom: 1pt solid #8A1538; }
+        .g th .dn { font-size: 7.5pt; font-weight: normal; color: #5A4A4E; }
+        .g th .dd { font-size: 12.5pt; }
+        .g th .hn { font-size: 6.5pt; font-weight: normal; }
+        .g th.we { background: #DDD5D7; }
+        .g th.hol { background: #F7DC9A; }
+        .g td { line-height: .8; padding: 2pt 1pt; border-bottom: .5pt solid #D0C7C9; border-left: .5pt solid #E3DDDE; font-size: 9.5pt; }
+        .g th.n, .g td.n { text-align: left; padding-left: 4pt; border-left: 0; font-weight: bold; }
+        .g .n small { font-weight: normal; color: #5A4A4E; font-size: 7.5pt; }
+        .g .z td { background: #FAF7F8; }
+        .g td.on { font-weight: bold; }
+        .g td .out { font-weight: normal; }
+        .g td.fo { background: #E3E8EE; color: #33485E; font-size: 8.5pt; font-weight: bold; }
+        .g td.ab { background: #FBEFD8; color: #7A4800; font-size: 8.5pt; font-weight: bold; }
+        .g td.x { background: #F1EFEF; color: #8C7C80; }
+        .cp { font-size: 7pt; color: #8A1538; font-weight: bold; }
+        .lg { font-size: 8pt; color: #5A4A4E; margin-top: 4pt; line-height: 1.2; }
+        .sw { padding: 1pt 5pt; }
     </style>
 </head>
 <body>
-    <h1>Escala — {{ $version?->snapshot['sector'] ?? $schedule->sector?->name }} · {{ $schedule->monthLabel() }}</h1>
-    @if ($version === null)
-        <p class="preview">PRÉVIA — escala ainda não publicada. Gerada em {{ now()->format('d/m/Y H:i') }}.
-            @if ($preview['blocks'] || $preview['warnings'])
-                Na conferência: {{ $preview['blocks'] }} bloqueio(s) e {{ $preview['warnings'] }} aviso(s).
-            @endif
-        </p>
-    @else
-    <p>Versão {{ $version->version }}, publicada em {{ $version->published_at->format('d/m/Y H:i') }} por {{ $version->publisher?->name ?? '—' }}.
-        @if ($version->change_reason) Motivo da alteração: {{ $version->change_reason }} @endif
-    </p>
-    @endif
-    @if (count($employees) < $total)
-        <p><strong>{{ count($employees) }} de {{ $total }} funcionário(s)</strong> desta escala.</p>
+    @if ($format !== ScheduleSheet::INDIVIDUAL)
+        @include('work-schedules.pdf.top', ['title' => $sectorName, 'subtitle' => 'Escala de ' . $schedule->monthLabel(), 'extra' => null])
+        @if (count($employees) < $total)
+            <p class="note"><strong>{{ count($employees) }} de {{ $total }} funcionário(s)</strong> desta escala.</p>
+        @endif
     @endif
 
-    @foreach ($weeks as $week)
-        @php $inMonth = array_values(array_filter($week)); @endphp
-        <h2>Semana de {{ $inMonth[0]->format('d/m') }} a {{ end($inMonth)->format('d/m') }}</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th class="name">Funcionário</th>
-                    @foreach ($week as $i => $day)
-                        @php $date = $day?->toDateString(); @endphp
-                        <th class="{{ $day === null ? '' : (isset($holidays[$date]) ? 'holiday' : ($day->isWeekend() ? 'weekend' : '')) }}">
-                            {{-- Domingo com a ordem no mês ("1º Dom"), desde 28/12/2026. --}}
-                            @if ($day && $i === 6){{ intdiv($day->day - 1, 7) + 1 }}º @endif{{ $dayNames[$i] }}@if ($day) {{ $day->format('d/m') }}@endif
-                        </th>
-                    @endforeach
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($employees as $employee)
-                    <tr>
-                        <td class="name">{{ $employee['name'] }}<br><small>{{ $employee['code'] }}@if (!empty($employee['work_model'])) · {{ $employee['work_model'] }}@endif</small></td>
-                        @foreach ($week as $day)
-                            @if ($day === null)
-                                <td class="day none">·</td>
-                                @continue
-                            @endif
-                            @php
-                                $date = $day->toDateString();
-                                $entry = $entries[$employee['id']][$date] ?? null;
-                                $compensation = (int) ($entry['compensation'] ?? 0);
-                                $hasCompensation = $hasCompensation || $compensation !== 0;
-                                $shade = isset($holidays[$date]) ? 'holiday' : ($day->isWeekend() ? 'weekend' : '');
-                            @endphp
-                            @if ($entry)
-                                <td class="day work {{ $shade }}">{{ $entry['start'] }} a {{ $entry['end'] }}@if ($compensation !== 0)<span class="comp">compensação {{ $compensation > 0 ? '+' : '−' }}{{ Fmt::hours(abs($compensation)) }}</span>@endif</td>
-                            @else
-                                <td class="day off {{ $shade }}">Folga</td>
-                            @endif
-                        @endforeach
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @endforeach
-
-    <h2>Total do mês</h2>
-    <table class="totals">
-        <thead>
-            <tr><th class="name" style="width: 60%">Funcionário</th><th>Dias</th><th>Horas de trabalho</th></tr>
-        </thead>
-        <tbody>
-            @foreach ($employees as $employee)
-                @php $own = $entries[$employee['id']] ?? []; @endphp
-                <tr>
-                    <td class="name">{{ $employee['name'] }}</td>
-                    <td class="num">{{ count($own) }}</td>
-                    <td class="num">{{ Fmt::hours(array_sum(array_column($own, 'work_minutes'))) }}</td>
-                </tr>
-            @endforeach
-        </tbody>
-    </table>
-
-    <p class="legend">Horário de entrada a saída; o intervalo de refeição fica dentro dele. Semanas de segunda a domingo.
-        @if ($hasCompensation) "Compensação": a saída do dia mudou sobre o turno (acordo de compensação semanal). @endif
-        @foreach ($holidays as $date => $name) · {{ \Illuminate\Support\Carbon::parse($date)->format('d/m') }}: {{ $name }} @endforeach
-    </p>
+    @include('work-schedules.pdf.' . $format)
 </body>
 </html>

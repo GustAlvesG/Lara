@@ -70,6 +70,20 @@ final class EmployeeProfile
         return null;
     }
 
+    /**
+     * Por que o dia sem trabalho não é uma folga (30/12/2026): 'out' (fora do
+     * contrato), 'vacation' ou 'leave'; null = folga de verdade. É o que a
+     * versão publicada guarda em `day_status` para as telas e o PDF.
+     */
+    public function dayStatus(string $date): ?string
+    {
+        if ($this->notEmployedReason($date) !== null) {
+            return 'out';
+        }
+
+        return $this->absenceOn($date)['type'] ?? null;
+    }
+
     /** Fora do contrato no dia: antes da admissão, a partir da rescisão ou excluído. */
     public function notEmployedReason(string $date): ?string
     {

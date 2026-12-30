@@ -36,5 +36,7 @@
         <section class="overflow-hidden rounded-card bg-surface shadow-card">
             @include('work-schedules.partials.readonly-grid')
         </section>
+
+        @include('work-schedules.partials.month-totals')
     </x-page>
 </x-app-layout>

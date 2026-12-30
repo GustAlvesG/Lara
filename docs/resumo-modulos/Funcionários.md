@@ -83,6 +83,9 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   semana sem nenhum dia marcado não é conferida (mês em branco não acusa nada); e o RH cadastra **folgas
   concedidas pelo clube** em Regras da Escala (`granted_days_off`, `GrantedDayOff`, `rules.days-off.*`), que não
   contam no máximo de quem está de folga nelas — use `ScheduleContext::isRestFree()`. O mínimo continua bloqueando.
+- **PDF em quatro formatos** (30/12/2026): `?formato=` semanal (padrão), mes, individual ou turno (`ScheduleSheet::FORMATS`,
+  `pdf.blade.php` + `pdf/*.blade.php`). Nenhum leva total por pessoa: totais só na tela (`partials/month-totals` e coluna
+  Mês da grade, `ScheduleSheet::totals`). `snapshot.day_status` diz se o dia é férias, afastado ou fora do contrato.
 - Aprovação do RH (23/12/2026): setor `submit` → status `pending` (grade travada; `saveGrid`/`applyPattern`
   recusam) → RH `approve` (cria a versão; confere de novo) ou `returnToSector` (motivo obrigatório,
   `return_reason`); o setor pode `recall`. Fila "Aguardando a aprovação do RH" no alto da lista.

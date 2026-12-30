@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  * snapshot = {
  *   sector: string, month: 'Y-m-01',
  *   employees: [{id, name, code, work_model, sex}],
- *   entries: [{employee_id, date, start, end, code, work_minutes}],
+ *   entries: [{employee_id, date, start, end, code, shift, compensation, work_minutes}],
+ *   day_status: [{employee_id, date, status}],  // desde 30/12/2026: vacation, leave ou out (fora do contrato)
  *   warnings: [{employee_id, date, message}],
  * }
  */
@@ -46,6 +47,13 @@ class WorkScheduleVersion extends Model
     public function publisher()
     {
         return $this->belongsTo(User::class, 'published_by');
+    }
+
+    /** Dias sem trabalho que não são folga: 'Y-m-d' => vacation|leave|out. Vazio nas versões até 29/12/2026. */
+    public function statusesFor(int $employeeId): array
+    {
+        return collect($this->snapshot['day_status'] ?? [])
+            ->where('employee_id', $employeeId)->pluck('status', 'date')->all();
     }
 
     /** Dias de um funcionário nesta versão, por data 'Y-m-d'. */

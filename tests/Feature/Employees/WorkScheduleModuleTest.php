@@ -719,7 +719,7 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertSame(['07:00', '16:24', ''], [$snapshot['2027-01-04']['start'], $snapshot['2027-01-04']['end'], $snapshot['2027-01-04']['code']]);
     }
 
-    /** PDF (21/12/2026): A4 em pé, semanas de segunda a domingo (desde 23/12/2026), "HH:MM a HH:MM" e só de quem for escolhido. */
+    /** PDF (21/12/2026): A4 em pé, semanas de segunda a domingo (desde 23/12/2026), entrada sobre a saída (30/12/2026) e só de quem for escolhido. */
     public function test_pdf_em_pe_por_semana_e_so_dos_escolhidos(): void
     {
         $joao = Employee::create([
@@ -760,11 +760,88 @@ class WorkScheduleModuleTest extends TestCase
 
         $data = (fn () => $this->versionData($schedule, $version))->call($controller);
         $html = view('work-schedules.pdf', $data + ['weeks' => $weeks, 'total' => 2])->render();
-        $this->assertStringContainsString('07:00 a 16:24', $html);
+        $this->assertStringContainsString('07:00<br><span class="out">16:24</span>', $html);
         $this->assertStringContainsString('Semana de 04/01 a 10/01', $html);
-        $this->assertStringContainsString('Seg 04/01', $html);
+        $this->assertStringContainsString('<div class="dn">2º DOM</div>', $html);
         $this->assertStringContainsString('Semanas de segunda a domingo', $html);
-        $this->assertStringContainsString('Folga', $html);
+        $this->assertStringContainsString('FOLGA', $html);
+    }
+
+    /** Formatos do PDF, férias/afastado escritos e totais só na tela (30/12/2026). */
+    public function test_pdf_em_quatro_formatos_sem_totais_e_totais_na_tela(): void
+    {
+        $joao = Employee::create([
+            'employee_code' => '22222', 'name' => 'João Souza', 'cpf' => '11144477735',
+            'sector_id' => $this->sectorId('Portaria'), 'work_model' => Employee::MODEL_5X2, 'sex' => Employee::SEX_MALE,
+            'admission_date' => '2027-01-04',
+        ]);
+        $joao->absences()->create(['type' => 'leave', 'start_date' => '2027-01-18', 'end_date' => '2027-01-24', 'notes' => 'Cirurgia no joelho']);
+        $this->maria->absences()->create(['type' => 'vacation', 'start_date' => '2027-01-11', 'end_date' => '2027-01-17']);
+
+        $schedule = $this->openJanuary();
+        $shift = $this->shift();
+        $id = (string) $shift->id;
+        $away = fn (array $dates, string $from, string $to) => array_filter($dates, fn ($d) => $d < $from || $d > $to, ARRAY_FILTER_USE_KEY);
+        $all = $this->weekdays($shift)[$this->maria->id];
+        $this->actingAs($this->coordinator)->put(route('work-schedules.save', $schedule), ['cells' => [
+            $this->maria->id => $away($all, '2027-01-11', '2027-01-17'),
+            $joao->id => array_fill_keys(array_keys($away($away($all, '2027-01-01', '2027-01-03'), '2027-01-18', '2027-01-24')), '07:00-16:24'),
+        ]])->assertSessionHasNoErrors();
+        $this->publishViaHr($schedule);
+        $version = $schedule->fresh()->latestVersion();
+
+        // A versão guarda por que o dia não é folga, sem o motivo do afastamento.
+        $this->assertSame('vacation', $version->statusesFor($this->maria->id)['2027-01-11']);
+        $this->assertSame('out', $version->statusesFor($joao->id)['2027-01-03']);
+        $this->assertSame('leave', $version->statusesFor($joao->id)['2027-01-20']);
+        $this->assertStringNotContainsString('joelho', json_encode($version->snapshot, JSON_UNESCAPED_UNICODE));
+
+        $controller = app(\App\Http\Controllers\WorkSchedule\WorkScheduleController::class);
+        $data = (fn () => $this->versionData($schedule, $version) + ['weeks' => $this->weeks($schedule), 'total' => 2])->call($controller);
+        $html = fn (string $format) => view('work-schedules.pdf', $data + ['format' => $format])->render();
+
+        foreach (['semanal' => '', 'mes' => '-mes', 'individual' => '-individual', 'turno' => '-turno'] as $format => $suffix) {
+            $pdf = $this->actingAs($this->coordinator)->get(route('work-schedules.versions.pdf', [$schedule, $version, 'formato' => $format]))
+                ->assertOk()->assertHeader('content-type', 'application/pdf');
+            $this->assertStringContainsString("escala-portaria-2027-01-v1{$suffix}.pdf", $pdf->headers->get('content-disposition'));
+
+            // Nenhum formato leva total por pessoa.
+            $this->assertStringContainsString('FÉRIAS', mb_strtoupper($html($format)));
+            $this->assertStringNotContainsString('Total', $html($format));
+            $this->assertStringNotContainsString('134h24', $html($format));
+        }
+
+        $this->assertStringContainsString('AFASTADO', $html('semanal'));
+        $this->assertStringContainsString('Trabalhando no dia', $html('mes'));
+        $this->assertStringContainsString('colspan="7">FÉRIAS', $html('mes'));
+        $this->assertStringContainsString('Ciente: João Souza', $html('individual'));
+        // Horário digitado igual ao do turno entra na mesma linha.
+        $this->assertStringContainsString('Turno M<br><small>07:00 a 16:24</small>', $html('turno'));
+        $this->assertStringContainsString('João S.', $html('turno'));
+
+        // Formato desconhecido (ou lixo) cai no semanal.
+        foreach (['xyz', ['mes']] as $bad) {
+            $pdf = $this->actingAs($this->coordinator)->get(route('work-schedules.versions.pdf', [$schedule, $version, 'formato' => $bad]))->assertOk();
+            $this->assertStringContainsString('2027-01-v1.pdf', $pdf->headers->get('content-disposition'));
+        }
+
+        // Os totais ficam na tela da versão: Maria 16 dias (134h24), 8 folgas (31 - 16 - 7 de férias).
+        $page = $this->actingAs($this->coordinator)->get(route('work-schedules.versions.show', [$schedule, $version]))->assertOk()
+            ->assertSee('data-month-totals', false)->assertSee('134h24')->assertSee('Férias')->assertSee('Afastado')
+            ->assertSee('name="formato" value="turno"', false)->assertSee('Folha individual');
+        $this->assertMatchesRegularExpression('/Maria da Silva<\/td>\s*<td[^>]*>16<\/td>\s*<td[^>]*>134h24<\/td>\s*<td[^>]*>8<\/td>\s*<td[^>]*>0<\/td>/', $page->getContent());
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()->assertSee('8 folga(s) · 0 dom.');
+
+        // Versão antiga, sem day_status nem nome do turno: continua abrindo em todos os formatos.
+        $old = $version->snapshot;
+        unset($old['day_status']);
+        $old['entries'] = array_map(fn ($e) => array_diff_key($e, ['shift' => 1]), $old['entries']);
+        DB::table('work_schedule_versions')->where('id', $version->id)->update(['snapshot' => json_encode($old)]);
+        foreach (['semanal', 'mes', 'individual', 'turno'] as $format) {
+            $this->actingAs($this->coordinator)->get(route('work-schedules.versions.pdf', [$schedule, $version, 'formato' => $format]))->assertOk();
+        }
+        $this->actingAs($this->coordinator)->get(route('work-schedules.versions.show', [$schedule, $version]))->assertOk()
+            ->assertSee('Esta versão é anterior a 30/12/2026');
     }
 
     public function test_semana_que_atravessa_o_mes_soma_a_escala_de_dezembro(): void
@@ -1019,7 +1096,7 @@ class WorkScheduleModuleTest extends TestCase
             + ['version' => null, 'preview' => $preview, 'total' => 1])->render();
         $this->assertStringContainsString('PRÉVIA', $html);
         $this->assertStringContainsString('2 bloqueio(s)', $html);
-        $this->assertStringContainsString('07:00 a 16:24', $html);
+        $this->assertStringContainsString('07:00<br><span class="out">16:24</span>', $html);
 
         $this->actingAs($this->makeUser('Sem Acesso'))->get(route('work-schedules.preview', $schedule))->assertForbidden();
         $this->grant('Comercial', [P::FUNCIONARIOS_ESCALA_EDITAR]);

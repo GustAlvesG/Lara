@@ -37,7 +37,7 @@
                                 @if ($entry)
                                     <span class="font-bold text-ink">{{ $entry['start'] }} às {{ $entry['end'] }}</span>
                                 @else
-                                    <span class="text-ink-3">Folga</span>
+                                    <span class="text-ink-3">{{ \App\Services\WorkSchedule\ScheduleSheet::restLabel($item['statuses'][$day->toDateString()] ?? null) }}</span>
                                 @endif
                             </li>
                         @endforeach

@@ -733,6 +733,8 @@
                                     <td class="ws-total">
                                         <div class="font-bold text-ink" data-total-hours="{{ $employee->id }}">{{ Fmt::hours($totals[$employee->id]['minutes']) }}</div>
                                         <div class="text-xs text-ink-3"><span data-total-days="{{ $employee->id }}">{{ $totals[$employee->id]['days'] }}</span> dia(s)</div>
+                                        {{-- Folgas e domingos (30/12/2026): só na tela; o PDF do mural não leva total por pessoa. --}}
+                                        <div class="text-xs text-ink-3" data-total-rest="{{ $employee->id }}" title="Folgas do mês (sem férias nem afastamento) e domingos trabalhados">{{ $totals[$employee->id]['offs'] }} folga(s) · {{ $totals[$employee->id]['sundays'] }} dom.</div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -1945,6 +1947,7 @@
                     if (!h) return;
                     h.textContent = t.label;
                     $('[data-total-days="' + e + '"]').textContent = t.days;
+                    $('[data-total-rest="' + e + '"]').textContent = t.offs + ' folga(s) · ' + t.sundays + ' dom.';
                 });
                 drawIssues(data);
                 document.dispatchEvent(new CustomEvent('ws:validated', { detail: data.issues || [] }));

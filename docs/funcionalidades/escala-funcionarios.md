@@ -176,12 +176,29 @@ domingo que fecha a semana.
    servidor desenha a primeira vez e o `drawWeeks` refaz a cada mudança (prévia; decide a conferência).
    **Limpar a escala (N)** na barra deixa de folga o mês inteiro de quem está marcado na caixa ao
    lado do nome (com confirmação; entra no desfazer e no salvamento automático).
-   **PDF** (21/12/2026): A4 **em pé**, uma tabela por **semana de segunda a domingo** (a mesma semana das regras; até 23/12/2026 era domingo a sábado) (dia de fora do
-   mês fica cinza), `HH:MM a HH:MM` (ou "Folga") na linha de cada funcionário, "compensação ±X" no dia
-   ajustado e, no fim, o total do mês (dias e horas). `GET …/versoes/{v}/pdf?funcionarios[]=…` tira
+   **PDF** (21/12/2026; quatro formatos desde 30/12/2026, `?formato=`, `ScheduleSheet::FORMATS`; ausente ou
+   desconhecido = `semanal`). A casca é `pdf.blade.php` (CSS, cabeçalho `pdf/top`) e cada formato tem o seu arquivo:
+   - `semanal` (padrão, o do mural): A4 em pé, uma tabela por **semana de segunda a domingo** (a mesma das regras; dia de
+     fora do mês fica cinza), entrada em cima e saída embaixo, "comp. ±X" no dia ajustado. Até 24 pessoas a semana não se
+     parte entre páginas; acima disso cada semana começa em folha nova;
+   - `mes`: A4 deitado, um dia por coluna, cor pelo turno e a linha **Trabalhando no dia**;
+   - `individual`: um calendário por funcionário, com linha de ciência e sem número de página;
+   - `turno`: uma linha por horário (`ScheduleSheet::shifts`; digitado igual ao turno entra na linha dele, compensação
+     aparece como "(até HH:MM)"), mais Folga e Férias e afastamento; nome curto, inteiro quando dois ficariam iguais.
+
+   O arquivo leva o formato no nome (`…-v1-mes.pdf`; o semanal, sem sufixo) e o rodapé, a escala e a versão (`pdfFooter`).
+   A prévia aceita o mesmo `?formato=`, mas a tela só oferece o semanal.
+   **Nenhum formato leva total por pessoa** (30/12/2026): no mural, folga a mais ou a menos vira intriga. Dias, horas, folgas
+   e domingos trabalhados ficam só na tela: na versão (`partials/month-totals`) e na coluna **Mês** da grade
+   (`ScheduleSheet::totals`), para quem já alcança a escala do setor.
+   **Dia sem trabalho** (30/12/2026): a versão guarda em `snapshot.day_status` por que o dia não é folga — `vacation`
+   (Férias), `leave` (Afastado, nunca o motivo) ou `out` (fora do contrato, "—"), por `EmployeeProfile::dayStatus`. Vale
+   para o PDF, a tela da versão, Minha escala e os totais (não conta como folga). Versão anterior a 30/12/2026 não tem o
+   dado: esses dias seguem como folga, e os totais avisam. `entries[].shift` guarda o nome do turno (antes, só a sigla).
+   `GET …/versoes/{v}/pdf?funcionarios[]=…` tira
    só de quem foi escolhido (arquivo `…-parcial.pdf`); id que não está na versão é ignorado e, se não
    sobrar ninguém, volta com erro. O botão **PDF** (`partials/pdf-picker.blade.php`, na escala e na
-   versão) abre a lista com **Todos** ou **Só alguns**; na escala, já vem com quem está marcado na
+   versão) abre os formatos e a lista com **Todos** ou **Só alguns**; na escala, já vem com quem está marcado na
    grade (`window.wsCheckedIds`).
    `POST …/validar` (confere sem gravar) continua disponível. Dias fora do contrato não se pintam;
    férias e afastamento se pintam (só avisam), mas repetir, copiar e padrão os deixam de folga.
@@ -308,11 +325,11 @@ Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 - Banco: `ScheduleContextBuilder` (monta o contexto), `WorkScheduleService` (**único caminho de gravação**: `open`, `saveGrid`, `applyPattern`, `saveDraft`, `updateDraft`, `loadDraft`, `deleteDraft`, `submit`, `recall`, `approve`, `returnToSector`), `ScheduleAccess`
 - Models: `App\Models\WorkSchedule\{WorkSchedule, WorkScheduleEntry, WorkScheduleDraft, WorkScheduleVersion, WorkShift, WorkScheduleRule, Holiday, GrantedDayOff}`
 - Controllers: `App\Http\Controllers\WorkSchedule\{WorkScheduleController, WorkShiftController, WorkScheduleRuleController, MyWorkScheduleController}`
-- Telas: `resources/views/work-schedules/*` (o PDF usa `pdf.blade.php`, com CSS próprio para o dompdf)
+- Telas: `resources/views/work-schedules/*` (o PDF usa `pdf.blade.php` e `pdf/*.blade.php`, com CSS próprio para o dompdf; contas em `App\Services\WorkSchedule\ScheduleSheet`)
 - Notificação: `App\Notifications\WorkSchedulePublished` (canal `database`, como os avisos) — desligada desde 21/12/2026 por `WorkScheduleService::NOTIFY_ON_PUBLISH`
 - Avisos da aprovação (28/12/2026): `App\Services\WorkSchedule\WorkScheduleNotifier` + `App\Notifications\WorkScheduleReview` (sino + pop-up do layout, `popups` em `NotificationController::unreadJson`)
 - Rotas: `work-schedules.*` em `/funcionarios/escalas`, registradas **antes** do grupo `employees.*` (lá `/{employee}` casaria "escalas"), e `work-schedules.mine` em `/minha-escala`
-- Testes: `tests/Unit/WorkSchedule/ScheduleRulesTest.php` (as travas) e `tests/Feature/Employees/WorkScheduleModuleTest.php` (telas, régua de setor, envio e aprovação do RH, avisos e pop-up da aprovação, PDF, Minha escala)
+- Testes: `tests/Unit/WorkSchedule/ScheduleRulesTest.php` (as travas), `tests/Unit/WorkSchedule/ScheduleSheetTest.php` (contas do PDF e totais) e `tests/Feature/Employees/WorkScheduleModuleTest.php` (telas, régua de setor, envio e aprovação do RH, avisos e pop-up da aprovação, PDF, Minha escala)
 
 **Regra nova:** classe em `Rules\`, linha em `ScheduleValidator::rules()`, teste em
 `ScheduleRulesTest`, linha na tabela "As travas" acima e no guia. **Número novo** (limite, prazo):

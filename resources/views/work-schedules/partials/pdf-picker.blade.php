@@ -3,6 +3,10 @@
     quem for marcado na lista (funcionarios[] na URL). Na tela da escala, se
     houver gente marcada na grade (window.wsCheckedIds), a lista abre com ela.
 
+    Formato (30/12/2026): Semanal (padrão, o do mural), Mês em uma página, Folha
+    individual e Por turno — ScheduleSheet::FORMATS, em ?formato=. Vale para
+    "Todos" e para "Só alguns".
+
     Recebe: $schedule, $version, $size ('sm' ou 'md').
 --}}
 @php
@@ -17,7 +21,16 @@
 
     <form method="GET" action="{{ route('work-schedules.versions.pdf', [$schedule, $version]) }}"
           class="absolute right-0 z-40 mt-2 w-80 rounded-2xl border border-line bg-surface p-3 text-sm shadow-pop">
-        <a href="{{ route('work-schedules.versions.pdf', [$schedule, $version]) }}" class="flex items-center gap-2 rounded-xl px-2 py-2 font-bold text-ink hover:bg-subtle">
+        <fieldset class="mb-1 border-b border-line pb-2">
+            <legend class="px-2 text-xs font-bold uppercase tracking-wide text-ink-3">Formato</legend>
+            @foreach (\App\Services\WorkSchedule\ScheduleSheet::FORMATS as $value => [$formatLabel, $formatHint])
+                <label class="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-ink hover:bg-subtle">
+                    <input type="radio" name="formato" value="{{ $value }}" @checked($loop->first) class="mt-0.5 h-4 w-4 border-line-strong text-grena-ink">
+                    <span class="min-w-0 flex-1"><span class="font-bold">{{ $formatLabel }}</span><span class="block text-xs text-ink-3">{{ $formatHint }}</span></span>
+                </label>
+            @endforeach
+        </fieldset>
+        <a href="{{ route('work-schedules.versions.pdf', [$schedule, $version]) }}" data-pdf-all class="flex items-center gap-2 rounded-xl px-2 py-2 font-bold text-ink hover:bg-subtle">
             <x-icon name="download" /> Todos ({{ $pdfEmployees->count() }})
         </a>
 
@@ -56,6 +69,13 @@
         submit.textContent = n ? 'Baixar PDF de ' + (n === 1 ? '1 funcionário' : n + ' funcionários') : 'Baixar PDF';
     };
     checks.forEach((c) => c.addEventListener('change', draw));
+    // "Todos" é um link: leva o formato escolhido.
+    const all = box.querySelector('[data-pdf-all]');
+    const allUrl = all.href;
+    const formats = Array.from(box.querySelectorAll('input[name="formato"]'));
+    const drawAll = () => { all.href = allUrl + '?formato=' + formats.find((f) => f.checked).value; };
+    formats.forEach((f) => f.addEventListener('change', drawAll));
+    drawAll();
     box.querySelector('[data-pdf-none]').addEventListener('click', () => { checks.forEach((c) => { c.checked = false; }); draw(); });
     const search = box.querySelector('[data-pdf-search]');
     if (search) search.addEventListener('input', () => {
