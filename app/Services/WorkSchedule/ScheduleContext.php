@@ -75,6 +75,12 @@ final class ScheduleContext
         return isset($this->holidays[$date]) || isset($this->grantedDaysOff[$date]);
     }
 
+    /** O dia pode passar do limite: o acordo é do setor ou só desta pessoa (30/12/2026). */
+    public function compensates(EmployeeProfile $employee): bool
+    {
+        return $this->weeklyCompensation || $employee->weeklyCompensation;
+    }
+
     /** A regra vigente no dia, com o intervalo e os limites de horas do setor desta escala. */
     public function limitsOn(CarbonInterface|string $date): Limits
     {

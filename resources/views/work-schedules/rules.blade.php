@@ -122,6 +122,7 @@
                     @endif
                     desde que a semana não passe do limite semanal. Exemplo: 4 dias de 8h30 e 1 de 8h00 fecham 42h.
                     Sem a marca, o dia acima do limite bloqueia a escala.
+                    Se só algumas pessoas do setor têm o acordo, deixe o setor sem a marca e use a caixa <strong>Compensação semanal</strong> na ficha de cada uma.
                 </p>
             </div>
 

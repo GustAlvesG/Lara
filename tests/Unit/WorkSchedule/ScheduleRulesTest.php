@@ -46,6 +46,7 @@ class ScheduleRulesTest extends TestCase
             termination: $extra['termination'] ?? null,
             trashed: $extra['trashed'] ?? false,
             absences: $extra['absences'] ?? [],
+            weeklyCompensation: $extra['compensation'] ?? false,
         );
     }
 
@@ -138,6 +139,22 @@ class ScheduleRulesTest extends TestCase
 
         $this->assertSame([], $result->codes());
         $this->assertTrue($result->canPublish());
+    }
+
+    /** 30/12/2026: o administrativo do Comercial compensa; o resto do setor, não. */
+    public function test_compensacao_so_da_pessoa_nao_libera_o_resto_do_setor(): void
+    {
+        $days = $this->compensatedWeek() + $this->weekdaysOfJanuary();
+        $result = $this->validate([$this->employee(1, extra: ['compensation' => true]), $this->employee(2)], [1 => $days, 2 => $days]);
+
+        $this->assertCount(4, $result->blocks());
+        $this->assertSame([2], array_values(array_unique(array_map(fn ($i) => $i->employeeId, $result->blocks()))));
+
+        // Cinco dias de 8h30 = 42h30: o dia passa, a semana bloqueia.
+        $days['2027-01-08'] = ['08:00', '17:30'];
+        $codes = $this->validate([$this->employee(1, extra: ['compensation' => true])], [1 => $days])->codes();
+        $this->assertContains('weekly_limit', $codes);
+        $this->assertNotContains('daily_limit', $codes);
     }
 
     public function test_compensacao_tem_teto_de_duas_horas_por_dia(): void

@@ -1,6 +1,6 @@
 ---
 modulo: Funcionários
-palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, formato do pdf, folha individual, escala por turno, mês em uma página, ciência da escala, totais do mês, total de folgas, domingos trabalhados, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro, digitar horários, método manual, entrada e saída, horário manual, sem turno, intervalo por setor, intervalo de 1h30, almoço, refeição, horário de almoço, enviar ao RH, aprovar escala, aprovação do RH, devolver escala, escala devolvida, retirar o envio, aguardando o RH, escala travada, cargo de confiança, horário livre, gerente fora da escala, rascunho, rascunhos, guardar rascunho, mais de uma opção de escala, prévia, prévia em pdf, ver antes de enviar, máximo de folgas, três folgas, folga concedida, folga do clube, ponte, emenda de feriado, semana vazia, folga a mais, limite de horas por setor, setor de 36 horas
+palavras: funcionário, colaborador, RH, recursos humanos, cadastro de funcionário, matrícula, CPF, setor, cargo, admissão, rescisão, desligamento, demissão, férias, afastamento, licença, planilha, importar, excluir funcionário, restaurar, apto, bloqueado, escala, escala de trabalho, montar escala, publicar escala, turno, folga, plantão, 5x2, 12x36, compensação semanal, administrativo, 8h30, modelo de trabalho, sexo, jornada, 42 horas, 8h24, intervalo, domingo, feriado, minha escala, regras da escala, compensação, compensação semanal, 8h30, banco de horas semanal, filtrar escala, filtro por função, cargo, modalidade, marcar compensação, ajuste de saída, pdf da escala, formato do pdf, folha individual, escala por turno, mês em uma página, ciência da escala, totais do mês, total de folgas, domingos trabalhados, imprimir escala, mural, limpar a escala, apagar escala, zerar escala, semana que vira o mês, virada do mês, dezembro e janeiro, digitar horários, método manual, entrada e saída, horário manual, sem turno, intervalo por setor, intervalo de 1h30, almoço, refeição, horário de almoço, enviar ao RH, aprovar escala, aprovação do RH, devolver escala, escala devolvida, retirar o envio, aguardando o RH, escala travada, cargo de confiança, horário livre, gerente fora da escala, rascunho, rascunhos, guardar rascunho, mais de uma opção de escala, prévia, prévia em pdf, ver antes de enviar, máximo de folgas, três folgas, folga concedida, folga do clube, ponte, emenda de feriado, semana vazia, folga a mais, limite de horas por setor, setor de 36 horas
 ---
 
 # Funcionários — guia de uso
@@ -59,6 +59,10 @@ Na tela **Funcionários**, clique em **Novo funcionário**. O formulário cadast
 ### Cargo de confiança
 
 Quem tem cargo de confiança tem horário livre e **não aparece nas escalas** do setor. Marque ou desmarque na ficha (**Abrir a ficha**, quadro **Cadastro**, caixa **Cargo de confiança**, **Salvar**) ou pela planilha. A lista mostra o selo **Cargo de confiança**, e o filtro de situação **Cargo de confiança** traz só essas pessoas. Marcar não apaga nada: as escalas já publicadas continuam como estavam, e os dias de um rascunho em andamento voltam se você desmarcar. Carro de aplicativo e frota não mudam.
+
+### Compensação semanal de uma pessoa
+
+Quando só parte do setor tem o acordo de compensação (por exemplo, o administrativo do Comercial, de 08:00 às 17:30 com 1h de almoço = 8h30), marque a caixa **Compensação semanal** na ficha de cada uma dessas pessoas (**Abrir a ficha**, quadro **Cadastro**, **Salvar**). Só elas podem passar de 8h24 no dia (até 10h24); o resto do setor continua em 8h24. A semana de todos segue em 42 horas: com 4 dias de 8h30, o quinto é de 8h00 (08:00 às 17:00). Vale só para quem é **5x2**. Na escala, essas pessoas aparecem com **comp.** ao lado do nome. Se o setor inteiro compensa, marque o setor em **Regras da Escala**.
 
 ### O setor do funcionário leva o usuário junto
 
@@ -200,7 +204,7 @@ Quando o setor compensa na semana (por exemplo, 4 dias de 8h30 e 1 de 8h00 no lu
 2. Clique (ou arraste) nos dias de trabalho em que a saída muda. O dia continua com o turno e ganha um selo com os minutos: **+6** ou **−24**. Clicar de novo no dia com o mesmo ajuste tira a marca. Folga não recebe compensação.
 3. Para o exemplo: **mais tarde 00:06** de segunda a quinta e **mais cedo 00:24** na sexta. Depois, **Repetir a 1ª semana no mês** leva as marcas junto.
 
-Passando o mouse no dia aparece o horário já ajustado (ex.: 07:00 a 16:30). Trocar o turno do dia pelo pincel tira a compensação. Dia acima de 8h24 só passa se o setor tiver o acordo de **compensação semanal** marcado pelo RH (veja **Regras da Escala**).
+Passando o mouse no dia aparece o horário já ajustado (ex.: 07:00 a 16:30). Trocar o turno do dia pelo pincel tira a compensação. Dia acima de 8h24 só passa se o setor (em **Regras da Escala**) ou a pessoa (na ficha) tiver a **compensação semanal** marcada pelo RH.
 
 **Digitar os horários (método manual)**
 
@@ -241,7 +245,7 @@ A cada gravação, o quadro **Conferência** (embaixo da grade) se atualiza. O d
 
 **Bloqueia:**
 
-- **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou **menos de 2 folgas** na semana de segunda a domingo. No setor com **compensação semanal**, o dia vai até **10h24** (8h24 + 2h), e as 42 horas da semana continuam valendo.
+- **5x2**: mais de **8h24 de trabalho no dia** (mais 1h de intervalo), mais de **42 horas de segunda a domingo** ou **menos de 2 folgas** na semana de segunda a domingo. No setor com **compensação semanal**, ou para a pessoa com ela marcada na ficha, o dia vai até **10h24** (8h24 + 2h), e as 42 horas da semana continuam valendo.
 - **12x36**: plantão de mais de **12 horas** ou menos de **36 horas de descanso** depois dele. O 12x36 não passa pela conta das 42 horas da semana.
 - **Todos**: menos de **11 horas de descanso** entre um dia de trabalho e o outro, mais de **6 dias seguidos** de trabalho e turnos sobrepostos. Os dias seguidos contam mesmo virando a semana ou o mês: folgar segunda e terça numa semana e sábado e domingo na seguinte cumpre as 2 folgas de cada semana, mas dá 10 dias seguidos e bloqueia.
 - **Funcionárias**: menos de **2 domingos de folga no mês**.
@@ -318,7 +322,7 @@ Cada regra também tem o **Extra na compensação** (o Lara vem com 02:00): quan
 
 **Limite de horas por setor**: em cada setor, digite o limite do **Dia** e o da **Semana** em horas e minutos (ex.: **7:00** e **36:00**) e clique em **Salvar limites**. Vazio = o da regra. O setor pode ter limite **menor** que o da regra, nunca maior: acima dela o Lara recusa. Se a lei baixar o limite depois, vale o menor dos dois. Vale para quem é 5x2. A escala do setor mostra o selo com o limite dele, e a conferência bloqueia o que passar. Vale na hora para as escalas em montagem; as versões já publicadas não mudam.
 
-**Compensação semanal**: marque os setores que têm acordo de compensação e clique em **Salvar setores**. Nesses setores, o dia do 5x2 pode passar do limite diário em até 2 horas (até 10h24), desde que a semana de segunda a domingo não passe das 42 horas. Exemplo: 4 dias de 8h30 e 1 dia de 8h00 fecham 42 horas. Só quem tem acesso a Regras da Escala marca, porque depende do acordo assinado: o setor não marca sozinho. Para tirar, desmarque e salve. Vale na hora para as escalas em montagem; as versões já publicadas não mudam. Na escala do setor marcado aparece o selo **Compensação semanal**.
+**Compensação semanal**: marque os setores que têm acordo de compensação e clique em **Salvar setores**. Nesses setores, o dia do 5x2 pode passar do limite diário em até 2 horas (até 10h24), desde que a semana de segunda a domingo não passe das 42 horas. Exemplo: 4 dias de 8h30 e 1 dia de 8h00 fecham 42 horas. Só quem tem acesso a Regras da Escala marca, porque depende do acordo assinado: o setor não marca sozinho. Para tirar, desmarque e salve. Vale na hora para as escalas em montagem; as versões já publicadas não mudam. Na escala do setor marcado aparece o selo **Compensação semanal**. Se só algumas pessoas têm o acordo, não marque o setor: use a caixa **Compensação semanal** na ficha de cada uma.
 
 **Feriados**: informe a **Data** e o **Nome** e clique em **Cadastrar**. A escala avisa quem do 5x2 trabalha no feriado.
 
@@ -393,7 +397,7 @@ Depois que o setor enviou, mudou algo que a escala usa: uma regra da jornada, o 
 
 ### O setor trabalha 8h30 em 4 dias e 8h00 em 1, mas a escala bloqueia os dias de 8h30
 
-O limite do dia é 8h24. Para compensar na semana (4 × 8h30 + 8h00 = 42h), o setor precisa ter o acordo de compensação marcado: peça a quem cuida das **Regras da Escala** (RH) para marcar o setor em **Compensação semanal**. Depois, na grade, use o pincel **Compensação**: **mais tarde 00:06** nos 4 dias e **mais cedo 00:24** no outro, sobre o turno normal (sem cadastrar turno novo). Marque a primeira semana e use **Repetir a 1ª semana no mês**.
+O limite do dia é 8h24. Para compensar na semana (4 × 8h30 + 8h00 = 42h), o setor precisa ter o acordo de compensação marcado: peça a quem cuida das **Regras da Escala** (RH) para marcar o setor em **Compensação semanal** ou, se forem só algumas pessoas, a mesma caixa na ficha de cada uma. Depois, na grade, use o pincel **Compensação**: **mais tarde 00:06** nos 4 dias e **mais cedo 00:24** no outro, sobre o turno normal (sem cadastrar turno novo). Marque a primeira semana e use **Repetir a 1ª semana no mês**.
 
 ### O setor faz 1h30 (ou outro intervalo) de almoço, e a escala acusa mais de 8h24 no dia
 

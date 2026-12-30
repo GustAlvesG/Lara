@@ -42,6 +42,7 @@ class EmployeeModuleTest extends TestCase
             'database/migrations/2026_10_20_100000_prepare_employees_for_registry.php',
             'database/migrations/2026_12_21_100000_add_work_model_and_sex_to_employees.php',
             'database/migrations/2026_12_28_130000_add_trust_position_to_employees.php',
+            'database/migrations/2026_12_30_100000_add_weekly_compensation_to_employees.php',
             // O layout consulta notificações e avisos em toda tela.
             'database/migrations/2026_06_10_000001_create_notifications_table.php',
             'database/migrations/2026_06_10_000002_create_avisos_table.php',
@@ -359,6 +360,19 @@ class EmployeeModuleTest extends TestCase
             ['88888', 'Dora', '12345678909', 'Portaria', '', '', '6x1', 'X'],
         ], $header)])->assertSessionHas('import_errors');
         $this->assertFalse(Employee::where('employee_code', '88888')->exists());
+    }
+
+    public function test_compensacao_semanal_se_marca_e_desmarca_na_ficha(): void
+    {
+        $maria = $this->employee(['sex' => 'F', 'work_model' => '5x2']);
+        $form = ['employee_code' => '12345', 'name' => 'Maria da Silva', 'cpf' => '529.982.247-25', 'sector_id' => $this->sectorId('Portaria'), 'sex' => 'F', 'work_model' => '5x2'];
+
+        $this->actingAs($this->rh)->put("/funcionarios/{$maria->id}", $form + ['work_schedule_compensation' => '1'])->assertSessionHasNoErrors();
+        $this->assertTrue($maria->fresh()->work_schedule_compensation);
+        $this->actingAs($this->rh)->get("/funcionarios/{$maria->id}")->assertOk()->assertSee('Compensação semanal');
+
+        $this->actingAs($this->rh)->put("/funcionarios/{$maria->id}", $form + ['work_schedule_compensation' => '0'])->assertSessionHasNoErrors();
+        $this->assertFalse($maria->fresh()->work_schedule_compensation);
     }
 
     public function test_cargo_de_confianca_na_ficha_na_lista_e_na_planilha(): void

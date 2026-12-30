@@ -40,6 +40,7 @@ redirecionam para cá.
 | CPF * | `cpf` | Validado pelos dígitos verificadores. **Gravado só com dígitos** (o model tira a máscara). Único entre os não excluídos. |
 | Setor * | `sector_id` | Um setor da tela de Setores. |
 | Cargo | `position` | Opcional. |
+| Compensação semanal | `work_schedule_compensation` | Sim/não (30/12/2026). Na [escala](escala-funcionarios.md), o dia da pessoa 5x2 pode passar do limite mesmo com o setor sem compensação; a semana não muda. Só na ficha, não vai na planilha. |
 | Cargo de confiança | `trust_position` | Sim/não (28/12/2026). Horário livre: fica de fora das [escalas](escala-funcionarios.md) e o modelo de trabalho deixa de ser obrigatório. Na planilha, coluna opcional **Cargo de confiança** (Sim/Não; em branco não apaga). A lista tem o filtro de situação **Cargo de confiança**, e essas pessoas não contam como cadastro incompleto. |
 | Modelo de trabalho * | `work_model` | `5x2` ou `12x36` (desde 21/12/2026). Decide as travas da [escala](escala-funcionarios.md). Obrigatório na tela; na planilha, opcional (em branco não apaga). |
 | Sexo * | `sex` | `M` ou `F` (desde 21/12/2026). Na escala, funcionária tem 2 domingos de folga no mês. Mesma regra da tela e da planilha. |
@@ -165,6 +166,7 @@ API da portaria (`CompanyService`) passou a mandar `member_validation_detail` e 
      como está e um aviso vai para o log (`prepare_employees_for_registry: N funcionário(s) sem
      setor`). Corrija-os na tela e aplique a trava com uma migration nova.
    - `2026_12_28_130000_add_trust_position_to_employees` — cargo de confiança, falso para todos.
+   - `2026_12_30_100000_add_weekly_compensation_to_employees` — compensação semanal da pessoa, falso para todos.
    - `2026_10_20_100100_add_employee_to_uber_access_requests` — `employee_id` e
      `member_validation_detail` no pedido de carro.
 2. `PermissionCatalogSeeder` cria `funcionarios.gerenciar` (os scripts de deploy já rodam).

@@ -25,6 +25,7 @@ class EmployeeRequest extends FormRequest
             'employee_code' => trim((string) $this->input('employee_code')),
             'cpf' => Cpf::digits($this->input('cpf')),
             'trust_position' => $this->boolean('trust_position'),
+            'work_schedule_compensation' => $this->boolean('work_schedule_compensation'),
         ]);
     }
 
@@ -64,6 +65,8 @@ class EmployeeRequest extends FormRequest
             // opcionais (EmployeeImport::rules) para não travar a carga antiga.
             // Cargo de confiança dispensa o modelo: a pessoa não entra em escala.
             'work_model' => ['nullable', 'required_unless:trust_position,true', Rule::in(array_keys(Employee::WORK_MODELS))],
+            // Compensação semanal só desta pessoa (30/12/2026); a do setor fica em Regras da Escala.
+            'work_schedule_compensation' => ['boolean'],
             'sex' => ['required', Rule::in(array_keys(Employee::SEXES))],
             'admission_date' => ['nullable', 'date'],
             'termination_date' => ['nullable', 'date'],
@@ -91,6 +94,7 @@ class EmployeeRequest extends FormRequest
             'position' => 'cargo',
             'trust_position' => 'cargo de confiança',
             'work_model' => 'modelo de trabalho',
+            'work_schedule_compensation' => 'compensação semanal',
             'sex' => 'sexo',
             'admission_date' => 'data de admissão',
             'termination_date' => 'data de rescisão',

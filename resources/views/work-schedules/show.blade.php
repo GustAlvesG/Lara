@@ -240,6 +240,8 @@
         'patternUrl' => route('work-schedules.pattern', $schedule),
         'names' => (object) $names,
         'models' => (object) $employees->mapWithKeys(fn ($e) => [$e->id => $e->work_model])->all(),
+        // Quem tem a compensação só na ficha (a do setor já está no dailyCap).
+        'compensates' => (object) $employees->filter(fn ($e) => $e->work_schedule_compensation)->mapWithKeys(fn ($e) => [$e->id => true])->all(),
         'days' => array_map(fn ($d) => $d->toDateString(), $days),
         'shifts' => (object) $shiftData,
         'grid' => (object) array_map(fn ($row) => (object) $row, $grid),
@@ -253,6 +255,7 @@
             'break' => $limits->breakMinutes,
             'daily' => $limits->dailyMinutes,
             'dailyCap' => $limits->dailyCap((bool) $schedule->sector?->work_schedule_compensation),
+            'compCap' => $limits->dailyCap(true),
             'shift12x36' => \App\Services\WorkSchedule\Limits::SHIFT_MAX_12X36,
             'weekly' => $limits->weeklyMinutes,
             'rest' => $limits->restDaysPerWeek,
@@ -694,7 +697,7 @@
                                                     <span class="shrink-0 whitespace-nowrap">
                                                         <span class="font-mono">{{ $employee->employee_code }}</span> ·
                                                         <span class="{{ $employee->work_model ? '' : 'font-bold text-danger' }}">{{ Employee::WORK_MODELS[$employee->work_model] ?? 'sem modelo' }}</span> ·
-                                                        <span class="{{ $sexLabel ? '' : 'font-bold text-danger' }}">{{ $sexLabel ? mb_substr($sexLabel, 0, 1) : 'sem sexo' }}</span>@if ($position !== '') ·@endif
+                                                        <span class="{{ $sexLabel ? '' : 'font-bold text-danger' }}">{{ $sexLabel ? mb_substr($sexLabel, 0, 1) : 'sem sexo' }}</span>@if ($employee->work_schedule_compensation && $employee->work_model === Employee::MODEL_5X2) · <span class="font-bold text-grena-ink" title="Compensação semanal: o dia pode ir até {{ Fmt::hours($limits->dailyCap(true)) }}; a semana continua em {{ Fmt::hours($limits->weeklyMinutes) }}.">comp.</span>@endif @if ($position !== '') ·@endif
                                                     </span>
                                                     @if ($position !== '')
                                                         <span class="min-w-0 truncate">{{ $position }}</span>
@@ -890,6 +893,12 @@
                             <strong class="text-ink">Compensação semanal:</strong> este setor tem acordo de compensação, então o dia pode ir até
                             {{ Fmt::hours($limits->dailyCap(true)) }} ({{ Fmt::hours($limits->dailyMinutes) }} + {{ Fmt::hours($limits->compensationExtraMinutes) }}),
                             desde que a semana não passe de {{ Fmt::hours($limits->weeklyMinutes) }}. Exemplo: 4 dias de 8h30 e 1 de 8h00.
+                        </p>
+                    @endif
+                    @if (!$schedule->sector->work_schedule_compensation && $employees->contains(fn ($e) => $e->work_schedule_compensation && $e->work_model === Employee::MODEL_5X2))
+                        <p class="mt-2">
+                            <strong class="text-ink">Compensação semanal:</strong> quem tem <strong>comp.</strong> ao lado do nome pode ir até
+                            {{ Fmt::hours($limits->dailyCap(true)) }} no dia, desde que a semana não passe de {{ Fmt::hours($limits->weeklyMinutes) }}. Exemplo: 4 dias de 8h30 e 1 de 8h00.
                         </p>
                     @endif
                     <p class="mt-2"><strong class="text-ink">12x36:</strong> plantão de até 12h e 36h de descanso depois dele.</p>
@@ -1719,6 +1728,9 @@
                 sheetTotals();
             }
 
+            // Teto do dia: com o acordo só da pessoa (ficha), o da compensação.
+            function capOf(e) { return B.compensates[e] ? B.limits.compCap : B.limits.dailyCap; }
+
             // Trabalho de cada dia, avisos e o total de cada semana (com o mês vizinho).
             function sheetTotals() {
                 const e = sheetE();
@@ -1734,7 +1746,7 @@
                     if (tin !== '' && tin === tout) { work.textContent = ''; note.textContent = 'entrada e saída iguais'; note.classList.add('is-bad'); return; }
                     if (v === '') work.innerHTML = '<span class="ws-off-pill">Folga</span>'; else work.textContent = fmtHours(min);
                     note.textContent = '';
-                    if (v !== '' && is5x2 && min > B.limits.dailyCap) { note.textContent = 'passa de ' + fmtHours(B.limits.dailyCap); note.classList.add('is-bad'); }
+                    if (v !== '' && is5x2 && min > capOf(e)) { note.textContent = 'passa de ' + fmtHours(capOf(e)); note.classList.add('is-bad'); }
                     else if (v !== '' && is5x2 && min > B.limits.daily) { note.textContent = 'compensação: acima de ' + fmtHours(B.limits.daily); }
                 });
                 sheetWeeks().forEach((week, wi) => {
@@ -1819,7 +1831,7 @@
             // (07:00 → 16:24) e 12x36 = plantão de 12h (07:00 → 19:00).
             function suggestOut(e, tin) {
                 const is12 = B.models[e] === '12x36';
-                const fits = (x) => x.active && x.start === tin && (is12 ? x.minutes > B.limits.daily : x.minutes <= B.limits.dailyCap);
+                const fits = (x) => x.active && x.start === tin && (is12 ? x.minutes > B.limits.daily : x.minutes <= capOf(e));
                 const s = Object.values(shifts).find(fits);
                 if (s) return s.end;
                 if (is12) return addMin(tin, B.limits.shift12x36);

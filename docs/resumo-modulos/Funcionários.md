@@ -71,6 +71,8 @@ Documentação completa: [docs/funcionalidades/escala-funcionarios.md](../funcio
   (total seg–dom, com o mês vizinho) depois de cada domingo. PDF da versão: A4 em pé, semanas de segunda a
   domingo (desde 23/12/2026), `HH:MM a HH:MM`, e `?funcionarios[]=` para tirar só de alguns. 12x36: plantão de até 12h e 36h de descanso, **sem** trava semanal e sem aviso de média
   mensal. Todos: 11h entre turnos, 6 dias seguidos (`Limits::MAX_CONSECUTIVE_DAYS`, teto da CLT; foi 5 por algumas horas em 23/12/2026), funcionária com 2 domingos de folga no mês.
+- **Compensação por funcionário** (30/12/2026): `employees.work_schedule_compensation`, marcada na ficha, soma-se à do
+  setor. Pergunte sempre ao `ScheduleContext::compensates($employee)`, nunca só à marca do setor.
 - **Ajustes de 28/12/2026**: (1) `employees.trust_position` (cargo de confiança) fica fora de toda escala via
   `Employee::scopeOnSchedules()` em `WorkSchedule::employees()` e dispensa o `work_model`; (2) o 5x2 tem
   **exatamente** as folgas da regra: `WeeklyRestRule` (mínimo) e `WeeklyRestMaxRule` (máximo; ausência, feriado,

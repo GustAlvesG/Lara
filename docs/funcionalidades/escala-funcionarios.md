@@ -36,6 +36,7 @@ O escopo foi reduzido pelo usuário em 21/12/2026:
 | Semana | As 42h são contadas de **segunda a domingo**. Só para o 5x2: a 12x36 não passa pela trava semanal e não ganha aviso de média mensal. |
 | Limite diário | **8h24 de trabalho + 1h de intervalo**. O intervalo não é marcado na escala: o cálculo desconta sozinho. |
 | Compensação semanal (21/12/2026) | **Por setor**, marcada pelo RH em Regras da Escala (`sectors.work_schedule_compensation`), porque depende de acordo assinado; o próprio setor não marca. No setor marcado, o dia do 5x2 pode passar do limite em até **2h extras** (`work_schedule_rules.compensation_extra_minutes`, com a vigência da regra; 8h24 + 2h = 10h24). A semana continua no limite semanal. Exemplo: 4 dias de 8h30 e 1 de 8h00 = 42h. Os dias de compensação **se marcam na grade** (pincel Compensação, ajuste da saída sobre o turno), sem cadastrar turno especial. |
+| Compensação por funcionário (30/12/2026) | Exceção para quando só parte do setor tem o acordo (o administrativo do Comercial: 08:00–17:30 = 8h30). O RH marca na ficha (`employees.work_schedule_compensation`), sem marcar o setor. Vale o acordo do setor **ou** o da pessoa (`ScheduleContext::compensates`); extra do dia e limite da semana são os mesmos. Só para o 5x2. |
 | Intervalo por setor (23/12/2026) | Cada setor pode ter **intervalo próprio** (ex.: 1h num, 1h30 noutro), marcado pelo RH em Regras da Escala (`sectors.work_schedule_break_minutes`; nulo = o da regra). Para não furar as outras regras, fica entre o intervalo da regra (o mínimo, `work_schedule_rules.break_minutes`) e o máximo da CLT art. 71 (`Limits::BREAK_MAX`, 2h); os limites do dia e da semana não mudam — com 1h30, o dia de 8h24 vai de 07:00 a 16:54. Dia de outra escala (semana que vira o mês, outro setor) conta com o intervalo do setor dela. |
 | Método manual (22/12/2026) | Além de pintar turnos, a gestão pode **digitar a entrada e a saída** de cada dia (folha por funcionário). O intervalo continua descontado sozinho; as travas e os totais são os mesmos, porque partem dos horários. Não precisa de turno cadastrado. |
 | Férias e afastamento | Só **avisam**. |
@@ -57,7 +58,7 @@ a mesma para a conferência na tela e para a publicação.
 | `profile_work_model`, `profile_sex` | Bloqueio | Quem tem dia marcado precisa ter modelo de trabalho e sexo no cadastro. | Todos |
 | `not_employed` | Bloqueio | Dia antes da admissão, a partir da rescisão, ou cadastro excluído. | Todos |
 | `other_schedule` | Bloqueio | O mesmo dia já marcado na escala de outro setor. | Todos |
-| `daily_limit` | Bloqueio | Trabalho do dia acima do limite vigente (8h24). No setor com compensação semanal, acima do limite + o extra da regra (10h24). Sem a marca, se o dia caberia na compensação, a mensagem sugere pedir ao RH. | 5x2 |
+| `daily_limit` | Bloqueio | Trabalho do dia acima do limite vigente (8h24). Com compensação semanal (do setor ou da pessoa), acima do limite + o extra da regra (10h24). Sem a marca, se o dia caberia na compensação, a mensagem sugere pedir ao RH. | 5x2 |
 | `weekly_limit` | Bloqueio | Trabalho de segunda a domingo acima do limite vigente (42h). O turno conta na semana do dia em que começa. | 5x2 |
 | `weekly_rest` | Bloqueio | Menos folgas na semana de segunda a domingo do que a regra pede (2). Folga é o dia inteiro sem trabalho: o turno da noite ocupa também o dia seguinte. | 5x2 |
 | `weekly_rest_max` | Aviso | Mais folgas na semana de segunda a domingo do que a regra pede (`WeeklyRestMaxRule`; bloqueava em 28/12/2026 e só avisa desde 29/12/2026; o que não conta está em "Máximo de folgas" acima). Só acusa se há folga em dia desta escala e se a semana tem ao menos um dia marcado; mês em branco não acusa nada. | 5x2 |
@@ -288,6 +289,7 @@ setor. Setores de acesso total (Gerência, Diretoria, TI) têm `todas`.
 | `work_schedule_rules` | `valid_from` (única), `weekly_minutes`, `daily_minutes`, `break_minutes`, `rest_days_per_week`, `compensation_extra_minutes` (padrão 120), `notes`. Minutos. |
 | `sectors.work_schedule_break_minutes` | Intervalo do setor em minutos (nulo = o da regra). Gravado só em `PUT /funcionarios/escalas/regras/intervalo` (`work-schedules.rules.breaks.update`, permissão `funcionarios.escala.regras`), como `H:MM`, entre `break_minutes` da regra vigente e `Limits::BREAK_MAX`; igual ao da regra grava nulo. Lido pelo `ScheduleContextBuilder` → `ScheduleContext::$sectorBreakMinutes` → `limitsOn()` (`Limits::withSectorBreak`, nunca abaixo da regra). `ruleLimitsOn()` dá a regra crua, usada para os dias de outras escalas (cada um com o intervalo do setor dele) e nos dias do mês vizinho da grade. A tela de Turnos e a folha "Digitar horários" usam o mesmo intervalo. Versão publicada não muda. |
 | `sectors.work_schedule_daily_minutes`, `work_schedule_weekly_minutes` | Limite de horas do setor em minutos (28/12/2026; nulo = o da regra). Gravados só em `PUT /funcionarios/escalas/regras/horas` (`work-schedules.rules.hours.update`, permissão `funcionarios.escala.regras`), como `H:MM`, de 1h ao da regra vigente; igual ao da regra grava nulo. Lidos por `ScheduleContext::limitsOn()`. Versão publicada não muda. |
+| `employees.work_schedule_compensation` | Compensação semanal só da pessoa (30/12/2026, padrão falso), gravada na ficha (`funcionarios.gerenciar`; fora da planilha). `EmployeeProfile::$weeklyCompensation` → `ScheduleContext::compensates()` → `Limits::dailyCap()`. Na tela, `compensates`/`compCap` do `$boot` e o **comp.** ao lado do nome. |
 | `employees.trust_position` | Cargo de confiança (28/12/2026, padrão falso). `Employee::scopeOnSchedules()` tira a pessoa de `WorkSchedule::employees()` (grade, conferência, padrão, versão). Dias já marcados ficam no banco e voltam se a marca sair; em mês já encerrado, quem trabalhou nele continua na escala. |
 | `work_schedule_drafts` | Rascunhos guardados (28/12/2026): `name`, `entries` (JSON com `employee_id`, `date`, `shift_id`, `start`, `end`, `compensation`), `is_backup`, `created_by`, `updated_by`. |
 | `sectors.work_schedule_compensation` | Setor com acordo de compensação semanal (boolean, padrão falso). Gravado só em `PUT /funcionarios/escalas/regras/compensacao` (`work-schedules.rules.compensation.update`, permissão `funcionarios.escala.regras`). Lido pelo `ScheduleContextBuilder` → `ScheduleContext::$weeklyCompensation` → `Limits::dailyCap()`. Vale na hora para os rascunhos; versão publicada não muda. |
@@ -304,7 +306,8 @@ Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 `2026_12_21_100300_add_compensation_to_work_schedule_entries` (idempotente),
 `2026_12_23_100000_add_break_minutes_to_sectors` (idempotente),
 `2026_12_23_100200_add_approval_to_work_schedules` (idempotente),
-`2026_12_28_130000_add_trust_position_to_employees`, `2026_12_28_130100_add_hour_limits_to_sectors` `2026_12_28_130200_create_work_schedule_drafts_table` e `2026_12_29_100000_create_granted_days_off_table` (idempotentes).
+`2026_12_28_130000_add_trust_position_to_employees`, `2026_12_28_130100_add_hour_limits_to_sectors` `2026_12_28_130200_create_work_schedule_drafts_table` e `2026_12_29_100000_create_granted_days_off_table` (idempotentes),
+`2026_12_30_100000_add_weekly_compensation_to_employees` (idempotente).
 
 ## Implantação
 
@@ -321,6 +324,7 @@ Migrations: `2026_12_21_100000_add_work_model_and_sex_to_employees`,
 6. Cadastrar os feriados do ano e as folgas concedidas pelo clube em **Regras da Escala** (a folga num dia
    não cadastrado conta como folga a mais e avisa).
 7. Desde 28/12/2026: marcar **Cargo de confiança** em quem tem horário livre, para a pessoa sair da escala.
+8. Desde 30/12/2026: marcar **Compensação semanal** na ficha de quem tem o acordo num setor que não compensa.
 
 ## Referência técnica
 

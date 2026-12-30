@@ -84,6 +84,17 @@
         <x-input-error :messages="$errors->get('sex')" class="mt-1" />
     </div>
 
+    <div class="sm:col-span-2">
+        <input type="hidden" name="work_schedule_compensation" value="0">
+        <label class="flex cursor-pointer items-start gap-2.5 text-sm text-ink">
+            <input type="checkbox" name="work_schedule_compensation" id="work_schedule_compensation" value="1" @checked(old('work_schedule_compensation', $employee->work_schedule_compensation ?? false))
+                   class="mt-0.5 h-4 w-4 rounded border-line-strong text-grena-ink">
+            <span><strong>Compensação semanal</strong>
+                <span class="block text-xs text-ink-3">Só para quem é 5x2 e tem o acordo assinado: o dia pode passar do limite, e a semana não. Exemplo: 4 dias de 8h30 e 1 de 8h00. Se o setor inteiro compensa, marque o setor em Regras da Escala.</span></span>
+        </label>
+        <x-input-error :messages="$errors->get('work_schedule_compensation')" class="mt-1" />
+    </div>
+
     <div>
         <x-input-label for="admission_date" value="Data de admissão" class="mb-1.5" />
         <x-text-input type="date" name="admission_date" id="admission_date" class="sm:max-w-xs"

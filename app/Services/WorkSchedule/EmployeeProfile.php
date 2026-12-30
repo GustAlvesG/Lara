@@ -21,6 +21,8 @@ final class EmployeeProfile
         public readonly ?string $termination = null,
         public readonly bool $trashed = false,
         public readonly array $absences = [],
+        /** Acordo de compensação semanal só desta pessoa (30/12/2026); soma-se à marca do setor. */
+        public readonly bool $weeklyCompensation = false,
     ) {
     }
 
@@ -40,6 +42,7 @@ final class EmployeeProfile
                 'start' => $a->start_date->toDateString(),
                 'end' => $a->end_date?->toDateString(),
             ])->all(),
+            weeklyCompensation: (bool) $employee->work_schedule_compensation,
         );
     }
 

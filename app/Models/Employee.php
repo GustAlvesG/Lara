@@ -64,6 +64,7 @@ class Employee extends Model
         'position',
         'trust_position',
         'work_model',
+        'work_schedule_compensation',
         'sex',
         'department',
         'sector_id',
@@ -76,6 +77,7 @@ class Employee extends Model
         'admission_date'    => 'date',
         'termination_date'  => 'date',
         'trust_position'    => 'boolean',
+        'work_schedule_compensation' => 'boolean',
     ];
 
     /**

@@ -49,6 +49,7 @@ class WorkScheduleModuleTest extends TestCase
             'database/migrations/2026_12_23_100000_add_break_minutes_to_sectors.php',
             'database/migrations/2026_12_23_100200_add_approval_to_work_schedules.php',
             'database/migrations/2026_12_28_130000_add_trust_position_to_employees.php',
+            'database/migrations/2026_12_30_100000_add_weekly_compensation_to_employees.php',
             'database/migrations/2026_12_28_130100_add_hour_limits_to_sectors.php',
             'database/migrations/2026_12_28_130200_create_work_schedule_drafts_table.php',
             'database/migrations/2026_12_29_100000_create_granted_days_off_table.php',
@@ -603,6 +604,28 @@ class WorkScheduleModuleTest extends TestCase
         // Desmarcar tudo volta a bloquear.
         $this->actingAs($ti)->put(route('work-schedules.rules.compensation.update'), [])->assertRedirect();
         $this->assertSame(0, DB::table('sectors')->where('work_schedule_compensation', true)->count());
+    }
+
+    /** 30/12/2026: a marca na ficha vale só para a pessoa, com o setor sem compensação. */
+    public function test_compensacao_na_ficha_libera_so_a_pessoa(): void
+    {
+        $joao = Employee::create([
+            'employee_code' => '22222', 'name' => 'João Souza', 'cpf' => '11144477735',
+            'sector_id' => $this->sectorId('Portaria'), 'work_model' => Employee::MODEL_5X2, 'sex' => Employee::SEX_MALE,
+        ]);
+        $this->maria->update(['work_schedule_compensation' => true]);
+        $schedule = $this->openJanuary();
+        $week = array_fill_keys(['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'], '08:00-17:30') + ['2027-01-08' => '08:00-17:00'];
+
+        $response = $this->actingAs($this->coordinator)
+            ->putJson(route('work-schedules.save', $schedule), ['cells' => [$this->maria->id => $week, $joao->id => $week]])->assertOk();
+
+        $daily = collect($response->json('issues'))->where('code', 'daily_limit');
+        $this->assertSame([$joao->id], $daily->pluck('employee_id')->unique()->values()->all());
+        $this->assertEmpty(collect($response->json('issues'))->where('code', 'weekly_limit'));
+
+        $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertSee('comp.</span>', false)->assertSee('ao lado do nome pode ir até');
     }
 
     /**
