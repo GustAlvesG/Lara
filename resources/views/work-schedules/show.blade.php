@@ -75,12 +75,15 @@
     Rascunhos e prévia (28/12/2026): "Rascunhos" (partials/drafts) guarda
     cópias da grade com nome (work-schedules.drafts.*); a grade em uso continua
     sendo a do salvamento automático. "Prévia em PDF" (data-ws-preview) abre a
-    grade gravada no formato do PDF, sem publicar. Os dois esperam o salvamento
+    grade gravada num dos formatos do PDF (partials/preview-picker), sem publicar. Os dois esperam o salvamento
     terminar (whenSaved).
 
     Folgas: no 5x2, a menos bloqueia e a mais só avisa (29/12/2026) — a folha
     conta as folgas a mais como a WeeklyRestMaxRule (prévia): semana sem nenhum
     dia marcado não conta, nem feriado e folga concedida (B.restFree).
+
+    Coluna Mês (total por pessoa): só o coordenador do setor e o RH
+    (ScheduleAccess::seesTotals, 30/12/2026); para os demais $totals é null.
 
     Dias fora do contrato não se pintam; férias e afastamento se pintam (só
     avisam), mas os preenchimentos em lote os deixam de folga.
@@ -432,8 +435,7 @@
             @if ($canEdit || $latestVersion || $canPreview)
                 <x-slot:actions>
                     @if ($canPreview)
-                        <x-secondary-button-a :href="route('work-schedules.preview', $schedule)" target="_blank" rel="noopener" data-ws-preview
-                                              title="Abre a escala como está agora, no formato do PDF, sem publicar"><x-icon name="eye" /> Prévia em PDF</x-secondary-button-a>
+                        @include('work-schedules.partials.preview-picker', ['place' => 'top'])
                     @endif
                     @if ($latestVersion)
                         <x-secondary-button-a :href="$viewUrl" target="_blank" rel="noopener" :title="$viewTitle" data-ws-view="top"><x-icon name="eye" /> Visualizar</x-secondary-button-a>
@@ -668,7 +670,7 @@
                                     @if ($day->dayOfWeekIso === 7){!! $weekTh($day) !!}@endif
                                 @endforeach
                                 @foreach ($edgeAfter as $day){!! $edgeTh($day) !!}@if ($day->dayOfWeekIso === 7){!! $weekTh($day) !!}@endif @endforeach
-                                <th class="ws-total text-xs font-bold text-ink-3">Mês</th>
+                                @if ($totals !== null)<th class="ws-total text-xs font-bold text-ink-3">Mês</th>@endif
                             </tr>
                         </thead>
                         <tbody>
@@ -730,16 +732,18 @@
                                         @if ($day->dayOfWeekIso === 7){!! $weekTd($employee, $day) !!}@endif
                                     @endforeach
                                     @foreach ($edgeAfter as $day){!! $edgeTd($employee->id, $day) !!}@if ($day->dayOfWeekIso === 7){!! $weekTd($employee, $day) !!}@endif @endforeach
+                                    @if ($totals !== null)
                                     <td class="ws-total">
                                         <div class="font-bold text-ink" data-total-hours="{{ $employee->id }}">{{ Fmt::hours($totals[$employee->id]['minutes']) }}</div>
                                         <div class="text-xs text-ink-3"><span data-total-days="{{ $employee->id }}">{{ $totals[$employee->id]['days'] }}</span> dia(s)</div>
                                         {{-- Folgas e domingos (30/12/2026): só na tela; o PDF do mural não leva total por pessoa. --}}
                                         <div class="text-xs text-ink-3" data-total-rest="{{ $employee->id }}" title="Folgas do mês (sem férias nem afastamento) e domingos trabalhados">{{ $totals[$employee->id]['offs'] }} folga(s) · {{ $totals[$employee->id]['sundays'] }} dom.</div>
                                     </td>
+                                    @endif
                                 </tr>
                             @endforeach
                             <tr id="ws-f-empty" hidden>
-                                <td class="ws-name text-sm text-ink-3" colspan="{{ count($days) + $edgeCount + $weekCount + 2 }}" style="position: static">
+                                <td class="ws-name text-sm text-ink-3" colspan="{{ count($days) + $edgeCount + $weekCount + ($totals !== null ? 2 : 1) }}" style="position: static">
                                     Ninguém com esses filtros. <button type="button" class="font-bold text-grena-ink hover:underline" data-f-clear>Limpar filtros</button>
                                 </td>
                             </tr>
@@ -754,7 +758,7 @@
                                     @if ($day->dayOfWeekIso === 7)<td class="ws-wk"></td>@endif
                                 @endforeach
                                 @foreach ($edgeAfter as $day)<td class="ws-edge" data-wk="{{ $wkOf($day) }}"></td>@if ($day->dayOfWeekIso === 7)<td class="ws-wk"></td>@endif @endforeach
-                                <td class="ws-total"></td>
+                                @if ($totals !== null)<td class="ws-total"></td>@endif
                             </tr>
                         </tfoot>
                     </table>
@@ -859,7 +863,7 @@
 
                         <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
                             @if ($canPreview)
-                                <a href="{{ route('work-schedules.preview', $schedule) }}" target="_blank" rel="noopener" data-ws-preview class="text-sm font-bold text-grena-ink hover:underline">Ver a prévia em PDF</a>
+                                @include('work-schedules.partials.preview-picker', ['place' => 'submit'])
                             @endif
                             <span class="text-sm text-ink-3" id="ws-publish-note">
                                 @if (!$result->canPublish())
@@ -1274,8 +1278,11 @@
             function drawTotals(e) {
                 let min = 0, n = 0;
                 days.forEach((d) => { const v = grid[e][d]; if (v !== '') { min += minutesOf(v); n++; } });
-                $('[data-total-hours="' + e + '"]').textContent = fmtHours(min);
-                $('[data-total-days="' + e + '"]').textContent = n;
+                const h = $('[data-total-hours="' + e + '"]'); // só o coordenador e o RH têm a coluna Mês
+                if (h) {
+                    h.textContent = fmtHours(min);
+                    $('[data-total-days="' + e + '"]').textContent = n;
+                }
                 drawWeeks(e);
             }
             // Coluna "Sem." depois de cada domingo: segunda a domingo, com o mês vizinho.

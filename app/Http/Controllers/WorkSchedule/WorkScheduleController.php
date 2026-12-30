@@ -107,7 +107,8 @@ class WorkScheduleController extends Controller
             ->orderBy('start_time')
             ->get();
 
-        $totals = $this->totals($context, $employees);
+        // Só o coordenador do setor e o RH: null tira a coluna Mês da grade.
+        $totals = ScheduleAccess::seesTotals($request->user(), $schedule->sector) ? $this->totals($context, $employees) : null;
         [$edgeBefore, $edgeAfter] = $this->edgeDays($schedule);
 
         return view('work-schedules.show', [
@@ -164,8 +165,9 @@ class WorkScheduleController extends Controller
             'saved_at' => now()->format('H:i'),
             'status' => $schedule->status,
             'status_label' => $schedule->statusLabel(),
+        ] + (ScheduleAccess::seesTotals($request->user(), $schedule->sector) ? [
             'totals' => array_map(fn (array $t) => $t + ['label' => Fmt::hours($t['minutes'])], $this->totals($context, $employees)),
-        ]);
+        ] : []));
     }
 
     /** Validação enquanto monta: a grade da tela, sem gravar. */
@@ -369,7 +371,10 @@ class WorkScheduleController extends Controller
         $this->authorizeVersion($request, $schedule, $version);
 
         // Por semana (segunda a domingo, como o PDF) é o padrão da tela desde 28/12/2026.
-        return view('work-schedules.version', $this->versionData($schedule, $version) + ['weeks' => $this->weeks($schedule)]);
+        return view('work-schedules.version', $this->versionData($schedule, $version) + [
+            'weeks' => $this->weeks($schedule),
+            'seesTotals' => ScheduleAccess::seesTotals($request->user(), $schedule->sector),
+        ]);
     }
 
     /**
@@ -387,8 +392,8 @@ class WorkScheduleController extends Controller
 
     /**
      * Prévia (28/12/2026): a grade gravada no mesmo PDF da versão publicada,
-     * antes do envio ao RH ou da aprovação. Abre no navegador, com a tarja de
-     * prévia; nada é gravado.
+     * antes do envio ao RH ou da aprovação, nos mesmos formatos (`formato`).
+     * Abre no navegador, com a tarja de prévia; nada é gravado.
      */
     public function preview(Request $request, WorkSchedule $schedule)
     {

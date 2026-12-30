@@ -37,6 +37,8 @@
             @include('work-schedules.partials.readonly-grid')
         </section>
 
-        @include('work-schedules.partials.month-totals')
+        @if ($seesTotals)
+            @include('work-schedules.partials.month-totals')
+        @endif
     </x-page>
 </x-app-layout>

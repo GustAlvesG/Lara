@@ -8,6 +8,9 @@
     largo demais, então o padrão é uma tabela por semana, de segunda a
     domingo (as mesmas semanas do PDF, $weeks), com o total da semana; o mês
     inteiro continua num botão. A escolha fica guardada neste navegador.
+
+    Horas por pessoa (colunas Semana e Mês): só com $seesTotals, o
+    coordenador do setor e o RH (30/12/2026).
 --}}
 @php
     $weekdays = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -48,7 +51,7 @@
                                 <th class="px-2 py-2"></th>
                             @endif
                         @endforeach
-                        <th class="px-4 py-2 text-right text-xs font-bold text-ink-3">Semana</th>
+                        @if ($seesTotals)<th class="px-4 py-2 text-right text-xs font-bold text-ink-3">Semana</th>@endif
                     </tr>
                 </thead>
                 <tbody>
@@ -77,7 +80,7 @@
                                     @endif
                                 </td>
                             @endforeach
-                            <td class="whitespace-nowrap px-4 py-1.5 text-right text-xs font-bold text-ink">{{ $minutes ? \App\Services\WorkSchedule\Fmt::hours($minutes) : '—' }}</td>
+                            @if ($seesTotals)<td class="whitespace-nowrap px-4 py-1.5 text-right text-xs font-bold text-ink">{{ $minutes ? \App\Services\WorkSchedule\Fmt::hours($minutes) : '—' }}</td>@endif
                         </tr>
                     @endforeach
                 </tbody>
@@ -97,7 +100,7 @@
                         {{ $day->format('d') }}<br><span class="font-normal">{{ $dayName($day) }}</span>
                     </th>
                 @endforeach
-                <th class="px-4 py-2 text-right text-xs font-bold text-ink-3">Mês</th>
+                @if ($seesTotals)<th class="px-4 py-2 text-right text-xs font-bold text-ink-3">Mês</th>@endif
             </tr>
         </thead>
         <tbody>
@@ -122,7 +125,7 @@
                             @endif
                         </td>
                     @endforeach
-                    <td class="whitespace-nowrap px-4 py-2 text-right text-xs font-bold text-ink">{{ \App\Services\WorkSchedule\Fmt::hours($minutes) }}</td>
+                    @if ($seesTotals)<td class="whitespace-nowrap px-4 py-2 text-right text-xs font-bold text-ink">{{ \App\Services\WorkSchedule\Fmt::hours($minutes) }}</td>@endif
                 </tr>
             @endforeach
         </tbody>

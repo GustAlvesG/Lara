@@ -187,10 +187,13 @@ domingo que fecha a semana.
      aparece como "(até HH:MM)"), mais Folga e Férias e afastamento; nome curto, inteiro quando dois ficariam iguais.
 
    O arquivo leva o formato no nome (`…-v1-mes.pdf`; o semanal, sem sufixo) e o rodapé, a escala e a versão (`pdfFooter`).
-   A prévia aceita o mesmo `?formato=`, mas a tela só oferece o semanal.
+   A prévia tem os mesmos quatro formatos (`partials/preview-picker`).
    **Nenhum formato leva total por pessoa** (30/12/2026): no mural, folga a mais ou a menos vira intriga. Dias, horas, folgas
    e domingos trabalhados ficam só na tela: na versão (`partials/month-totals`) e na coluna **Mês** da grade
-   (`ScheduleSheet::totals`), para quem já alcança a escala do setor.
+   (`ScheduleSheet::totals`), e só para o **coordenador do setor** da escala e o **RH** (`funcionarios.escala.aprovar`;
+   o acesso total também alcança), por `ScheduleAccess::seesTotals`. Quem só monta não vê os totais do mês, não os recebe
+   na resposta do salvamento e, na versão, não vê as colunas de horas Semana e Mês. A coluna **Sem.** da grade de montagem
+   continua para todos: é ela que mostra o limite da semana.
    **Dia sem trabalho** (30/12/2026): a versão guarda em `snapshot.day_status` por que o dia não é folga — `vacation`
    (Férias), `leave` (Afastado, nunca o motivo) ou `out` (fora do contrato, "—"), por `EmployeeProfile::dayStatus`. Vale
    para o PDF, a tela da versão, Minha escala e os totais (não conta como folga). Versão anterior a 30/12/2026 não tem o
@@ -213,7 +216,7 @@ domingo que fecha a semana.
    (`whenSaved`).
    **Prévia em PDF** (28/12/2026, `GET …/{schedule}/previa`, `work-schedules.preview`, quem alcança o setor): a
    grade gravada no mesmo `pdf.blade.php` da versão, aberta no navegador (`WorkScheduleService::preview`, não
-   grava nada), com a tarja "PRÉVIA — escala ainda não publicada" e o total de bloqueios e avisos. Abre mesmo com
+   grava nada), no formato escolhido no menu (`?formato=`, `partials/preview-picker`), com a tarja "PRÉVIA — escala ainda não publicada" e o total de bloqueios e avisos. Abre mesmo com
    bloqueio e também enquanto está com o RH. Publicada e sem mudança, o botão some: vale a versão.
 5. **Enviar ao RH** (`funcionarios.escala.publicar`, `POST …/{schedule}/enviar`,
    `WorkScheduleService::submit`): não envia com bloqueio. Com aviso, exige a justificativa. Se a

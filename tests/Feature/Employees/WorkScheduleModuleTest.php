@@ -832,6 +832,20 @@ class WorkScheduleModuleTest extends TestCase
         $this->assertMatchesRegularExpression('/Maria da Silva<\/td>\s*<td[^>]*>16<\/td>\s*<td[^>]*>134h24<\/td>\s*<td[^>]*>8<\/td>\s*<td[^>]*>0<\/td>/', $page->getContent());
         $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()->assertSee('8 folga(s) · 0 dom.');
 
+        // O RH também vê; quem só monta a escala do setor, não (nem na resposta do salvamento).
+        $this->actingAs($this->hr())->get(route('work-schedules.versions.show', [$schedule, $version]))->assertOk()->assertSee('data-month-totals', false);
+        $this->actingAs($this->hr())->get(route('work-schedules.show', $schedule))->assertOk()->assertSee('data-total-hours="' . $this->maria->id, false);
+        $member = $this->makeUser('Auxiliar da Portaria');
+        $this->joinSector($member, 'Portaria');
+        // Coordenar outro setor não basta.
+        $this->joinSector($member, 'Comercial', 'coordinator');
+        $this->actingAs($member)->get(route('work-schedules.versions.show', [$schedule, $version]))->assertOk()
+            ->assertSee('Maria da Silva')->assertDontSee('data-month-totals', false)->assertDontSee('134h24')->assertDontSee('42h');
+        $this->actingAs($member)->get(route('work-schedules.show', $schedule))->assertOk()
+            ->assertDontSee('data-total-hours="' . $this->maria->id, false)->assertDontSee('134h24')->assertDontSee('8 folga(s) · 0 dom.');
+        $this->actingAs($member)->putJson(route('work-schedules.save', $schedule), ['cells' => []])->assertOk()->assertJsonMissingPath('totals');
+        $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => []])->assertOk()->assertJsonStructure(['totals']);
+
         // Versão antiga, sem day_status nem nome do turno: continua abrindo em todos os formatos.
         $old = $version->snapshot;
         unset($old['day_status']);
@@ -1081,7 +1095,19 @@ class WorkScheduleModuleTest extends TestCase
         $this->actingAs($this->coordinator)->putJson(route('work-schedules.save', $schedule), ['cells' => $this->weekdays('07:00-16:24', plus: ['2027-01-16'])])->assertOk(); // 6 dias na semana
 
         $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule))->assertOk()
-            ->assertSee('Prévia em PDF')->assertSee(route('work-schedules.preview', $schedule), false);
+            ->assertSee('Prévia em PDF')->assertSee('id="ws-preview-top"', false)->assertSee('id="ws-preview-submit"', false);
+
+        // Os quatro formatos da versão valem para a prévia, na tela e no arquivo.
+        $screen = $this->actingAs($this->coordinator)->get(route('work-schedules.show', $schedule));
+        foreach (['semanal' => '', 'mes' => '-mes', 'individual' => '-individual', 'turno' => '-turno'] as $format => $suffix) {
+            $url = route('work-schedules.preview', [$schedule, 'formato' => $format]);
+            $screen->assertSee($url, false);
+            $pdf = $this->actingAs($this->coordinator)->get($url)->assertOk()->assertHeader('content-type', 'application/pdf');
+            $this->assertStringContainsString("escala-portaria-2027-01-previa{$suffix}.pdf", $pdf->headers->get('content-disposition'));
+            if ($format === 'individual') { // a tarja da prévia não empurra a folha para a segunda página
+                $this->assertSame(1, preg_match_all('~/Type\s*/Page\b(?!s)~', $pdf->getContent()));
+            }
+        }
 
         // Abre mesmo com bloqueio, no navegador, sem criar versão.
         $pdf = $this->actingAs($this->coordinator)->get(route('work-schedules.preview', $schedule))
