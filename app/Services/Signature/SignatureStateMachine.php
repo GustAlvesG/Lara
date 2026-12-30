@@ -282,7 +282,7 @@ class SignatureStateMachine
             // prazo (13/11/2026). Aqui, e não em cada caminho de assinatura
             // (tablet, link, gov.br), para nenhum deles esquecer.
             if ($to === SignatureSigner::STATUS_SIGNED) {
-                app(SignatureDeadlineService::class)->dropIfOnlyDirectorsLeft(
+                app(SignatureDeadlineService::class)->dropIfOpenEnded(
                     $signer->document()->firstOrFail(),
                     ['signer' => $signer->id],
                 );

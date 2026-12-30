@@ -130,6 +130,8 @@ Detalhes em [contratos.md](../funcionalidades/contratos.md), primeira seção.
   Sem assinatura remota configurada, o diretor recebe o aviso do tablet (`NotifySignatureDirector`).
 - **Depois de cada assinatura** (`SignatureCaptureService` → `ContractService::signatureSigned`): presidente
   assinou → `afterSignature` manda o link para contratada/fiador. Eventos `document_frozen` e `signing_sent`.
+- **Sem prazo para assinar** (30/12/2026): documento de contrato não expira (`SignatureDocument::noDeadlineReason`);
+  os 7 dias são só de Assinaturas. O link por e-mail continua valendo 7 dias, e o reenvio gera outro.
 - **"Reabrir"** depois da aprovação pede cancelar o documento antes (ele já nasce congelado).
 - **NAS gradual** (`SignatureArchiver::archiveProgress`, job `ArchiveSignatureProgress`, afterCommit, lock por
   documento): na aprovação e a cada assinatura grava o PDF parcial (`currentPdf`, que lança se a montagem falhar) em `archive_path` sem

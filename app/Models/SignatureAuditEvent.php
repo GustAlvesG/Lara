@@ -51,7 +51,8 @@ class SignatureAuditEvent extends Model
     public const EVENT_IDENTITY_CODE_SENT = 'identity_code_sent';
     // "Não recebi o código" no tablet (13/11/2026).
     public const EVENT_IDENTITY_CODE_NOT_RECEIVED = 'identity_code_not_received';
-    // Prazo retirado: só falta a diretoria assinar (13/11/2026).
+    // Prazo retirado: só falta a diretoria assinar (13/11/2026) ou é contrato
+    // (30/12/2026). O motivo vai no payload.
     public const EVENT_DEADLINE_REMOVED = 'deadline_removed';
     // Documento expirado reaberto (signature:reactivate-expired, 13/11/2026).
     public const EVENT_REACTIVATED = 'reactivated';
@@ -116,7 +117,7 @@ class SignatureAuditEvent extends Model
         self::EVENT_IDENTITY_FAILED => 'Identidade não confirmada',
         self::EVENT_IDENTITY_CODE_SENT => 'Código de identidade enviado por e-mail',
         self::EVENT_IDENTITY_CODE_NOT_RECEIVED => 'Signatário informou que não recebeu o código por e-mail',
-        self::EVENT_DEADLINE_REMOVED => 'Prazo retirado: falta só a diretoria assinar',
+        self::EVENT_DEADLINE_REMOVED => 'Prazo retirado: o documento não expira mais',
         self::EVENT_REACTIVATED => 'Reaberto para assinatura depois de expirar',
         self::EVENT_SIGNED => 'Assinado',
         self::EVENT_REFUSED => 'Recusado',

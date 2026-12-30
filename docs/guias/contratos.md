@@ -387,6 +387,11 @@ Desde 11/12/2026 o visto é o PNG enviado em **Contratos › Meu visto**, no com
 
 Desde 11/12/2026 o tablet pede só a matrícula. Ele recusa quem não está ativo n'O Lara ou não é do setor **Gerência**, com a mesma mensagem nos dois casos. Confira com a TI se o seu usuário está no setor Gerência. Depois de várias tentativas erradas, a matrícula fica bloqueada por alguns minutos.
 
+### O contrato expira se ninguém assinar?
+<!-- telas: contract-signatures.index -->
+
+Não. Desde 30/12/2026 o contrato aguarda as assinaturas pelo tempo que for preciso, sem prazo. O que vence é o **link por e-mail**, 7 dias depois do envio: se a pessoa não assinou até lá, abra o documento em **Contratos › Assinaturas** e clique em **Enviar novo link**. Para encerrar um contrato que não vai ser assinado, cancele-o (veja "Cancelar ou arquivar um contrato").
+
 ### A contratada não recebeu o link
 <!-- telas: contract-signatures.index -->
 

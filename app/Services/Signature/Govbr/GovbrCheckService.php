@@ -61,7 +61,7 @@ class GovbrCheckService
             throw new SignatureDocumentLockedException($motivo);
         }
 
-        // 7 dias da preparação; sem prazo se só falta a diretoria.
+        // 7 dias da preparação; sem prazo se é contrato ou só falta a diretoria.
         $prazo = app(\App\Services\Signature\SignatureDeadlineService::class)->forGovbr($document);
 
         DB::transaction(function () use ($document, $userId, $userName, $prazo) {
@@ -101,7 +101,7 @@ class GovbrCheckService
             $this->states->note($document, SignatureAuditEvent::EVENT_GOVBR_PREPARED, [
                 'actor_id' => $userId,
                 'payload' => [
-                    'prazo' => $prazo?->toDateTimeString() ?? 'sem prazo (só falta a diretoria)',
+                    'prazo' => $prazo?->toDateTimeString() ?? 'sem prazo (' . $document->noDeadlineReason() . ')',
                     'liberacoes_canceladas' => $vivas->count(),
                     'links_remotos_revogados' => $linksRevogados,
                     'visto_dispensado' => $vistoDispensado,

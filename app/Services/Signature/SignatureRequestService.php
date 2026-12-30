@@ -460,7 +460,9 @@ class SignatureRequestService
         $esquecidos = SignatureDocument::with('signers')
             ->where('status', SignatureDocument::STATUS_AWAITING_SIGNATURE)
             ->whereNotNull('expires_at')
-            ->where('expires_at', '<=', now())
+            // Contrato entra mesmo antes de vencer: ele não tem prazo
+            // (30/12/2026), e o que foi congelado com um o perde aqui.
+            ->where(fn($q) => $q->where('expires_at', '<=', now())->orWhere(fn($c) => $c->fromContracts()))
             ->get();
 
         foreach ($esquecidos as $document) {
@@ -468,9 +470,9 @@ class SignatureRequestService
              | Só falta a diretoria: o documento não expira, perde o prazo
              | (13/11/2026). Pega o que já estava assim quando a regra entrou —
              | os novos perdem o prazo na hora em que o último de fora da
-             | diretoria assina.
+             | diretoria assina. Contrato nunca expira.
              */
-            if (app(SignatureDeadlineService::class)->dropIfOnlyDirectorsLeft($document)) {
+            if (app(SignatureDeadlineService::class)->dropIfOpenEnded($document) || $document->isContract()) {
                 continue;
             }
 

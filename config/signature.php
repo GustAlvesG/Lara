@@ -93,8 +93,9 @@ return [
     | SIGNATURE_DOCUMENT_TTL_HOURS=24 esquecido no .env do servidor não pode
     | continuar mandando.
     |
-    | Quando só falta a DIRETORIA assinar, o documento fica sem prazo (ver
-    | SignatureDeadlineService).
+    | Vale só para o módulo Assinaturas: documento de CONTRATO não tem prazo
+    | (30/12/2026). Quando só falta a DIRETORIA assinar, também fica sem prazo
+    | (ver SignatureDeadlineService).
     */
 
     'document_ttl_days' => (int) env('SIGNATURE_DOCUMENT_TTL_DAYS', 7),
@@ -217,8 +218,8 @@ return [
     | GovbrSignatureValidator e GovbrCheckService.
     |
     | `ttl_days` é o prazo do documento preparado para o gov.br, contado da
-    | preparação: o vaivém por e-mail leva dias. Se só falta a diretoria, o
-    | documento fica sem prazo, como no balcão.
+    | preparação: o vaivém por e-mail leva dias. Se é contrato ou só
+    | falta a diretoria, o documento fica sem prazo, como no balcão.
     |
     | `trust_bundle` é a cadeia oficial do gov.br (Raiz → Intermediária →
     | Final), baixada de https://repo.iti.br/docs/Cadeia_GovBr-der.p7b e
@@ -445,7 +446,8 @@ return [
     |                   novo ("Enviar novo link") troca o link por outro que
     |                   vale mais `link_ttl_days` a partir do reenvio. O prazo
     |                   do documento é estendido até o fim do link, se for
-    |                   menor (e nunca ganha prazo se só falta a diretoria).
+    |                   menor (e nunca ganha prazo se é contrato ou só falta a
+    |                   diretoria).
     |                   Era `link_ttl_hours` (72 h) até 13/11/2026.
     | session_minutes — cada abertura do link vale por este tempo de sessão.
     |

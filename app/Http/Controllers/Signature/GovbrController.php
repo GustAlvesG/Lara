@@ -43,7 +43,7 @@ class GovbrController extends Controller
         return redirect($voltar)->with(
             'success',
             'Documento preparado para o gov.br, '
-            . ($documento->expires_at ? 'com prazo até ' . $documento->expires_at->format('d/m/Y H:i') : 'sem prazo (só falta a diretoria)')
+            . ($documento->expires_at ? 'com prazo até ' . $documento->expires_at->format('d/m/Y H:i') : 'sem prazo (' . $documento->noDeadlineReason() . ')')
             . '. Baixe o PDF original agora e envie à pessoa.',
         );
     }

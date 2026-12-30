@@ -369,7 +369,7 @@ class SignatureDocumentService
         Storage::disk(config('signature.disk'))->put($path, $bytes);
 
         /*
-         | 7 dias do congelamento; sem prazo se só a diretoria assina (o
+         | 7 dias do congelamento; sem prazo se é contrato ou só a diretoria assina (o
          | diretor passa pelo tablet quando puder). Ver SignatureDeadlineService.
          */
         $prazo = app(SignatureDeadlineService::class)->forFreeze($document);

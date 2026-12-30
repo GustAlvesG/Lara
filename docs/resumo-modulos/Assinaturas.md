@@ -362,10 +362,10 @@ no FTP (`… - relatorio gov.br.pdf`) e na tela (`?versao=relatorio`).
 ## Comandos e agenda (`routes/console.php`)
 
 - `signature:expire` — a cada minuto: QR não lido, sessão parada, documento esquecido (7 dias; o que só espera a
-  diretoria perde o prazo em vez de expirar).
+  diretoria perde o prazo em vez de expirar; contrato nunca expira, desde 30/12/2026).
 - `signature:reactivate-expired` — manual (13/11/2026): reabre os expirados nos últimos `--days` (4); sem `--force`
   só lista; `--contracts-only`. Única saída de `expired` na `SignatureStateMachine` (evento `reactivated`).
-- Prazos: `SignatureDeadlineService` (`forFreeze`, `forGovbr`, `dropIfOnlyDirectorsLeft`, `reactivate`); config
+- Prazos: `SignatureDeadlineService` (`forFreeze`, `forGovbr`, `dropIfOpenEnded`, `reactivate`); há prazo ou não: `SignatureDocument::noDeadlineReason()` (contrato = sem prazo); config
   `document_ttl_days` (7), `govbr.ttl_days` (7), `remote.link_ttl_days` (7).
 - `signature:archive` — de hora em hora: reenvia cópias pendentes ao FTP; `--testar` só confere a conexão; `--organizar-contratos` move as cópias antigas de contrato para `Lara/Contratos/CONTRATADA`.
   Desligado por padrão (`SIGNATURE_ARCHIVE_ENABLED=false`).

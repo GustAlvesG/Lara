@@ -1051,6 +1051,38 @@ class SignatureContractTest extends TestCase
         return $contrato->fresh();
     }
 
+    /** Contrato aguarda assinatura sem prazo (30/12/2026); os 7 dias são só de Assinaturas. */
+    public function test_documento_de_contrato_nao_expira(): void
+    {
+        $documento = $this->contratoAprovado()->document;
+
+        // Falta gente de fora da diretoria: em Assinaturas haveria prazo.
+        $this->assertFalse($documento->waitsOnlyForDirectors());
+        $this->assertSame(SignatureDocument::STATUS_AWAITING_SIGNATURE, $documento->status);
+        $this->assertNull($documento->expires_at);
+        $this->assertNull(app(\App\Services\Signature\SignatureDeadlineService::class)->forGovbr($documento));
+
+        $this->travel(60)->days();
+        $this->artisan('signature:expire')->assertSuccessful();
+        $this->assertSame(SignatureDocument::STATUS_AWAITING_SIGNATURE, $documento->fresh()->status);
+    }
+
+    /** Congelado na regra antiga: vencido ou não, perde o prazo e continua aguardando. */
+    public function test_contrato_com_prazo_antigo_perde_o_prazo_em_vez_de_expirar(): void
+    {
+        $documento = $this->contratoAprovado()->document;
+
+        foreach ([now()->addDays(3), now()->subMinute()] as $i => $prazo) {
+            $documento->forceFill(['expires_at' => $prazo])->save();
+            $this->artisan('signature:expire')->assertSuccessful();
+
+            $documento->refresh();
+            $this->assertSame(SignatureDocument::STATUS_AWAITING_SIGNATURE, $documento->status);
+            $this->assertNull($documento->expires_at);
+            $this->assertSame($i + 1, \App\Models\SignatureAuditEvent::where('event', \App\Models\SignatureAuditEvent::EVENT_DEADLINE_REMOVED)->count());
+        }
+    }
+
     public function test_aba_assinaturas_de_contratos_lista_e_abre_o_documento_do_setor(): void
     {
         $contrato = $this->contratoAprovado();

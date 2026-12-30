@@ -131,8 +131,8 @@ class RemoteSignatureService
             /*
              | Sem estender, o documento expiraria com o link ainda no e-mail da
              | pessoa (o reenvio no 6º dia, por exemplo). Só estende: um prazo
-             | maior fica como está, e o documento SEM prazo (só falta a
-             | diretoria) continua sem prazo.
+             | maior fica como está, e o documento SEM prazo (contrato,
+             | ou só falta a diretoria) continua sem prazo.
              */
             $prazoAnterior = $document->expires_at;
             $estendeu = $prazoAnterior !== null && $prazoAnterior->lt($vence);

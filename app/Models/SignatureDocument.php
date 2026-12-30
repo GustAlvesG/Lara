@@ -870,8 +870,7 @@ class SignatureDocument extends Model
     /**
      * Só falta a diretoria assinar: há signatário pendente e todos os
      * pendentes são diretores. Vale também para contrato (que não tem ordem).
-     * É quando o documento fica sem prazo (SignatureDeadlineService,
-     * 13/11/2026).
+     * É quando o documento de Assinaturas fica sem prazo (`noDeadlineReason`).
      */
     public function waitsOnlyForDirectors(): bool
     {
@@ -880,6 +879,20 @@ class SignatureDocument extends Model
 
         return $pendentes->isNotEmpty()
             && $pendentes->every(fn(SignatureSigner $s) => $s->isDirector());
+    }
+
+    /**
+     * Por que o documento aguarda assinatura SEM prazo. null = tem prazo.
+     * Contrato nunca expira (30/12/2026); em Assinaturas, só o que espera
+     * apenas a diretoria (13/11/2026). Ver SignatureDeadlineService.
+     */
+    public function noDeadlineReason(): ?string
+    {
+        if ($this->isContract()) {
+            return 'contrato não expira';
+        }
+
+        return $this->waitsOnlyForDirectors() ? 'só falta a diretoria' : null;
     }
 
     /** Já chegou à diretoria: nenhum signatário de fora dela falta assinar. */

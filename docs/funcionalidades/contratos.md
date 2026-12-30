@@ -172,6 +172,11 @@ Decisões do usuário, na `main`:
   mensagem diz o motivo. Evento `document_frozen`. Aviso no sino `sent` quando o presidente assina.
   O "Gerar documento de assinatura" manual (depois de cancelado/recusado) continua gerando em rascunho.
   Consequência: **Reabrir** só depois de cancelar o documento (ele já nasce congelado).
+- **Sem prazo para assinar (30/12/2026, decisão do usuário)**: o documento de contrato aguarda assinatura sem
+  expirar (`expires_at` nulo), no balcão, no link e no gov.br. Os 7 dias valem só para o módulo Assinaturas. A
+  régua é `SignatureDocument::noDeadlineReason()`, usada pelo `SignatureDeadlineService`. O que já aguardava com
+  prazo o perde na primeira passada do `signature:expire`. O **link** por e-mail continua valendo 7 dias
+  (`SIGNATURE_REMOTE_TTL_DAYS`): vencido, envie outro; o contrato segue aguardando.
 - **NAS: cópia parcial desde a aprovação** (`SignatureArchiver::archiveProgress`, job `ArchiveSignatureProgress`,
   só com `SIGNATURE_ARCHIVE_ENABLED=true`, o mesmo servidor de arquivos/FTP do arquivo de assinados). Depois do
   congelamento e de cada assinatura, grava o `readingPdf` (o original, ou o MODE_PROGRESS com quem já assinou)

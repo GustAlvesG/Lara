@@ -593,9 +593,13 @@ Regras em `App\Services\Signature\Directors\DirectorAreaService`.
   o prazo do documento (`SIGNATURE_DOCUMENT_TTL_DAYS`, 7 dias). Quando **só falta a diretoria**, o
   documento fica **sem prazo** (`expires_at` nulo): no congelamento, se todos os signatários são
   diretores; ou no momento em que o último de fora assina (`SignatureStateMachine::signerTo` chama
-  `SignatureDeadlineService::dropIfOnlyDirectorsLeft`, evento `deadline_removed`). O
+  `SignatureDeadlineService::dropIfOpenEnded`, evento `deadline_removed`). O
   `signature:expire` confere de novo antes de expirar: documento que só espera a diretoria perde o
   prazo em vez de expirar. `SIGNATURE_DIRECTOR_TTL_DAYS` não é mais lida.
+- **Contrato não tem prazo (desde 30/12/2026, decisão do usuário):** os 7 dias valem só para o módulo
+  Assinaturas. Documento de contrato (`isContract()`) aguarda assinatura sem expirar, no balcão, no link e no
+  gov.br. Quem decide é o `SignatureDocument::noDeadlineReason()`, que também dá o texto do motivo. O contrato
+  congelado antes disso perde o prazo na primeira passada do `signature:expire` (evento `deadline_removed`).
 - O job `NotifySignatureDirector` (fila, depois do commit) manda ao diretor o e-mail
   `SignatureDirectorPendingMail` — título, quem gerou, prazo, "entre com matrícula e PIN". **Sem
   link** (o Lara é fechado). Grava `director_notified_at` e o evento `director_notified` (e-mail
@@ -784,7 +788,7 @@ errou. O botão **Revogar link** está ali também.
 - O link vale `SIGNATURE_REMOTE_TTL_DAYS` (7 dias) **a partir do envio**. "Enviar novo link"
   substitui o anterior por outro que vale mais 7 dias a partir do reenvio (13/11/2026).
 - O prazo do documento é **estendido até o fim do link**, se for menor. Um prazo maior fica como
-  está, e o documento **sem prazo** (só falta a diretoria) continua sem prazo.
+  está, e o documento **sem prazo** (contrato, ou só falta a diretoria) continua sem prazo.
 - Recusas: site não configurado, Termo de Menores, documento fora de "aguardando",
   preparado para o gov.br, signatário que já respondeu, CPF inválido no cadastro e, no módulo
   Assinaturas, diretor com alguém de fora da diretoria ainda por assinar (o cartão dele mostra o motivo
@@ -1108,7 +1112,7 @@ usa o mesmo leiaute). Gov.br e ICP-Brasil podem se somar no mesmo arquivo.
    - aplica a **data automática** ao texto, se o modelo tiver o campo — refaz o PDF original e o
      hash, com o evento `signing_date_set`, como a leitura do QR faria. Por isso o PDF é baixado
      **depois** de preparar;
-   - muda o prazo do documento para `SIGNATURE_GOVBR_TTL_DAYS` (7 dias): o vaivém por e-mail leva
+   - muda o prazo do documento para `SIGNATURE_GOVBR_TTL_DAYS` (7 dias; contrato fica sem prazo): o vaivém por e-mail leva
      dias, e o prazo do balcão é de horas;
    - cancela o QR Code aberto e faz o tablet **parar de liberar** este documento
      (`SignatureSigner::releaseBlockReason`);
@@ -1912,7 +1916,7 @@ Tudo em `config/signature.php`, com as variáveis documentadas no `.env.example`
 | `SIGNATURE_QR_TTL_SECONDS` | `300` | Validade do QR na tela do atendente |
 | `SIGNATURE_SESSION_TTL_MINUTES` | `15` | Sessão do tablet, a partir da leitura |
 | `SIGNATURE_SESSION_WARNING_SECONDS` | `60` | Aviso antes de encerrar |
-| `SIGNATURE_DOCUMENT_TTL_DAYS` | `7` | Documento congelado e esquecido, em dias (substituiu `SIGNATURE_DOCUMENT_TTL_HOURS` = 24 em 13/11/2026; a antiga não é lida). Só falta a diretoria = sem prazo |
+| `SIGNATURE_DOCUMENT_TTL_DAYS` | `7` | Documento congelado e esquecido, em dias (substituiu `SIGNATURE_DOCUMENT_TTL_HOURS` = 24 em 13/11/2026; a antiga não é lida). Contrato, ou só falta a diretoria = sem prazo |
 | `SIGNATURE_ALLOWED_IPS` | vazio | Faixas (CIDR) que podem consumir um QR |
 | `SIGNATURE_MIN_STROKE_POINTS` | `30` | Mínimo de pontos do traço |
 | `SIGNATURE_MIN_INITIALS_POINTS` | `8` | Mínimo de pontos do visto (rubrica) |
@@ -1963,7 +1967,7 @@ renova as listas de revogação. O `signature:seal-check` (manual) confere o cer
 
 O `signature:reactivate-expired` (manual, 13/11/2026) reabre os documentos que expiraram nos
 últimos `--days` dias (padrão 4): os signatários expirados voltam a pendentes e o documento volta a
-aguardar, com o prazo de hoje (7 dias, ou nenhum se só falta a diretoria) e o evento `reactivated`
+aguardar, com o prazo de hoje (7 dias, ou nenhum se é contrato ou só falta a diretoria) e o evento `reactivated`
 na trilha. Sem `--force` só lista (simulação); `--contracts-only` restringe ao módulo Contratos. QR
 e link antigos continuam vencidos: o atendente gera outro. É a única entrada que tira um documento
 de `expired` (`SignatureStateMachine`).

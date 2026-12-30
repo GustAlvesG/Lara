@@ -17,13 +17,19 @@ use Illuminate\Support\Carbon;
  *    link (RemoteSignatureService::send);
  *  - diretoria: quando só falta diretor assinar, o documento fica SEM prazo
  *    (`expires_at` nulo). Enquanto falta alguém de fora da diretoria, vale o
- *    prazo do documento.
+ *    prazo do documento;
+ *  - contrato (módulo Contratos): SEM prazo, sempre, no balcão, no link e no
+ *    gov.br (decisão do usuário, 30/12/2026). Os 7 dias são só do módulo
+ *    Assinaturas. O link enviado por e-mail continua valendo 7 dias.
+ *
+ * Quem decide se há prazo é `SignatureDocument::noDeadlineReason`.
  *
  * O prazo é retirado no momento em que o último de fora da diretoria assina
- * (SignatureStateMachine::signerTo chama `dropIfOnlyDirectorsLeft`), com
+ * (SignatureStateMachine::signerTo chama `dropIfOpenEnded`), com
  * evento na trilha. O `signature:expire` confere de novo antes de expirar:
  * um documento que já estava só com a diretoria quando a regra entrou perde
- * o prazo em vez de expirar.
+ * o prazo em vez de expirar. O mesmo vale para o contrato congelado antes de
+ * 30/12/2026, que perde o prazo na primeira passada do comando.
  */
 class SignatureDeadlineService
 {
@@ -31,10 +37,10 @@ class SignatureDeadlineService
     {
     }
 
-    /** O prazo que começa no congelamento. null = sem prazo (só diretoria). */
+    /** O prazo que começa no congelamento. null = sem prazo (contrato ou só diretoria). */
     public function forFreeze(SignatureDocument $document): ?Carbon
     {
-        return $document->waitsOnlyForDirectors()
+        return $document->noDeadlineReason() !== null
             ? null
             : now()->addDays(max(1, (int) config('signature.document_ttl_days', 7)));
     }
@@ -42,7 +48,7 @@ class SignatureDeadlineService
     /** O prazo que começa na preparação para o gov.br. null = sem prazo. */
     public function forGovbr(SignatureDocument $document): ?Carbon
     {
-        return $document->waitsOnlyForDirectors()
+        return $document->noDeadlineReason() !== null
             ? null
             : now()->addDays(max(1, (int) config('signature.govbr.ttl_days', 7)));
     }
@@ -69,7 +75,7 @@ class SignatureDeadlineService
      * Reabre um documento expirado: os signatários que expiraram com ele
      * voltam a pendentes e o documento volta a aguardar assinatura, com o
      * prazo de hoje — 7 dias (do gov.br, se foi preparado para lá) ou nenhum,
-     * se só falta a diretoria. Tudo com evento na trilha. QR e link antigos
+     * se é contrato ou só falta a diretoria. Tudo com evento na trilha. QR e link antigos
      * continuam vencidos: o atendente gera outro.
      */
     public function reactivate(SignatureDocument $document, ?string $reason = null): SignatureDocument
@@ -100,7 +106,7 @@ class SignatureDeadlineService
                     'actor_type' => SignatureAuditEvent::ACTOR_SYSTEM,
                     'payload' => [
                         'expirou_em' => $anterior?->toDateTimeString(),
-                        'novo_prazo' => $prazo?->toDateTimeString() ?? 'sem prazo (só falta a diretoria)',
+                        'novo_prazo' => $prazo?->toDateTimeString() ?? 'sem prazo (' . $document->noDeadlineReason() . ')',
                         'motivo' => $reason,
                     ],
                 ],
@@ -109,19 +115,24 @@ class SignatureDeadlineService
     }
 
     /**
-     * Retira o prazo se o documento, aguardando assinatura, agora só espera
-     * pela diretoria. Devolve se retirou.
+     * Retira o prazo se o documento, aguardando assinatura, não deve ter um:
+     * é de contrato ou agora só espera pela diretoria. Devolve se retirou.
      *
      * @param  array<string, mixed>  $context  o que vai para a auditoria
      */
-    public function dropIfOnlyDirectorsLeft(SignatureDocument $document, array $context = []): bool
+    public function dropIfOpenEnded(SignatureDocument $document, array $context = []): bool
     {
         $document = SignatureDocument::with('signers')->find($document->id);
 
         if (!$document
             || $document->status !== SignatureDocument::STATUS_AWAITING_SIGNATURE
-            || $document->expires_at === null
-            || !$document->waitsOnlyForDirectors()) {
+            || $document->expires_at === null) {
+            return false;
+        }
+
+        $motivo = $document->noDeadlineReason();
+
+        if ($motivo === null) {
             return false;
         }
 
@@ -132,7 +143,7 @@ class SignatureDeadlineService
         $this->states->note($document, SignatureAuditEvent::EVENT_DEADLINE_REMOVED, array_merge(
             ['actor_type' => SignatureAuditEvent::ACTOR_SYSTEM],
             $context,
-            ['payload' => ['prazo_anterior' => $anterior->toDateTimeString()]],
+            ['payload' => ['prazo_anterior' => $anterior->toDateTimeString(), 'motivo' => $motivo]],
         ));
 
         return true;

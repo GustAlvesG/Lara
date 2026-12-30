@@ -231,7 +231,7 @@
             passam pela revisão e chegam aqui direto.</td></tr>
         <tr><td><b>Recusado, Cancelado ou Expirado</b></td><td>Encerrado sem assinatura: a pessoa recusou no tablet, o
             atendente cancelou, ou ninguém assinou dentro do prazo (por padrão, 7 dias do congelamento no balcão e
-            7 dias da preparação pelo gov.br; quando só falta a diretoria, não há prazo).</td></tr>
+            7 dias da preparação pelo gov.br; contrato não tem prazo, nem o documento em que só falta a diretoria).</td></tr>
     </table>
 
     <div class="box warn">

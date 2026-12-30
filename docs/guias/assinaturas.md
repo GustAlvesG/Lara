@@ -61,7 +61,7 @@ Na tela **Assinaturas › Documentos**, cada documento mostra uma situação:
 - **Finalizado**: a revisão interna deu **Tudo em ordem**. O Termo de Menores e os contratos não passam pela revisão e chegam aqui direto.
 - **Recusado**, **Cancelado** ou **Expirado**: encerrado sem assinatura. A pessoa recusou, o atendente cancelou, ou ninguém assinou dentro do prazo.
 
-Os prazos padrão para assinar: 7 dias a partir do congelamento no balcão e 7 dias a partir da preparação para o gov.br. O link remoto vale 7 dias a partir do envio. **Enviar novo link** dá mais 7 dias a partir do novo envio, e o prazo do documento acompanha o link. Quando só falta a diretoria assinar, o documento fica **sem prazo** e não expira mais. A TI pode ter ajustado esses valores.
+Os prazos padrão para assinar: 7 dias a partir do congelamento no balcão e 7 dias a partir da preparação para o gov.br. O link remoto vale 7 dias a partir do envio. **Enviar novo link** dá mais 7 dias a partir do novo envio, e o prazo do documento acompanha o link. Quando só falta a diretoria assinar, o documento fica **sem prazo** e não expira mais. Documento de contrato (módulo Contratos) também não tem prazo. A TI pode ter ajustado esses valores.
 
 A regra mais importante: **depois de congelado, o documento não pode ser corrigido**. Para mudar qualquer coisa, cancele e emita um documento novo. Por isso, confira o texto com a pessoa antes de congelar.
 

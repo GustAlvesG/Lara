@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
  *
  * Criado em 13/11/2026, quando o prazo do balcão passou de 24 horas para 7
  * dias: os documentos (e contratos) que venceram na regra antiga voltam a
- * aguardar assinatura, com o prazo novo. Sem `--force` só lista — é a
+ * aguardar assinatura, com o prazo novo (contrato volta sem prazo). Sem `--force` só lista — é a
  * simulação que se roda antes.
  *
  * Os signatários que expiraram voltam a pendentes; quem já tinha assinado
@@ -59,10 +59,10 @@ class ReactivateExpiredSignatureDocuments extends Command
 
         foreach ($documentos as $documento) {
             try {
-                $novo = $deadlines->reactivate($documento, "Reativação em lote: expirou nos últimos {$dias} dia(s) (prazo mudou para 7 dias em 13/11/2026).");
+                $novo = $deadlines->reactivate($documento, "Reativação em lote: expirou nos últimos {$dias} dia(s).");
                 $reabertos++;
 
-                $this->line("#{$novo->id} reaberto — prazo: " . ($novo->expires_at?->format('d/m/Y H:i') ?? 'sem prazo (só falta a diretoria)'));
+                $this->line("#{$novo->id} reaberto — prazo: " . ($novo->expires_at?->format('d/m/Y H:i') ?? 'sem prazo (' . $novo->noDeadlineReason() . ')'));
             } catch (\Throwable $e) {
                 $this->error("#{$documento->id} não reaberto: " . $e->getMessage());
             }
